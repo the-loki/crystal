@@ -23,6 +23,7 @@ struct Neighborhood {
   nearest: vec2i,
   z: f32,
   thin:vec2<bool>,
+  diagonal:f32,
 }
 
 fn neighborhood(p:vec2i,at:vec2f,limit:vec2i)->Neighborhood{
@@ -30,6 +31,7 @@ fn neighborhood(p:vec2i,at:vec2f,limit:vec2i)->Neighborhood{
   var z=center;
   var sides=vec2f(1.);
   var ends=vec2f(-1.);
+  var corners=vec2f(-1.);
   var nearest=p;
   var lo=vec3f(65504.);
   var hi=vec3f(0.);
@@ -47,6 +49,8 @@ fn neighborhood(p:vec2i,at:vec2f,limit:vec2i)->Neighborhood{
       if(key<order(z)){nearest=q;z=d;}
       if(x!=0&&y==0){sides.x=min(sides.x,key);ends.x=max(ends.x,key);}
       if(x==0&&y!=0){sides.y=min(sides.y,key);ends.y=max(ends.y,key);}
+      if(x*y==1){corners.x=max(corners.x,key);}
+      if(x*y == -1){corners.y=max(corners.y,key);}
       let k=1.-smoothstep(vec2f(0.),vec2f(1.),abs(vec2f(tap)-at));
       spatial+=sample*k.x*k.y;
       sum+=k.x*k.y;
@@ -54,7 +58,27 @@ fn neighborhood(p:vec2i,at:vec2f,limit:vec2i)->Neighborhood{
   }
   let threshold=vec2f(order(center)+tolerance(center));
   let thin=(sides>threshold)&(ends.yx<=threshold);
-  return Neighborhood(clamp(spatial/max(sum,.00001),lo,hi),lo,hi,nearest,z,thin);
+  // Require two opposite ends of just one diagonal. Reject checkerboards and solid edges.
+  let along=corners<=threshold;
+  let diagonal=select(0.,select(1.,-1.,along.x),all(sides>threshold)&&(along.x!=along.y));
+  return Neighborhood(clamp(spatial/max(sum,.00001),lo,hi),lo,hi,nearest,z,thin,diagonal);
+}
+
+// For an isolated diagonal, approximate coverage along its normal in output pixels.
+// Include the background side of the line in the estimate to keep it one pixel wide.
+fn diagonalSample(n:Neighborhood,p:vec2i,delta:vec2f,pixel:vec2i)->Result{
+  let offset=delta.x+delta.y*n.diagonal;
+  let distance=abs(offset)*.70710678;
+  // Both horizontal neighbors exist, or the clamped center would have failed the depth test.
+  let q=p+vec2i(select(-1,1,offset>0.),0);
+  let bg=textureLoad(scene,q,0).rgb;
+  let fg=textureLoad(scene,p,0).rgb;
+  let current=mix(fg,bg,smoothstep(.40,.60,distance));
+  let old=textureLoad(historyDepth,pixel,0).x;
+  let prior=textureLoad(history,pixel,0);
+  let age=select(1.,min(8.,prior.a+1.),compatible(n.z,abs(old)));
+  let color=mix(clamp(prior.rgb*controls.x,n.low,n.high),current,1./age);
+  return result(color,age,-n.z);
 }
 
 @fragment fn reconstruct(@builtin(position) position:vec4f)->Result{
@@ -76,10 +100,15 @@ fn neighborhood(p:vec2i,at:vec2f,limit:vec2i)->Neighborhood{
   var response=0.;
   if((u32(controls.y)&2u)!=0u){response=textureLoad(reactive,p,0).x;}
   if(response>=1.){return fresh;}
-  let distance=abs((at-vec2f(p))*scale);
+  let delta=(at-vec2f(p))*scale;
+  let distance=abs(delta);
   let stationary=length(motion)<.01&&response==0.;
-  let thin=stationary && any(n.thin) && all(n.nearest==p);
-  let outside=select(vec2<bool>(false),distance>vec2f(.5),n.thin);
+  let isolated=stationary&&all(n.nearest==p);
+  if(isolated && n.diagonal!=0.){
+    return diagonalSample(n,p,delta,vec2i(position.xy));
+  }
+  let thin=isolated && any(n.thin);
+  let outside=n.thin&(distance>vec2f(.5));
   if(thin && !any(outside)){
     // Mark isolated, stationary foreground only when this texel sampled the output footprint.
     return result(textureLoad(scene,p,0).rgb,1.,-n.z);
@@ -94,8 +123,9 @@ fn neighborhood(p:vec2i,at:vec2f,limit:vec2i)->Neighborhood{
     let z=textureLoad(historyDepth,pixel,0).x;
     // Consume a previous thin sample once. The positive depth cannot trigger another hold.
     if(z<0. && order(n.z)>=order(-z)){
-      let supported=min(textureLoad(history,pixel,0).rgb*controls.x,vec3f(65504));
-      return result(supported,1.,-z);
+      let saved=textureLoad(history,pixel,0);
+      let supported=min(saved.rgb*controls.x,vec3f(65504));
+      return result(supported,saved.a,-z);
     }
     if(thin){
       let side=select(vec2i(-1),vec2i(1),at>vec2f(p));
