@@ -5,6 +5,7 @@ import { diffuseLight, illuminate } from "./sunlight.ts";
 export interface CloudOptions {
   distance?: number;
   convection?: number;
+  storm?: number;
   cirrus?: number;
   base?: number;
   thickness?: number;
@@ -168,6 +169,9 @@ function clouds(data: Float32Array, options: SkyOptions, altitude: number, unit:
   data[49] = bounded(c.distance ?? 23000, 1000, 250000) * 0.001;
   data[50] = bounded(c.convection ?? 0, 0, 1);
   data[51] = bounded(c.cirrus ?? 0, 0, 1);
+  const storm = bounded(c.storm ?? 0, 0, 1);
+  data[59] = data[34] && data[35] ? storm : 0;
+  data[63] = data[59] ? Math.atan2(wind[1], wind[0]) : 0;
   if ((data[34] === 0 && data[51] === 0) || data[35] === 0) {
     data.fill(0, 32, 44);
     data.fill(0, 49, 52);

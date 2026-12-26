@@ -124,7 +124,12 @@ export class Atmosphere implements Sky {
     const observer = [options.position?.[0] ?? 0, options.position?.[2] ?? 0] as const;
     // Ground and clouds affect the probe independently from the scattering table.
     const panorama =
-      scatter || this.changed(16, 19) || this.changed(32, 44) || this.changed(49, 52);
+      scatter ||
+      this.changed(16, 19) ||
+      this.changed(32, 44) ||
+      this.changed(49, 52) ||
+      this.changed(59, 60) ||
+      this.changed(63, 64);
     if (!panorama && !this.changed(23, 32)) {
       this.observer = observer;
       this.metersPerUnit = options.metersPerUnit ?? 1;
@@ -146,7 +151,7 @@ export class Atmosphere implements Sky {
       this.lighting = undefined;
     }
     if (panorama) {
-      if (this.volume) this.volume.draw(encoder, this.staged[56] > 0);
+      if (this.volume) this.volume.draw(encoder, this.staged[56] > 0 || this.staged[59] > 0);
       else this.images.clear(encoder);
       this.updates++;
     }
@@ -202,6 +207,7 @@ export class Atmosphere implements Sky {
       obscuration: this.data[55],
       distance: this.data[49] * 1000,
       convection: this.data[50],
+      storm: this.data[59],
       cirrus: this.data[51],
       coverage: this.data[34],
       steps: this.data[43],

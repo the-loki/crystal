@@ -78,7 +78,13 @@ export async function checkSkyTransit(device: GPUDevice) {
       "An unlit eclipse emitted artificial daylight",
     );
     const write = catalog.connect(["write"]);
-    const clouds = { distance: 80000, convection: 0.8, cirrus: 0.2, offset: [1400, -800] };
+    const clouds = {
+      distance: 80000,
+      convection: 0.8,
+      cirrus: 0.2,
+      storm: 0.75,
+      offset: [1400, -800],
+    };
     check(
       (
         await write.invoke("sky.set", {
@@ -88,6 +94,10 @@ export async function checkSkyTransit(device: GPUDevice) {
         })
       ).ok && edits.length === 1,
       "The agent cannot configure flight skies",
+    );
+    check(
+      !(await write.invoke("sky.set", { clouds: { storm: 1.2 } })).ok,
+      "Invalid storm accepted",
     );
     check(
       !(await write.invoke("sky.set", { eclipse: { progress: 1.1 } })).ok,

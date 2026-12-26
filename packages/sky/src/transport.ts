@@ -1,10 +1,14 @@
+export const opticalCoefficients = /* wgsl */ `
+const rayleigh=vec3f(.005802,.013558,.0331);
+const dust=vec3f(.947,1.,1.066);
+const dustScatter=dust*vec3f(.98,.956,.932);
+`;
+
 export function transport(dust: boolean, table = false) {
   return /* wgsl */ `
 alias Path = ${dust ? "vec4f" : "vec3f"};
 @group(0) @binding(0) var<uniform> weather:Weather;
-const rayleigh=vec3f(.005802,.013558,.0331);
-const dust=vec3f(.947,1.,1.066);
-const dustScatter=dust*vec3f(.98,.956,.932);
+${opticalCoefficients}
 
 fn profile(h:f32)->Path {
   let k=weather.air.xyz;

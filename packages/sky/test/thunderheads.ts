@@ -118,3 +118,172 @@ export async function checkCloudFade(device: GPUDevice) {
     sky.destroy();
   }
 }
+
+function coverageChange(a: Float32Array, b: Float32Array) {
+  let change = 0;
+  for (let i = 3; i < a.length; i += 4) change += Math.abs(a[i] - b[i]);
+  return (4 * change) / a.length;
+}
+
+export async function checkStormStructure(device: GPUDevice) {
+  const { sky, shot } = setup(device, 512);
+  const eye = [-2660, 830, 3485] as const;
+  const updraft = { coverage: 0.27, thickness: 5540, base: 2020 };
+  const storm = { ...updraft, storm: 1 };
+  try {
+    const fair = await shot(eye, updraft, 0);
+    const before = sky.inspect();
+    const wall = await shot(eye, storm, 0);
+    const after = sky.inspect();
+    check(coverageChange(fair, wall) > 0.045, "Storm did not reshape the cloud bank");
+    check(
+      after.storm === 1 &&
+        after.atmosphereUpdates === before.atmosphereUpdates &&
+        after.diffuseUpdates === before.diffuseUpdates &&
+        after.cloudBytes === before.cloudBytes &&
+        after.noiseBuilds === before.noiseBuilds,
+      "Storm changed air transport or allocated another volume",
+    );
+    check(
+      wall.every((v) => Number.isFinite(v) && v >= 0),
+      "Invalid storm radiance",
+    );
+    const facing = await shot(eye, { ...storm, wind: [-25, -4] }, 0);
+    check(coverageChange(wall, facing) > 0.007, "A changing wind did not turn the anvil");
+    const advected = await shot(eye, storm, 8);
+    const offset = await shot(eye, { ...storm, offset: [2400, 2232] }, 0);
+    check(coverageChange(advected, offset) < 0.00002, "Storm cloud drift lost its world anchor");
+    const repeat = await shot(eye, storm, 0);
+    check(
+      wall.every((v, i) => v === repeat[i]),
+      "Rewinding a storm produced a different sky",
+    );
+    const faint = await shot(eye, { ...storm, storm: 0.000001 }, 0);
+    check(
+      coverageChange(fair, faint) < 0.0001,
+      "The first sign of a storm changed cloud coverage abruptly",
+    );
+  } finally {
+    sky.destroy();
+  }
+}
+
+export async function checkStormHorizon(device: GPUDevice) {
+  const width = 2048;
+  const { sky, shot } = setup(device, width);
+  try {
+    const eye = [15727.5, 4965, -12235] as const;
+    const pixels = await shot(eye, {
+      storm: 1,
+      coverage: 0.31,
+      density: 10,
+      thickness: 4090,
+      scale: 1.12,
+    });
+    const dip = Math.acos(6360000 / (6360000 + eye[1]));
+    const horizon = Math.floor(0.5 * width * (0.5 + dip / Math.PI));
+    let transmission = 0,
+      step = 0;
+    // This part of the cloud wall is opaque. A planetary horizon passing
+    // behind it should not produce a coherent blue stripe in the foreground.
+    for (let x = 240; x < 390; x++) {
+      const j = 4 * (horizon * width + x);
+      transmission += pixels[j + 3];
+      step += pixels[j + 2] - pixels[j + 2 + 4 * width];
+    }
+    check(transmission / 150 < 0.002, "The cloud bank no longer hides the horizon");
+    check(
+      Math.abs(step) / 150 < 0.005,
+      "The air behind an opaque cloud leaked into its foreground",
+    );
+  } finally {
+    sky.destroy();
+  }
+}
+
+export async function checkStormAscent(device: GPUDevice) {
+  const width = 2048;
+  const { sky, shot } = setup(device, width);
+  try {
+    const overcast = { storm: 1, coverage: 0.46, base: 1590, thickness: 4100 };
+    const before = await shot([820, 5855, -3960], overcast);
+    const climb = await shot([820, 5856, -3960], overcast);
+    const tone = (data: Float32Array, i: number) =>
+      1 / (1 + 0.21 * data[i] + 0.72 * data[i + 1] + 0.07 * data[i + 2]);
+    let spikes = 0;
+    for (let y = 517; y <= 558; y++) {
+      for (let x = 285; x < 803; x++) {
+        const i = (width * y + x) * 4;
+        if (Math.abs(tone(before, i) - tone(climb, i)) > 0.08) spikes++;
+      }
+    }
+    check(spikes <= 2, "The distant storm cap flashed during a one-metre climb");
+  } finally {
+    sky.destroy();
+  }
+}
+
+export async function checkStormLighting(device: GPUDevice) {
+  const width = 512;
+  const { sky, shot } = setup(device, width);
+  async function irradiance(storm: number, convection: number, above = false) {
+    const pixels = await shot([-8800, above ? 7480 : 995, 2270], {
+      storm,
+      convection,
+      coverage: 0.99,
+      density: 23,
+      base: 1880,
+      thickness: 4540,
+      cirrus: 0,
+    });
+    const row = above ? 232 : 24;
+    let light = 0,
+      trans = 0;
+    for (let i = 4 * width * (row - 4); i < 4 * width * (row + 4); i += 4) {
+      light += 0.21 * pixels[i] + 0.72 * pixels[i + 1] + 0.07 * pixels[i + 2];
+      trans += pixels[i + 3];
+    }
+    check(trans / (8 * width) < 0.005, "A break in the overcast exposed direct sky light");
+    return light / (8 * width);
+  }
+  try {
+    for (const convection of [0, 1]) {
+      const calm = await irradiance(0, convection);
+      const base = await irradiance(1, convection);
+      const top = await irradiance(1, convection, true);
+      check(base > 0.01 && base < 0.82 * calm, "The rain base did not deepen under the anvil");
+      check(top > 4 * base && top > 2.5 * calm, "The upper ice canopy lost its diffuse skylight");
+    }
+  } finally {
+    sky.destroy();
+  }
+}
+
+export async function checkStormStandalone(device: GPUDevice) {
+  const sky = new Atmosphere(device, { width: 512 });
+  async function update(storm: number) {
+    const clouds = { ...bank, convection: 0, storm };
+    submitCommands(device, (e) => sky.update(e, { ...daylight, clouds }));
+    return (await sky.readPixels()).data;
+  }
+  try {
+    const normal = await update(0);
+    const before = sky.inspect();
+    const wall = await update(1);
+    const after = sky.inspect();
+    check(
+      after.storm === 1 && after.diffuseBytes === 0 && after.noiseBuilds === before.noiseBuilds,
+      "The storm required a diffuse table or a second volume",
+    );
+    check(coverageChange(normal, wall) > 0.04, "A storm required convection or diffuse scattering");
+    const gentle = await update(1e-7);
+    check(coverageChange(normal, gentle) < 0.0001, "Switching on a storm reshaped the whole sky");
+    const restored = await update(0);
+    check(
+      normal.every((v, i) => v === restored[i]),
+      "Disabling the storm left residual light",
+    );
+  } finally {
+    sky.destroy();
+  }
+}
