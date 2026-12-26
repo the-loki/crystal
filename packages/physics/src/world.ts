@@ -59,10 +59,6 @@ function stop({
   J.destroy(engine);
 }
 
-export function createPhysics(options: PhysicsOptions) {
-  return createWorld(options, 0);
-}
-
 export async function createWorld(options: PhysicsOptions, threads: number): Promise<PhysicsWorld> {
   const { memory, signal, ...scene } = options;
   signal?.throwIfAborted();
