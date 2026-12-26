@@ -20,10 +20,10 @@ if(materialVariant()==1703u){
  let cross=1.-smoothstep(.27,.45+width,min(center.x,center.y));
  let notch=1.-smoothstep(.52,.68+width,abs(max(center.x,center.y)-9.));
  let mark=notch*step(5.,min(center.x,center.y))+cross*(1.-smoothstep(3.,4.1,radius));
- let paint=mix(vec3f(.015,.035,.056),vec3f(.968,.45,.049),swatch);
+ let paint=mix(vec3f(.015,.035,.056),vec3f(.761,.315,.038),swatch);
  s.albedo=mix(coat,paint,rim);
  s.albedo=mix(s.albedo,vec3f(.795,.793,.74),saturate(trim+tick+mark));
- s.albedo*=.61+.19*grit+.46*wear-.29*groove/(1.+width);
+ s.albedo*=.59+.17*grit+.35*wear-.29*groove/(1.+width);
  let ring=1.-smoothstep(.52,.76+width,abs(radius-35.));
  let sweep=step(uv.x,clamp(f.material.z,0.,1.));
  let light=mix(vec3f(1.,.261,.027),vec3f(.054,.941,1.),sweep);
@@ -32,19 +32,25 @@ if(materialVariant()==1703u){
  s.metallic=.41;
  return s;
 }
-if(materialVariant()==1701u||materialVariant()==1702u){
+if(materialVariant()==1701u||materialVariant()==1702u||materialVariant()==1704u){
  let code=round(f.color.a*10.);
+ let tile=abs(fract(uv*vec2f(2.,3.))-.5);
+ let joint=1.-smoothstep(.024,.053,min(tile.x,tile.y));
+ let grit=noise(uv*vec2f(66.,28.));
+ let streak=noise(uv*vec2f(15.,2.3));
+ let fine=1.-smoothstep(.014,.11,max(uvWidth.x,uvWidth.y));
+ s.albedo*=.81+fine*(.198*grit+.134*streak-.156*joint);
  s.occlusion=.96;
  s.coat=.47;
  s.coatRoughness=.16;
  s.metallic=.37;
- s.roughness=.26;
+ s.roughness=.223+.176*grit;
  if(code==7.||code==4.){
   s.metallic=.69;
   s.roughness=.107;
   if(code==4.){s.emission=vec3f(.293,.176,.073)*(.67+.439*noise(uv*vec2f(9.,3.)));}
  }
- if(code==5.){s.emission=f.color.rgb*3.14;}
+ if(code==5.){s.emission=f.color.rgb*select(3.14,.029+6.35*f.material.z,materialVariant()==1704u);}
  return s;
 }
 if(materialVariant()==1700u){
@@ -107,7 +113,7 @@ if(materialVariant()==1700u){
   s.albedo*=.49;
   s.roughness=.16;
   s.metallic=.67;
-  s.emission=vec3f(.91,.61,.36)*(.19+.44*lit);
+  s.emission=vec3f(.91,.61,.36)*(.027+.136*lit);
  }
  if(code==5.){s.emission=f.color.rgb*2.54;}
  return s;

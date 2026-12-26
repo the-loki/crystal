@@ -26,3 +26,33 @@ test("The cliff weather platform provides a flat survey target above a continuou
   }
   span.destroy();
 });
+
+test("Sixteen recessed wind sensors open in pairs, staying outside the landing cylinder", () => {
+  const { build, points, paints } = inspect();
+  const span = build();
+  const [sx, sy, sz] = gorgeSite;
+  function sample(active: number) {
+    const rows = span
+      .update(gorgeSite, 10, active, gorgeSite)
+      .filter((row) => row.pbr && paints.get(row.pbr) === 1704);
+    const matrices = rows.flatMap((row) => row.instances.map((i) => i.model.slice()));
+    let max = -Infinity;
+    points(rows, ([x, y, z]) => {
+      assert.ok(y > 466.65, "Folded vane hits the footbridge roof");
+      if (y > sy) assert.ok(Math.hypot(x - sx, z - sz) > 42);
+      max = Math.max(y, max);
+    });
+    return { max, matrices };
+  }
+  const stowed = sample(0),
+    partial = sample(0.49),
+    open = sample(1);
+  assert.equal(stowed.matrices.length, 16);
+  assert.ok(stowed.max < 504 && open.max > 515);
+  const unchanged = partial.matrices.filter((m, i) =>
+    m.every((v, j) => v === stowed.matrices[i][j]),
+  ).length;
+  assert.ok(unchanged >= 2 && unchanged <= 10);
+  assert.deepEqual(sample(0), stowed);
+  span.destroy();
+});

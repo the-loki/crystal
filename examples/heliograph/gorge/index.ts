@@ -1,7 +1,3 @@
-import { weather } from "./weather.ts";
-
-export { gorgeSite } from "./weather.ts";
-
 import type { Vec3 } from "@crystal/geometry";
 import type { Material, Renderer } from "@crystal/renderer";
 import { ResourceScope } from "@crystal/resources";
@@ -15,8 +11,11 @@ import { rail } from "./rail.ts";
 import { towers } from "./support.ts";
 import { suspension } from "./suspension.ts";
 import { traffic } from "./traffic.ts";
+import { vanes } from "./vanes.ts";
+import { weather } from "./weather.ts";
 
 export { gorgeSurfaceWGSL } from "./finish.ts";
+export { gorgeSite } from "./weather.ts";
 export function createGorge(
   renderer: Pick<Renderer, "createMesh" | "createMaterial">,
   heightAt: (x: number, z: number) => number,
@@ -61,6 +60,7 @@ export function createGorge(
     suspension(yard);
     portals(yard);
     const updatePad = weather(yard);
+    const wind = vanes(yard);
     const trains = rail(yard);
     const vehicles = traffic(yard);
     function update(eye: Vec3, time: number, active: number, _craft: Vec3): readonly Row[] {
@@ -68,6 +68,7 @@ export function createGorge(
       const d = Math.hypot(eye[0] + 7768, eye[1] - 465, eye[2] - 6392);
       visible.length = 0;
       updatePad(active);
+      wind(active);
       if (d < 5100) trains(time);
       if (d < 3250) vehicles(time);
       for (const { row, range } of groups) if (d < range) visible.push(row);
