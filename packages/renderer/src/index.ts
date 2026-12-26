@@ -34,6 +34,8 @@ export type {
   IndirectOcclusion,
 } from "./indirect.ts";
 export { type IndexedGeometry, indexedGeometry } from "./mesh.ts";
+export { worldNoiseWGSL } from "./noise.ts";
+export type { Variant as SurfaceVariant } from "./pbr.ts";
 export { shared as instanceWGSL } from "./shaders.ts";
 export type {
   Batch,
@@ -59,6 +61,7 @@ export type {
   ShadowPass,
   Sky,
   SurfaceKind,
+  SurfaceProgram,
   TemporalInputs,
   Vec3,
 } from "./types.ts";

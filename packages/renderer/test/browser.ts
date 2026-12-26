@@ -1,4 +1,4 @@
-import { type Batch, type Frame, type Mesh, Renderer } from "@crystal/renderer";
+import { type Batch, type Frame, type Mesh, Renderer, worldNoiseWGSL } from "@crystal/renderer";
 import { Memory } from "@crystal/resources";
 import { projection } from "./projection.ts";
 
@@ -762,3 +762,67 @@ export {
   transparentGlass,
 } from "./material.ts";
 export { checkIndirectMesh } from "./pull.ts";
+
+export async function checkWorldNoiseSurface(device: GPUDevice) {
+  const renderer = new Renderer(device, "rgba8unorm", {
+    shadowSize: 8,
+    surfaceWGSL: (variant) => ({
+      functions:
+        worldNoiseWGSL +
+        `
+       fn swatch(coord:vec2f)->f32{
+         return ${variant === "plain" ? "0." : "textureSampleLevel(tangentMap,materialSampler,coord,0.).b"};
+       }`,
+      body: `
+      let y=floor(f.uv.y*64.);
+      let q=vec2f(30195.+y,-95781.-y*.53125);
+      let gap=abs(worldNoise(q-vec2f(.00196,0.))-worldNoise(q+vec2f(.00196,0.)));
+      s.albedo=vec3f(0.);
+      s.emission=vec3f(gap*100.,worldNoise(q),swatch(f.uv)+0.01*length(worldDx+worldDy));`,
+    }),
+  });
+  const target = device.createTexture({
+    size: [64, 64],
+    format: "rgba8unorm",
+    usage: GPUTextureUsage.COPY_SRC | GPUTextureUsage.RENDER_ATTACHMENT,
+  });
+  const mesh = renderer.createMesh(quad);
+  const paint = renderer.createMaterial();
+  try {
+    for (const mapped of [false, true]) {
+      const encoder = device.createCommandEncoder();
+      renderer.render(encoder, target.createView(), {
+        ...base,
+        environment: {
+          ambient: [0, 0, 0],
+          skyTop: [0, 0, 0],
+          skyHorizon: [0, 0, 0],
+          sunColor: [0, 0, 0],
+          fogDensity: 0,
+        },
+        batches: [
+          {
+            mesh,
+            ...(mapped ? { pbr: paint } : {}),
+            surface: "custom",
+            instances: [{ model: matrix(0, 0, 0.5) }],
+          },
+        ],
+      });
+      device.queue.submit([encoder.finish()]);
+      const image = await pixels(device, target);
+      const elevations = new Set<number>();
+      for (let y = 18; y < 46; y++) {
+        const i = (64 * y + 32) * 4;
+        check(image[i] < 38, `Lattice edge discontinuity: ${image[i]}`);
+        check(mapped ? image[i + 2] > 185 : image[i + 2] < 48, "Wrong custom map variant");
+        elevations.add(image[i + 1]);
+      }
+      check(elevations.size > 14, "Large world coordinates lost local variation");
+    }
+  } finally {
+    paint.destroy();
+    renderer.destroy();
+    target.destroy();
+  }
+}
