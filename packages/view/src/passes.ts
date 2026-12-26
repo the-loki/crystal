@@ -93,7 +93,11 @@ export function passes(
       reads: [color, "depth"],
       writes: ["fogged"],
       run: ({ encoder, hdr, output }) =>
-        fog.render(encoder, hdr, renderer.screenInputs(), { ...output.fog, mode }),
+        fog.render(encoder, hdr, renderer.screenInputs(), {
+          time: output.time ?? 0,
+          ...output.fog,
+          mode,
+        }),
     });
     color = "fogged";
   }

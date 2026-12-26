@@ -1,4 +1,5 @@
 import type { ScreenInputs } from "@crystal/renderer";
+import { flow } from "./noise.ts";
 import { common } from "./shaders.ts";
 
 export const lookup = /* wgsl */ `
@@ -15,6 +16,7 @@ const media = /* wgsl */ `
 struct Region {
   start:vec4f, extent:vec4f, rotation:vec4f,
   albedo:vec4f, emission:vec4f,
+  frequency:vec4f, origin:vec4f,
 }
 @group(0) @binding(1) var destination:texture_storage_3d<rgba16float,write>;
 @group(0) @binding(2) var<storage,read> regions:array<Region>;
@@ -36,7 +38,7 @@ fn signedDistance(p:vec3f,r:Region)->f32 {
 }
 
 struct Medium {tau:f32, scatter:vec3f, emission:vec3f}
-fn sampleMedia(ray:Ray,p:vec3f,a:f32,b:f32)->Medium {
+fn sampleMedia(ray:Ray,p:vec3f,a:f32,b:f32,footprint:vec3f)->Medium {
   let h=extinction(ray,a,b);
   var m=Medium(h,vec3f(h),vec3f(0.));
   for(var i=0u;i<u32(fog.grid.y);i++){
@@ -44,7 +46,7 @@ fn sampleMedia(ray:Ray,p:vec3f,a:f32,b:f32)->Medium {
     let d=signedDistance(p,r);
     if(d>r.emission.w){continue;}
     let weight=1.-saturate(d/max(1e-12,r.emission.w));
-    let ds=weight*(b-a);
+    let ds=weight*(b-a)*fogDensity(p,footprint,r.frequency,r.origin.xyz);
     let tau=ds*r.albedo.w;
     m.tau+=tau;
     m.scatter+=tau*r.albedo.rgb;
@@ -89,6 +91,7 @@ export function integrate({
 }: Pick<ScreenInputs, "lights" | "shadow" | "sunFilter">) {
   return (
     common +
+    flow +
     media +
     (lights ? lights.wgsl + lighting : "") +
     (sunFilter?.wgsl ?? "") +
@@ -100,6 +103,10 @@ export function integrate({
   let uv=(vec2f(id.xy)+0.5)/vec2f(size.xy);
   let ray=rayAt(uv);
   let sun=daylight(ray);
+  let x=rayAt(uv+vec2f(1./f32(size.x),0.));
+  let y=rayAt(uv+vec2f(0.,1./f32(size.y)));
+  let span=max(abs(x.origin-ray.origin),abs(y.origin-ray.origin));
+  let spread=max(abs(x.direction-ray.direction),abs(y.direction-ray.direction));
   ${
     lights
       ? `let tile=tileOffset(vec2u(uv*fog.limits.zw));
@@ -114,7 +121,8 @@ export function integrate({
     let f=f32(i)/fog.grid.x;
     let b=mix(fog.limits.x,fog.limits.y,f*f);
     let p=ray.origin+ray.direction*((a+b)*0.5);
-    let m=sampleMedia(ray,p,a,b);
+    let footprint=max(span+spread*b,abs(ray.direction)*(b-a));
+    let m=sampleMedia(ray,p,a,b,footprint);
     if(trans>0.00001){
       let stepT=exp(-m.tau);
       // Emission also works when extinction is zero.

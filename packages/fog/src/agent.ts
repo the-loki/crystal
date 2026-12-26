@@ -28,6 +28,12 @@ const layer = s.object({
   falloff: s.optional(strength),
   height: s.optional(s.number({ minimum: -1e11, maximum: 1e11 })),
 });
+const noise = s.object({
+  scale: triple(1e-6, 1e11),
+  velocity: s.optional(position),
+  offset: s.optional(position),
+  amount: s.optional(s.number({ minimum: 0, maximum: 1 })),
+});
 const volume = s.object({
   shape,
   density: strength,
@@ -36,8 +42,10 @@ const volume = s.object({
   enabled: s.optional(s.boolean()),
   albedo: s.optional(triple(0, 1)),
   emission: s.optional(color),
+  noise: s.optional(noise),
 });
 const settings = s.object({
+  time: s.optional(s.number({ minimum: -1e12, maximum: 1e12 })),
   mode: s.optional(s.enum(["off", "height", "volume"])),
   color: s.optional(color),
   sky: s.optional(s.boolean()),
