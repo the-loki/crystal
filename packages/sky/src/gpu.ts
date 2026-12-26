@@ -1,10 +1,11 @@
 import type { Optional } from "@crystal/core";
 import { timedPass } from "@crystal/graph";
 import { type Memory, textureBytes } from "@crystal/resources";
-import { scattering } from "./air.ts";
+import { medium, scattering } from "./air.ts";
 import { panorama } from "./clouds.ts";
 import { noise } from "./noise.ts";
 import { parameterBytes } from "./settings.ts";
+import { diffuseTransport } from "./transport.ts";
 
 const air = { width: 256, height: 96 };
 const hdr = "rgba16float";
@@ -84,13 +85,23 @@ export function images(device: GPUDevice, memory: Optional<Memory>, width: numbe
       resource,
       binding: index + 2,
     }));
-    const scatter = dispatch(
-      device,
-      pipeline(device, "Sky scattering", scattering),
-      [uniform, table],
-      air.width / 8,
-      air.height / 8,
-    );
+    function single(mode: "single" | "dust") {
+      return dispatch(
+        device,
+        pipeline(device, "Sky scattering", scattering(mode)),
+        [uniform, table],
+        air.width / 8,
+        air.height / 8,
+      );
+    }
+    const clearAir = single("single");
+    let dust: Optional<ReturnType<typeof dispatch>>;
+    function scatter(encoder: GPUCommandEncoder, dusty: boolean) {
+      if (dusty) {
+        dust ??= single("dust");
+        dust(encoder);
+      } else clearAir(encoder);
+    }
     const build = [uniform, view, table, linear];
     const clear = dispatch(
       device,
@@ -156,6 +167,51 @@ export function volume(
     );
     const entries = resources.map((resource, binding) => ({ resource, binding }));
     return { entries, generate, draw, bytes, destroy, ready: false };
+  } catch (error) {
+    destroy();
+    throw error;
+  }
+}
+
+export function diffusePrograms(device: GPUDevice) {
+  return {
+    generate: pipeline(device, "Sky multiple scattering", medium + diffuseTransport),
+    scatter: pipeline(device, "Sky scattering", scattering("multiple")),
+  };
+}
+
+export function diffuseTable(
+  device: GPUDevice,
+  memory: Optional<Memory>,
+  sky: ReturnType<typeof images>,
+  programs: ReturnType<typeof diffusePrograms>,
+) {
+  const size = { width: 48, height: 24 };
+  const bytes = textureBytes({ ...size, format: hdr });
+  const ticket = memory?.reserve("Sky multiple scattering", { vram: bytes });
+  let texture: Optional<GPUTexture>;
+  function destroy() {
+    texture?.destroy();
+    ticket?.release(texture ? device.queue.onSubmittedWorkDone() : undefined);
+  }
+  try {
+    texture = device.createTexture({
+      label: "Sky multiple scattering",
+      size,
+      format: hdr,
+      usage: sampled(),
+    });
+    const [uniform, , table, sampler] = sky.build;
+    const view = texture.createView();
+    const generate = dispatch(device, programs.generate, [uniform, view], size.width, size.height);
+    const scatter = dispatch(
+      device,
+      programs.scatter,
+      [uniform, table, view, sampler],
+      air.width / 8,
+      air.height / 8,
+    );
+    return { bytes, destroy, generate, scatter };
   } catch (error) {
     destroy();
     throw error;

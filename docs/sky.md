@@ -1,6 +1,6 @@
 # 大气散射与体积云
 
-`@crystal/sky` 在 GPU 上生成线性 HDR 天空，可供[渲染器](renderer.md)的多个视图和环境探针共用。日照、蓝天和地平线来自球形大气的单次散射。可选的云层沿世界空间射线积分三维密度和自阴影。省略 `RendererOptions.sky` 时沿用原来的解析天空。
+`@crystal/sky` 在 GPU 上生成线性 HDR 天空，可供[渲染器](renderer.md)的多个视图和环境探针共用。球形大气默认采用单次散射，可选多次散射和近地沙尘。可选的云层沿世界空间射线积分三维密度和自阴影。省略 `RendererOptions.sky` 时沿用原来的解析天空。
 
 ## 在主视图更新一次
 
@@ -49,6 +49,55 @@ function draw(encoder, target, frame) {
 - `clouds.distance` 控制云层绘制距离，单位米，范围 1000 到 250000，默认 23000。高空视点需覆盖到云壳的斜距。`offset: [x, z]` 将整片云场平移指定米数，每轴不超过 100 万米。风在此基础上继续平流。
 - `clouds.convection` 在 0 到 1 之间调整积云的起伏、边缘侵蚀、前向散射和背光银边。默认 0 保留原云形。启用后，视点接近或进入云层时，采样位置逐渐改为沿相机距离对数分布，缓解掠射方向的水平条纹。
 - `clouds.cirrus` 在 0 到 1 之间控制薄卷云，默认 0。以云顶上方 2 千米和海拔 9.8 千米中较高者为卷云高度。可用 `{ coverage: 0, cirrus: 0.25 }` 只保留卷云。
+
+## 日出、沙尘与多次散射
+
+![日冕荒原的清晨，太阳从地平线下升起，山脊和湖面逐渐被照亮](images/sky-dawn.webp)
+
+图中四帧取自 2560 × 1440 的飞行测试。让视线大致朝向 −Z，保持相机海拔约 800 米，按行观察太阳高度约 −3.5、−0.5、2.5 和 5.4 度的变化。太阳下方的山脊由[体积雾](fog.md)衔接，颜色和天空共用同一份环境光估计。
+
+```ts
+sky.update(encoder, {
+  ...daylight,
+  position: camera.position,
+  time,
+  horizon: "planet",
+  sunDirection: [0.12, height, -1],
+  sunRadius: 0.038,
+  sunIntensity: 9.3,
+  sunTint: [1, 0.925, 0.825],
+  ground: [0.27, 0.17, 0.09],
+  multipleScattering: 1,
+  dustOpticalDepth: 0.036,
+  dustHeight: 1800,
+  ozone: 1.3,
+  mie: 0.72,
+  clouds: {
+    base: 2230,
+    thickness: 2480,
+    coverage: 0.21,
+    density: 9.4,
+    scale: 1.12,
+    distance: 97000,
+    convection: 0.9,
+    cirrus: 0.14,
+    offset: [2200, 2200],
+    steps: 56,
+  },
+});
+const environment = sky.environment();
+const haze = { ...fogOptions, sky: false, color: environment.fogColor };
+```
+
+- `multipleScattering` 范围为 0 到 1，默认 0。设为 1 时，在直接入射和单次散射上叠加高阶散射，并让环境补光、黎明天色和日月升落的过渡使用同一套大气剖面。日月视半径会影响地平线附近的可见面积，放大天体也会延长初升和落下的时间。食甚时 `fogColor` 已包含遮挡衰减。固定的日间雾色会使低光照下的远景泛白。
+- `dustOpticalDepth` 范围为 0 到 2，默认 0。它表示从海平面垂直向上积分得到的额外沙尘消光光学厚度，以 550 纳米附近的绿色通道为基准。可从 0.025 至 0.05 试调晴朗沙漠，0.15 至 0.35 试调扬沙。下方的沙尘层在逆光时产生更暖的光晕。场景中的局部尘雾、颗粒和地形遮蔽仍需独立绘制。
+- `dustHeight` 为沙尘密度降至海平面值约 37% 的高度，单位米，范围 250 至 8000，默认 1800。沿视线在靠近稠密层处加密积分。相同光学厚度下，较小的高度会让飞行器更快离开近地尘层。沙尘可单独使用。气溶胶的[光学厚度和单次散射反照率](https://earth.gsfc.nasa.gov/climate/data/deep-blue/science)描述不同性质，这里的 RGB 光谱与高度分布采用固定近似。
+
+启用高阶散射时，GPU 用 32 个固定球面方向积分太阳照度、沿途透射和地面反射。用几何级数估计后续各次散射，按光源高度角和海拔记录单位入射光的响应。思路来自 [Hillaire 的多次散射近似](https://diglib.eg.org/items/8a3e5350-18b3-46bd-9274-3add5af88c75)。日出时地球阴影的高度、臭氧对黄绿光的吸收和高空补光共同影响地平线的冷暖层次，参考[暮光与臭氧研究](https://acp.copernicus.org/articles/23/14829/2023/acp-23-14829-2023.html)和[反暮光弧观测](https://opg.optica.org/ao/abstract.cfm?uri=ao-54-4-b194)。CPU 用四个高度区间近似环境补光，避免每帧读回。该模型适合实时渲染，采用三通道近似，省略偏振、折射及空间变化的尘层。
+
+`Sky multiple scattering` 使用 48 × 24 的 `rgba16float` 表，额外占 9216 字节显存。飞行、风和光源运动复用这张表。改变空气成分、沙尘剖面或地面反照率会重建。把 `multipleScattering` 调回 0 会释放纹理。Agent 沿用 `sky.set` 写入上述参数，`sky.stats` 返回生效值、`diffuseBytes` 和 `diffuseUpdates`。
+
+实测 Chromium、NVIDIA Blackwell、2048 × 1024 全景，预热 18 次，随后改变观察高度和太阳角度并计时 90 次。晴空下单次散射 GPU 更新中位数为 0.031 毫秒。启用上面的多次散射和沙尘后为 0.042 毫秒，沙尘逐帧变化时为 0.055 毫秒。加上 56 步积云时为 1.180 毫秒。计时范围从天空计算首个通道至全景完成，不含天空背景绘制、环境探针、云影和[深度合成](aerial-clouds.md)。飞行和日食过场可逐帧更新，固定视点可降低更新频率。
 
 ## 飞行与日蚀
 
@@ -105,21 +154,21 @@ sky.update(encoder, { ...eclipseWeather(time), position: camera.position });
 
 `skyOperations(sky, "sky", apply)` 从 `@crystal/sky/agent` 导出。`sky.stats` 要求读取权限，报告环境、地平线模式、日面遮挡比例、云层距离与形状、尺寸、有效性、更新次数和资源字节数。`sky.sample` 要求调试权限，接受整数像素坐标。提供回调时才注册有写入权限的 `sky.set`。回调接收已校验的一组天气覆盖值，由宿主写入 ECS 并在下一帧应用，传空对象恢复关卡配置。观察点和时间仍由游戏控制。
 
-全景占 `width × height × 8` 字节，默认 1024 × 512。大气查找表固定为 256 × 96 × 8 字节。另有 224 字节 GPU 参数、两份各 224 字节 CPU 参数。仅在有云时申请 `noiseSize³ × 4` 字节的三维纹理，默认边长 96。共享 [Memory](resources.md) 在分配前记账，在已提交工作结束后归还。使用 `submitCommands` 时，录制失败会自动使天空失效。手动放弃命令时调用 `sky.invalidate()` 并重新更新。计数器统计录制次数，包含放弃的录制。
+全景占 `width × height × 8` 字节，默认 1024 × 512。大气查找表固定为 256 × 96 × 8 字节。另有 256 字节 GPU 参数、两份各 256 字节 CPU 参数。仅在有云时申请 `noiseSize³ × 4` 字节的三维纹理，默认边长 96。共享 [Memory](resources.md) 在分配前记账，在已提交工作结束后归还。使用 `submitCommands` 时，录制失败会自动使天空失效。手动放弃命令时调用 `sky.invalidate()` 并重新更新。计数器统计录制次数，包含放弃的录制。
 
 下表是在一台 NVIDIA Blackwell 设备的 Chromium 中用时间戳查询得到的参考值。使用 `daylight`，三维噪声边长 96，逐帧改变风的相位，预热 16 次，再测 60 次。只计 `Sky panorama` 通道，排除了初次编译、噪声构建、背景绘制和后处理。不同设备、云量和视点会改变成本。
 
 | 全景尺寸    | 步数 |   显存字节 |   中位数 |      P95 |
 | ----------- | ---: | ---------: | -------: | -------: |
-| 512 × 256   |   16 |  4,784,352 | 0.067 ms | 0.068 ms |
-| 1024 × 512  |   40 |  7,930,080 | 0.306 ms | 0.320 ms |
-| 2048 × 1024 |   40 | 20,512,992 | 0.633 ms | 0.647 ms |
-| 2048 × 1024 |   64 | 20,512,992 | 0.913 ms | 0.943 ms |
-| 4096 × 2048 |   64 | 70,844,640 | 2.324 ms | 2.359 ms |
+| 512 × 256   |   16 |  4,784,384 | 0.067 ms | 0.068 ms |
+| 1024 × 512  |   40 |  7,930,112 | 0.306 ms | 0.320 ms |
+| 2048 × 1024 |   40 | 20,513,024 | 0.633 ms | 0.647 ms |
+| 2048 × 1024 |   64 | 20,513,024 | 0.913 ms | 0.943 ms |
+| 4096 × 2048 |   64 | 70,844,672 | 2.324 ms | 2.359 ms |
 
-`Sky scattering` 在大气、日月光源、遮挡比例、地平线模式或量化高度变化时重算。球面模式改变地表反照率也会重算。`Cloud noise` 在首次启用或失效后计算一次。平移和风只更新带云的全景。未启用日蚀时，仅改天体半径或星光强度只需上传参数。静止画面不录制上述通道。可用 `pnpm test:gpu` 核对光谱趋势、世界坐标平流、位置变化、多视图、取消重试、权限和资源回收。
+`Sky scattering` 在大气、日月光源、遮挡比例、地平线模式或量化高度变化时重算。球面模式改变地表反照率也会重算。`Cloud noise` 在首次启用或失效后计算一次。平移和风只更新带云的全景。日蚀和多次散射都关闭时，仅改天体半径或星光强度只需上传参数。静止画面不录制上述通道。可用 `pnpm test:gpu` 核对光谱趋势、世界坐标平流、位置变化、多视图、取消重试、权限和资源回收。
 
-大气球壳、光学厚度和消光常数参考 [Bruneton 的公式](https://ebruneton.github.io/precomputed_atmospheric_scattering/atmosphere/functions.glsl.html)和 [Hillaire 的地球参数](https://github.com/sebh/UnrealEngineSkyAtmosphere/blob/183ead5bdacc701b3b626347a680a2f3cd3d4fbd/Application/SkyAtmosphereCommon.cpp#L11-L44)。[透射率](https://www.pbr-book.org/4ed/Volume_Scattering/Transmittance)与[相函数](https://www.pbr-book.org/4ed/Volume_Scattering/Phase_Functions)决定沿途衰减和入射方向的权重。实时预算取舍参考 Epic 的[天空大气](https://dev.epicgames.com/documentation/en-us/unreal-engine/sky-atmosphere-component-in-unreal-engine)与[体积云](https://dev.epicgames.com/documentation/en-us/unreal-engine/volumetric-cloud-component-in-unreal-engine)。这里使用自研 WGSL 和单次散射积分，未求解完整多次散射。
+大气球壳、光学厚度和消光常数参考 [Bruneton 的公式](https://ebruneton.github.io/precomputed_atmospheric_scattering/atmosphere/functions.glsl.html)和 [Hillaire 的地球参数](https://github.com/sebh/UnrealEngineSkyAtmosphere/blob/183ead5bdacc701b3b626347a680a2f3cd3d4fbd/Application/SkyAtmosphereCommon.cpp#L11-L44)。[透射率](https://www.pbr-book.org/4ed/Volume_Scattering/Transmittance)与[相函数](https://www.pbr-book.org/4ed/Volume_Scattering/Phase_Functions)决定沿途衰减和入射方向的权重。实时预算取舍参考 Epic 的[天空大气](https://dev.epicgames.com/documentation/en-us/unreal-engine/sky-atmosphere-component-in-unreal-engine)与[体积云](https://dev.epicgames.com/documentation/en-us/unreal-engine/volumetric-cloud-component-in-unreal-engine)。这里使用自研 WGSL 做单次散射积分和可选的高阶散射估计。
 
 ## 从同一片天空照亮物体
 

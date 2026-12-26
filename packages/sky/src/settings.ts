@@ -1,5 +1,6 @@
 import type { Vec3 } from "@crystal/renderer";
 import { type EclipseTransit, obscuration, transit } from "./eclipse.ts";
+import { diffuseLight, illuminate } from "./sunlight.ts";
 
 export interface CloudOptions {
   distance?: number;
@@ -30,6 +31,9 @@ export interface SkyOptions {
   mie?: number;
   ozone?: number;
   anisotropy?: number;
+  multipleScattering?: number;
+  dustOpticalDepth?: number;
+  dustHeight?: number;
   ground?: Vec3;
   clouds?: boolean | CloudOptions;
   position?: Vec3;
@@ -61,12 +65,7 @@ export const night = {
   clouds: { coverage: 0.34, steps: 36, density: 8, scale: 0.9 },
 } as const satisfies SkyOptions;
 
-export const parameterBytes = 56 * 4;
-const planet = 6360;
-const lunar = [0.45, 0.67, 1];
-const ray = [0.005802, 0.013558, 0.0331];
-const absorption = [0.00065, 0.001881, 0.000085];
-
+export const parameterBytes = 64 * 4;
 export function bounded(n: number, min: number, max: number) {
   if (!Number.isFinite(n) || n < min || n > max) throw RangeError("Invalid atmospheric parameter");
   return n;
@@ -106,40 +105,15 @@ function air(data: Float32Array, options: SkyOptions, altitude: number) {
   data[9] = bounded(options.mie ?? 1, 0, 12);
   data[10] = bounded(options.ozone ?? 1, 0, 5);
   data[11] = bounded(options.anisotropy ?? 0.79, -0.95, 0.95);
+  data[56] = bounded(options.multipleScattering ?? 0, 0, 1);
+  data[57] = bounded(options.dustOpticalDepth ?? 0, 0, 2);
+  const height = bounded(options.dustHeight ?? 1800, 250, 8000);
+  data[58] = (data[57] ? height : 1800) * 0.001;
   tint(data, 12, options.sunTint ?? [1, 0.98, 0.96], 8);
   data[15] = data[48] ? Math.round(altitude * 1000) * 0.001 : Math.round(altitude * 100) * 0.01;
   tint(data, 16, options.ground ?? [0.14, 0.12, 0.096], 1);
   data[19] = Math.min(1, Math.max(0, (-data[1] - 0.05) * 6));
   data[31] = bounded(options.stars ?? 0, 0, 20);
-}
-
-// Integrate the direct beam in kilometres, matching the spherical-shell shader.
-function illuminate(data: Float32Array, offset: number, body: number, h: number) {
-  const r = planet + h;
-  const b = r * data[body + 1];
-  const horizon = h * (2 * planet + h);
-  const irradiance = b < -Math.sqrt(horizon) ? 0 : data[body + 3];
-  let rayDepth = 0,
-    mieDepth = 0,
-    ozoneDepth = 0;
-  if (irradiance > 0) {
-    const length = Math.sqrt(b * b + (100 - h) * (2 * planet + 100 + h)) - b;
-    for (let i = 0; i < 24; i++) {
-      const t = length * ((i + 0.5) / 24) ** 2;
-      const step = (length * (2 * i + 1)) / 576;
-      const y = Math.max(0, Math.sqrt(r * r + t * (t + 2 * b)) - planet);
-      rayDepth += step * Math.exp(-y / 8);
-      mieDepth += step * Math.exp(-y / 1.2);
-      ozoneDepth += step * Math.max(0, 1 - Math.abs(y - 25) / 15);
-    }
-  }
-  for (let i = 0; i < 3; i++) {
-    const tau =
-      data[8] * ray[i] * rayDepth +
-      data[9] * 0.00444 * mieDepth +
-      data[10] * absorption[i] * ozoneDepth;
-    data[offset + i] = (body === 0 ? data[12 + i] : lunar[i]) * irradiance * Math.exp(-tau);
-  }
 }
 
 function lighting(data: Float32Array) {
@@ -152,6 +126,8 @@ function lighting(data: Float32Array) {
   const body = data[24] + data[25] + data[26] > data[20] + data[21] + data[22] ? 4 : 0;
   for (let i = 0; i < 3; i++) data[44 + i] = data[body + i];
   data[47] = Number(body === 4);
+  const diffuse = data[56] > 0 ? diffuseLight(data) : undefined;
+  if (!diffuse) data.fill(0, 60);
   const day = Math.min(1, Math.max(0, (data[1] + 0.08) * 2));
   const twilight = Math.min(1, Math.max(0, (data[1] + 0.14) * 8)) * (1 - day);
   for (let i = 0; i < 3; i++) {
@@ -160,6 +136,7 @@ function lighting(data: Float32Array) {
       (0.19 - 0.045 * i) * twilight * (data[3] / 9.4) +
       (0.012 + 0.018 * i) * data[7] +
       data[19] * (0.001 + i * 0.002);
+    if (diffuse) data[28 + i] += data[56] * (diffuse[i] - data[28 + i]);
     data[28 + i] *= 1 - data[55] * (0.818 - i * 0.026);
   }
 }
@@ -199,7 +176,10 @@ function clouds(data: Float32Array, options: SkyOptions, altitude: number, unit:
 
 function sameAir(data: Float32Array, previous?: Float32Array) {
   if (!previous || previous[48] !== data[48] || previous[55] !== data[55]) return false;
-  const end = data[48] ? 19 : 16;
+  if (previous[56] !== data[56] || previous[57] !== data[57]) return false;
+  if (data[57] && previous[58] !== data[58]) return false;
+  if (data[56] && (previous[23] !== data[23] || previous[27] !== data[27])) return false;
+  const end = data[48] || data[56] ? 19 : 16;
   for (let i = 0; i < end; i++) if (data[i] !== previous[i]) return false;
   return true;
 }
@@ -233,13 +213,20 @@ export function environment(data: Float32Array) {
   const sunColor = read(data[47] ? 24 : 20);
   const skyTop = rgb([ambient[0] * 0.4, ambient[1] * 0.85, ambient[2] * 1.55]);
   const skyHorizon = rgb([ambient[0] * 2.9, ambient[1] * 2.2, ambient[2] * 2]);
+  const fogColor = data[56]
+    ? rgb([
+        skyHorizon[0] * (1 - 0.92 * data[55] * data[56]),
+        skyHorizon[1] * (1 - 0.87 * data[55] * data[56]),
+        skyHorizon[2] * (1 - 0.77 * data[55] * data[56]),
+      ])
+    : skyHorizon;
   return Object.freeze({
     sunDirection,
     sunColor,
     skyTop,
     skyHorizon,
     ambient,
-    fogColor: skyHorizon,
+    fogColor,
     fogDensity: 0,
   });
 }
