@@ -35,9 +35,14 @@
     "sha256": "f5c92ea5f9d09c35fee6f75884f4496a61a08ac0a1fe427d5a1ae7d1e15c4280"
   },
   {
-    "name": "cobblestone_floor_001_arm_1k.jpg",
-    "size": 191651,
-    "sha256": "a22891ec85735b468ff75ae6eb8ea0d92caf0bd4fe9b2e1b029d9c578bf46cf5"
+    "name": "cobblestone_floor_001_arm_1k.png",
+    "size": 807000,
+    "sha256": "22de5806895a0cf103e26c355d07838875ab8d45359bfada58583e72cc996482"
+  },
+  {
+    "name": "cobblestone_floor_001_disp_1k.png",
+    "size": 1918662,
+    "sha256": "491ccd4f56c1cc1f145971539e737c76542ff6bae8fe70cee85ab41fec335968"
   },
   {
     "name": "medieval_blocks_05_diff_1k.jpg",
