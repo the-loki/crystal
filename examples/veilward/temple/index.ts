@@ -44,8 +44,6 @@ export function createTemple(
         ? art.surface(kind === "slate" ? "moss" : kind, {
             variant,
             normalScale: kind === "slate" ? 0.38 : 0.73,
-            // The cobble map has a nearly black red channel even on exposed stones.
-            occlusionStrength: kind === "floor" ? 0.12 : 1,
           })
         : { pbr: renderer.createMaterial({ variant }) };
     materials.set(kind, m);

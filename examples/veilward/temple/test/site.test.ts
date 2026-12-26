@@ -540,19 +540,6 @@ test("Wet boards carry the bridge between the two gates and the last court has a
   scene.destroy();
 });
 
-test("Shaded cobbles retain indirect light when the floor's occlusion channel is black", () => {
-  const { renderer, art } = stage();
-  let strength = 1;
-  const scene = createTemple(renderer, {
-    surface(name, options) {
-      if (name === "floor") strength = options?.occlusionStrength ?? 1;
-      return art.surface(name, options);
-    },
-  });
-  assert.ok(1 - strength >= 0.7);
-  scene.destroy();
-});
-
 test("Windrows of fallen leaves hug the gutters and courtyard edges below the warning rings", () => {
   const { renderer, art, data, surfaces } = stage();
   const scene = createTemple(renderer, art);
