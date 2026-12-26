@@ -90,6 +90,22 @@
       ]
     },
     {
+      "tick": 816,
+      "inputs": [
+        {
+          "type": "camera"
+        }
+      ]
+    },
+    {
+      "tick": 998,
+      "inputs": [
+        {
+          "type": "camera"
+        }
+      ]
+    },
+    {
       "tick": 1088,
       "inputs": [
         {
@@ -116,6 +132,17 @@
       ]
     },
     {
+      "tick": 1281,
+      "inputs": [
+        {
+          "type": "camera"
+        },
+        {
+          "type": "camera"
+        }
+      ]
+    },
+    {
       "tick": 1520,
       "inputs": [
         {
@@ -138,6 +165,28 @@
           "brake": 0,
           "handbrake": false,
           "boost": true
+        }
+      ]
+    },
+    {
+      "tick": 1765,
+      "inputs": [
+        {
+          "type": "camera"
+        },
+        {
+          "type": "camera"
+        },
+        {
+          "type": "camera"
+        }
+      ]
+    },
+    {
+      "tick": 1895,
+      "inputs": [
+        {
+          "type": "camera"
         }
       ]
     },
@@ -215,5 +264,5 @@
       ]
     }
   ],
-  "endTick": 2800
+  "endTick": 2855
 }

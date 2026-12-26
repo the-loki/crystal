@@ -62,7 +62,7 @@ async function scene() {
   return { game, fx, memory, renderer, player, read, view };
 }
 
-test("Two interpolated boost nozzles follow the Jolt chassis and release on restart", async () => {
+test("Each pair of interpolated nozzles follows its boosting Jolt chassis and release on restart", async () => {
   const { game, fx, memory, renderer, player, view } = await scene();
   try {
     await game.step(2);
@@ -71,13 +71,18 @@ test("Two interpolated boost nozzles follow the Jolt chassis and release on rest
     await game.step(323);
     game.send({ ...coast, gas: 1, boost: true });
     await game.step(18);
+    const boosting = game.world
+      .singleton(race)
+      .cars.filter((id) => game.world.require(id, racer).boost > 0.005);
+    assert.equal(boosting[0], player);
+    assert.ok(boosting.length > 1);
     assert.match(speedSurfaceWGSL, /materialVariant/);
     for (const alpha of [0, 0.37, 1]) {
       const batches = view(alpha);
       assert.ok(batches.every((b) => b.castShadow === false && b.transparent));
       const jets = batches.find((b) => renderer.variants.get(b.pbr) === 30);
       assert.ok(jets);
-      assert.equal(jets.instances.length, 2);
+      assert.equal(jets.instances.length, boosting.length * 2);
       const glow = batches.find((b) => renderer.variants.get(b.pbr) === 32)?.instances[0].model;
       assert.ok(glow);
       for (const sign of [-1, 1]) {
@@ -86,10 +91,10 @@ test("Two interpolated boost nozzles follow the Jolt chassis and release on rest
         const height = p[1] - trackPosition(d, distanceToRoad(p, d))[1];
         assert.ok(height > 0.001 && height < 0.032, `Ground reflection cut by asphalt: ${height}`);
       }
-      const p = interpolatePose(game.world, player, alpha);
       for (const [i, item] of jets.instances.entries()) {
+        const p = interpolatePose(game.world, boosting[Math.floor(i / 2)], alpha);
         const origin = transformPoint(transform(p.position, p.rotation), [
-          i ? 0.105 : -0.105,
+          i % 2 ? 0.105 : -0.105,
           0.254 - carRestHeight,
           -2.34,
         ]);
@@ -98,7 +103,7 @@ test("Two interpolated boost nozzles follow the Jolt chassis and release on rest
     }
     const batches = view(),
       versions = batches.map((b) => b.revision);
-    assert.ok(fx.stats.flames === 2 && fx.stats.embers > 0);
+    assert.ok(fx.stats.flames === boosting.length * 2 && fx.stats.embers > 0);
     assert.deepEqual(
       view().map((b) => b.revision),
       versions,

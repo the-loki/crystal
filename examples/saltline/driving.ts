@@ -91,6 +91,26 @@ function input(step: RaceStep, session: Session, r: Driver, others: Driver[], ca
   r.charge = clamp(r.charge + step.dt * (boost ? -0.19 : refill), 0);
 }
 
+const plans = [
+  [],
+  [[1180, 1290]],
+  [[164, 226]],
+  [
+    [150, 258],
+    [423, 532],
+    [872, 966],
+    [1410, 1518],
+  ],
+  [
+    [48, 128],
+    [156, 215],
+    [375, 480],
+    [562, 705],
+    [744, 847],
+    [1470, 1578],
+  ],
+] as const;
+
 // Rivals line up wide before a corner, clip the inside, then open up on exit.
 // Leave a passing lane if the cars are already side by side.
 function opponent(dt: number, r: Driver, others: Driver[]) {
@@ -112,23 +132,19 @@ function opponent(dt: number, r: Driver, others: Driver[]) {
   }
   r.passing = headway < 30 && r.speed >= traffic - 1;
   if (r.passing && headway > 8) lane = side * 5.95;
-  for (const car of others) {
-    if (car === r || Math.abs(car.distance - d) > 35) continue;
-    if (car.index === 0) {
-      if (Math.abs(car.lane - lane) < 3.5) {
-        lane = car.lane + side * 3.5;
-        if (Math.abs(lane) > 6.2 && Math.abs(car.distance - d) > 10) lane = car.lane - side * 3.35;
-      }
-      if (Math.abs(car.lane) < 1) lane = side * Math.max(side * lane, 3.48 + side * car.lane);
-    }
+  const player = others[0];
+  const gap = Math.abs(player.distance - d);
+  if (gap < 45) {
+    const offset = r.lane - player.lane;
+    let keep = Math.abs(offset) > 0.5 ? Math.sign(offset) : side;
+    if (gap > 16 && (player.lane * keep > 2.38 || Math.abs(player.lane) < 1))
+      keep = player.lane * side > 2.38 ? -side : side;
+    const margin = player.lane + keep * 3.48;
+    if (keep * (lane - margin) < 0) lane = margin;
   }
   r.goal += clamp(lane - r.goal, -dt * 3.2, dt * 3.2);
   r.goal = clamp(r.goal, -5.95, 5.95);
-  const push =
-    (r.index === 4 && d >= 505 && d < 690) ||
-    (r.index === 3 && d >= 1410 && d < 1518) ||
-    (r.index === 2 && d >= 164 && d < 226) ||
-    (r.index === 1 && d >= 1180 && d < 1290);
+  const push = plans[r.index].some(([start, end]) => d >= start && d < end);
   r.boost = clamp(r.boost + dt * (push ? 2 : -3), 0);
   return headway < 14 ? Math.max(0, traffic + headway - 10) : 80;
 }
