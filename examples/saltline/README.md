@@ -38,6 +38,14 @@
 
 在根目录执行 `node --conditions=crystal --test 'examples/saltline/test/*.test.ts'`，包含路面射线、五车比赛、增压连击、偏离赛道、刹车和输入重放。测试使用本地 Jolt 求解器。
 
+### 旧港窗口的深度回归
+
+浏览器测试用原生 2560×1440 重放前半程，在第 1279 步刹车。车身在赛道约 864 米处缓慢移动时，连续 16 帧检查桥后商店二楼的两处暖光。运行 `node scripts/test-examples.mjs saltline` 即可复测。用 `race.stats` 核对 `invertedDepth` 和 `tsr.invertedDepth`。
+
+[![上排为修复前的四帧，下排为对应的反向深度画面](../../docs/images/saltline-depth.webp)](../../docs/images/saltline-depth-scene.webp)
+
+上图取第 1、4、5、9 帧的同一块区域，点击查看全景。在相同输入下，右窗中心 16×14 区域红通道的逐帧均值范围由 26.8–143.7 缩小至 127.5–128.5。两次取样都保留 0.076 米近裁面、3950 米远裁面和时域抖动。引擎同时对齐[反向 Z](../../docs/renderer.md#反向-z)、分层深度剔除与屏幕空间效果的深度方向。跟车相机和光照中心使用插值后的车体姿态，避免在物理更新之间跳动。
+
 ## 海面和群岛
 
 `createSea` 将波浪计算通道挂在主视图的 RenderGraph 上，输出网格供深度和着色通道共用。`seaHeight` 在 CPU 侧以同一对波向、振幅和相位计算船身起伏。航道与岛屿共用世界坐标。浅水色来自程序化海岸距离和离岸礁盘，是估算值。灯塔透镜每 12 秒转一圈。所有外部素材随示例一起从本地加载，来源与授权见[场景素材](../scenery/README.md)。

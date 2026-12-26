@@ -13,6 +13,8 @@ export async function verify(page) {
   await verifySound(page);
   assert.equal((await read()).phase, "showcase");
   const initial = await call("race.stats");
+  assert.equal(initial.invertedDepth, true);
+  assert.equal(initial.tsr.invertedDepth, true);
   assert.ok(initial.visible > 50 && initial.town.buildings > 490 && initial.grove.plants > 10000);
   assert.equal((await call("stage.graph.stats")).selection.resolution, "native");
   await page.keyboard.down("w");
