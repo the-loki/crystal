@@ -1,0 +1,11 @@
+{
+  "name": "@crystal/veilward",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@crystal/core": "workspace:*",
+    "@crystal/renderer": "workspace:*",
+    "@crystal/geometry": "workspace:*",
+    "@crystal/resources": "workspace:*"
+  }
+}

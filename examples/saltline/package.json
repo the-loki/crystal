@@ -1,0 +1,12 @@
+{
+  "name": "@crystal/saltline",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@crystal/core": "workspace:*",
+    "@crystal/geometry": "workspace:*",
+    "@crystal/physics": "workspace:*",
+    "@crystal/renderer": "workspace:*",
+    "@crystal/resources": "workspace:*"
+  }
+}

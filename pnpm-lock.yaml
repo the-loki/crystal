@@ -278,6 +278,24 @@ importers:
         specifier: workspace:*
         version: link:../../packages/ui
 
+  examples/saltline:
+    dependencies:
+      '@crystal/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@crystal/geometry':
+        specifier: workspace:*
+        version: link:../../packages/geometry
+      '@crystal/physics':
+        specifier: workspace:*
+        version: link:../../packages/physics
+      '@crystal/renderer':
+        specifier: workspace:*
+        version: link:../../packages/renderer
+      '@crystal/resources':
+        specifier: workspace:*
+        version: link:../../packages/resources
+
   examples/sound:
     dependencies:
       '@crystal/audio':
@@ -301,6 +319,21 @@ importers:
       '@crystal/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+
+  examples/veilward:
+    dependencies:
+      '@crystal/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@crystal/geometry':
+        specifier: workspace:*
+        version: link:../../packages/geometry
+      '@crystal/renderer':
+        specifier: workspace:*
+        version: link:../../packages/renderer
+      '@crystal/resources':
+        specifier: workspace:*
+        version: link:../../packages/resources
 
   packages/2d:
     dependencies:
