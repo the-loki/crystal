@@ -1,4 +1,15 @@
-import { type MeshData, merge, multiply, surface, transform, type Vec3 } from "@crystal/geometry";
+import {
+  box,
+  type MeshData,
+  type MeshPart,
+  merge,
+  multiply,
+  surface,
+  transform,
+  transformPoint,
+  tube,
+  type Vec3,
+} from "@crystal/geometry";
 import type { PointLight } from "@crystal/lights";
 import type { Renderer } from "@crystal/renderer";
 import type { Library } from "@crystal/scenery";
@@ -13,10 +24,18 @@ const limestone: Vec3 = [0.62, 0.521, 0.389],
   metal: Vec3 = [0.052, 0.079, 0.086],
   brass: Vec3 = [0.445, 0.232, 0.071],
   coral: Vec3 = [0.71, 0.062, 0.018];
-type Parts = ReturnType<SetBuilder["solids"]>;
+type Parts = ReturnType<SetBuilder["solids"]> & {
+  stone: MeshPart[];
+  metal: MeshPart[];
+  block: MeshData;
+};
 
-function channel(d: number, angle: number, lift: number): Vec3 {
-  return trackPosition(d, 10.15 * Math.cos(angle), 6.42 + 4.06 * Math.sin(angle) + lift);
+function channel(d: number, angle: number, offset = 0): Vec3 {
+  return trackPosition(
+    d,
+    (10.15 + offset) * Math.cos(angle),
+    6.42 + (4.06 + offset) * Math.sin(angle),
+  );
 }
 
 function panel(mesh: MeshData, w: number, h: number) {
@@ -64,13 +83,26 @@ export function vault(d: number) {
   return merge(parts);
 }
 
-function curve(d: number, u: number, lane: number, dy = 0) {
+const radius = 5.16;
+function curve(d: number, u: number, lane: number, offset = 0) {
   const angle = u * Math.PI;
-  return trackPosition(d + 6 - 5.16 * Math.cos(angle), lane, 3.12 + 4.34 * Math.sin(angle) + dy);
+  return trackPosition(
+    d + span / 2 - (radius + offset) * Math.cos(angle),
+    lane,
+    3.12 + (4.34 + offset) * Math.sin(angle),
+  );
 }
 
 export function arcade(d: number) {
+  const margin = span / 2 - radius;
   const parts = [
+    ...[d + margin, d + span].map((end) =>
+      panel(
+        surface(1, 3, (u, v) => trackPosition(end - u * margin, -9.87, 3.12 + 7.8 * v)),
+        0.23,
+        1.48,
+      ),
+    ),
     panel(
       surface(32, 3, (u, v) => {
         const [x, y, z] = curve(d, 1 - u, -9.87);
@@ -89,80 +121,123 @@ export function arcade(d: number) {
   return merge(parts);
 }
 
+const panelHeight = 1.77;
+function pierFrame(d: number, side: number) {
+  return mount(d, side * 10.39, panelHeight);
+}
+export function galleryPier(d: number, side: number) {
+  // All reliefs use one frame so a bend cannot turn a stripe through its backing.
+  const frame = pierFrame(d, side);
+  const block = (y: number, z: number, size: Vec3, x = 0) =>
+    multiply(frame, transform([x, y - panelHeight, z], [0, 0, 0], size));
+  const shaft = block(3.42, 0, [1.82, 9.88, 1.76]);
+  const collars = [
+    [0.37, 0.96, 2.26],
+    [1.25, 0.42, 1.965],
+    [2.95, 0.35, 2.14],
+    [3.24, 0.137, 2.26],
+    [5.88, 0.7, 2.16],
+    [6.35, 0.24, 2.46],
+  ].map(([y, h, r]) => block(y, 0, [r, h, r]));
+  const stripes =
+    d === start || d === end
+      ? []
+      : Array.from({ length: 6 }, (_, i) => block(1.08 + i * 0.28, -0.965, [1.735, 0.272, 0.22]));
+  const rails = [-0.69, 0.69].map((z) => ({
+    bottom: transformPoint(frame, [-side * 0.854, 1.4 - panelHeight, z]),
+    top: transformPoint(frame, [-side * 0.854, 5.68 - panelHeight, z]),
+  }));
+  const bracket = block(2.12, 0, [0.2, 0.92, 0.46], -side * 0.99);
+  const lens = block(2.12, 0, [0.112, 0.61, 0.244], -side * 1.11);
+  return { shaft, collars, stripes, rails, bracket, lens };
+}
+
 function trim(parts: Parts, d: number) {
-  const { bar, solid, pipe } = parts;
-  const portal = d === start || d === end;
+  const { solid, pipe } = parts;
   for (const sign of [-1, 1]) {
-    const lane = sign * 10.39;
-    solid(mount(d, lane, 3.42, [1.82, 9.88, 1.76]), limestone);
-    for (const [y, h, r] of [
-      [0.37, 0.96, 2.26],
-      [1.25, 0.42, 1.965],
-      [2.95, 0.35, 2.14],
-      [3.24, 0.137, 2.26],
-      [5.88, 0.7, 2.16],
-      [6.35, 0.24, 2.46],
-    ]) {
-      solid(mount(d, lane, y, [r, h, r]), white);
-    }
-    for (const dz of [-0.69, 0.69]) {
-      pipe(
-        trackPosition(d + dz, lane - sign * 0.854, 1.46),
-        trackPosition(d + dz, lane - sign * 0.854, 5.74),
-        0.274,
-        white,
-      );
-    }
-    solid(mount(d, lane - sign * 1.025, 2.12, [0.19, 0.92, 0.46]), metal);
-    solid(
-      mount(d, lane - sign * 1.114, 2.12, [0.112, 0.61, 0.244]),
-      [1, 0.48, 0.108],
-      0.36,
-      0,
-      3.04,
-    );
-    if (!portal)
-      for (let i = 0; i < 6; i++) {
-        solid(
-          mount(d - 0.969, lane, 1.08 + i * 0.28, [1.735, 0.274, 0.173]),
-          i % 2 ? coral : white,
-          0.39,
-          0.015,
-          0.028,
-        );
-      }
+    const { shaft, collars, stripes, rails, bracket, lens } = galleryPier(d, sign);
+    // Keep intersecting stonework in fixed index order across GPU instance compaction.
+    parts.stone.push({ mesh: parts.block, model: shaft, color: limestone });
+    for (const model of collars) parts.stone.push({ mesh: parts.block, model, color: white });
+    for (const { bottom, top } of rails) pipe(bottom, top, 0.274, white);
+    parts.metal.push({ mesh: parts.block, model: bracket, color: metal });
+    solid(lens, [1, 0.48, 0.108], 0.36, 0, 3.04);
+    for (const [i, stripe] of stripes.entries())
+      solid(stripe, i % 2 ? coral : white, 0.39, 0.015, 0.028);
   }
-  for (let i = 0; i < 34; i++) {
-    const a = (i * Math.PI) / 34,
-      b = ((i + 1) * Math.PI) / 34;
-    for (const offset of portal ? [0, -0.44, 0.44] : [0]) {
-      const height = offset ? -0.065 : -0.213;
-      const part = i % 5 === 0 ? white : limestone;
-      bar(
-        channel(d + offset, a, height),
-        channel(d + offset, b, height),
-        0.376,
-        part,
-        0.36,
-        0.83,
-        0.04,
+}
+
+// Adjacent stones share a cross-section. Only the ends buried in the piers are open.
+function course(
+  steps: number,
+  section: (u: number) => Vec3[],
+  tint: (i: number, edge: number) => Vec3,
+) {
+  const panels = [];
+  const rows = Array.from({ length: steps + 1 }, (_, i) => section(i / steps));
+  const edges = rows[0].length;
+  for (let edge = 0; edge < edges; edge++) {
+    for (let first = 0; first < steps; ) {
+      const color = tint(first, edge);
+      let last = first + 1;
+      while (last < steps && tint(last, edge) === color) last++;
+      const count = last - first;
+      const mesh = surface(
+        count,
+        1,
+        (u, v) => rows[first + Math.round(u * count)][(edge + v) % edges],
+        color,
       );
+      panels.push({ mesh });
+      first = last;
     }
-    bar(
-      channel(d, a, -0.387),
-      channel(d, b, -0.387),
-      0.19,
-      i % 3 === 0 ? metal : brass,
-      0.116,
-      0.49,
-      0.61,
-    );
   }
+  return merge(panels);
+}
+
+function windowRim(d: number) {
+  return course(
+    23,
+    (u) => {
+      const at = (r: number, lane: number) => curve(d, u, lane, r);
+      return [
+        at(0.47, -9.97),
+        at(0.47, -9.68),
+        at(0.37, -9.68),
+        at(0.37, -9.62),
+        at(-0.045, -9.62),
+        at(-0.045, -9.97),
+      ];
+    },
+    (i, edge) => (edge < 3 || i % 4 === 0 ? white : limestone),
+  );
+}
+
+function rib(d: number, inlay = false) {
+  const width = inlay ? 0.095 : 0.188;
+  const inner = inlay ? -0.445 : -0.32;
+  const outer = inlay ? -0.28 : 0.04;
+  return course(
+    34,
+    (u) => {
+      const angle = Math.PI * u;
+      const at = (r: number, z: number) => channel(d + z, angle, r);
+      return [at(inner, -width), at(outer, -width), at(outer, width), at(inner, width)];
+    },
+    (i) => (inlay ? (i % 3 === 0 ? metal : brass) : i % 5 === 0 ? white : limestone),
+  );
+}
+
+export function galleryMouldings(d: number) {
+  const pieces = [{ mesh: rib(d) }];
+  if (d === start || d === end) pieces.push({ mesh: rib(d - 0.44) }, { mesh: rib(d + 0.44) });
+  if (d < end) pieces.push({ mesh: windowRim(d) });
+  return { stone: merge(pieces), inlay: rib(d, true) };
 }
 
 export function portalPlaque(d: number, side: number) {
   // The stripe relief follows the same grade and crossfall as the stone backing.
-  const frame = mount(d, side * 10.39, 1.77);
+  const frame = pierFrame(d, side);
   const front = d === start ? -1 : 1;
   const base = multiply(frame, transform([0, 0, front * 0.92], [0, 0, 0], [1.88, 1.94, 0.4]));
   const stripes = Array.from({ length: 7 }, (_, i) =>
@@ -196,33 +271,15 @@ function portal(kit: SetBuilder, parts: Parts, d: number) {
     solid(mount(d, side * 10.58, 9.28, [2.4, 4.36, 2.12]), limestone);
     solid(mount(d, side * 10.62, 11.16, [2.72, 0.62, 2.56]), white);
     const { base, stripes } = portalPlaque(d, side);
-    solid(base, white);
+    parts.stone.push({ mesh: parts.block, model: base, color: white });
     for (const [i, m] of stripes.entries()) solid(m, i % 2 === 0 ? white : coral, 0.48, 0.35);
   }
 }
 
 function fittings(parts: Parts, d: number) {
   const { solid, pipe, bar } = parts;
-  for (let i = 0; i < 23; i++) {
-    const a = i / 23,
-      b = (i + 1) / 23;
-    bar(
-      curve(d, a, -9.813, 0.17),
-      curve(d, b, -9.813, 0.17),
-      0.37,
-      i % 4 ? limestone : white,
-      0.42,
-      0.86,
-      0.03,
-    );
-    bar(curve(d, a, -9.743, 0.413), curve(d, b, -9.743, 0.413), 0.124, white);
-  }
   for (let i = 0; i < 4; i++) {
-    const from = d + 3 * i,
-      to = from + 3;
-    for (const y of [8.25, 10.73, 11.4, 11.62]) {
-      bar(trackPosition(from, -11.38, y), trackPosition(to, -11.38, y), 0.24, white, 0.32);
-    }
+    const from = d + 3 * i;
     bar(
       trackPosition(from, -11.38, 8.25),
       trackPosition(from, -11.38, 10.73),
@@ -232,24 +289,16 @@ function fittings(parts: Parts, d: number) {
     );
     for (const lane of [-5.6, 5.6]) {
       const h = 9.18;
-      bar(trackPosition(from, lane, h), trackPosition(to, lane, h), 0.27, metal, 0.18);
-      for (const j of [-1, 1]) {
-        const x = lane + 0.18 * j;
-        pipe(trackPosition(from, x, h), trackPosition(to, x, h), 0.069, brass);
-      }
       pipe(trackPosition(from, lane, h), trackPosition(from, lane, 10.08), 0.059, metal);
     }
-    for (const h of [1.2, 4.5, 4.85, 5.15])
-      pipe(
-        trackPosition(from, 9.349, h),
-        trackPosition(to, 9.349, h),
-        h > 4.6 ? 0.13 : 0.092,
-        metal,
-      );
     solid(mount(from, 9.32, 4.89, [0.173, 1.22, 0.22]), brass);
   }
   for (const lane of [-5.6, 5.6]) {
-    solid(mount(d + 6, lane, 9.051, [0.65, 0.256, 3.71]), metal);
+    parts.metal.push({
+      mesh: parts.block,
+      model: mount(d + 6, lane, 9.051, [0.65, 0.256, 3.71]),
+      color: metal,
+    });
     for (const shift of [-0.16, 0.16])
       solid(
         mount(d + 6, lane + shift, 8.92, [0.222, 0.109, 3.53]),
@@ -258,6 +307,45 @@ function fittings(parts: Parts, d: number) {
         0.04,
         4.84,
       );
+  }
+}
+
+function beam(lane: number, height: number, width: number, depth: number, color: Vec3) {
+  const corner = (d: number, x: number, y: number) =>
+    trackPosition(d, lane + (x - 0.5) * width, height + (0.5 - y) * depth);
+  const sides = course(
+    (end - start) / 3,
+    (u) => {
+      const d = start + (end - start) * u;
+      return [corner(d, 0, 0), corner(d, 1, 0), corner(d, 1, 1), corner(d, 0, 1)];
+    },
+    () => color,
+  );
+  return merge([
+    { mesh: sides },
+    { mesh: surface(1, 1, (x, y) => corner(start, x, y), color) },
+    { mesh: surface(1, 1, (x, y) => corner(end, 1 - x, y), color) },
+  ]);
+}
+
+function conduits(parts: Parts) {
+  for (const [height, depth] of [
+    [8.25, 0.32],
+    [10.73, 0.32],
+    [11.51, 0.54],
+  ]) {
+    parts.stone.push({ mesh: beam(-11.38, height, 0.24, depth, white) });
+  }
+  const rail = (lane: number, height: number, radius: number, color: Vec3) => {
+    const path = Array.from({ length: (end - start) / 3 + 1 }, (_, i) =>
+      trackPosition(start + 3 * i, lane, height),
+    );
+    parts.metal.push({ mesh: tube(path, radius, 12, color) });
+  };
+  for (const h of [1.2, 4.5, 4.85, 5.15]) rail(9.349, h, h > 4.6 ? 0.065 : 0.046, metal);
+  for (const lane of [-5.6, 5.6]) {
+    for (const shift of [-0.18, 0.18]) rail(lane + shift, 9.18, 0.0345, brass);
+    parts.metal.push({ mesh: beam(lane, 9.18, 0.27, 0.18, metal) });
   }
 }
 
@@ -283,21 +371,28 @@ export function createGallery(renderer: Renderer, art: Library) {
   const kit = new SetBuilder(renderer);
   try {
     const wall = art.surface("strata", { normalScale: 0.48 });
-    const parts = kit.solids();
+    const parts: Parts = { ...kit.solids(), stone: [], metal: [], block: box() };
     const spans = [];
-    for (let d = start; d < end; d += span) {
-      spans.push({ mesh: vault(d) }, { mesh: arcade(d) });
+    conduits(parts);
+    for (let d = start; d <= end; d += span) {
       trim(parts, d);
+      const { stone, inlay } = galleryMouldings(d);
+      parts.stone.push({ mesh: stone });
+      parts.metal.push({ mesh: inlay });
+      if (d === end) break;
+      spans.push({ mesh: vault(d) }, { mesh: arcade(d) });
       fittings(parts, d);
     }
+
     kit.add(
       merge(spans),
       { ...wall, occluder: true },
       { model: transform(), tint: [1.14, 1.23, 1.31], roughness: 0.89 },
     );
-    trim(parts, end);
     portal(kit, parts, start);
     portal(kit, parts, end);
+    kit.add(merge(parts.stone), {}, { model: transform(), roughness: 0.83, metallic: 0.04 });
+    kit.add(merge(parts.metal), {}, { model: transform(), roughness: 0.49, metallic: 0.61 });
     return kit;
   } catch (error) {
     kit.destroy();
