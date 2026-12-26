@@ -4,7 +4,7 @@ import type { LightFrame, LightPass } from "@crystal/renderer";
 import type { Memory } from "@crystal/resources";
 import { fixed, read, tileBuffer, upload } from "./buffers.ts";
 import type { Light, LightOptions } from "./lights.ts";
-import { compute, fragment } from "./shaders.ts";
+import { compute, fragment, gridSource } from "./shaders.ts";
 
 interface Grid {
   columns: number;
@@ -47,7 +47,13 @@ export function createGrid(
   let lists: Optional<ReturnType<typeof tileBuffer>>;
   let latest: Optional<Grid>;
   let previous: Optional<WeakRef<readonly Light[]>>;
+  let screen: Optional<string>;
   const pass: LightPass = {
+    screen() {
+      if (!latest) throw Error("No recorded lighting frame");
+      screen ??= gridSource(settings);
+      return { wgsl: screen, entries: lists?.entries ?? buffers.empty };
+    },
     wgsl: fragment(settings),
     layout: [
       { binding: 3, visibility, buffer: { type: "uniform" } },

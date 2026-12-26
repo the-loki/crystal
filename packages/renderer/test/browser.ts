@@ -638,3 +638,66 @@ export async function checkStableAttachments(device: GPUDevice) {
     check(memory.status().count === 0, "Attachment views kept allocations alive");
   }
 }
+
+export async function checkScreenInputs(device: GPUDevice) {
+  const target = device.createTexture({
+    size: [64, 64],
+    format: "rgba16float",
+    usage: GPUTextureUsage.RENDER_ATTACHMENT,
+  });
+  const rejects = (renderer: Renderer) => {
+    let rejected = false;
+    try {
+      renderer.screenInputs();
+    } catch {
+      rejected = true;
+    }
+    check(rejected, "Sampled depth must be recorded and retained");
+  };
+  const draw = (renderer: Renderer, additions: Partial<Frame>) => {
+    const encoder = device.createCommandEncoder();
+    renderer.render(encoder, target.createView(), { ...base, ...additions });
+    device.queue.submit([encoder.finish()]);
+  };
+  const plain = new Renderer(device, "rgba16float", { shadowSize: 4 });
+  const depth = new Renderer(device, "rgba16float", { shadowSize: 4, sampleDepth: true });
+  const motion = new Renderer(device, "rgba16float", { shadowSize: 4, motion: true });
+  try {
+    rejects(depth);
+    draw(plain, {});
+    rejects(plain);
+    for (const msaa of [true, false]) {
+      draw(depth, { msaa, shadows: true, environment: { exposure: 2, sunColor: [7, 8, 9] } });
+      const input = depth.screenInputs();
+      check(
+        Boolean(input.depth.usage & GPUTextureUsage.TEXTURE_BINDING) &&
+          input.depth.sampleCount === (msaa ? 4 : 1),
+        "Cannot bind the original depth samples",
+      );
+      check(
+        input.preExposure === 2 && input.sunColor[2] === 9 && !!input.shadow && !input.lights,
+        "Screen inputs were detached from the frame",
+      );
+      check(
+        input.depth === depth.screenInputs().depth,
+        "Fetching the current depth created a copy",
+      );
+    }
+    draw(motion, { jitter: [0.25, -0.5] });
+    const frame = motion.screenInputs();
+    check(
+      frame.depth === motion.temporalInputs().depth && !frame.shadow,
+      "Temporal and screen-space passes must share one depth image",
+    );
+    check(
+      frame.camera.viewProjection[12] === 0.5 / 64 && frame.camera.viewProjection[13] === 1 / 64,
+      "Expected the projection used on the GPU",
+    );
+  } finally {
+    plain.destroy();
+    depth.destroy();
+    motion.destroy();
+    target.destroy();
+  }
+  rejects(motion);
+}

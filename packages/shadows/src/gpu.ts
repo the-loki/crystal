@@ -3,7 +3,7 @@ import { PageTable, type PageWrite, pageAt } from "@crystal/pages";
 import type { ShadowFrame } from "@crystal/renderer";
 import { type Memory, textureBytes } from "@crystal/resources";
 import type { ShadowOptions } from "./index.ts";
-import { guard } from "./shader.ts";
+import { guard, screenShader } from "./shader.ts";
 
 function casterBindings(device: GPUDevice, buffer: GPUBuffer) {
   const casterLayout = device.createBindGroupLayout({
@@ -37,16 +37,16 @@ function receiverBindings(device: GPUDevice, texture: GPUTexture, table: PageTab
     minFilter: "linear",
     magFilter: "linear",
   });
+  const entries = [
+    { binding: 0, resource: texture.createView({ dimension: "2d-array" }) },
+    { binding: 1, resource: sampler },
+    { binding: 2, resource: { buffer: table.table } },
+  ];
   const group = device.createBindGroup({
     layout,
-    entries: [
-      { binding: 0, resource: texture.createView({ dimension: "2d-array" }) },
-      { binding: 1, resource: sampler },
-      { binding: 2, resource: { buffer: table.table } },
-      { binding: 3, resource: { buffer: table.feedback } },
-    ],
+    entries: [...entries, { binding: 3, resource: { buffer: table.feedback } }],
   });
-  return { layout, group };
+  return { layout, group, entries };
 }
 
 export function gpu(device: GPUDevice, options: Required<ShadowOptions>, memory?: Memory) {
@@ -114,7 +114,15 @@ export function gpu(device: GPUDevice, options: Required<ShadowOptions>, memory?
       );
       frame.draw(layers[slot], caster, offset);
     }
-    return { ...sample, casterLayout, render, table, destroy };
+    return {
+      layout: sample.layout,
+      group: sample.group,
+      screen: { wgsl: screenShader(pageSize, maxLevel), entries: sample.entries },
+      casterLayout,
+      render,
+      table,
+      destroy,
+    };
   } catch (error) {
     destroy();
     throw error;

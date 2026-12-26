@@ -594,6 +594,9 @@ importers:
       '@crystal/core':
         specifier: workspace:*
         version: link:../core
+      '@crystal/geometry':
+        specifier: workspace:*
+        version: link:../geometry
 
   packages/ui:
     dependencies:

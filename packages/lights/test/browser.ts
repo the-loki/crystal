@@ -381,3 +381,71 @@ export async function checkPerspectiveLights(device: GPUDevice) {
     await world.destroy();
   }
 }
+
+export async function checkScreenLighting(device: GPUDevice) {
+  const shadow = new VirtualShadows({ maxLevel: 2, pageSize: 8, capacity: 4 });
+  const world = scene(device, { tileSize: 16, maxPerTile: 8 }, { shadow, sampleDepth: true });
+  const result = device.createBuffer({
+    size: 8,
+    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
+  });
+  const out = device.createBuffer({
+    size: 8,
+    usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+  });
+  try {
+    for (const active of [true, false, true]) {
+      await world.paint(active ? [base] : []);
+      const { shadow: sun, lights } = world.renderer.screenInputs();
+      if (!sun || !lights) throw Error("No sampled shadows or lights");
+      check(sun.entries.length === 3, "Screen shading must not write virtual shadow requests");
+      const code =
+        sun.wgsl +
+        lights.wgsl +
+        `
+        @group(0) @binding(0) var<storage,read_write> out:array<f32>;
+        @compute @workgroup_size(1) fn probe(){
+          let offset = tileOffset(vec2u(32,32));
+          out[0]=0.;
+          if(tileCount(offset)>0u) {out[0]=tileLamp(offset,0u).powerInner.r;}
+          out[1]=sunVisibility(vec2f(0.5),0.);
+        }`;
+      const pipeline = device.createComputePipeline({
+        layout: "auto",
+        compute: { module: device.createShaderModule({ code }) },
+      });
+      const encoder = device.createCommandEncoder();
+      const pass = encoder.beginComputePass();
+      pass.setPipeline(pipeline);
+      pass.setBindGroup(
+        0,
+        device.createBindGroup({
+          layout: pipeline.getBindGroupLayout(0),
+          entries: [{ binding: 0, resource: { buffer: result } }, ...lights.entries],
+        }),
+      );
+      pass.setBindGroup(
+        1,
+        device.createBindGroup({
+          layout: pipeline.getBindGroupLayout(1),
+          entries: [...sun.entries],
+        }),
+      );
+      pass.dispatchWorkgroups(1);
+      pass.end();
+      encoder.copyBufferToBuffer(result, 0, out, 0, 8);
+      device.queue.submit([encoder.finish()]);
+      await out.mapAsync(GPUMapMode.READ);
+      const [intensity, visible] = new Float32Array(out.getMappedRange());
+      out.unmap();
+      check(
+        Math.abs(intensity - (active ? base.intensity : 0)) < 0.001 && visible === 1,
+        "Unexpected lighting on the screen pass",
+      );
+    }
+  } finally {
+    result.destroy();
+    out.destroy();
+    await world.destroy();
+  }
+}

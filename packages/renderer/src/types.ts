@@ -62,6 +62,23 @@ export interface TemporalInputs {
   readonly reset: boolean;
 }
 
+export interface ScreenBinding {
+  readonly wgsl: string;
+  readonly entries: readonly GPUBindGroupEntry[];
+}
+
+export interface ScreenInputs {
+  readonly depth: GPUTexture;
+  readonly camera: Frame["camera"];
+  readonly preExposure: number;
+  readonly sunDirection: Vec3;
+  readonly sunColor: Vec3;
+  readonly lightProjection: Float32Array;
+  readonly shadowBias: number;
+  readonly shadow?: ScreenBinding;
+  readonly lights?: ScreenBinding;
+}
+
 export interface Frame {
   occlusion?: boolean;
   jitter?: readonly [number, number];
@@ -92,6 +109,7 @@ export interface ShadowFrame {
 }
 
 export interface ShadowPass {
+  readonly screen?: ScreenBinding;
   readonly layout: GPUBindGroupLayout;
   readonly group: GPUBindGroup;
   readonly casterLayout?: GPUBindGroupLayout;
@@ -108,6 +126,7 @@ export interface ShadowMap {
 
 export type LightFrame = Pick<Frame, "width" | "height" | "camera">;
 export interface LightPass {
+  screen?(): ScreenBinding;
   readonly layout: readonly GPUBindGroupLayoutEntry[];
   readonly wgsl: string;
   record(encoder: GPUCommandEncoder, frame: LightFrame): readonly GPUBindGroupEntry[];
@@ -119,6 +138,7 @@ export interface LocalLights {
 }
 
 export interface RendererOptions {
+  sampleDepth?: boolean;
   occlusion?: boolean;
   motion?: boolean;
   lights?: LocalLights;

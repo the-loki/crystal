@@ -1,6 +1,6 @@
 export { type CameraOptions, camera, lookAt, orthographic, perspective } from "./camera.ts";
 export { box, plane } from "./flat.ts";
-export { multiply, transform, transformPoint } from "./matrix.ts";
+export { invert, multiply, transform, transformPoint } from "./matrix.ts";
 export { bake, merge } from "./merge.ts";
 export { cone, cylinder, lathe, sphere, torus } from "./revolve.ts";
 export { roundedBox } from "./rounded.ts";

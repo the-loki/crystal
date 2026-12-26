@@ -1,5 +1,5 @@
+import { invert } from "@crystal/geometry";
 import type { TemporalFrame, Texture } from "./frame.ts";
-import { invert } from "./matrix.ts";
 import type { Selected, Size } from "./select.ts";
 
 function equal(a: Size, b: Size) {

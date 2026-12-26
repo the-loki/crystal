@@ -203,3 +203,17 @@ const renderer = new Renderer(device, format, {
 `RendererOptions.lights` 接入可选的 [Forward+ 光照](lights.md)。它与单张阴影、虚拟阴影、灯光贴图及自定义材质均可组合。渲染图先执行实例剔除和瓦片光源计算，在定向光阴影及颜色绘制前完成列表写入。
 
 `LocalLights.create(device, memory)` 返回 `LightPass`。`layout` 在绑定组 2 的贴图与采样器之后声明额外布局，从绑定 3 开始。`record(encoder, frame)` 编码计算并返回对应的绑定项数组。资源不变时复用数组，资源替换时返回新数组以刷新绑定组缓存。`wgsl` 定义 `localLights(f: Fragment, s: Surface, v: vec3f, f0: vec3f, nv: f32) -> vec3f`，返回额外的线性辐亮度。`destroy()` 在渲染器卸载时调用。
+
+## 当前帧的屏幕空间输入
+
+需要从深度重建位置时，在构造渲染器时传入 `sampleDepth: true`。自带运动向量的路径已经保留深度。默认路径在最后一次使用后丢弃深度，不为未启用的效果保存附件。
+
+```ts
+const renderer = new Renderer(device, "rgba16float", { sampleDepth: true });
+renderer.render(encoder, colorView, view);
+const inputs = renderer.screenInputs();
+```
+
+`inputs.depth` 是当前前向通道的深度纹理，`depth.sampleCount` 为 1 或 4。单采样用 WGSL 的 `texture_depth_2d`，四倍 MSAA 用 `texture_depth_multisampled_2d`。相机矩阵来自本帧实际投影，已含时域抖动。`@crystal/geometry` 提供 `invert(matrix)`，可以和 `transformPoint` 配合，将投影空间的 x、y 和 WebGPU 深度还原为世界坐标。矩阵和 GPU 对象均为借用对象，只能在本帧提交前读取，禁止销毁和改写。未记录、已取消的受管帧、已销毁的渲染器或未保留深度时会拒绝访问。
+
+可选的 `lights` 和 `shadow` 分别提供 WGSL 与匹配的绑定项。前者在绑定组 0 占用 3 至 5，可用 `tileOffset(pixel)`、`tileCount(offset)` 和 `tileLamp(offset, index)` 遍历 [Forward+](lights.md) 已剔除的光源。后者在组 1 提供 `sunVisibility(uv, depth)`，由调用方用 `lightProjection` 投影，限制在有效范围，并应用 `shadowBias`。常规阴影和[虚拟阴影](shadows.md)共用该入口。虚拟阴影只读当前驻留页，可退到祖先页，不能写入反馈。未启用光源、未绘制阴影或插件没有暴露读接口时，相应字段缺省。

@@ -63,14 +63,22 @@ function shadowPass(allocation: Allocation, device: GPUDevice, shadowSize: numbe
     minFilter: "linear",
     magFilter: "linear",
   });
-  const group = device.createBindGroup({
-    layout,
-    entries: [
-      { binding: 0, resource: view },
-      { binding: 1, resource: sampler },
-    ],
-  });
+  const entries = [
+    { binding: 0, resource: view },
+    { binding: 1, resource: sampler },
+  ];
+  const group = device.createBindGroup({ layout, entries });
   return {
+    screen: {
+      entries,
+      wgsl: /* wgsl */ `
+      @group(1) @binding(0) var sunDepth:texture_depth_2d;
+      @group(1) @binding(1) var sunCompare:sampler_comparison;
+      fn sunVisibility(uv:vec2f,z:f32)->f32 {
+        return textureSampleCompareLevel(sunDepth,sunCompare,uv,z);
+      }
+    `,
+    },
     layout,
     group,
     record(frame) {

@@ -17,19 +17,22 @@ export class Targets {
   private readonly memory: Optional<Memory>;
   private readonly motion: boolean;
   private readonly sampled: boolean;
+  readonly retained: boolean;
 
   constructor(
     device: GPUDevice,
     format: GPUTextureFormat,
     motion: boolean,
     sampled: boolean,
+    retainDepth: boolean,
     memory?: Memory,
   ) {
     this.device = device;
     this.format = format;
     this.memory = memory;
     this.motion = motion;
-    this.sampled = sampled;
+    this.retained = retainDepth || motion;
+    this.sampled = sampled || this.retained;
   }
 
   private resize(width: number, height: number, sampleCount: number) {
@@ -98,7 +101,7 @@ export class Targets {
         view: depthView,
         depthLoadOp: "clear",
         depthClearValue: 1,
-        depthStoreOp: velocityView ? "store" : "discard",
+        depthStoreOp: this.retained ? "store" : "discard",
       },
     };
   }

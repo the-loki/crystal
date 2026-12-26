@@ -101,13 +101,13 @@ fn assign(@builtin(workgroup_id) tile:vec3u,@builtin(local_invocation_index) lan
   );
 }
 
-export function fragment({ tileSize, maxPerTile }: Required<LightOptions>) {
+export function gridSource({ tileSize, maxPerTile }: Required<LightOptions>, group = 0) {
   return (
     structures +
     /* wgsl */ `
-@group(2) @binding(3) var<uniform> lampGrid:LampGrid;
-@group(2) @binding(4) var<storage,read> localLamps:array<LocalLamp>;
-@group(2) @binding(5) var<storage,read> lampTiles:array<u32>;
+@group(${group}) @binding(3) var<uniform> lampGrid:LampGrid;
+@group(${group}) @binding(4) var<storage,read> localLamps:array<LocalLamp>;
+@group(${group}) @binding(5) var<storage,read> lampTiles:array<u32>;
 
 fn coneFalloff(lamp:LocalLamp,l:vec3f)->f32{
   let outer=lamp.axisOuter.w;
@@ -119,22 +119,41 @@ fn coneFalloff(lamp:LocalLamp,l:vec3f)->f32{
   return weight*weight;
 }
 
+fn tileOffset(pixel:vec2u)->u32 {
+  let tile=pixel/${tileSize}u;
+  return (tile.x+tile.y*lampGrid.columns)*${maxPerTile + 1}u;
+}
+fn tileCount(base:u32)->u32 {
+  if(lampGrid.count==0u){return 0u;}
+  return lampTiles[base];
+}
+fn tileLamp(base:u32,i:u32)->LocalLamp {
+  return localLamps[lampTiles[base+1u+i]];
+}
+fn lampFalloff(lamp:LocalLamp,l:vec3f,dd:f32,rr:f32,softening:f32)->f32{
+  let radial=dd/rr;
+  let fade=1.0-radial*radial;
+  return coneFalloff(lamp,l)*fade*fade/max(dd,softening);
+}
+`
+  );
+}
+export function fragment(settings: Required<LightOptions>) {
+  return (
+    gridSource(settings, 2) +
+    /* wgsl */ `
 fn localLights(f:Fragment,s:Surface,v:vec3f,f0:vec3f,nv:f32)->vec3f{
-  if(lampGrid.count==0u){return vec3f(0.0);}
-  let tile=vec2u(f.position.xy)/${tileSize}u;
-  let base=(tile.x+tile.y*lampGrid.columns)*${maxPerTile + 1}u;
-  let count=lampTiles[base];
+  let base=tileOffset(vec2u(f.position.xy));
+  let count=tileCount(base);
   var sum=vec3f(0.0);
   for(var i=0u;i<count;i++){
-    let lamp=localLamps[lampTiles[base+1u+i]];
+    let lamp=tileLamp(base,i);
     let delta=lamp.centerRadius.xyz-f.world;
     let rr=lamp.centerRadius.w*lamp.centerRadius.w;
     let dd=dot(delta,delta);
     if(dd>=rr||dot(s.normal,delta)<=0.0){continue;}
     let l=unit(delta);
-    let radial=dd/rr;
-    let fade=1.0-radial*radial;
-    let attenuation=coneFalloff(lamp,l)*fade*fade/max(dd,0.0001);
+    let attenuation=lampFalloff(lamp,l,dd,rr,0.0001);
     sum+=directLight(s,v,f0,nv,l,lamp.powerInner.xyz*attenuation);
   }
   return sum;

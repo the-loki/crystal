@@ -1,7 +1,7 @@
 import type { Optional } from "@crystal/core";
+import { multiply } from "@crystal/geometry";
 import { type Dispatch, dispatch } from "./dispatch.ts";
 import type { TemporalFrame } from "./frame.ts";
-import { multiply } from "./matrix.ts";
 import type { Backend, Selected } from "./select.ts";
 
 export interface NativeContext {

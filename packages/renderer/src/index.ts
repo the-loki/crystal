@@ -17,6 +17,7 @@ import type {
   Mesh,
   MeshData,
   RendererOptions,
+  ScreenInputs,
   ShadowPass,
   TemporalInputs,
 } from "./types.ts";
@@ -33,6 +34,8 @@ export type {
   Mesh,
   MeshData,
   RendererOptions,
+  ScreenBinding,
+  ScreenInputs,
   ShadowFrame,
   ShadowMap,
   ShadowPass,
@@ -176,7 +179,9 @@ function compile(
 }
 
 function plans(options: RendererOptions, occlusion?: Occlusion) {
-  const outputs = options.motion ? ["color", "depth", "motion"] : ["color"];
+  const outputs = ["color"];
+  if (options.sampleDepth || options.motion) outputs.push("depth");
+  if (options.motion) outputs.push("motion");
   const local = Boolean(options.lights);
   return {
     lit: compile(true, local, outputs, occlusion),
@@ -238,6 +243,7 @@ export class Renderer {
         format,
         options.motion ?? false,
         options.occlusion ?? false,
+        options.sampleDepth ?? false,
         this.memory,
       );
       this.programs = pipelines(
@@ -334,7 +340,8 @@ export class Renderer {
           this.history,
         );
       this.device.queue.writeBuffer(this.frame, 0, this.uniforms);
-      if (next || this.programs.shadow.abort) onFrameAbort(encoder, this.abortFrame);
+      if (this.targets.retained || this.programs.shadow.abort)
+        onFrameAbort(encoder, this.abortFrame);
       this.encode(encoder, attachments, projected, selected);
       next?.commit(frame);
       if (next !== this.history) this.history?.destroy();
@@ -379,6 +386,24 @@ export class Renderer {
       programs: this.programs,
     });
     if (frame.shadows !== false) this.programs.shadow.capture?.(encoder);
+  }
+  screenInputs(): ScreenInputs {
+    this.active();
+    if (!this.recorded || !this.targets.retained)
+      throw Error("Record a frame with sampleDepth or motion enabled");
+    const u = this.uniforms;
+    const { lights, shadow } = this.programs;
+    return {
+      depth: this.targets.depth(),
+      camera: { viewProjection: u.subarray(0, 16), position: [u[16], u[17], u[18]] },
+      sunDirection: [u[20], u[21], u[22]],
+      sunColor: [u[24], u[25], u[26]],
+      preExposure: u[27],
+      shadowBias: u[31],
+      lightProjection: u.subarray(44, 60),
+      ...(u[23] && shadow.screen ? { shadow: shadow.screen } : {}),
+      ...(lights?.screen ? { lights: lights.screen() } : {}),
+    };
   }
   temporalInputs(): TemporalInputs {
     this.active();
