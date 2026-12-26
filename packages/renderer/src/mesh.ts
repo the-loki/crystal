@@ -41,17 +41,22 @@ export class Geometry implements Mesh {
   readonly index: GPUBuffer;
   readonly count: number;
   readonly bounds: number[];
+  private readonly device: GPUDevice;
   private readonly owner: Set<Geometry>;
 
   constructor(device: GPUDevice, data: MeshData, owner: Set<Geometry>) {
     if (Math.max(data.vertices.byteLength, data.indices.byteLength) > device.limits.maxBufferSize)
       throw RangeError("Mesh exceeds device buffer limits");
+    this.device = device;
     this.bounds = bounds(data);
     this.vertex = upload(device, data.vertices, GPUBufferUsage.VERTEX);
     this.index = upload(device, data.indices, GPUBufferUsage.INDEX);
     this.count = data.indices.length;
     this.owner = owner;
     owner.add(this);
+  }
+  usableOn(device: GPUDevice) {
+    return this.device === device && this.owner.has(this);
   }
   destroy() {
     if (!this.owner.delete(this)) return;

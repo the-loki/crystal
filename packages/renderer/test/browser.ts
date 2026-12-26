@@ -342,3 +342,72 @@ export async function checkRenderer(device: GPUDevice) {
   if (result.status === "rejected") throw result.reason;
   return result.value;
 }
+
+export async function checkMultipleViews(device: GPUDevice) {
+  const owner = new Renderer(device, "rgba8unorm", { shadowSize: 32 });
+  const alt = new Renderer(device, "rgba8unorm", {
+    shadowSize: 32,
+    skyWGSL: "return vec3f(0.0,0.0,1.0);",
+  });
+  const mesh = owner.createMesh(quad);
+  const target = device.createTexture({
+    format: "rgba8unorm",
+    size: [64, 64],
+    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+  });
+  try {
+    const encoder = device.createCommandEncoder();
+    alt.render(encoder, target.createView(), {
+      ...base,
+      batches: [plain(mesh)],
+      clipPlane: [1, 0, 0, 0],
+    });
+    device.queue.submit([encoder.finish()]);
+    const data = await pixels(device, target);
+    const left = (32 * 64 + 26) * 4;
+    const right = (32 * 64 + 38) * 4;
+    check(
+      data[left] === 0 && data[left + 2] > 200 && data[right] > 100,
+      "Custom sky, shared mesh or clip plane failed",
+    );
+    owner.destroy();
+    await rejects(
+      () =>
+        alt.render(device.createCommandEncoder(), target.createView(), {
+          ...base,
+          batches: [plain(mesh)],
+        }),
+      "destroyed",
+    );
+  } finally {
+    target.destroy();
+    alt.destroy();
+    owner.destroy();
+  }
+}
+
+export async function checkTexture(device: GPUDevice) {
+  const scene = fixture(device);
+  const texture = device.createTexture({
+    format: "rgba8unorm",
+    size: [1, 1],
+    usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING,
+  });
+  device.queue.writeTexture({ texture }, new Uint8Array([0, 255, 0, 255]), {}, [1, 1]);
+  try {
+    const batch: Batch = {
+      mesh: scene.mesh,
+      instances: [{ model: matrix(0, 0, 0.5), emissive: 1 }],
+      albedoMap: texture.createView(),
+    };
+    const data = await scene.paint({ batches: [batch] });
+    const i = 32 * 260;
+    check(
+      data[i] < 85 && data[i + 1] > 200 && data[i + 2] < 85,
+      `Missing texture: ${data.slice(i, i + 4)}`,
+    );
+  } finally {
+    scene.destroy();
+    texture.destroy();
+  }
+}

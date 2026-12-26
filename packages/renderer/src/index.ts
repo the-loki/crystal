@@ -63,7 +63,7 @@ function forward({ encoder, batches, attachments, programs, msaa }: Context) {
   pass.setPipeline(mode.forward);
   pass.setBindGroup(1, programs.shadow.group);
   for (const batch of batches) {
-    pass.setBindGroup(2, programs.maps.get(batch.lightmap));
+    pass.setBindGroup(2, programs.maps.get(batch.lightmap, batch.albedoMap));
     batch.encode(pass);
   }
   pass.setPipeline(mode.background);
@@ -97,7 +97,7 @@ export class Renderer {
   private readonly frame: GPUBuffer;
   private readonly device: GPUDevice;
   private readonly targets: Targets;
-  private readonly uniforms = new Float32Array(60);
+  private readonly uniforms = new Float32Array(64);
   private destroyed = false;
   private uploadedBytes = 0;
   private total = 0;
@@ -112,7 +112,14 @@ export class Renderer {
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
     this.targets = new Targets(device, format);
-    this.programs = pipelines(device, format, this.frame, size, options.surfaceWGSL);
+    this.programs = pipelines(
+      device,
+      format,
+      this.frame,
+      size,
+      options.surfaceWGSL,
+      options.skyWGSL,
+    );
   }
   private active() {
     if (this.destroyed) throw Error("The renderer has been destroyed");
@@ -128,7 +135,7 @@ export class Renderer {
     this.total = batches.length;
     for (const [source, batch] of batches.entries()) {
       const { mesh, instances } = batch;
-      if (!(mesh instanceof Geometry) || !this.meshes.has(mesh))
+      if (!(mesh instanceof Geometry) || !mesh.usableOn(this.device))
         throw Error("Unknown or destroyed mesh");
       if (!instances.length) continue;
       let draw = this.batches[index];
@@ -184,7 +191,7 @@ export class Renderer {
     this.batches.length = 0;
     this.frame.destroy();
     this.programs.shadow.texture.destroy();
-    this.programs.maps.texture.destroy();
+    this.programs.maps.destroy();
     this.targets.destroy();
   }
 }

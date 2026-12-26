@@ -16,8 +16,9 @@ fn noise(p:vec2f)->f32{
   return mix(x,y,a.y);
 }
 fn material(f:Fragment)->Surface{
-  var s=Surface(f.color.rgb,unit(f.normal),f.material.x,f.material.y,
-    f.color.rgb*f.material.z,f.color.a);
+  let base=f.color.rgb*textureSample(albedoMap,mapSampler,f.uv).rgb;
+  var s=Surface(base,unit(f.normal),f.material.x,f.material.y,
+    base*f.material.z,f.color.a);
   let time=frame.eye.w;
   let uv=f.uv;
   let p=f.world.xz+vec2f(f.world.y*0.73,-f.world.y*0.49);

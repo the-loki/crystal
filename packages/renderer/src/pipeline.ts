@@ -66,6 +66,7 @@ function lightmaps(device: GPUDevice) {
     entries: [
       { binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: "float" } },
       { binding: 1, visibility: GPUShaderStage.FRAGMENT, sampler: { type: "filtering" } },
+      { binding: 2, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: "float" } },
     ],
   });
   const sampler = device.createSampler({
@@ -80,22 +81,43 @@ function lightmaps(device: GPUDevice) {
     usage: GPUTextureUsage.TEXTURE_BINDING,
   });
   const blank = texture.createView();
-  const cache = new WeakMap<GPUTextureView, GPUBindGroup>();
-  function get(view = blank) {
-    let group = cache.get(view);
+  const neutral = device.createTexture({
+    label: "Neutral albedo",
+    size: [1, 1],
+    format: "rgba8unorm",
+    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+  });
+  device.queue.writeTexture({ texture: neutral }, new Uint8Array([255, 255, 255, 255]), {}, [1, 1]);
+  const white = neutral.createView();
+  const maps = new WeakMap<GPUTextureView, WeakMap<GPUTextureView, GPUBindGroup>>();
+  function get(view = blank, albedo = white) {
+    let cache = maps.get(view);
+    if (!cache) {
+      cache = new WeakMap();
+      maps.set(view, cache);
+    }
+    let group = cache.get(albedo);
     if (!group) {
       group = device.createBindGroup({
         layout,
         entries: [
           { binding: 0, resource: view },
           { binding: 1, resource: sampler },
+          { binding: 2, resource: albedo },
         ],
       });
       cache.set(view, group);
     }
     return group;
   }
-  return { get, layout, texture };
+  return {
+    get,
+    layout,
+    destroy() {
+      texture.destroy();
+      neutral.destroy();
+    },
+  };
 }
 
 export function pipelines(
@@ -104,6 +126,7 @@ export function pipelines(
   uniform: GPUBuffer,
   shadowSize: number,
   surfaceWGSL = "",
+  skyWGSL?: string,
 ) {
   const cull = device.createComputePipeline({
     label: "Frustum culling",
@@ -111,7 +134,7 @@ export function pipelines(
     compute: { module: device.createShaderModule({ label: "Cull", code: cullSource }) },
   });
   const mesh = device.createShaderModule({ label: "Mesh", code: meshSource(surfaceWGSL) });
-  const sky = device.createShaderModule({ label: "Sky", code: skySource });
+  const sky = device.createShaderModule({ label: "Sky", code: skySource(skyWGSL) });
   const batch = batchLayout(device);
   const shadow = shadowPass(device, mesh, batch, shadowSize);
   const maps = lightmaps(device);

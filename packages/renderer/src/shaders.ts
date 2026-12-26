@@ -11,6 +11,7 @@ struct Frame {
   horizon: vec4f,
   fog: vec4f,
   light: mat4x4f,
+  clipPlane:vec4f,
 }
 struct Instance {
   model: mat4x4f,
@@ -86,9 +87,13 @@ fn skyColor(direction:vec3f) -> vec3f {
 
 `;
 
-export const skySource =
-  lighting +
-  /* wgsl */ `
+export function skySource(custom = "return sky;") {
+  return (
+    lighting +
+    /* wgsl */ `
+fn atmosphere(direction:vec3f,sky:vec3f)->vec3f {
+  ${custom}
+}
 struct Sky {
   @builtin(position) position:vec4f,
   @location(0) clip:vec2f,
@@ -103,9 +108,12 @@ struct Sky {
   let axisY=rows[1].xyz-s.clip.y*rows[3].xyz;
   let d=normalize(cross(axisX,axisY));
   let forward=select(rows[3].xyz,rows[2].xyz,dot(rows[3].xyz,rows[3].xyz)<0.000001);
-  return vec4f(display(skyColor(select(-d,d,dot(d,forward)>0.0))),1);
+  let dir=select(-d,d,dot(d,forward)>0.0);
+  return vec4f(display(atmosphere(dir,skyColor(dir))),1);
 }
-`;
+`
+  );
+}
 
 const vertexSource = /* wgsl */ `
 @group(0) @binding(2) var<storage, read> visible: array<u32>;
@@ -114,6 +122,7 @@ const vertexSource = /* wgsl */ `
 
 @group(2) @binding(0) var lightmap:texture_2d<f32>;
 @group(2) @binding(1) var mapSampler:sampler;
+@group(2) @binding(2) var albedoMap:texture_2d<f32>;
 
 struct Vertex {
   @location(0) position: vec3f,
@@ -225,6 +234,7 @@ fn shadow(world:vec3f,n:vec3f)->f32 {
   let nv=clamp(dot(v,s.normal),0.001,1.0);
   let f0=mix(vec3f(0.04),s.albedo,s.metallic);
   let baked=textureSample(lightmap,mapSampler,f.uv).rgb;
+  if(dot(vec4f(f.world,1.0),frame.clipPlane)<0.0){discard;}
   let light=sunLight(s,v,f0,nv)*shadow(f.world,s.normal)+bounce(s,v,f0,nv,baked)+s.emission;
   let density=length(toCamera)*frame.fog.a;
   let fogged=mix(light,frame.fog.rgb,1.0-exp(-density*density));

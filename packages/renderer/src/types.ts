@@ -31,6 +31,7 @@ export interface Batch {
   surface?: SurfaceKind;
   mesh: Mesh;
   lightmap?: GPUTextureView;
+  albedoMap?: GPUTextureView;
   instances: readonly Instance[];
   revision?: number;
 }
@@ -50,6 +51,7 @@ export interface Environment {
 }
 export interface Frame {
   time?: number;
+  clipPlane?: readonly [number, number, number, number];
   environment?: Partial<Environment>;
   width: number;
   height: number;
@@ -62,4 +64,5 @@ export interface Frame {
 export interface RendererOptions {
   shadowSize?: number;
   surfaceWGSL?: string;
+  skyWGSL?: string;
 }

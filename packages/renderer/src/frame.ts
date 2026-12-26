@@ -28,6 +28,7 @@ export function writeFrame(out: Float32Array, frame: Frame) {
   out.set(env.skyHorizon, 36);
   out.set([...env.fogColor, env.fogDensity], 40);
   lightProjection(out, env);
+  out.set(frame.clipPlane ?? [0, 0, 0, 1], 60);
   if (!out.every(Number.isFinite)) throw RangeError("Invalid camera or environment");
 }
 

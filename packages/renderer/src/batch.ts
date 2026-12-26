@@ -40,6 +40,7 @@ export class DrawBatch {
   readonly staging: Float32Array<ArrayBuffer>;
   mesh: Geometry;
   lightmap: Optional<GPUTextureView>;
+  albedoMap: Optional<GPUTextureView>;
   count = 0;
   index = 0;
   private source: Optional<Batch>;
@@ -79,6 +80,7 @@ export class DrawBatch {
   }
   update(queue: GPUQueue, mesh: Geometry, batch: Batch) {
     this.lightmap = batch.lightmap;
+    this.albedoMap = batch.albedoMap;
     const surface = surfaceIds[batch.surface ?? "solid"];
     if (!Number.isInteger(surface)) throw Error("Unknown surface");
     const count = batch.instances.length;
