@@ -18,6 +18,7 @@ fn noise(p:vec2f)->f32{
   return mix(x,y,a.y);
 }
 fn material(f:Fragment)->Surface{
+  let uvWidth=fwidth(f.uv);
   let albedoSample=textureSample(albedoMap,${variant === "plain" ? "mapSampler" : "materialSampler"},f.uv);
   let base=f.color.rgb*albedoSample.rgb;
   var s=Surface(base,unit(f.normal),f.material.x,f.material.y,

@@ -515,3 +515,19 @@ export async function clearCoat(device: GPUDevice) {
     await dispose();
   }
 }
+
+export async function checkCustomFootprint(device: GPUDevice) {
+  const { draw, batch, dispose } = setup(device, "s.emission=vec3f(uvWidth,0.);");
+  try {
+    const item = batch({ alphaCutoff: 0.5 });
+    item.surface = "custom";
+    for (const maps of [true, false]) {
+      if (!maps) delete item.pbr;
+      const [u, v] = await draw([item]);
+      close(u, 1 / 64, 0.0001);
+      close(v, 1 / 64, 0.0001);
+    }
+  } finally {
+    await dispose();
+  }
+}

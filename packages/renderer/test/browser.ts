@@ -733,6 +733,7 @@ export async function checkOverlayFailure(device: GPUDevice) {
   }
 }
 export {
+  checkCustomFootprint,
   checkPBRChannels,
   checkPBRLifecycle,
   checkPBRMask,
