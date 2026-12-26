@@ -41,5 +41,25 @@ if(materialVariant()==1400u){
  }else if(code==5.){
    s.emission=f.color.rgb*(3.2+f.material.z);
  }
+}else if(materialVariant()==1401u){
+ let rows=vec2f(10.,6.);
+ let edge=abs(fract(uv*rows)-.5);
+ let bar=max(edge.x,edge.y);
+ let fade=1.-smoothstep(.12,.5,max(uvWidth.x*rows.x,uvWidth.y*rows.y));
+ let grid=(1.-smoothstep(.451,.49,bar))*fade+1.-fade;
+ let part=hash(floor(uv*rows));
+ let reflection=hash(floor(f.world.xz/58.));
+ let glass=f.color.a>.94;
+ s.albedo*=mix(.27,1.,grid)*(.846+reflection*.18+.076*part);
+ s.roughness=select(.48,.077+.014*part,glass);
+ s.metallic=select(.48,.93,glass);
+ s.occlusion=select(.76,1.,glass);
+ if(!glass){
+   let plate=abs(uv-.5);
+   let shaft=(1.-smoothstep(.029,.057,plate.y))*(1.-smoothstep(.257,.30,plate.x));
+   let truss=1.-smoothstep(.001,.026,abs(plate.x-.994*plate.y));
+   s.albedo=mix(s.albedo,vec3f(.759,.113,.022),shaft);
+   s.albedo*=1.-.57*truss;
+ }
 }
 `;

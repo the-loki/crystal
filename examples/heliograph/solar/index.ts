@@ -1,6 +1,7 @@
 import { transform, type Vec3 } from "@crystal/geometry";
 import type { Material, Renderer } from "@crystal/renderer";
 import { control } from "./control.ts";
+import { field } from "./field.ts";
 import { origin, type Row, type Site } from "./frame.ts";
 import { instrument } from "./instrument.ts";
 
@@ -43,10 +44,12 @@ export function createSolar(
   }
   try {
     control(site);
-    const track = instrument(site);
+    const track = instrument(site),
+      focus = field(site);
     function update(eye: Vec3, time: number, active: number, eclipse: number): readonly Row[] {
       if (destroyed) throw Error("Solar station destroyed");
       track(eye, time, active, eclipse);
+      focus(eye, time, active, eclipse);
       return rows;
     }
     return { update, destroy };

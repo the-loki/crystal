@@ -145,3 +145,61 @@ test("The shutter leaves withdraw from the optical path and deploy in sequence a
   assert.deepEqual(radii(), open);
   station.destroy();
 });
+
+test("Thousands of two-axis mirrors progressively focus reflected sunlight on the elevated receiver", () => {
+  const { renderer, types } = lab();
+  const station = createSolar(renderer, () => 180);
+  const group = station
+    .update(approach, 20, 0, 0)
+    .find((row) => row.pbr && types.get(row.pbr) === 1401);
+  assert.ok(group);
+  const panels = group.instances;
+  const stowed = panels.slice(0, 31).map((p) => p.model.slice());
+  assert.ok(panels.length > 3900 && panels.length < 6200);
+  assert.ok(panels.every(({ model }) => model[5] > 0.98));
+  station.update(approach, 20, 0.48, 0);
+  assert.ok(panels.some(({ model }) => model[5] < 0.56));
+  assert.ok(panels.some(({ model }) => model[5] > 0.98));
+  station.update(approach, 20, 1, 0);
+  const sun = [0.12, 0.24, -1],
+    length = Math.hypot(...sun);
+  for (const { model: m } of panels) {
+    const to = [684 - m[12], 505 - m[13], -9100 - m[14]];
+    const d = Math.hypot(...to);
+    const dot = sun[0] * m[4] + sun[1] * m[5] + sun[2] * m[6];
+    for (let i = 0; i < 3; i++)
+      assert.ok(Math.abs((2 * dot * m[4 + i] - sun[i]) / length - to[i] / d) < 0.00001);
+    const r = Math.hypot(m[12] - 1200, m[14] + 8750);
+    assert.ok(r > 800 && r < 2700);
+  }
+  const previous = group.revision;
+  station.update(approach, 22, 1, 0.8);
+  assert.equal(group.revision, previous);
+  station.update(approach, 20, 0, 0);
+  for (const [i, model] of stowed.entries()) assert.deepEqual(panels[i].model, model);
+  station.destroy();
+});
+
+test("Field service details follow a low pass without moving the mirror pivots", () => {
+  const { renderer, types } = lab();
+  const station = createSolar(renderer, () => 180);
+  const home: Vec3 = [1200, 730, -8750];
+  const rows = station.update(home, 0, 1, 0);
+  const mirrors = rows.find((row) => row.pbr && types.get(row.pbr) === 1401);
+  assert.ok(mirrors);
+  const count = () => rows.reduce((n, row) => n + row.instances.length, 0);
+  const distant = count();
+  const pivot = mirrors.instances[0].model;
+  const low: Vec3 = [pivot[12], pivot[13] + 9, pivot[14]];
+  station.update(low, 1, 1, 0);
+  assert.ok(count() > distant && count() < distant + 600);
+  const revisions = rows.map((row) => row.revision);
+  station.update(low, 1, 1, 0);
+  assert.deepEqual(
+    rows.map((row) => row.revision),
+    revisions,
+  );
+  station.update(home, 2, 1, 0);
+  assert.equal(count(), distant);
+  station.destroy();
+});
