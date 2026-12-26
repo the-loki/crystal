@@ -94,6 +94,8 @@ if(materialVariant()==600u){
   s.roughness=.82;
   switch k {
     case 0u,17u:{
+      // The unseen cap of a plaster wall can share the silhouette row at long range.
+      if(k==0u && abs(f.normal.y)>.999 && (frame.eye.y-w.y)*f.normal.y<0.){discard;}
       let weather=noise(ground*1.28);
       let breakUp=noise(ground*5.92);
       let salt=noise(ground*42.+weather*3.);
