@@ -1,7 +1,9 @@
+import type { Variant } from "./pbr.ts";
 import { surfaceIds } from "./types.ts";
 
-export function surfaces(custom: string) {
+export function surfaces(custom: string, variant: Variant) {
   return /* wgsl */ `
+fn materialVariant()->u32 {return ${variant === "plain" ? "0u" : "u32(maps.controls.w)>>4u"};}
 fn hash(p:vec2f)->f32 {
   var q=fract(p.xyx*vec3f(0.1031,0.103,0.0973));
   q+=dot(q,q.yzx+33.33);
@@ -16,9 +18,16 @@ fn noise(p:vec2f)->f32{
   return mix(x,y,a.y);
 }
 fn material(f:Fragment)->Surface{
-  let base=f.color.rgb*textureSample(albedoMap,mapSampler,f.uv).rgb;
+  let albedoSample=textureSample(albedoMap,mapSampler,f.uv);
+  let base=f.color.rgb*albedoSample.rgb;
   var s=Surface(base,unit(f.normal),f.material.x,f.material.y,
     base*f.material.z,f.color.a);
+  ${
+    variant === "plain"
+      ? ""
+      : `s=applyMaps(f,s);
+  if(!covered(f.uv,albedoSample.a${variant === "attributes" ? "*f.opacity" : ""})){discard;}`
+  }
   let time=frame.eye.w;
   let uv=f.uv;
   let p=f.world.xz+vec2f(f.world.y*0.73,-f.world.y*0.49);

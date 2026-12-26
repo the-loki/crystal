@@ -5,6 +5,7 @@ import { BudgetError, type Memory, textureBytes } from "@crystal/resources";
 import { Allocation } from "./allocation.ts";
 import { DrawBatch, drawStride, visibility } from "./batch.ts";
 import { writeFrame } from "./frame.ts";
+import { MappedMaterial } from "./material.ts";
 import { Geometry } from "./mesh.ts";
 import { project, Snapshot } from "./motion.ts";
 import type { Occlusion } from "./occlusion.ts";
@@ -14,6 +15,8 @@ import type {
   Batch,
   Frame,
   LightPass,
+  Material,
+  MaterialOptions,
   Mesh,
   MeshData,
   RendererOptions,
@@ -30,7 +33,9 @@ export type {
   LightFrame,
   LightPass,
   LocalLights,
+  Material,
   MaterialBinding,
+  MaterialOptions,
   Mesh,
   MeshData,
   RendererOptions,
@@ -121,11 +126,23 @@ function shadows({ encoder, batches, programs, frame, uniforms }: Context) {
           depthStoreOp: "store",
         },
       });
-      pass.setPipeline(programs.caster);
-      if (project) pass.setBindGroup(1, project, offset === undefined ? [] : [offset]);
-      for (const batch of batches)
-        if (frame.batches[batch.index].castShadow !== false) batch.encode(pass, true);
-      pass.end();
+      try {
+        let previous: Optional<GPURenderPipeline>;
+        if (project) pass.setBindGroup(1, project, offset === undefined ? [] : [offset]);
+        for (const batch of batches) {
+          const { castShadow, pbr, lightmap, albedoMap } = frame.batches[batch.index];
+          if (castShadow === false) continue;
+          const pipeline = pbr?.masked
+            ? programs.mapped(Boolean(batch.mesh.extra)).caster()
+            : programs.caster;
+          if (previous !== pipeline) pass.setPipeline(pipeline);
+          previous = pipeline;
+          if (pbr?.masked) pass.setBindGroup(2, programs.maps.get(lightmap, albedoMap, pbr));
+          batch.encode(pass, true);
+        }
+      } finally {
+        pass.end();
+      }
     },
   });
 }
@@ -134,12 +151,17 @@ function forward({ encoder, batches, attachments, programs, frame }: Context) {
   const pass = encoder.beginRenderPass(timedPass(encoder, attachments));
   try {
     const mode = programs.shaders(frame.msaa);
-    pass.setPipeline(mode.forward);
+    let previous: Optional<GPURenderPipeline>;
     pass.setBindGroup(1, programs.shadow.group);
     for (const batch of batches) {
-      const { lightmap, albedoMap, materialGroup } = frame.batches[batch.index];
+      const { lightmap, albedoMap, materialGroup, pbr } = frame.batches[batch.index];
+      const pipeline = pbr
+        ? programs.mapped(Boolean(batch.mesh.extra)).forward(mode.count)
+        : mode.forward;
+      if (previous !== pipeline) pass.setPipeline(pipeline);
+      previous = pipeline;
       if (programs.material) pass.setBindGroup(3, materialGroup ?? programs.material.group);
-      pass.setBindGroup(2, programs.maps.get(lightmap, albedoMap));
+      pass.setBindGroup(2, programs.maps.get(lightmap, albedoMap, pbr));
       batch.encode(pass);
     }
     pass.setPipeline(mode.background);
@@ -197,6 +219,7 @@ export class Renderer {
   private readonly programs: Pipelines;
   private readonly plans: ReturnType<typeof plans>;
   private readonly occluded: Optional<ReturnType<typeof plans>>;
+  private materials: Optional<Set<MappedMaterial>>;
   private readonly meshes = new Set<Geometry>();
   private readonly batches: DrawBatch[] = [];
   private readonly frame: GPUBuffer;
@@ -271,6 +294,11 @@ export class Renderer {
   private active() {
     if (this.destroyed) throw Error("The renderer has been destroyed");
   }
+  createMaterial(options: MaterialOptions = {}): Material {
+    this.active();
+    this.materials ??= new Set();
+    return new MappedMaterial(this.device, options, this.materials, this.memory);
+  }
   createMesh(data: MeshData): Mesh {
     this.active();
     return new Geometry(this.device, data, this.meshes, this.memory);
@@ -305,10 +333,13 @@ export class Renderer {
       const { mesh, instances } = batch;
       if (!(mesh instanceof Geometry) || !mesh.usableOn(this.device))
         throw Error("Unknown or destroyed mesh");
+      if (batch.pbr && (!(batch.pbr instanceof MappedMaterial) || !batch.pbr.usableOn(this.device)))
+        throw Error("Unknown or destroyed material");
       if (!instances.length) continue;
       this.uploadedBytes += this.updateBatch(index, mesh, batch);
       this.batches[index].index = source;
-      this.batches[index].occluder = batch.occluder === true && batch.surface !== "custom";
+      this.batches[index].occluder =
+        batch.occluder === true && batch.surface !== "custom" && !batch.pbr?.masked;
       index++;
     }
     while (this.batches.length > index) this.batches.pop()?.destroy();
@@ -444,6 +475,7 @@ export class Renderer {
   destroy(): void {
     if (this.destroyed) return;
     this.destroyed = true;
+    if (this.materials) for (const material of this.materials) material.destroy();
     for (const mesh of this.meshes) mesh.destroy();
     for (const batch of this.batches) batch.destroy();
     this.batches.length = 0;

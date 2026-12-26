@@ -171,6 +171,7 @@ export class DrawBatch {
   }
   encode(pass: GPURenderPassEncoder, shadow = false) {
     pass.setVertexBuffer(0, this.mesh.vertex);
+    if (this.mesh.extra) pass.setVertexBuffer(1, this.mesh.extra);
     pass.setIndexBuffer(this.mesh.index, "uint32");
     pass.setBindGroup(0, this.render);
     pass.drawIndexedIndirect(this.draw, shadow ? drawStride : 0);

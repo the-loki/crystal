@@ -1,5 +1,8 @@
+import type { Optional } from "@crystal/core";
 import type { Allocation } from "./allocation.ts";
+import { lightmaps } from "./maps.ts";
 import { Occlusion } from "./occlusion.ts";
+import type { Variant } from "./pbr.ts";
 import { cullSource, meshSource, skySource } from "./shaders.ts";
 import type { LightPass, RendererOptions, ShadowPass } from "./types.ts";
 
@@ -10,6 +13,14 @@ const vertexLayout: GPUVertexBufferLayout = {
     { shaderLocation: 1, offset: 12, format: "float32x3" },
     { shaderLocation: 2, offset: 24, format: "float32x2" },
     { shaderLocation: 3, offset: 32, format: "float32x4" },
+  ],
+};
+
+const extraLayout: GPUVertexBufferLayout = {
+  arrayStride: 20,
+  attributes: [
+    { shaderLocation: 4, offset: 0, format: "float32x4" },
+    { shaderLocation: 5, offset: 16, format: "float32" },
   ],
 };
 
@@ -87,64 +98,63 @@ function shadowPass(allocation: Allocation, device: GPUDevice, shadowSize: numbe
   };
 }
 
-function lightmaps(device: GPUDevice, allocation: Allocation, lights?: LightPass) {
-  const layout = device.createBindGroupLayout({
-    entries: [
-      { binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: "float" } },
-      { binding: 1, visibility: GPUShaderStage.FRAGMENT, sampler: { type: "filtering" } },
-      { binding: 2, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: "float" } },
-      ...(lights?.layout ?? []),
-    ],
+interface Mode {
+  batch: GPUBindGroupLayout;
+  shadow: ShadowPass;
+  maps: ReturnType<typeof lightmaps>;
+  material: RendererOptions["material"];
+  targets: GPUColorTargetState[];
+  constants: Record<string, number>;
+  depthFormat: GPUTextureFormat;
+}
+
+function meshVariant(
+  device: GPUDevice,
+  kind: Variant,
+  module: GPUShaderModule,
+  { batch, shadow, maps, material, targets, constants, depthFormat }: Mode,
+) {
+  const textured = kind !== "plain";
+  const buffers = kind === "attributes" ? [vertexLayout, extraLayout] : [vertexLayout];
+  const vertex = { module, entryPoint: "forward", buffers };
+  const group = textured ? maps.pbrLayout() : maps.layout;
+  const layout = device.createPipelineLayout({
+    bindGroupLayouts: [batch, shadow.layout, group, ...(material ? [material.layout] : [])],
   });
-  const sampler = device.createSampler({
-    minFilter: "linear",
-    magFilter: "linear",
-    mipmapFilter: "linear",
-  });
-  const texture = allocation.texture({
-    label: "No baked light",
-    size: [1, 1],
-    format: "rgba8unorm",
-    usage: GPUTextureUsage.TEXTURE_BINDING,
-  });
-  const blank = texture.createView();
-  const neutral = allocation.texture({
-    label: "Neutral albedo",
-    size: [1, 1],
-    format: "rgba8unorm",
-    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
-  });
-  device.queue.writeTexture({ texture: neutral }, new Uint8Array([255, 255, 255, 255]), {}, [1, 1]);
-  const white = neutral.createView();
-  let maps = new WeakMap<GPUTextureView, WeakMap<GPUTextureView, GPUBindGroup>>();
-  let extras: readonly GPUBindGroupEntry[] = [];
-  function update(entries: readonly GPUBindGroupEntry[]) {
-    if (extras === entries) return;
-    extras = entries;
-    maps = new WeakMap();
+  const pipelines = new Map<number, GPURenderPipeline>();
+  let depth: Optional<GPURenderPipeline>;
+  function caster() {
+    depth ??= device.createRenderPipeline({
+      label: textured ? "Masked casters" : "Shadow casters",
+      layout: device.createPipelineLayout({
+        bindGroupLayouts: textured
+          ? [batch, shadow.casterLayout ?? null, group]
+          : shadow.casterLayout
+            ? [batch, shadow.casterLayout]
+            : [batch],
+      }),
+      vertex: { module, entryPoint: textured ? "maskedCaster" : "caster", buffers },
+      ...(textured ? { fragment: { module, entryPoint: "coverage", targets: [] } } : {}),
+      depthStencil: { format: "depth32float", depthWriteEnabled: true, depthCompare: "less" },
+    });
+    return depth;
   }
-  function get(view = blank, albedo = white) {
-    let cache = maps.get(view);
-    if (!cache) {
-      cache = new WeakMap();
-      maps.set(view, cache);
-    }
-    let group = cache.get(albedo);
-    if (!group) {
-      group = device.createBindGroup({
+  function forward(count: number) {
+    let result = pipelines.get(count);
+    if (!result) {
+      result = device.createRenderPipeline({
+        label: textured ? "Forward PBR" : "Forward",
         layout,
-        entries: [
-          { binding: 0, resource: view },
-          { binding: 1, resource: sampler },
-          { binding: 2, resource: albedo },
-          ...extras,
-        ],
+        multisample: { count },
+        vertex,
+        fragment: { module, entryPoint: "shade", targets, constants },
+        depthStencil: { format: depthFormat, depthWriteEnabled: true, depthCompare: "less" },
       });
-      cache.set(view, group);
+      pipelines.set(count, result);
     }
-    return group;
+    return result;
   }
-  return { get, layout, update };
+  return { vertex, caster, forward };
 }
 
 export function pipelines(
@@ -171,28 +181,15 @@ export function pipelines(
     layout: device.createPipelineLayout({ bindGroupLayouts: [compute] }),
     compute: { module: device.createShaderModule({ label: "Cull", code: cullSource() }) },
   });
-  const mesh = device.createShaderModule({
-    label: "Mesh",
-    code: `${material?.code ?? ""}\n${meshSource(surfaceWGSL, plugin?.wgsl, lights?.wgsl, motion)}`,
-  });
+  const mesh = (variant: Variant) =>
+    device.createShaderModule({
+      label: `Mesh ${variant}`,
+      code: `${material?.code ?? ""}\n${meshSource(surfaceWGSL, plugin?.wgsl, lights?.wgsl, motion, variant)}`,
+    });
   const sky = device.createShaderModule({ label: "Sky", code: skySource(skyWGSL, motion) });
   const batch = batchLayout(device, motion);
-  const vertex = { module: mesh, entryPoint: "forward", buffers: [vertexLayout] };
-  const occlusion = enabled ? new Occlusion(device, memory, compute, batch, vertex) : undefined;
   const shadow = custom ?? shadowPass(allocation, device, shadowSize);
-  const caster = device.createRenderPipeline({
-    label: "Shadow casters",
-    layout: device.createPipelineLayout({
-      bindGroupLayouts: shadow.casterLayout ? [batch, shadow.casterLayout] : [batch],
-    }),
-    vertex: { module: mesh, entryPoint: "caster", buffers: [vertexLayout] },
-    depthStencil: { format: "depth32float", depthWriteEnabled: true, depthCompare: "less" },
-  });
-
   const maps = lightmaps(device, allocation, lights);
-  const layout = device.createPipelineLayout({
-    bindGroupLayouts: [batch, shadow.layout, maps.layout, ...(material ? [material.layout] : [])],
-  });
   const constants = {
     srgb: Number(format.endsWith("-srgb")),
     linearHDR: Number(format === "rgba16float"),
@@ -200,20 +197,23 @@ export function pipelines(
   const targets: GPUColorTargetState[] = [{ format }];
   if (motion) targets.push({ format: "rg16float" });
   const depthFormat = motion ? "depth32float" : "depth24plus";
+  const mode: Mode = { batch, shadow, maps, material, targets, constants, depthFormat };
+  const variant = (kind: Variant) => meshVariant(device, kind, mesh(kind), mode);
+  const plain = variant("plain");
+  const occlusion = enabled
+    ? new Occlusion(device, memory, compute, batch, plain.vertex)
+    : undefined;
+  let basic: Optional<typeof plain>, detailed: Optional<typeof plain>;
+  function mapped(extra: boolean) {
+    if (extra) {
+      detailed ??= variant("attributes");
+      return detailed;
+    }
+    basic ??= variant("maps");
+    return basic;
+  }
   function compile(count: number) {
-    const forward = device.createRenderPipeline({
-      label: "Forward",
-      layout,
-      multisample: { count },
-      vertex,
-      fragment: {
-        module: mesh,
-        entryPoint: "shade",
-        targets,
-        constants,
-      },
-      depthStencil: { format: depthFormat, depthWriteEnabled: true, depthCompare: "less" },
-    });
+    const forward = plain.forward(count);
     const background = device.createRenderPipeline({
       label: "Sky",
       layout: "auto",
@@ -231,7 +231,7 @@ export function pipelines(
       layout: background.getBindGroupLayout(0),
       entries: [{ binding: 0, resource: { buffer: uniform } }],
     });
-    return { forward, background, environment };
+    return { forward, background, environment, count };
   }
   const modes = new Map<number, ReturnType<typeof compile>>();
   function shaders(msaa = true) {
@@ -243,6 +243,18 @@ export function pipelines(
     }
     return mode;
   }
-  return { occlusion, motion, cull, batch, shaders, shadow, caster, maps, material, lights };
+  return {
+    occlusion,
+    motion,
+    cull,
+    batch,
+    shaders,
+    shadow,
+    caster: plain.caster(),
+    mapped,
+    maps,
+    material,
+    lights,
+  };
 }
 export type Pipelines = ReturnType<typeof pipelines>;

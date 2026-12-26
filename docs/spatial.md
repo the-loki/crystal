@@ -59,7 +59,7 @@ engine.start();
 
 ## 材质、GLB 与更新成本
 
-直接挂载网格时，可按实例设置线性 `tint`、`roughness`、`metallic` 和 `emissive`。同网格、同 `surface`、材质绑定、纹理视图、遮挡和投影选项的实例合并。传入 `{ batches }` 时，每个来源实例的模型矩阵左乘挂载实体的世界矩阵，材质沿用来源。可将 [GLB](gltf.md) 返回值直接作为第三个参数。
+直接挂载网格时，可按实例设置线性 `tint`、`roughness`、`metallic` 和 `emissive`。同网格、同 `surface`、同一 `pbr` 材质对象、材质绑定、纹理视图、遮挡和投影选项的实例合并。传入 `{ batches }` 时，每个来源实例的模型矩阵左乘挂载实体的世界矩阵，材质沿用来源。可将 [GLB](gltf.md) 返回值直接作为第三个参数。
 
 ```ts
 const model = await loadGLB(bytes, { device: surface.device, renderer, memory });

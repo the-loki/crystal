@@ -103,11 +103,11 @@ export function readDocument(input: Source, memory: Memory) {
       "unsupported asset version",
     );
     const required = list(root.extensionsRequired, "extensionsRequired");
-    const ext = required[0];
-    check(
-      required.length === 0,
-      `unsupported required extension ${typeof ext === "string" ? ext.slice(0, 128) : ""}`,
-    );
+    for (const ext of required)
+      check(
+        ext === "KHR_materials_emissive_strength",
+        `unsupported required extension ${typeof ext === "string" ? ext.slice(0, 128) : ""}`,
+      );
     const buffers = list(root.buffers, "buffers");
     check(buffers.length === 1, "expected one embedded buffer");
     const buffer = object(buffers[0], "buffer");

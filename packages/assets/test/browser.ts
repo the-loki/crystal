@@ -88,3 +88,44 @@ export async function checkSharedAssets(device: GPUDevice) {
   await device.queue.onSubmittedWorkDone();
   verify(memory.status().count === 0, "Shared model retained resources after teardown");
 }
+
+export async function checkPBRLeases(device: GPUDevice) {
+  const memory = new Memory();
+  const renderer = new Renderer(device, "rgba8unorm", { memory, shadowSize: 32 });
+  const initial = memory.usage().vram.used;
+  const canvas = new OffscreenCanvas(1, 1);
+  const ctx = canvas.getContext("2d");
+  verify(ctx, "Missing asset texture canvas");
+  ctx.fillRect(0, 0, 1, 1);
+  const f = fixture(new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer()));
+  f.doc.materials = [
+    { pbrMetallicRoughness: f.pbr, normalTexture: { index: 0 }, alphaMode: "MASK" },
+  ];
+  const data = f.build();
+  const assets = new Assets<LoadedGLB>({ memory }).register("leaf", {
+    staging: { ram: data.byteLength },
+    load: () => loadGLB(data.slice(), { device, memory, renderer }),
+    dispose(model) {
+      model.destroy();
+    },
+  });
+  try {
+    const [one, two] = await Promise.all([assets.acquire("leaf"), assets.acquire("leaf")]);
+    const first = one.value.batches[0].pbr;
+    verify(first?.masked && first === two.value.batches[0].pbr, "One asset produced two materials");
+    one.release();
+    verify(
+      memory.usage().vram.used - initial === 156 + 4 + 32,
+      "Shared lease released a live material",
+    );
+    two.release();
+    await assets.settle();
+    await device.queue.onSubmittedWorkDone();
+    verify(memory.usage().vram.used === initial, "Releasing both leases retained the material");
+  } finally {
+    assets.dispose();
+    renderer.destroy();
+    await device.queue.onSubmittedWorkDone();
+    verify(memory.status().count === 0, "PBR asset leaked after teardown");
+  }
+}

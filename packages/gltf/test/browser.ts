@@ -1,3 +1,4 @@
+/// <reference lib="es2025.float16" />
 import { lookAt, multiply, orthographic } from "@crystal/geometry";
 import { Renderer } from "@crystal/renderer";
 import { Memory } from "@crystal/resources";
@@ -133,4 +134,150 @@ export async function checkGLTF(device: GPUDevice) {
   }
   await device.queue.onSubmittedWorkDone();
   verify(!memory.status().count, "retained GPU allocations");
+}
+
+export async function checkPBRImport(device: GPUDevice) {
+  const memory = new Memory(),
+    renderer = new Renderer(device, "rgba16float", {
+      memory,
+      shadowSize: 32,
+      surfaceWGSL: "s.emission=vec3f(s.emission.r,s.roughness,s.metallic);",
+    });
+  const target = device.createTexture({
+    size: [64, 64],
+    format: "rgba16float",
+    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+  });
+  const pixel = device.createBuffer({
+    size: 8,
+    usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
+  });
+  try {
+    const image = new OffscreenCanvas(1, 1),
+      context = image.getContext("2d");
+    verify(context, "missing image canvas");
+    context.fillStyle = "#808040";
+    context.fillRect(0, 0, 1, 1);
+    const f = fixture(new Uint8Array(await (await image.convertToBlob()).arrayBuffer()));
+    f.pbr.metallicRoughnessTexture = { index: 0 };
+    f.doc.materials = [
+      {
+        pbrMetallicRoughness: f.pbr,
+        alphaMode: "MASK",
+        emissiveFactor: [1, 1, 1],
+        occlusionTexture: { index: 0 },
+        emissiveTexture: { index: 0 },
+        extensions: { KHR_materials_emissive_strength: { emissiveStrength: 8 } },
+      },
+    ];
+    f.primitives.push({ ...f.primitives[0] });
+    const before = memory.status().vram;
+    const cap = memory.reserve("Other resources", { vram: before.limit - before.used - 160 });
+    const failed = await loadGLB(f.build(), { renderer, memory, device }).then(
+      (model) => {
+        model.destroy();
+        return false;
+      },
+      (e) => e.name === "BudgetError",
+    );
+    cap.release();
+    await device.queue.onSubmittedWorkDone();
+    verify(
+      failed && memory.status().vram.used === before.used,
+      "material allocation rollback failed",
+    );
+    const model = await loadGLB(f.build(), { renderer, memory, device });
+    try {
+      const [a, b] = model.batches;
+      verify(a.pbr?.masked && a.pbr === b.pbr, "material not shared");
+      verify(
+        memory.status().vram.used - before.used === 156 + 4 + 32,
+        "duplicate GPU upload for one image",
+      );
+      a.surface = "custom";
+      const encoder = device.createCommandEncoder();
+      renderer.render(encoder, target.createView(), {
+        width: 64,
+        height: 64,
+        msaa: false,
+        shadows: false,
+        camera: {
+          viewProjection: multiply(
+            orthographic(-1, 1, -1, 1, 0.1, 10),
+            lookAt([0, 0, 2], [0, 0, 0]),
+          ),
+          position: [0, 0, 2],
+        },
+        environment: {
+          ambient: [0, 0, 0],
+          sunColor: [0, 0, 0],
+          skyHorizon: [0, 0, 0],
+          skyTop: [0, 0, 0],
+          fogDensity: 0,
+        },
+        batches: [a],
+      });
+      encoder.copyTextureToBuffer(
+        { texture: target, origin: [40, 32, 0] },
+        { buffer: pixel },
+        [1, 1],
+      );
+      device.queue.submit([encoder.finish()]);
+      await pixel.mapAsync(GPUMapMode.READ);
+      const [r, g, bValue] = new Float16Array(pixel.getMappedRange());
+      pixel.unmap();
+      verify(
+        Math.abs(r - 8 * ((128 / 255 + 0.055) / 1.055) ** 2.4) < 0.02,
+        "emissive data not decoded as sRGB",
+      );
+      verify(
+        Math.abs(g - (0.6 * 128) / 255) < 0.001 && Math.abs(bValue - (0.1 * 64) / 255) < 0.001,
+        "ORM decoded as color",
+      );
+    } finally {
+      model.destroy();
+    }
+  } finally {
+    target.destroy();
+    pixel.destroy();
+    renderer.destroy();
+    await device.queue.onSubmittedWorkDone();
+    verify(memory.status().count === 0, "material leaked after GLB unload");
+  }
+}
+
+export async function checkPBRAttributeBudget(device: GPUDevice) {
+  const memory = new Memory(),
+    renderer = new Renderer(device, "rgba8unorm", { memory, shadowSize: 32 });
+  const f = fixture();
+  f.bytes[27] = 128;
+  const before = memory.usage().vram.used;
+  const model = await loadGLB(f.build(), { memory, device, renderer });
+  try {
+    verify(
+      memory.usage().vram.used - before === 156,
+      "opaque GLB retained unused alpha attributes",
+    );
+  } finally {
+    model.destroy();
+  }
+  await device.queue.onSubmittedWorkDone();
+  f.doc.materials = [{}, { alphaMode: "MASK" }];
+  f.primitives.push({ ...f.primitives[0], material: 1 });
+  const mixed = await loadGLB(f.build(), { memory, device, renderer });
+  try {
+    verify(
+      mixed.batches[0].mesh === mixed.batches[1].mesh,
+      "mixed opaque and masked materials duplicated geometry",
+    );
+    verify(
+      memory.usage().vram.used - before === 156 + 60 + 32,
+      "mask attributes were dropped or duplicated",
+    );
+  } finally {
+    mixed.destroy();
+    renderer.destroy();
+    await device.queue.onSubmittedWorkDone();
+    verify(memory.status().count === 0, "mask attributes retained after teardown");
+  }
 }

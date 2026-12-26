@@ -241,3 +241,92 @@ test("Input accepts only local non-shared byte buffers", () => {
   const bad = 42 as unknown as ArrayBuffer;
   assert.throws(() => parseGLB(bad), /expected byte/);
 });
+
+test("masked PBR surfaces preserve shared texture roles and independent alpha", () => {
+  const f = fixture(
+    new Uint8Array([
+      137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 2, 0, 0, 0, 2, 8, 6, 0,
+      0, 0, 0, 0, 0, 0,
+    ]),
+  );
+  f.bytes[27] = 96;
+  f.pbr.baseColorFactor = [1, 1, 1, 0.75];
+  f.pbr.metallicRoughnessTexture = { index: 0 };
+  f.doc.materials = [
+    {
+      pbrMetallicRoughness: f.pbr,
+      normalTexture: { index: 0, scale: 0.3 },
+      occlusionTexture: { index: 0, strength: 0.2 },
+      emissiveTexture: { index: 0 },
+      emissiveFactor: [1, 0.5, 0.1],
+      alphaMode: "MASK",
+    },
+  ];
+  f.primitives.push({ ...f.primitives[0] });
+  const parsed = parseGLB(f.build());
+  const [{ mesh, material }, second] = parsed.primitives;
+  assert.equal(material, second.material);
+  const m = material.pbr;
+  assert.ok(m);
+  for (const role of [m.normal, m.orm, m.occlusion, m.emissive]) assert.equal(role, material.image);
+  assert.equal(m.normalScale, 0.3);
+  assert.equal(m.occlusionStrength, 0.2);
+  assert.deepEqual(m.emission, [1, 0.5, 0.1]);
+  assert.equal(m.opacity, 0.75);
+  assert.equal(m.alphaCutoff, 0.5);
+  assert.equal(mesh.vertexAlpha?.[0], Math.fround(96 / 255));
+  assert.equal(mesh.vertices[11], 1);
+  parsed.destroy();
+});
+
+test("invalid material data or optional vertex channels fail before GPU allocation", () => {
+  for (const value of [
+    { alphaMode: "BLEND" },
+    { alphaMode: "MASK", alphaCutoff: -0.1 },
+    { emissiveFactor: [0, 2, 0] },
+    { normalTexture: { index: 42 } },
+    { occlusionTexture: { index: 42 } },
+    { emissiveTexture: { index: 42 } },
+  ]) {
+    const f = fixture();
+    f.doc.materials = [value];
+    assert.throws(() => parseGLB(f.build()), /GLB/);
+  }
+  const f = fixture();
+  f.attrs.TANGENT = 1;
+  assert.throws(() => parseGLB(f.build()), /TANGENT/);
+});
+
+test("HDR emission strength is independent of base color and validates unknown required features", () => {
+  const f = fixture(),
+    key = "KHR_materials_emissive_strength";
+  f.doc.extensionsRequired = [key];
+  f.doc.extensionsUsed = [key];
+  const strength = { emissiveStrength: 8 };
+  f.doc.materials = [{ emissiveFactor: [1, 0.25, 0.5], extensions: { [key]: strength } }];
+  const glb = parseGLB(f.build());
+  assert.deepEqual(glb.primitives[0].material.pbr?.emission, [8, 2, 4]);
+  glb.destroy();
+  strength.emissiveStrength = -1;
+  assert.throws(() => parseGLB(f.build()), /emissiveStrength/);
+  f.doc.extensionsRequired = [key, "unsupported"];
+  assert.throws(() => parseGLB(f.build()), /unsupported required/);
+});
+
+test("authored glTF tangents keep their handedness and split distinct accessor sets", () => {
+  const f = fixture();
+  f.views[4] = { buffer: 0, byteOffset: 84, byteLength: 48 };
+  f.accessors[6] = { bufferView: 4, type: "VEC4", componentType: 5126, count: 3 };
+  delete f.primitives[0].indices;
+  delete f.attrs.TEXCOORD_0;
+  f.primitives.push({ attributes: { ...f.attrs } });
+  f.attrs.TANGENT = 6;
+  const values = new Float32Array(f.bytes.buffer, 84, 12);
+  values.set([1, 0, 0, -1, 1, 0, 0, -1, 1, 0, 0, -1]);
+  const glb = parseGLB(f.build());
+  assert.deepEqual(glb.primitives[0].mesh.tangents, values);
+  assert.notEqual(glb.primitives[0].mesh, glb.primitives[1].mesh);
+  glb.destroy();
+  values[3] = 0;
+  assert.throws(() => parseGLB(f.build()), /handedness/);
+});
