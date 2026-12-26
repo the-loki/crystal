@@ -183,6 +183,12 @@ export interface Sky extends ScreenBinding {
   check?(): void;
 }
 
+/** Supplies worldIrradiance(world, normal) in linear units for the diffuse term. */
+export interface Irradiance extends ScreenBinding {
+  readonly layout: readonly GPUBindGroupLayoutEntry[];
+  check?(): void;
+}
+
 export interface IndirectLight {
   readonly layout: readonly GPUBindGroupLayoutEntry[];
   readonly wgsl: string;
@@ -192,6 +198,7 @@ export interface IndirectLight {
 export interface RendererOptions {
   surfaceData?: boolean;
   indirect?: IndirectLight;
+  irradiance?: Irradiance;
   sky?: Sky;
   sampleDepth?: boolean;
   occlusion?: boolean;

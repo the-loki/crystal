@@ -41,6 +41,7 @@ export type {
   Frame,
   IndirectLight,
   Instance,
+  Irradiance,
   LightFrame,
   LightPass,
   LocalLights,

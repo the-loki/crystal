@@ -191,6 +191,7 @@ export function pipelines(
   {
     surfaceWGSL = "",
     indirect,
+    irradiance,
     skyWGSL,
     sky: provider,
     material,
@@ -212,7 +213,7 @@ export function pipelines(
   const mesh = (variant: Variant, source?: IndirectMesh["pull"]) =>
     device.createShaderModule({
       label: `Mesh ${variant}`,
-      code: `${material?.code ?? ""}\n${meshSource(surfaceWGSL, plugin?.wgsl, lights?.wgsl, motion, variant, indirect?.wgsl, surfaceData, source?.(variant === "attributes"))}`,
+      code: `${material?.code ?? ""}\n${meshSource(surfaceWGSL, plugin?.wgsl, lights?.wgsl, motion, variant, indirect?.wgsl, surfaceData, source?.(variant === "attributes"), irradiance?.wgsl)}`,
     });
   const sky = device.createShaderModule({
     label: "Sky",
@@ -220,7 +221,7 @@ export function pipelines(
   });
   const batch = batchLayout(device, motion);
   const shadow = custom ?? shadowPass(allocation, device, shadowSize);
-  const maps = lightmaps(device, allocation, lights, indirect);
+  const maps = lightmaps(device, allocation, lights, indirect, irradiance);
   const constants = {
     srgb: Number(format.endsWith("-srgb")),
     linearHDR: Number(format === "rgba16float"),

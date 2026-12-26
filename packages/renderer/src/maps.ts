@@ -1,7 +1,7 @@
 import type { Optional } from "@crystal/core";
 import type { Allocation } from "./allocation.ts";
 import { MappedMaterial } from "./material.ts";
-import type { IndirectLight, LightPass, Material } from "./types.ts";
+import type { IndirectLight, Irradiance, LightPass, Material } from "./types.ts";
 
 type Groups = WeakMap<GPUTextureView, WeakMap<GPUTextureView, GPUBindGroup>>;
 type Maps = MappedMaterial["bindings"];
@@ -52,6 +52,7 @@ export function lightmaps(
   allocation: Allocation,
   lights?: LightPass,
   indirect?: IndirectLight,
+  irradiance?: Irradiance,
 ) {
   const entries: GPUBindGroupLayoutEntry[] = [
     textureSlot(0),
@@ -59,6 +60,7 @@ export function lightmaps(
     textureSlot(2),
     ...(lights?.layout ?? []),
     ...(indirect?.layout ?? []),
+    ...(irradiance?.layout ?? []),
   ];
   const layout = device.createBindGroupLayout({ entries });
   let detailed: Optional<GPUBindGroupLayout>;
@@ -95,6 +97,7 @@ export function lightmaps(
   }
   let bounced: readonly GPUBindGroupEntry[] = [];
   function prepare() {
+    irradiance?.check?.();
     if (!indirect) return;
     const bindings = indirect.bindings();
     if (bindings === bounced) return;
@@ -120,6 +123,7 @@ export function lightmaps(
           { binding: 2, resource: albedo },
           ...extras,
           ...bounced,
+          ...(irradiance?.entries ?? []),
           ...(key ? extended(key, white, sampler) : []),
         ],
       });

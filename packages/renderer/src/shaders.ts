@@ -309,8 +309,9 @@ function result(motion: boolean, extra: boolean) {
     vec4f(packedNormal(s.normal),s.roughness,1.))`;
 }
 
-function shadeSource(local: string, motion: boolean, extra: boolean) {
+function shadeSource(local: string, motion: boolean, extra: boolean, irradiance: string) {
   return /* wgsl */ `
+${irradiance}
 override translucent:bool=false;
 fn shadow(world:vec3f,n:vec3f)->f32 {
   if(frame.sun.w==0.0){return 1.0;}
@@ -331,7 +332,15 @@ ${extra ? extraOutputs(motion) : ""}
   let v=unit(toCamera);
   let nv=clamp(dot(v,s.normal),0.001,1.0);
   let f0=mix(vec3f(0.04),s.albedo,s.metallic);
-  let baked=textureSample(lightmap,mapSampler,f.uv).rgb;
+  ${
+    irradiance
+      ? `let atlas=textureSample(lightmap,mapSampler,f.uv);
+  var baked=atlas.rgb;
+  if(atlas.a<1. && s.metallic<1.){
+    baked+=(1.-saturate(atlas.a))*worldIrradiance(f.world,s.normal);
+  }`
+      : "let baked=textureSample(lightmap,mapSampler,f.uv).rgb;"
+  }
   if(dot(vec4f(f.world,1.0),frame.clipPlane)<0.0){discard;}
   let visibility=shadow(f.world,s.normal);
   let l=normalize(frame.sun.xyz);
@@ -368,6 +377,7 @@ export function meshSource(
   indirect = ambient,
   extra = false,
   pull = "",
+  irradiance = "",
 ) {
   const attributes = variant === "attributes";
   return (
@@ -379,6 +389,6 @@ export function meshSource(
     brdf +
     indirect +
     local +
-    shadeSource(local, motion, extra)
+    shadeSource(local, motion, extra, irradiance)
   );
 }
