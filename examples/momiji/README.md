@@ -81,3 +81,7 @@ await window.crystal.invoke("gpu.preview", { maxWidth: 640 });
 分别打开 `?paused` 和 `?paused&taa=1`，将画布的实际像素尺寸固定为 1024×640。首帧后调用 `garden.photo` 和 `game.step({count: 1})` 隐藏 UI。连续等待 36 次 `gpu.sample({x: 10, y: 10})` 完成以预热页池。时域组再执行一次 `garden.taa.reset`。然后两组均按顺序调用 23 次 `gpu.sample` 和一次 `gpu.preview({maxWidth: 1024, maxHeight: 640})`。总绘制次数均为 62，模拟停在第 1 步。图中上排为缩略图，下排截取原图局部并按最近邻放大两倍。
 
 一次 Chromium 无头 WebGPU、NVIDIA Blackwell 运行中，用 `garden.pages` 对比最后 24 次绘制前后的 `updates`。默认组的阴影和水面页均未增加写入，时域组分别增加 10 次和 36 次。页反馈是异步的，结果受分辨率、相机、页容量和调度影响。静态截图和单次计数不能说明其他设备上的帧率或运动画质。
+
+## 画布尺寸
+
+桌面端按视口与设备像素比绘制，长边上限 2560 像素，总像素上限 2560 × 1440，超出时按同一倍率缩小两边。设备像素比 1、视口 2560 × 1440 时默认路径使用原生 QHD。可用 `gpu.inspect` 核对实际画布尺寸。

@@ -2,6 +2,17 @@ import type { Engine, Optional } from "@crystal/engine";
 import type { UI } from "@crystal/ui";
 import type { Input, Progress } from "./play.ts";
 
+export function fitSurface(engine: Engine<Input>) {
+  const area = innerHeight * innerWidth;
+  const ratio = Math.min(
+    1.6,
+    devicePixelRatio,
+    2560 / Math.max(innerHeight, innerWidth),
+    Math.sqrt((2560 * 1440) / area),
+  );
+  engine.resize(innerWidth, innerHeight, ratio);
+}
+
 export function bind(
   engine: Engine<Input>,
   canvas: HTMLCanvasElement,
@@ -95,11 +106,7 @@ export function bind(
       });
   }
   function resize() {
-    engine.resize(
-      innerWidth,
-      innerHeight,
-      Math.min(1.6, devicePixelRatio, 2160 / Math.max(innerHeight, innerWidth)),
-    );
+    fitSurface(engine);
     if (engine.inspect().paused) void engine.render();
   }
   canvas.addEventListener("pointerdown", press, { signal });

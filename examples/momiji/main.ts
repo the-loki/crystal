@@ -1,6 +1,6 @@
 import { createParticles } from "@crystal/effects";
 import { createEngine } from "@crystal/engine";
-import { bind } from "./controls.ts";
+import { bind, fitSurface } from "./controls.ts";
 import { interfaceLayer } from "./hud.ts";
 import { operations } from "./operations.ts";
 import { type Input, pilgrimage } from "./play.ts";
@@ -14,11 +14,7 @@ async function start() {
     seed: 51,
     gpuTiming: options.has("gpuTiming"),
   });
-  engine.resize(
-    innerWidth,
-    innerHeight,
-    Math.min(1.6, devicePixelRatio, 2160 / Math.max(innerHeight, innerWidth)),
-  );
+  fitSurface(engine);
   const round = pilgrimage(engine.world, options.get("occlusion") === "1");
   const fx = createParticles<Input>(2048, 818, engine.resources);
   const garden = scenery(engine, round.status, fx.pool, options.get("taa") === "1");

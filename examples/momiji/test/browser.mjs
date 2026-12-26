@@ -138,6 +138,13 @@ export async function verify(page) {
   await call("gpu.sample", { x: 1, y: 1 });
   const pages = await call("garden.pages");
   assert.ok(pages.shadow.feedback > 0 && pages.tiles.failed === 0);
+  const size = { width: 2560, height: 1440 };
+  await page.setViewportSize(size);
+  await page.evaluate(() => new Promise(requestAnimationFrame));
+  await step(1);
+  const { width, height } = await call("gpu.inspect");
+  assert.deepEqual({ width, height }, size);
+  assert.equal((await call("resources.status")).denied, 0);
   await temporal(page, call, url);
 }
 
