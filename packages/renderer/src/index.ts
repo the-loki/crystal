@@ -1,11 +1,12 @@
 import type { Optional } from "@crystal/core";
-import { compileGraph } from "@crystal/graph";
+import { compileGraph, type Pass } from "@crystal/graph";
 import { BudgetError, type Memory, textureBytes } from "@crystal/resources";
 import { Allocation } from "./allocation.ts";
 import { DrawBatch, drawStride, visibility } from "./batch.ts";
 import { writeFrame } from "./frame.ts";
 import { Geometry } from "./mesh.ts";
 import { project, Snapshot } from "./motion.ts";
+import type { Occlusion } from "./occlusion.ts";
 import { type Pipelines, pipelines } from "./pipeline.ts";
 import { Targets } from "./targets.ts";
 import type {
@@ -48,18 +49,51 @@ interface Context {
   programs: Pipelines;
 }
 
-function cull({ encoder, batches, programs }: Context) {
+function cull(
+  { encoder, batches, programs }: Context,
+  phase: "all" | "blockers" | "test",
+  occlusion?: Occlusion,
+) {
+  if (phase !== "test")
+    for (const batch of batches) {
+      encoder.clearBuffer(batch.draw, 4, 4);
+      encoder.clearBuffer(batch.draw, drawStride + 4, 4);
+      if (phase === "blockers") encoder.clearBuffer(batch.draw, drawStride * 2, 4);
+    }
+  const pass = encoder.beginComputePass({ label: `Cull ${phase}` });
+  if (occlusion) occlusion.bind(pass);
+  else pass.setPipeline(programs.cull);
   for (const batch of batches) {
-    encoder.clearBuffer(batch.draw, 4, 4);
-    encoder.clearBuffer(batch.draw, drawStride + 4, 4);
-  }
-  const pass = encoder.beginComputePass({ label: "Cull instances" });
-  pass.setPipeline(programs.cull);
-  for (const batch of batches) {
+    if (phase !== "all" && batch.occluder !== (phase === "blockers")) continue;
     pass.setBindGroup(0, batch.compute);
     pass.dispatchWorkgroups(Math.ceil(batch.count / 64));
   }
   pass.end();
+}
+
+function culling(occlusion?: Occlusion): Pass<Context>[] {
+  if (!occlusion) return [{ name: "Cull", writes: ["visible"], run: (ctx) => cull(ctx, "all") }];
+  return [
+    { name: "Cull blockers", writes: ["blockers"], run: (ctx) => cull(ctx, "blockers") },
+    {
+      name: "Occluder depth",
+      reads: ["blockers"],
+      writes: ["opaqueDepth"],
+      run: (ctx) => occlusion.draw(ctx.encoder, ctx.batches),
+    },
+    {
+      name: "Depth pyramid",
+      reads: ["opaqueDepth"],
+      writes: ["maxDepth"],
+      run: (ctx) => occlusion.build(ctx.encoder),
+    },
+    {
+      name: "Cull candidates",
+      reads: ["maxDepth", "blockers"],
+      writes: ["visible"],
+      run: (ctx) => cull(ctx, "test", occlusion),
+    },
+  ];
 }
 
 function shadows({ encoder, batches, programs, frame, uniforms }: Context) {
@@ -114,14 +148,19 @@ function lightTiles({ encoder, frame, programs }: Context) {
   if (lights) maps.update(lights.record(encoder, frame));
 }
 
-function compile(shadow: boolean, local: boolean, outputs: readonly string[]) {
+function compile(
+  shadow: boolean,
+  local: boolean,
+  outputs: readonly string[],
+  occlusion?: Occlusion,
+) {
   const reads = ["visible"];
   // Reserve the light lists before committing shadow cache changes.
   if (local) reads.push("tiles");
   if (shadow) reads.push("sunDepth");
   return compileGraph<Context>(
     [
-      { name: "Cull", writes: ["visible"], run: cull },
+      ...culling(occlusion),
       ...(local ? [{ name: "Light tiles", writes: ["tiles"], run: lightTiles }] : []),
       { name: "Shadow", reads: ["visible"], writes: ["sunDepth"], run: shadows },
       {
@@ -135,15 +174,19 @@ function compile(shadow: boolean, local: boolean, outputs: readonly string[]) {
   );
 }
 
-function plans(options: RendererOptions) {
+function plans(options: RendererOptions, occlusion?: Occlusion) {
   const outputs = options.motion ? ["color", "depth", "motion"] : ["color"];
   const local = Boolean(options.lights);
-  return { lit: compile(true, local, outputs), unshadowed: compile(false, local, outputs) };
+  return {
+    lit: compile(true, local, outputs, occlusion),
+    unshadowed: compile(false, local, outputs, occlusion),
+  };
 }
 
 export class Renderer {
   private readonly programs: Pipelines;
   private readonly plans: ReturnType<typeof plans>;
+  private readonly occluded: Optional<ReturnType<typeof plans>>;
   private readonly meshes = new Set<Geometry>();
   private readonly batches: DrawBatch[] = [];
   private readonly frame: GPUBuffer;
@@ -189,7 +232,13 @@ export class Renderer {
         size: this.uniforms.byteLength,
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
       });
-      this.targets = new Targets(device, format, options.motion ?? false, this.memory);
+      this.targets = new Targets(
+        device,
+        format,
+        options.motion ?? false,
+        options.occlusion ?? false,
+        this.memory,
+      );
       this.programs = pipelines(
         this.allocation,
         device,
@@ -200,6 +249,7 @@ export class Renderer {
         custom,
         lights,
       );
+      if (this.programs.occlusion) this.occluded = plans(options, this.programs.occlusion);
     } catch (error) {
       lights?.destroy();
       custom?.destroy?.();
@@ -247,6 +297,7 @@ export class Renderer {
       if (!instances.length) continue;
       this.uploadedBytes += this.updateBatch(index, mesh, batch);
       this.batches[index].index = source;
+      this.batches[index].occluder = batch.occluder === true && batch.surface !== "custom";
       index++;
     }
     while (this.batches.length > index) this.batches.pop()?.destroy();
@@ -268,6 +319,7 @@ export class Renderer {
     const projected = this.programs.motion ? project(frame, this.uniforms) : frame;
     this.prepare(frame);
     const attachments = this.targets.attachment(target, projected);
+    const selected = this.selectPlans(projected);
     const next = this.programs.motion
       ? Snapshot.next(this.batches, this.history, this.memory)
       : undefined;
@@ -281,7 +333,7 @@ export class Renderer {
           this.history,
         );
       this.device.queue.writeBuffer(this.frame, 0, this.uniforms);
-      this.encode(encoder, attachments, projected);
+      this.encode(encoder, attachments, projected, selected);
       next?.commit(frame);
       if (next !== this.history) this.history?.destroy();
       this.history = next;
@@ -291,8 +343,24 @@ export class Renderer {
       throw error;
     }
   }
-  private encode(encoder: GPUCommandEncoder, attachments: GPURenderPassDescriptor, frame: Frame) {
-    const plan = frame.shadows === false ? this.plans.unshadowed : this.plans.lit;
+  private selectPlans(frame: Frame) {
+    const occlusion = this.programs.occlusion;
+    if (!occlusion || !this.occluded) return this.plans;
+    const active =
+      frame.occlusion !== false &&
+      !frame.clipPlane &&
+      this.batches.some((b) => b.occluder) &&
+      this.batches.some((b) => !b.occluder);
+    occlusion.prepare(this.targets.depth(), active);
+    return active ? this.occluded : this.plans;
+  }
+  private encode(
+    encoder: GPUCommandEncoder,
+    attachments: GPURenderPassDescriptor,
+    frame: Frame,
+    selected: ReturnType<typeof plans>,
+  ) {
+    const plan = frame.shadows === false ? selected.unshadowed : selected.lit;
     plan.run({
       frame,
       encoder,
@@ -314,9 +382,26 @@ export class Renderer {
     const instances = this.batches.reduce((sum, batch) => sum + batch.count, 0);
     const batches = this.batches.length;
     const uploadedBytes = this.uploadedBytes;
-    const visibleByBatch = await visibility(this.device, this.batches, this.total, this.memory);
+    const occlusionLevels = this.programs.occlusion?.levels ?? 0;
+    const { visibleByBatch, occludedByBatch } = await visibility(
+      this.device,
+      this.batches,
+      this.total,
+      occlusionLevels > 0,
+      this.memory,
+    );
+    const occluded = occludedByBatch.reduce((sum, n) => sum + n, 0);
     const visible = visibleByBatch.reduce((sum, n) => sum + n, 0);
-    return { instances, batches, uploadedBytes, visibleByBatch, visible };
+    return {
+      instances,
+      batches,
+      uploadedBytes,
+      visibleByBatch,
+      visible,
+      occludedByBatch,
+      occluded,
+      occlusionLevels,
+    };
   }
   destroy(): void {
     if (this.destroyed) return;
@@ -324,6 +409,7 @@ export class Renderer {
     for (const mesh of this.meshes) mesh.destroy();
     for (const batch of this.batches) batch.destroy();
     this.batches.length = 0;
+    this.programs.occlusion?.destroy();
     this.programs.lights?.destroy();
     this.programs.shadow.destroy?.();
     this.allocation.destroy();

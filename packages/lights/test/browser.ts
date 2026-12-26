@@ -43,6 +43,14 @@ function scene(device: GPUDevice, settings: LightOptions = {}, extra: RendererOp
   const renderer = new Renderer(device, "rgba8unorm", { lights, memory, shadowSize: 32, ...extra });
   const mesh = renderer.createMesh(quad);
   const batch: Batch = { mesh, instances: [{ model: matrix() }], revision: 1 };
+  const batches = [batch];
+  if (extra.occlusion) {
+    const model = matrix(0.75);
+    model[0] = 0.2;
+    model[5] = 0.2;
+    model[14] = -0.2;
+    batches.push({ mesh, instances: [{ model }], occluder: true, castShadow: false });
+  }
   const pixels = device.createBuffer({
     size: 64 * 256,
     usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
@@ -67,7 +75,7 @@ function scene(device: GPUDevice, settings: LightOptions = {}, extra: RendererOp
         width,
         height,
         camera: { position: [-x, 0, -1], viewProjection: projection },
-        batches: [batch],
+        batches,
         environment,
         msaa,
         shadows: Boolean(extra.shadow),
@@ -89,6 +97,7 @@ function scene(device: GPUDevice, settings: LightOptions = {}, extra: RendererOp
   return {
     lights,
     memory,
+    renderer,
     paint,
     batch,
     async destroy() {
@@ -302,6 +311,7 @@ async function combinedLighting(device: GPUDevice, motion: boolean) {
     { tileSize: 8 },
     {
       motion,
+      occlusion: motion,
       shadow,
       material: { code: "@group(3) @binding(0) var<uniform> accent:vec4f;", layout, group },
       surfaceWGSL: "s.emission=accent.rgb;",
@@ -316,6 +326,11 @@ async function combinedLighting(device: GPUDevice, motion: boolean) {
       "Custom material or local light missing",
     );
     check(shadow.stats().feedback > 0, "Light tiles suppressed shadow feedback");
+    if (motion)
+      check(
+        (await world.renderer.readStats()).occlusionLevels === 6,
+        "Missing hierarchy with lights and virtual shadows",
+      );
     const smaller = await world.paint(undefined, 0, 31, 31);
     const middle = 15 * 260;
     check(

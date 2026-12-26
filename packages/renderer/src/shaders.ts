@@ -25,9 +25,10 @@ struct Instance {
 `;
 }
 
-export const cullSource =
-  shared() +
-  /* wgsl */ `
+export function cullSource(test = "") {
+  return (
+    shared() +
+    /* wgsl */ `
 struct Draw {
   indexCount: u32,
   count: atomic<u32>,
@@ -40,9 +41,14 @@ struct Bounds {
   extent: vec4f,
 }
 @group(0) @binding(2) var<storage, read_write> visible: array<u32>;
-@group(0) @binding(3) var<storage, read_write> draw: array<Draw,2>;
+struct Commands {
+  draw:array<Draw,2>,
+  ${test ? "hidden:atomic<u32>," : ""}
+}
+@group(0) @binding(3) var<storage, read_write> commands: Commands;
 @group(0) @binding(4) var<uniform> bounds: Bounds;
 
+${test}
 fn intersects(plane: vec4f) -> bool {
   let centerDistance = dot(plane.xyz, bounds.center.xyz) + plane.w;
   return centerDistance + dot(abs(plane.xyz), bounds.extent.xyz) >= 0.0;
@@ -59,14 +65,17 @@ fn inside(clip: mat4x4f) -> bool {
 fn cull(@builtin(global_invocation_id) id: vec3u) {
   if (id.x >= u32(bounds.center.w)) { return; }
   // Even slots feed the camera. Odd slots keep off-camera shadow casters.
-  if (inside(frame.camera * instances[id.x].model)) {
-    visible[2u*atomicAdd(&draw[0].count,1u)] = id.x;
+  let model=instances[id.x].model;
+  if (inside(frame.camera * model)${test ? " && survives(model)" : ""}) {
+    visible[2u*atomicAdd(&commands.draw[0].count,1u)] = id.x;
   }
-  if (frame.sun.w>0.0 && inside(frame.light*instances[id.x].model)) {
-    visible[2u*atomicAdd(&draw[1].count,1u)+1u] = id.x;
+  if (frame.sun.w>0.0 && inside(frame.light*model)) {
+    visible[2u*atomicAdd(&commands.draw[1].count,1u)+1u] = id.x;
   }
 }
-`;
+`
+  );
+}
 
 const velocity = /* wgsl */ `
 struct TemporalOutput{
