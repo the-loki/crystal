@@ -1,5 +1,6 @@
 import { multiply, transform, transformPoint, type Vec3 } from "@crystal/geometry";
 import { act, type HeroAction } from "./actions.ts";
+import { catchBlade } from "./stance.ts";
 
 export interface HeroInput {
   position: Vec3;
@@ -73,6 +74,7 @@ function moving(input: HeroInput) {
     height: 0.936 - 0.042 * stride ** 2 + 0.004 * breath + 0.024 * tension,
     sway: sway * 0.016 - 0.021 * (1 - weight),
     offset: 0,
+    turn: 0,
     spine: [
       0.08 + 0.22 * tension + 0.012 * breath,
       0.21 - 0.247 * stride,
@@ -102,7 +104,11 @@ function state(input: HeroInput) {
       const speed = action === "idle" ? 0 : action === "walk" ? 1.6 : 5.6;
       return moving({ ...input, speed, distance: (speed > 4 ? 3.02 : 1.36) * phase });
     }
-    return act(moving({ ...input, speed: 0 }), action, clamp(phase));
+    return act(
+      moving({ ...input, speed: 0 }),
+      action,
+      action === "guard" ? phase - Math.floor(phase) : clamp(phase),
+    );
   }
   const { action, previous, weight = 1 } = input;
   const phase =
@@ -111,7 +117,9 @@ function state(input: HeroInput) {
       ? (input.distance ?? input.time * 1.6) / 1.36
       : action === "run"
         ? (input.distance ?? input.time * 5.6) / 3.02
-        : 0);
+        : action === "guard"
+          ? input.time / 1.5
+          : 0);
   const a = previous ? sample(previous.action, previous.phase) : base;
   const b = action ? sample(action, phase) : base;
   if (weight >= 1) return b;
@@ -125,10 +133,14 @@ function state(input: HeroInput) {
     b[key] = mix(a[key], b[key], weight);
   for (const key of ["spine", "head", "leftArm", "rightArm", "blade"] as const)
     b[key] = blend(a[key], b[key]);
+  const arc = b.turn - a.turn;
+  b.turn = a.turn + Math.atan2(Math.sin(arc), Math.cos(arc)) * weight;
   for (const leg of ["left", "right"] as const) {
     for (const key of ["x", "y", "z", "toe", "pitch"] as const)
       b[leg][key] = mix(a[leg][key], b[leg][key], weight);
   }
+  if (action === "guard" && previous?.action !== "parry" && previous?.action !== "guard")
+    catchBlade(b, weight);
   return b;
 }
 
@@ -169,8 +181,9 @@ function arm(chest: Matrix, side: number, rotation: Vec3, bend: number) {
 }
 
 export function pose(input: HeroInput) {
-  const root = transform(input.position, [0, input.yaw, 0]);
   const move = state(input);
+  const heading = input.yaw + move.turn;
+  const root = transform(input.position, [0, heading, 0]);
   let height = move.height;
   for (const [side, step] of [
     [1, move.left],
@@ -194,7 +207,7 @@ export function pose(input: HeroInput) {
   const l = arm(torso, 1, move.leftArm, move.leftBend);
   const r = arm(torso, -1, move.rightArm, move.rightBend);
   const [elevation, azimuth, roll] = move.blade;
-  const aim = frame(transform(origin(r.fist), [0, input.yaw + azimuth, 0]), zero, [
+  const aim = frame(transform(origin(r.fist), [0, heading + azimuth, 0]), zero, [
     Math.PI / 2 - elevation,
     0,
     0,

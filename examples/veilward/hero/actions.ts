@@ -1,8 +1,22 @@
 import type { Motion } from "./pose.ts";
+import { burst, guard, heal, parry } from "./stance.ts";
 
 type Strike = "attack1" | "attack2" | "attack3";
 export type HeroAction =
-  "idle" | "walk" | "run" | "jump" | "land" | "dodge" | Strike | "hit" | "down" | "victory";
+  | "burst"
+  | "heal"
+  | "guard"
+  | "parry"
+  | "idle"
+  | "walk"
+  | "run"
+  | "jump"
+  | "land"
+  | "dodge"
+  | Strike
+  | "hit"
+  | "down"
+  | "victory";
 type Key = readonly [
   phase: number,
   hipDrop: number,
@@ -74,6 +88,18 @@ type Act = Exclude<HeroAction, "idle" | "run" | "walk">;
 export function act(m: Motion, action: Act, t: number) {
   const force = Math.sin(Math.PI * t);
   switch (action) {
+    case "burst":
+      burst(m, t);
+      break;
+    case "heal":
+      heal(m, t);
+      break;
+    case "guard":
+      guard(m, t);
+      break;
+    case "parry":
+      parry(m, t);
+      break;
     case "attack1":
     case "attack2":
     case "attack3":
