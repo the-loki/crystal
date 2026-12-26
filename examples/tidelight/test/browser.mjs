@@ -16,6 +16,7 @@ export async function verify(page) {
   await call("game.pause");
   await call("tide.restart");
   await call("game.step");
+  await call("gpu.sample", { x: 0, y: 0 });
   const resources = await call("resources.status");
   assert.ok(resources.ram.pinned >= 2048 * 2048 * 4);
   assert.ok(resources.vram.pinned >= 2 * 2048 * 2048 * 4);
@@ -31,6 +32,15 @@ export async function verify(page) {
   ])
     assert.ok(labels.includes(label), label);
   assert.equal(backing.items.filter((item) => item.label === "The star gardens").length, 1);
+  const gardenIds = (list) =>
+    list.items.filter((item) => item.label === "The star gardens").map((item) => item.id);
+  await page.evaluate(() => window.dispatchEvent(new Event("resize")));
+  await call("gpu.sample", { x: 0, y: 0 });
+  assert.deepEqual(
+    gardenIds(await call("resources.list")),
+    gardenIds(backing),
+    "Same-size resize keeps the existing texture",
+  );
   await verifyResize(page, call, resources);
   await verifyTouchRuns(page, call);
   const start = await call("tide.status");

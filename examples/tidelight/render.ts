@@ -21,13 +21,16 @@ export function presentation(device: GPUDevice, format: GPUTextureFormat, ui: UI
     const overlay = hud(device, ui, art, textures, memory);
     let view: View;
     let garden: Optional<GPUTexture>;
+    let painted: Optional<View>;
     function resize(v: View, home: HTMLAnchorElement) {
       view = v;
       overlay.resize(v, home);
+      if (painted?.width === v.width && painted.height === v.height) return;
       try {
         const next = reef(textures, view);
         if (garden) textures.release(garden);
         garden = next;
+        painted = v;
       } catch (error) {
         // If both sizes cannot coexist, keep drawing the existing reef scaled to the new view.
         if (!garden || !(error instanceof BudgetError)) throw error;
