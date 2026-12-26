@@ -14,6 +14,22 @@ export async function verify(page) {
   await call("game.pause");
   await call("tide.restart");
   await call("game.step");
+  const resources = await call("resources.status");
+  assert.ok(resources.ram.pinned >= 2048 * 2048 * 4);
+  assert.ok(resources.vram.pinned >= 2 * 2048 * 2048 * 4);
+  const backing = await call("resources.list");
+  const labels = backing.items.map((item) => item.label);
+  for (const label of [
+    "Text atlas",
+    "Sprite instances",
+    "Tidelight atlas",
+    "The star gardens",
+    "The blue shelf",
+    "Tidelight controls",
+  ])
+    assert.ok(labels.includes(label), label);
+  assert.equal(backing.items.filter((item) => item.label === "The star gardens").length, 1);
+  await verifyResize(page, call, resources);
   const start = await call("tide.status");
   assert.equal(start.stage, 1);
   await call("tide.aim", start.shells[0]);
@@ -60,4 +76,30 @@ export async function verify(page) {
   await call("tide.restart");
   await call("game.step");
   if (!clock.paused) await call("game.resume");
+}
+
+async function verifyResize(page, call, start) {
+  const original = page.viewportSize();
+  if (!original) return;
+  const resize = async (size) => {
+    await page.setViewportSize(size);
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    );
+    await call("gpu.sample", { x: 0, y: 0 });
+    return call("resources.status");
+  };
+  try {
+    const phone = await resize(
+      original.width > 600 ? { width: 390, height: 844 } : { width: 1280, height: 720 },
+    );
+    assert.equal(phone.count, start.count);
+    assert.equal(phone.vram.pending, 0);
+    assert.equal(phone.ram.used, start.ram.used);
+    assert.ok(phone.vram.peak > start.vram.used);
+  } finally {
+    const restored = await resize(original);
+    assert.equal(restored.vram.used, start.vram.used);
+    assert.equal(restored.count, start.count);
+  }
 }

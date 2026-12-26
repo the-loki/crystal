@@ -15,6 +15,7 @@
     "dist"
   ],
   "dependencies": {
+    "@crystal/resources": "workspace:*",
     "@crystal/core": "workspace:*",
     "@crystal/2d": "workspace:*"
   }

@@ -1,33 +1,10 @@
-import type { Rect } from "@crystal/2d";
+import type { Rect, SpriteTextures } from "@crystal/2d";
 
 export type Pen = OffscreenCanvasRenderingContext2D;
 export type Ink = string | CanvasGradient;
 export type Dice = () => number;
 export const tau = Math.PI * 2;
 type Stops = readonly (string | readonly [number, string])[];
-
-export function board(width: number, height: number) {
-  const ctx = new OffscreenCanvas(width, height).getContext("2d");
-  if (!ctx) throw Error("Cannot create texture painter");
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  return ctx;
-}
-
-export function upload(device: GPUDevice, c: Pen, label: string) {
-  const size = [c.canvas.width, c.canvas.height];
-  const texture = device.createTexture({
-    label,
-    size,
-    format: "rgba8unorm",
-    usage:
-      GPUTextureUsage.COPY_DST |
-      GPUTextureUsage.TEXTURE_BINDING |
-      GPUTextureUsage.RENDER_ATTACHMENT,
-  });
-  device.queue.copyExternalImageToTexture({ source: c.canvas }, { texture }, size);
-  return texture;
-}
 
 function tint(gradient: CanvasGradient, stops: Stops) {
   stops.forEach((stop, i) => {
@@ -102,8 +79,7 @@ export interface Tile {
   height: number;
 }
 
-export function sheet(size = 2048) {
-  const c = board(size, size);
+function tiles(c: Pen, size: number) {
   let x = 0,
     y = 0,
     row = 0;
@@ -129,5 +105,18 @@ export function sheet(size = 2048) {
     row = Math.max(row, h);
     return { width, height, source };
   }
-  return { tile, finish: (device: GPUDevice) => upload(device, c, "Tidelight atlas") };
+  return tile;
+}
+
+export function sheet<T extends object>(
+  textures: SpriteTextures,
+  label: string,
+  size: number,
+  paint: (tile: ReturnType<typeof tiles>) => T,
+) {
+  let frames!: T;
+  const texture = textures.paint(label, size, size, (c) => {
+    frames = paint(tiles(c, size));
+  });
+  return { ...frames, texture };
 }

@@ -1,3 +1,4 @@
+import type { SpriteTextures } from "@crystal/2d";
 import { otter } from "./otter.ts";
 import { glow, halo, line, oval, type Pen, path, sheet, star, tau, wash } from "./paint.ts";
 
@@ -126,37 +127,37 @@ function ray(c: Pen, t: number) {
   oval(c, 120, 55, 2, 2, "#9aedf9");
 }
 
-export function artwork(device: GPUDevice) {
-  const { tile, finish } = sheet();
-  const animate = (n: number, w: number, h: number, paint: (c: Pen, phase: number) => void) =>
-    Array.from({ length: n }, (_, i) => tile(w, h, (c) => paint(c, (tau * i) / n)));
-  const swimmer = animate(16, 202, 169, otter);
-  const blink = tile(202, 169, (c) => otter(c, 0, true));
-  const medusa = animate(12, 140, 165, jelly);
-  const manta = animate(6, 160, 126, (c, t) => {
-    c.translate(1, 16);
-    ray(c, t);
+export function artwork(textures: SpriteTextures) {
+  return sheet(textures, "Tidelight atlas", 2048, (tile) => {
+    const animate = (n: number, w: number, h: number, paint: (c: Pen, phase: number) => void) =>
+      Array.from({ length: n }, (_, i) => tile(w, h, (c) => paint(c, (tau * i) / n)));
+    const swimmer = animate(16, 202, 169, otter);
+    const blink = tile(202, 169, (c) => otter(c, 0, true));
+    const medusa = animate(12, 140, 165, jelly);
+    const manta = animate(6, 160, 126, (c, t) => {
+      c.translate(1, 16);
+      ray(c, t);
+    });
+    const shell = tile(84, 82, seashell);
+    const orb = tile(42, 42, bubble);
+    const flare = tile(42, 48, (c) => star(c, 21, 24, 20, 23, "#fffde0"));
+    const light = tile(156, 156, (c) => glow(c, 78, 78, 78, "#ffffff"), 1);
+    const shoal = [
+      tile(64, 38, (c) => fish(c, ["#36d7dc", "#067fb2", "#013269"])),
+      tile(64, 38, (c) => fish(c, ["#ffee96", "#ff9b4c", "#fc536f"])),
+      tile(64, 38, (c) => fish(c, ["#c1fff3", "#25e8d2", "#0e72ad"])),
+    ];
+    return {
+      swimmer,
+      blink,
+      medusa,
+      manta,
+      shell,
+      orb,
+      flare,
+      light,
+      shoal,
+    };
   });
-  const shell = tile(84, 82, seashell);
-  const orb = tile(42, 42, bubble);
-  const flare = tile(42, 48, (c) => star(c, 21, 24, 20, 23, "#fffde0"));
-  const light = tile(156, 156, (c) => glow(c, 78, 78, 78, "#ffffff"), 1);
-  const shoal = [
-    tile(64, 38, (c) => fish(c, ["#36d7dc", "#067fb2", "#013269"])),
-    tile(64, 38, (c) => fish(c, ["#ffee96", "#ff9b4c", "#fc536f"])),
-    tile(64, 38, (c) => fish(c, ["#c1fff3", "#25e8d2", "#0e72ad"])),
-  ];
-  return {
-    swimmer,
-    blink,
-    medusa,
-    manta,
-    shell,
-    orb,
-    flare,
-    light,
-    shoal,
-    texture: finish(device),
-  };
 }
 export type Art = ReturnType<typeof artwork>;

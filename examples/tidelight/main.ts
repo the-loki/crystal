@@ -51,45 +51,55 @@ async function launch() {
   const home = document.querySelector("a");
   if (!canvas || !home) throw new Error("Missing game surface.");
   const engine = await createEngine<Input>(canvas, { hz: 60, seed: 11 });
-  const scene = dive(engine.world);
-  const ui = new UI();
-  const visuals = presentation(engine.surface.device, engine.surface.format, ui);
-  let view = viewport(innerWidth, innerHeight);
-  const input = bindInput(canvas, engine, ui, () => view);
-  const resize = () => {
-    view = viewport(innerWidth, innerHeight);
-    engine.resize(innerWidth, innerHeight, Math.min(2, devicePixelRatio));
-    visuals.resize(view, home);
-  };
-  resize();
-  engine.use({
-    ...scene,
-    operations: operations(engine, scene.status),
-    draw: (frame) => visuals.draw(frame, scene.status()),
-    dispose: () => {
-      input.abort();
-      visuals.destroy();
-    },
-  });
-  window.addEventListener(
-    "resize",
-    () => {
-      resize();
-      if (engine.inspect().paused) void engine.render();
-    },
-    { signal: input.signal },
-  );
-  window.addEventListener(
-    "pagehide",
-    (event) => {
-      if (!event.persisted) void engine.dispose();
-    },
-    { signal: input.signal },
-  );
-  Object.assign(window, { crystal: engine.connect(["read", "debug", "write"]) });
-  await engine.render();
-  if (!new URLSearchParams(location.search).has("paused")) engine.start();
-  document.documentElement.dataset.ready = "true";
+  try {
+    const scene = dive(engine.world);
+    const ui = new UI();
+    const visuals = presentation(
+      engine.surface.device,
+      engine.surface.format,
+      ui,
+      engine.resources,
+    );
+    let view = viewport(innerWidth, innerHeight);
+    const input = bindInput(canvas, engine, ui, () => view);
+    const resize = () => {
+      view = viewport(innerWidth, innerHeight);
+      engine.resize(innerWidth, innerHeight, Math.min(2, devicePixelRatio));
+      visuals.resize(view, home);
+    };
+    engine.use({
+      ...scene,
+      operations: operations(engine, scene.status),
+      draw: (frame) => visuals.draw(frame, scene.status()),
+      dispose: () => {
+        input.abort();
+        visuals.destroy();
+      },
+    });
+    resize();
+    window.addEventListener(
+      "resize",
+      () => {
+        resize();
+        if (engine.inspect().paused) void engine.render();
+      },
+      { signal: input.signal },
+    );
+    window.addEventListener(
+      "pagehide",
+      (event) => {
+        if (!event.persisted) void engine.dispose();
+      },
+      { signal: input.signal },
+    );
+    Object.assign(window, { crystal: engine.connect(["read", "debug", "write"]) });
+    await engine.render();
+    if (!new URLSearchParams(location.search).has("paused")) engine.start();
+    document.documentElement.dataset.ready = "true";
+  } catch (error) {
+    await engine.dispose();
+    throw error;
+  }
 }
 launch().catch((error) => {
   const output = document.querySelector("output");

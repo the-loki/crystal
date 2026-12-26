@@ -1,4 +1,6 @@
 import type { Optional } from "@crystal/core";
+import type { Memory, Reservation } from "@crystal/resources";
+import { Instances } from "./instances.ts";
 import { pipeline, stride } from "./pipeline.ts";
 import type { Mat2D, Point, Rect } from "./scene.ts";
 
@@ -82,15 +84,19 @@ export class SpriteBatch {
   #sampler: GPUSampler;
   #white: GPUTexture;
   #groups = new WeakMap<GPUTexture, GPUBindGroup>();
-  #buffers: GPUBuffer[] = [];
-  #encoder: Optional<GPUCommandEncoder>;
-  #nextSlot = 0;
-  #data = new Float32Array(0);
+  #stream: Instances;
+  #solid: Optional<Reservation>;
   #destroyed = false;
 
-  constructor(device: GPUDevice, format: GPUTextureFormat, filter: GPUFilterMode = "linear") {
+  constructor(
+    device: GPUDevice,
+    format: GPUTextureFormat,
+    filter: GPUFilterMode = "linear",
+    memory?: Memory,
+  ) {
     this.#device = device;
     this.#format = format;
+    this.#stream = new Instances(device, memory);
     this.#layout = device.createBindGroupLayout({
       entries: [
         { binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: {} },
@@ -99,18 +105,26 @@ export class SpriteBatch {
     });
     this.#pipeline = pipeline(device, format, this.#layout);
     this.#sampler = device.createSampler({ minFilter: filter, magFilter: filter });
-    this.#white = device.createTexture({
-      label: "Solid sprite",
-      size: [1, 1],
-      format: "rgba8unorm",
-      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
-    });
-    device.queue.writeTexture(
-      { texture: this.#white },
-      new Uint8Array([255, 255, 255, 255]),
-      {},
-      [1, 1],
-    );
+    this.#solid = memory?.reserve("Solid sprite", { vram: 4 });
+    let white: Optional<GPUTexture>;
+    try {
+      this.#white = white = device.createTexture({
+        label: "Solid sprite",
+        size: [1, 1],
+        format: "rgba8unorm",
+        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+      });
+      device.queue.writeTexture(
+        { texture: this.#white },
+        new Uint8Array([255, 255, 255, 255]),
+        {},
+        [1, 1],
+      );
+    } catch (error) {
+      white?.destroy();
+      this.#solid?.release();
+      throw error;
+    }
   }
 
   material(shade: string, blend?: GPUBlendState) {
@@ -133,33 +147,14 @@ export class SpriteBatch {
     return group;
   }
 
-  #upload(encoder: GPUCommandEncoder, sprites: readonly Sprite[], width: number, height: number) {
-    // Encoder passes share a queue submission. Independent slots keep later writes from replacing earlier draws.
-    if (this.#encoder !== encoder) {
-      this.#encoder = encoder;
-      this.#nextSlot = 0;
-    }
-    const index = this.#nextSlot++;
+  #upload(sprites: readonly Sprite[], width: number, height: number) {
     const count = sprites.length * stride;
-    const bytes = count * 4;
-    const limit = this.#device.limits.maxBufferSize;
-    if (bytes > limit) throw new RangeError("Sprite batch exceeds maxBufferSize.");
-    let buffer = this.#buffers[index];
-    if (!buffer || buffer.size < bytes) {
-      const capacity = Math.min(limit, Math.max(128 * stride * 4, bytes, (buffer?.size ?? 0) * 2));
-      buffer?.destroy();
-      buffer = this.#device.createBuffer({
-        label: "Sprite instances",
-        size: capacity,
-        usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
-      });
-      this.#buffers[index] = buffer;
-    }
-    if (this.#data.length < count) this.#data = new Float32Array(buffer.size / 4);
+    const buffer = this.#stream.acquire(count * Float32Array.BYTES_PER_ELEMENT);
+    const data = this.#stream.data;
     const sx = 2 / width,
       sy = -2 / height;
-    for (let i = 0; i < sprites.length; i++) pack(this.#data, i * stride, sprites[i], sx, sy);
-    this.#device.queue.writeBuffer(buffer, 0, this.#data, 0, count);
+    for (let i = 0; i < sprites.length; i++) pack(data, i * stride, sprites[i], sx, sy);
+    this.#device.queue.writeBuffer(buffer, 0, data, 0, count);
     return buffer;
   }
 
@@ -174,8 +169,9 @@ export class SpriteBatch {
     if (this.#destroyed) throw new Error("Sprite batch was destroyed.");
     if (!(width > 0 && height > 0 && Number.isFinite(width + height)))
       throw new RangeError("Invalid sprite viewport.");
+    this.#stream.begin(encoder);
     const list = ordered(sprites);
-    const buffer = list.length ? this.#upload(encoder, list, width, height) : undefined;
+    const buffer = list.length ? this.#upload(list, width, height) : undefined;
     const pass = encoder.beginRenderPass({
       label: "2d sprites",
       colorAttachments: [
@@ -214,10 +210,8 @@ export class SpriteBatch {
     if (this.#destroyed) return;
     this.#destroyed = true;
     this.#white.destroy();
-    for (const buffer of this.#buffers) buffer.destroy();
-    this.#buffers.length = 0;
-    this.#data = new Float32Array(0);
+    this.#solid?.release(this.#device.queue.onSubmittedWorkDone());
+    this.#stream.destroy();
     this.#groups = new WeakMap();
-    this.#encoder = undefined;
   }
 }

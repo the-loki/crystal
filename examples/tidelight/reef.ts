@@ -1,5 +1,6 @@
+import type { SpriteTextures } from "@crystal/2d";
 import { randomStream } from "@crystal/engine";
-import { board, type Dice, glow, line, oval, type Pen, path, tau, upload, wash } from "./paint.ts";
+import { type Dice, glow, line, oval, type Pen, path, tau, wash } from "./paint.ts";
 import type { View } from "./view.ts";
 
 function crag(c: Pen, r: Dice, x: number, y: number, w: number, h: number, shades: string[]) {
@@ -184,31 +185,36 @@ function grove(c: Pen, r: Dice, side: number) {
   c.restore();
 }
 
-export function reef(device: GPUDevice, view: View) {
+export function reef(textures: SpriteTextures, view: View) {
   const { width, height } = view;
   const factor = Math.min(2, 2100 / Math.max(width, height));
-  const c = board(Math.ceil(width * factor), Math.ceil(height * factor));
-  c.scale(factor, factor);
-  const r = randomStream(1736);
-  const s = Math.min(width / 1230, height / 855);
-  c.save();
-  c.translate(0, height);
-  c.scale(s, s);
-  const span = width / s;
-  for (let i = 0; i < 26; i++) {
-    const x = span * (0.1 + 0.8 * r()),
-      y = 8 + 45 * r();
-    grass(c, r, x, -y, 74 + r() * 60, 8, blue);
-    if (i % 4 === 0) polyps(c, r, x, -y, 50);
-    crag(c, r, x, -y, 205, 112, blue);
-  }
-  grove(c, r, 1);
-  c.translate(span, 0);
-  grove(c, r, -1);
-  c.restore();
-  c.fillStyle = wash(c, 0, height * 0.8, 0, height, ["#050e3200", "#050e3257", "#04112df2"]);
-  c.fillRect(0, height * 0.8, width, height * 0.2);
-  return upload(device, c, "The star gardens");
+  return textures.paint(
+    "The star gardens",
+    Math.ceil(width * factor),
+    Math.ceil(height * factor),
+    (c) => {
+      c.scale(factor, factor);
+      const r = randomStream(1736);
+      const s = Math.min(width / 1230, height / 855);
+      c.save();
+      c.translate(0, height);
+      c.scale(s, s);
+      const span = width / s;
+      for (let i = 0; i < 26; i++) {
+        const x = span * (0.1 + 0.8 * r()),
+          y = 8 + 45 * r();
+        grass(c, r, x, -y, 74 + r() * 60, 8, blue);
+        if (i % 4 === 0) polyps(c, r, x, -y, 50);
+        crag(c, r, x, -y, 205, 112, blue);
+      }
+      grove(c, r, 1);
+      c.translate(span, 0);
+      grove(c, r, -1);
+      c.restore();
+      c.fillStyle = wash(c, 0, height * 0.8, 0, height, ["#050e3200", "#050e3257", "#04112df2"]);
+      c.fillRect(0, height * 0.8, width, height * 0.2);
+    },
+  );
 }
 
 export const tide = `

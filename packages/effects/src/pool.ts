@@ -1,4 +1,5 @@
-import { randomStream } from "@crystal/core";
+import { type Optional, randomStream } from "@crystal/core";
+import type { Memory, Reservation } from "@crystal/resources";
 
 export type Vector = readonly [number, number, number];
 export interface ParticleSpec {
@@ -57,18 +58,43 @@ function check(spec: ParticleSpec, count: number) {
   }
 }
 
+// Packed doubles keep the same integration precision as scalar JavaScript numbers.
+const position = 0,
+  velocityAt = 3,
+  gravityAt = 6,
+  colorAt = 9,
+  life = 12,
+  age = 13,
+  startSize = 14,
+  endSize = 15,
+  opacity = 16;
+const stride = 17;
+
 export class ParticlePool {
   readonly capacity: number;
-  #rows: Particle[] = [];
+  #rows: Float64Array;
+  #allocation: Optional<Reservation>;
   #count = 0;
   #dropped = 0;
   #random: () => number;
 
-  constructor(capacity = 2048, seed = 1) {
-    if (!Number.isSafeInteger(capacity) || capacity < 1)
+  constructor(capacity = 2048, seed = 1, memory?: Memory) {
+    const bytes = capacity * stride * Float64Array.BYTES_PER_ELEMENT;
+    if (!Number.isSafeInteger(capacity) || capacity < 1 || !Number.isSafeInteger(bytes))
       throw RangeError("Invalid particle capacity");
     this.capacity = capacity;
     this.#random = randomStream(seed);
+    this.#allocation = memory?.reserve("Particle pool", { ram: bytes });
+    try {
+      this.#rows = new Float64Array(capacity * stride);
+    } catch (error) {
+      this.#allocation?.release();
+      throw error;
+    }
+  }
+
+  #active() {
+    if (!this.#rows.length) throw Error("Particle pool is destroyed");
   }
 
   #sample(start: number, range: number) {
@@ -76,54 +102,99 @@ export class ParticlePool {
   }
 
   emit(spec: ParticleSpec, count: number) {
+    this.#active();
     check(spec, count);
     const { origin, velocity = zero, area = zero, spread = zero } = spec;
     const total = Math.min(count, this.capacity - this.#count);
     this.#dropped += count - total;
+    const rows = this.#rows;
     for (let i = 0; i < total; i++) {
-      const p = this.#rows[this.#count] ?? ({} as Particle);
-      p.x = this.#sample(origin[0], area[0]);
-      p.y = this.#sample(origin[1], area[1]);
-      p.z = this.#sample(origin[2], area[2]);
-      p.vx = this.#sample(velocity[0], spread[0]);
-      p.vy = this.#sample(velocity[1], spread[1]);
-      p.vz = this.#sample(velocity[2], spread[2]);
-      p.gravity = spec.gravity ?? zero;
-      p.life = spec.life;
-      p.age = 0;
-      p.color = spec.color ?? white;
-      p.startSize = spec.size ?? 1;
-      p.endSize = spec.endSize ?? 0;
-      p.opacity = spec.opacity ?? 1;
-      this.#rows[this.#count++] = p;
+      const offset = this.#count++ * stride;
+      for (let j = 0; j < 3; j++) rows[offset + position + j] = this.#sample(origin[j], area[j]);
+      for (let j = 0; j < 3; j++)
+        rows[offset + velocityAt + j] = this.#sample(velocity[j], spread[j]);
+      rows.set(spec.gravity ?? zero, offset + gravityAt);
+      rows.set(spec.color ?? white, offset + colorAt);
+      rows[offset + life] = spec.life;
+      rows[offset + age] = 0;
+      rows[offset + startSize] = spec.size ?? 1;
+      rows[offset + endSize] = spec.endSize ?? 0;
+      rows[offset + opacity] = spec.opacity ?? 1;
     }
   }
 
   update(dt: number) {
+    this.#active();
     if (!Number.isFinite(dt) || dt < 0) throw RangeError("Invalid particle timestep");
-    for (let i = this.#count - 1; i >= 0; i--) {
-      const p = this.#rows[i];
-      p.age += dt;
-      if (p.age + 1e-9 >= p.life) {
-        this.#rows[i] = this.#rows[--this.#count];
-        this.#rows[this.#count] = p;
+    const rows = this.#rows;
+    for (let offset = (this.#count - 1) * stride; offset >= 0; offset -= stride) {
+      rows[offset + age] += dt;
+      if (rows[offset + age] + 1e-9 >= rows[offset + life]) {
+        const last = --this.#count * stride;
+        if (offset !== last) rows.copyWithin(offset, last, last + stride);
         continue;
       }
-      const [gx, gy, gz] = p.gravity;
-      p.x += dt * (p.vx + 0.5 * gx * dt);
-      p.y += dt * (p.vy + 0.5 * gy * dt);
-      p.z += dt * (p.vz + 0.5 * gz * dt);
-      p.vx += gx * dt;
-      p.vy += gy * dt;
-      p.vz += gz * dt;
+      for (let j = 0; j < 3; j++) {
+        const v = offset + velocityAt + j,
+          g = rows[offset + gravityAt + j];
+        rows[offset + position + j] += dt * (rows[v] + 0.5 * g * dt);
+        rows[v] += g * dt;
+      }
     }
   }
 
   each(visit: (p: Readonly<Particle>) => void) {
-    for (let i = 0; i < this.#count; i++) visit(this.#rows[i]);
+    this.#active();
+    const d = this.#rows;
+    for (let off = 0; off < this.#count * stride; off += stride) {
+      const v = off + velocityAt,
+        g = off + gravityAt,
+        c = off + colorAt;
+      visit({
+        x: d[off],
+        y: d[off + 1],
+        z: d[off + 2],
+        vx: d[v],
+        vy: d[v + 1],
+        vz: d[v + 2],
+        gravity: [d[g], d[g + 1], d[g + 2]],
+        color: [d[c], d[c + 1], d[c + 2]],
+        life: d[off + life],
+        age: d[off + age],
+        startSize: d[off + startSize],
+        endSize: d[off + endSize],
+        opacity: d[off + opacity],
+      });
+    }
+  }
+
+  writeInstances(target: Float32Array) {
+    this.#active();
+    if (target.length < this.#count * 8) throw RangeError("Too many particles for this renderer");
+    const d = this.#rows;
+    let i = 0;
+    for (let off = 0; off < this.#count * stride; off += stride) {
+      const t = d[off + age] / d[off + life];
+      const start = d[off + startSize];
+      target[i++] = d[off];
+      target[i++] = d[off + 1];
+      target[i++] = d[off + 2];
+      target[i++] = start + (d[off + endSize] - start) * t;
+      target[i++] = d[off + colorAt];
+      target[i++] = d[off + colorAt + 1];
+      target[i++] = d[off + colorAt + 2];
+      target[i++] = d[off + opacity] * (1 - t * t);
+    }
+    return i;
   }
 
   inspect() {
     return { capacity: this.capacity, alive: this.#count, dropped: this.#dropped };
+  }
+
+  destroy() {
+    this.#allocation?.release();
+    this.#count = 0;
+    this.#rows = new Float64Array(0);
   }
 }

@@ -1,4 +1,6 @@
 import type { Color, Rect, Sprite } from "@crystal/2d";
+import type { Optional } from "@crystal/core";
+import type { Memory, Reservation } from "@crystal/resources";
 
 export interface TextStyle {
   font?: string;
@@ -11,6 +13,8 @@ export interface TextStyle {
 }
 
 export class TextAtlas {
+  #ram: Optional<Reservation>;
+  #vram: Optional<Reservation>;
   #device: GPUDevice;
   #canvas: OffscreenCanvas;
   #ctx: OffscreenCanvasRenderingContext2D;
@@ -22,7 +26,7 @@ export class TextAtlas {
   #row = 0;
   #destroyed = false;
 
-  constructor(device: GPUDevice, size = 1024, density = 2) {
+  constructor(device: GPUDevice, size = 1024, density = 2, memory?: Memory) {
     if (
       !Number.isSafeInteger(size) ||
       size <= 0 ||
@@ -33,19 +37,28 @@ export class TextAtlas {
       throw new RangeError("Invalid text atlas dimensions.");
     this.#device = device;
     this.#density = density;
-    this.#canvas = new OffscreenCanvas(size, size);
-    const context = this.#canvas.getContext("2d");
-    if (!context) throw new Error("Offscreen text rasterization is unavailable.");
-    this.#ctx = context;
-    this.#texture = device.createTexture({
-      label: "Text atlas",
-      size: [size, size],
-      format: "rgba8unorm",
-      usage:
-        GPUTextureUsage.TEXTURE_BINDING |
-        GPUTextureUsage.COPY_DST |
-        GPUTextureUsage.RENDER_ATTACHMENT,
-    });
+    const bytes = size * size * 4;
+    this.#ram = memory?.reserve("Text atlas canvas", { ram: bytes });
+    try {
+      this.#vram = memory?.reserve("Text atlas", { vram: bytes });
+      this.#canvas = new OffscreenCanvas(size, size);
+      const context = this.#canvas.getContext("2d");
+      if (!context) throw new Error("Offscreen text rasterization is unavailable.");
+      this.#ctx = context;
+      this.#texture = device.createTexture({
+        label: "Text atlas",
+        size: [size, size],
+        format: "rgba8unorm",
+        usage:
+          GPUTextureUsage.TEXTURE_BINDING |
+          GPUTextureUsage.COPY_DST |
+          GPUTextureUsage.RENDER_ATTACHMENT,
+      });
+    } catch (error) {
+      this.#ram?.release();
+      this.#vram?.release();
+      throw error;
+    }
   }
 
   get entries() {
@@ -123,9 +136,12 @@ export class TextAtlas {
   }
 
   destroy() {
+    if (this.#destroyed) return;
     this.#cache.clear();
     this.#texture.destroy();
-    this.#canvas.width = this.#canvas.height = 1;
+    this.#canvas.width = this.#canvas.height = 0;
+    this.#ram?.release();
+    this.#vram?.release(this.#device.queue.onSubmittedWorkDone());
     this.#destroyed = true;
   }
 }

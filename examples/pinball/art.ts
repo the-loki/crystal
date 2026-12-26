@@ -1,3 +1,5 @@
+import { SpriteTextures } from "@crystal/2d";
+import type { Memory } from "@crystal/engine";
 export type Ink = OffscreenCanvasRenderingContext2D;
 export const serif = '"Noto Serif CJK JP","Yu Mincho","Songti SC","SimSun",serif';
 export const sans = '"Noto Sans CJK SC","Microsoft YaHei",sans-serif';
@@ -11,29 +13,45 @@ export const navy = "#102338",
   wine = "#891a24";
 export const tau = Math.PI * 2;
 
-export function illustration(width: number, height: number, draw: (c: Ink) => void, scale = 1) {
-  const canvas = new OffscreenCanvas(Math.round(width * scale), Math.round(height * scale));
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw Error("Illustrations require a 2D context");
-  ctx.scale(scale, scale);
-  ctx.lineJoin = "round";
-  ctx.lineCap = "round";
-  draw(ctx);
-  return canvas;
+export function assets(device: GPUDevice, format: GPUTextureFormat, memory: Memory) {
+  const owned: { destroy(): void }[] = [];
+  function own<T extends { destroy(): void }>(item: T) {
+    owned.push(item);
+    return item;
+  }
+  const textures = own(new SpriteTextures(device, memory));
+  return {
+    device,
+    format,
+    memory,
+    textures,
+    own,
+    destroy() {
+      while (owned.length) owned.pop()?.destroy();
+    },
+  };
 }
+export type Assets = ReturnType<typeof assets>;
 
-export function texture(device: GPUDevice, source: OffscreenCanvas, srgb = false) {
-  const size = [source.width, source.height];
-  const image = device.createTexture({
-    size,
-    format: srgb ? "rgba8unorm-srgb" : "rgba8unorm",
-    usage:
-      GPUTextureUsage.TEXTURE_BINDING |
-      GPUTextureUsage.COPY_DST |
-      GPUTextureUsage.RENDER_ATTACHMENT,
-  });
-  device.queue.copyExternalImageToTexture({ source }, { texture: image }, size);
-  return image;
+export function illustration(
+  textures: SpriteTextures,
+  label: string,
+  width: number,
+  height: number,
+  draw: (c: Ink) => void,
+  scale = 1,
+  srgb = false,
+) {
+  return textures.paint(
+    label,
+    Math.round(width * scale),
+    Math.round(height * scale),
+    (ctx) => {
+      ctx.scale(scale, scale);
+      draw(ctx);
+    },
+    srgb ? "rgba8unorm-srgb" : "rgba8unorm",
+  );
 }
 
 export function at(

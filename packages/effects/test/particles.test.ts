@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Game } from "@crystal/core";
-import { burst, createParticles, emitter, particles } from "../src/index.ts";
+import { BudgetError, Memory } from "@crystal/resources";
+import { burst, createParticles, emitter, ParticlePool, particles } from "../src/index.ts";
 
 test("A burst born in a gameplay system reaches the same tick, obeys the pool limit and expires", async () => {
   const game = new Game({ hz: 10 });
@@ -60,4 +61,65 @@ test("Rate emitters keep fractional spawns, preserve replay and avoid changing g
   const first = await sample();
   assert.notEqual(first[0], first[1]);
   assert.deepEqual(first, await sample());
+});
+
+test("Particle slots debit the shared RAM budget once, survive reuse and release on unload", async () => {
+  const bytes = 17 * Float64Array.BYTES_PER_ELEMENT;
+  const memory = new Memory({ ram: 2 * bytes });
+  assert.throws(() => new ParticlePool(3, 1, memory), BudgetError);
+  assert.equal(memory.status().count, 0);
+  const game = new Game();
+  const plugin = createParticles(2, 4, memory);
+  game.use(plugin);
+  const pool = plugin.pool;
+  assert.equal(memory.status().ram.pinned, 2 * bytes);
+  pool.emit({ origin: [2, 3, 4], color: [1, 0.5, 0.2], life: 1 }, 3);
+  await game.step();
+  pool.update(1);
+  pool.emit({ origin: [6, 7, 8], life: 1 }, 1);
+  assert.equal(pool.inspect().alive, 1);
+  assert.equal(memory.status().ram.peak, 2 * bytes);
+  await game.unuse("particles");
+  assert.equal(memory.status().ram.used, 0);
+  assert.throws(() => pool.emit({ origin: [0, 0, 0], life: 1 }, 1), /destroyed/);
+  pool.destroy();
+  assert.equal(memory.status().count, 0);
+});
+
+test("Expiring a particle moves its neighbor's full motion and color into the vacant slot", () => {
+  const pool = new ParticlePool(2, 7);
+  pool.emit({ origin: [0, 0, 0], life: 0.1 }, 1);
+  pool.emit(
+    {
+      origin: [1, 2, 3],
+      velocity: [4, 5, 6],
+      gravity: [-1, 2, 4],
+      color: [0.8, 0.3, 0.1],
+      size: 12,
+      endSize: 2,
+      opacity: 0.7,
+      life: 2,
+    },
+    1,
+  );
+  pool.update(0.5);
+  const rows: unknown[] = [];
+  pool.each((p) => rows.push(p));
+  assert.deepEqual(rows, [
+    {
+      x: 2.875,
+      y: 4.75,
+      z: 6.5,
+      vx: 3.5,
+      vy: 6,
+      vz: 8,
+      gravity: [-1, 2, 4],
+      color: [0.8, 0.3, 0.1],
+      startSize: 12,
+      endSize: 2,
+      opacity: 0.7,
+      life: 2,
+      age: 0.5,
+    },
+  ]);
 });

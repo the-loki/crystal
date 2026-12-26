@@ -1,4 +1,5 @@
 import { SpriteBatch } from "@crystal/2d";
+import { BudgetError, Memory } from "@crystal/resources";
 import { TextAtlas, UI } from "@crystal/ui";
 
 export async function checkUI(device: GPUDevice) {
@@ -84,4 +85,30 @@ export async function checkTextAtlas(device: GPUDevice) {
     rejected++;
   }
   if (rejected !== 2) throw Error("Invalid atlas writes must fail before submission.");
+}
+
+export async function checkTextMemory(device: GPUDevice) {
+  const bytes = 128 * 128 * 4;
+  for (const low of [new Memory({ ram: bytes - 1 }), new Memory({ vram: bytes - 1 })]) {
+    let failed = false;
+    try {
+      new TextAtlas(device, 128, 1, low).destroy();
+    } catch (error) {
+      if (!(error instanceof BudgetError)) throw error;
+      failed = true;
+    }
+    if (!failed || low.status().count) throw Error("Text atlas initialization failed to unwind");
+  }
+  const memory = new Memory({ ram: bytes, vram: bytes });
+  const atlas = new TextAtlas(device, 128, 1, memory);
+  atlas.label("Star", 0, 0);
+  atlas.clear();
+  if (memory.status().ram.used !== bytes || memory.status().vram.used !== bytes)
+    throw Error("Clearing glyphs must retain both atlas surfaces");
+  atlas.destroy();
+  atlas.destroy();
+  if (memory.status().ram.used || memory.status().vram.pending !== bytes)
+    throw Error("Expected only outstanding texture work");
+  await device.queue.onSubmittedWorkDone();
+  if (memory.status().count) throw Error("Text atlas leaked memory");
 }

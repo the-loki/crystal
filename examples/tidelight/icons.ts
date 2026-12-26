@@ -1,3 +1,4 @@
+import type { SpriteTextures } from "@crystal/2d";
 import { halo, line, oval, type Pen, path, sheet, star, wash } from "./paint.ts";
 
 function branding(c: Pen) {
@@ -89,24 +90,25 @@ function route(c: Pen) {
   line(c, "M69 16H127", "#91ffda", 1.6);
 }
 
-export function icons(device: GPUDevice) {
-  const { tile, finish } = sheet(1024);
-  const title = tile(128, 82, branding, 3);
-  const life = tile(42, 40, heart, 3);
-  const home = tile(64, 64, (c) => control(c, "home"), 2);
-  const pause = tile(64, 64, (c) => control(c, "pause"), 2);
-  const restart = tile(64, 64, (c) => control(c, "restart"), 2);
-  const dash = tile(114, 114, bolt, 2);
-  const path = tile(196, 32, route, 2);
-  const mark = tile(
-    16,
-    18,
-    (c) => {
-      line(c, "M8 2L14 9L8 16L2 9Z", "#ffe887", 2.5);
-      oval(c, 8, 9, 3.2, 3.2, "#fff0bf");
-    },
-    3,
-  );
-  const dot = tile(8, 8, (c) => oval(c, 4, 4, 3.2, 3.2, "#cefffa"), 2);
-  return { title, life, home, pause, restart, dash, path, mark, dot, texture: finish(device) };
+export function icons(textures: SpriteTextures) {
+  return sheet(textures, "Tidelight controls", 1024, (tile) => {
+    const title = tile(128, 82, branding, 3);
+    const life = tile(42, 40, heart, 3);
+    const home = tile(64, 64, (c) => control(c, "home"), 2);
+    const pause = tile(64, 64, (c) => control(c, "pause"), 2);
+    const restart = tile(64, 64, (c) => control(c, "restart"), 2);
+    const dash = tile(114, 114, bolt, 2);
+    const path = tile(196, 32, route, 2);
+    const mark = tile(
+      16,
+      18,
+      (c) => {
+        line(c, "M8 2L14 9L8 16L2 9Z", "#ffe887", 2.5);
+        oval(c, 8, 9, 3.2, 3.2, "#fff0bf");
+      },
+      3,
+    );
+    const dot = tile(8, 8, (c) => oval(c, 4, 4, 3.2, 3.2, "#cefffa"), 2);
+    return { title, life, home, pause, restart, dash, path, mark, dot };
+  });
 }
