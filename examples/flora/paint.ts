@@ -162,19 +162,25 @@ function small(g: Paint, rng: Rng, k: number) {
     }
     return;
   }
-  for (let i = 0; i < 9; i++) {
-    const x = rng(27, 229),
-      y = rng(15, 84);
+  // Layered lavender cards carry paired spikes and basal leaves.
+  for (const sign of [-1, 1]) {
+    const x = 128 + sign * rng(47, 76),
+      y = rng(21, 64);
     g.strokeStyle = "rgb(93,136,61)";
-    g.lineWidth = 2.3;
+    g.lineWidth = 16;
     g.beginPath();
     g.moveTo(128, 249);
     g.lineTo(x, y);
     g.stroke();
-    for (let j = 0; j < 10; j++) {
+    g.fillStyle = "rgb(92,149,68)";
+    g.beginPath();
+    g.ellipse(128 + sign * 39, 201, 16, 61, sign * 0.68, 0, Math.PI * 2);
+    g.fill();
+    for (let j = 0; j < 11; j++) {
       g.beginPath();
-      g.ellipse(x + Math.cos(gold * j) * 4, y + 4 * j, 4.5, 3.5, 0, 0, Math.PI * 2);
-      const t = rng(121, 250);
+      const r = 10 + j * 0.58;
+      g.ellipse(x + Math.cos(gold * j) * 8, y + 4.7 * j, r, 5.5, 0, 0, Math.PI * 2);
+      const t = rng(157, 244);
       g.fillStyle = `rgb(${t},${t * 0.28},${t})`;
       g.fill();
     }

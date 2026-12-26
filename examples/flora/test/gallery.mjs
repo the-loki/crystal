@@ -27,7 +27,7 @@ await withBrowser(async (context) => {
     if (!/^[a-z-]+$/.test(name)) throw Error("Invalid shot");
     await writeFile(join(dir, `${name}.png`), Buffer.from(data, "base64"));
   });
-  await page.goto("http://127.0.0.1/");
+  await page.goto("http://127.0.0.1/", { waitUntil: "networkidle" });
   await page.evaluate(async () => {
     const { run } = await import("/run.js");
     await run(window.photo);

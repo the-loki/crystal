@@ -92,21 +92,25 @@ export class Model {
   quad(i: number, j: number, k: number, l: number) {
     this.indices.push(i, j, k, k, j, l);
   }
-  // A ribbon may curve and taper along its length.
+  // A raised midrib keeps a narrow leaflet visible when viewed edge-on.
   strip(
     tile: number,
     tint: Vec3,
     steps: number,
     sample: (t: number) => { p: Vec3; side: Vec3; n: Vec3; ao: number; light?: number },
+    crease = 0,
   ) {
+    const stride = crease ? 3 : 2;
     for (let i = 0; i <= steps; i++) {
       const t = i / steps;
       const { p, side, n, ao, light = 1 } = sample(t);
       const color = scale(tint, light);
       const normal = unit(side);
       const a = this.point(add(p, side, -1), add(n, normal, -0.18), color, ao, tile, 0, t);
+      if (crease) this.point(add(p, n, crease * Math.hypot(...side)), n, color, ao, tile, 0.5, t);
       this.point(add(p, side), add(n, normal, 0.18), color, ao, tile, 1, t);
-      if (i) this.quad(a - 2, a - 1, a, a + 1);
+      if (i)
+        for (let j = a; j < a + stride - 1; j++) this.quad(j - stride, j - stride + 1, j, j + 1);
     }
   }
   finish(kind: Species): MeshData {
@@ -130,6 +134,9 @@ export function stem(
   flute = 0,
 ) {
   let axis: Vec3 = [1, 0, 0];
+  // Keep bark UV gradients proportional to branch size, including tiny stems.
+  const span = Math.min(1, Math.hypot(...add(path[path.length - 1], path[0], -1)));
+  const girth = Math.min(1, radii[0] / 0.02);
   for (let i = 0; i < path.length; i++) {
     const direction = unit(
       add(path[Math.min(path.length - 1, i + 1)], path[Math.max(i - 1, 0)], -1),
@@ -150,8 +157,8 @@ export function stem(
         scale(color, 0.83 + 0.13 * ridge + 0.12 * v),
         ao,
         tile.wood,
-        j / sides,
-        v,
+        0.5 + (j / sides - 0.5) * girth,
+        0.5 + (v - 0.5) * span,
       );
       if (i && j) m.quad(id - sides - 2, id - sides - 1, id - 1, id);
     }
