@@ -14,7 +14,7 @@ const defaults: Environment = {
   shadowBias: 0.00035,
 };
 
-export function writeFrame(out: Float32Array, frame: Frame) {
+export function writeFrame(out: Float32Array, frame: Frame, shadowSize: number) {
   const env = { ...defaults, ...frame.environment };
   const { viewProjection, position } = frame.camera;
   if (viewProjection.length !== 16) throw RangeError("Expected a 4x4 view projection matrix");
@@ -28,6 +28,12 @@ export function writeFrame(out: Float32Array, frame: Frame) {
   out.set(env.skyHorizon, 36);
   out.set([...env.fogColor, env.fogDensity], 40);
   lightProjection(out, env);
+  // Keep stationary receivers on the same shadow samples as the camera tracks a subject.
+  if (shadowSize > 0) {
+    const texel = 2 / shadowSize;
+    out[56] = Math.round(out[56] / texel) * texel;
+    out[57] = Math.round(out[57] / texel) * texel;
+  }
   out.set(frame.clipPlane ?? [0, 0, 0, 1], 60);
   if (!out.every(Number.isFinite)) throw RangeError("Invalid camera or environment");
 }

@@ -233,6 +233,7 @@ function plans(options: RendererOptions, occlusion?: Occlusion) {
 
 export class Renderer {
   private readonly programs: Pipelines;
+  private readonly shadowSize: number;
   private readonly plans: ReturnType<typeof plans>;
   private readonly occluded: Optional<ReturnType<typeof plans>>;
   private materials: Optional<Set<MappedMaterial>>;
@@ -256,6 +257,7 @@ export class Renderer {
       throw RangeError("Invalid shadow map size");
     if (options.surfaceData && format !== "rgba16float")
       throw RangeError("Surface data requires a linear RGBA16F render target");
+    this.shadowSize = options.shadow ? 0 : size;
     this.plans = plans(options);
     this.device = device;
     this.memory = options.memory;
@@ -378,7 +380,7 @@ export class Renderer {
         throw RangeError("Invalid render target size");
     }
     this.programs.maps.prepare();
-    writeFrame(this.uniforms, frame);
+    writeFrame(this.uniforms, frame, this.shadowSize);
     if (!this.programs.motion && (frame.jitter || frame.resetHistory))
       throw Error("Enable motion vectors for temporal controls");
     if (this.targets.extra && frame.msaa) throw RangeError("Surface data requires single sampling");
