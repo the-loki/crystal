@@ -21,6 +21,7 @@ import { createStandardView, type Resolution } from "@crystal/view/standard";
 export type { Resolution };
 
 interface StageOptions {
+  foreground?: boolean;
   motion?: MotionOptions;
   sky: SkyOptions;
   irradiance?: Irradiance;
@@ -72,6 +73,7 @@ export function createStage(
     const view = scope.own(
       createStandardView(device, format, {
         memory,
+        foreground: !!options.foreground,
         lights: grid,
         sky,
         indirect: local ?? probe,
