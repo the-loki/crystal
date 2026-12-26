@@ -78,6 +78,19 @@ async function checkFlight(page) {
         s.stones.every((n) => n > 0),
         JSON.stringify(s.stones),
       );
+      for (const part of [s.scans[0], s.scans[1]])
+        assert.ok(part.shadow.triangles > 0 && part.shadow.meshlets > 0, JSON.stringify(part));
+      const moved = await page.evaluate(
+        (shot) =>
+          window.basin.snap({
+            ...shot,
+            eye: [7120, 67.6, 7039],
+            look: [7138, 64, 7009],
+            warmup: 0,
+          }),
+        shot,
+      );
+      assert.ok(moved.shadows.invalidated < moved.shadows.maxWrites, JSON.stringify(moved.shadows));
       for (const part of s.scans) {
         assert.ok(part.camera.triangles > 0, JSON.stringify(part));
         assert.equal(part.feedback.errors, 0);

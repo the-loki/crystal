@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Game } from "@crystal/core";
 import { Memory } from "@crystal/resources";
-import { allowsRock, createScree, outcrops } from "../terrain/rocks.ts";
+import { allowsRock, createScree, outcrops, rockBatches } from "../terrain/rocks.ts";
 
 test("The shipping lane, runway, mine, mirror field, bridge and lift stations stay navigable", () => {
   for (const [x, z] of [
@@ -92,5 +92,116 @@ test("Large fallen blocks have fans of smaller fragments with stable IDs over a 
   const next = rocks.select([pos[0] + 5, pos[1], pos[2]])[2];
   for (const item of close)
     assert.deepEqual(item.model, next.find((i) => i.motionId === item.motionId)?.model);
+  await game.dispose();
+});
+
+function rockArt() {
+  return {
+    mesh() {
+      return {
+        destroy() {
+          assert.fail("Borrowed mesh released");
+        },
+      };
+    },
+    surface() {
+      return {
+        pbr: { masked: false, maskRevision: 0, invalidateMask() {}, destroy() {} },
+        albedoMap: {} as GPUTextureView,
+      };
+    },
+  };
+}
+test("Rock cast lists reuse their virtual meshes and stay fixed across camera sorting and distance fade", async () => {
+  const game = new Game();
+  const memory = new Memory();
+  const rocks = createScree(game.world, memory, h);
+  game.use(rocks.partition);
+  const view = rockBatches(rockArt(), rocks);
+  const start = [1753, h(1753, 7024) + 5, 7024] as const;
+  rocks.follow(start);
+  await game.step(6);
+  const first = view.update(start);
+  const main = first.filter((b) => !b.shadowOnly);
+  const shadow = first.filter((b) => b.shadowOnly);
+  assert.equal(main.length, 3);
+  assert.equal(shadow.length, 2);
+  assert.ok(main.every((b) => b.castShadow === false));
+  assert.deepEqual(
+    view.counts(),
+    main.map((b) => b.instances.length),
+  );
+  const pose = (rows: typeof first) =>
+    rows.map((b) => ({
+      revision: b.revision,
+      transforms: b.instances.map((v) => [v.motionId, ...v.model]),
+    }));
+  const drawn = pose(main),
+    fixed = pose(shadow);
+  for (const [i, b] of shadow.entries()) {
+    assert.ok(b.castShadow && b.revision !== undefined);
+    assert.equal(b.mesh, main[i].mesh);
+    const visible = new Set(main[i].instances.map((x) => x.motionId));
+    assert.ok(b.instances.length > 0 && b.instances.length <= visible.size);
+    assert.ok(b.instances.every((x) => !visible.has(x.motionId)));
+    assert.ok(b.instances.some((x) => x.model === main[i].instances[0].model));
+  }
+  const moved = view.update([start[0] + 4, start[1], start[2] - 6]);
+  assert.deepEqual(pose(moved.filter((b) => b.shadowOnly)), fixed);
+  assert.notDeepEqual(pose(moved.filter((b) => !b.shadowOnly)), drawn);
+  assert.equal(view.update([1753, 4200, 7024]).length, 0);
+  assert.equal(view.update(start).filter((b) => b.shadowOnly).length, 2);
+  await game.dispose();
+  assert.equal(memory.status().count, 0);
+});
+
+test("Streaming new stone districts updates a stationary sun pass and removes departed shadows", async () => {
+  const game = new Game();
+  const rocks = createScree(game.world, new Memory(), h);
+  game.use(rocks.partition);
+  const view = rockBatches(rockArt(), rocks);
+  const a = [1753, h(1753, 7024) + 5, 7024] as const;
+  const b = [-13554, h(-13554, 2530) + 3, 2530] as const;
+  rocks.follow(a);
+  assert.equal(view.update(a).length, 0);
+  await game.step(6);
+  const rows = view.update(a).filter((x) => x.shadowOnly);
+  assert.equal(rows.length, 2);
+  const old = new Set(rows.flatMap((x) => x.instances.map((v) => v.motionId)));
+  rocks.follow(b);
+  assert.equal(view.update(b).length, 0);
+  await game.step(6);
+  const fresh = view.update(b).filter((x) => x.shadowOnly);
+  assert.ok(fresh.length && fresh.every((x) => x.instances.every((v) => !old.has(v.motionId))));
+  await game.dispose();
+});
+
+test("A high-speed pass keeps every projected stone on its visible, unsunk mesh", async () => {
+  const game = new Game();
+  const rocks = createScree(game.world, new Memory(), h);
+  const view = rockBatches(rockArt(), rocks);
+  game.use(rocks.partition);
+  let active = 0,
+    reused = 0;
+  const prior = new Map<object, number>();
+  for (let i = 0; i < 144; i++) {
+    const z = 7352 - (i * 310) / 60;
+    const eye = [7008, h(7008, z) + 8, z] as const;
+    rocks.follow(eye);
+    await game.step(i === 0 ? 6 : 1);
+    const rows = view.update(eye);
+    for (const row of rows) {
+      if (!row.shadowOnly) continue;
+      active++;
+      if (row.revision === prior.get(row)) reused++;
+      prior.set(row, row.revision ?? 0);
+      const main = rows.find((b) => b.mesh === row.mesh && !b.shadowOnly);
+      assert.ok(main);
+      const visible = new Map(main.instances.map((v) => [v.motionId, v.model]));
+      for (const item of row.instances)
+        assert.deepEqual(visible.get(-1 - Number(item.motionId)), item.model);
+    }
+  }
+  assert.ok(active > 160 && reused > 0.62 * active, JSON.stringify({ active, reused }));
   await game.dispose();
 });
