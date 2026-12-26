@@ -245,7 +245,9 @@ export async function checkMeshStreaming(device: GPUDevice) {
 export {
   checkAbortedClusterRead,
   checkClusterFallback,
+  checkClusterInspection,
   checkProjectedCut,
   checkSharedCuts,
   checkVirtualMeshLifetime,
+  checkVirtualOperations,
 } from "./virtual.ts";

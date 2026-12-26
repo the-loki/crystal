@@ -33,12 +33,21 @@ fn priority(p:Page,w:vec4f,scale:f32)->f32 {
   let near=max(dot(w,vec4f(corner,1)),0.00001);
   return p.error*scale/near;
 }
+fn displayCode(id:u32,group:u32,missing:bool,leaf:bool)->u32{
+  switch(u32(limits.w)){
+    case 1u:{return 4u+id%65532u;}
+    case 2u:{return 4u+(id*257u+group)%65532u;}
+    case 3u:{return select(select(3u,2u,leaf),1u,missing);}
+    default:{return 0u;}
+  }
+}
 fn emit(p:Page,id:u32,instance:u32,side:u32,base:u32,missing:bool){
   let groups=(p.triangles+GROUP-1u)/GROUP;
   let first=atomicAdd(&output[side*4u+1u],groups);
   for(var i=0u;i<groups;i++){
     let n=min(GROUP,p.triangles-i*GROUP);
-    records[(first+i)*2u+side]=vec4u(instance,base,p.vertices,(i<<8u)|n);
+    let color=displayCode(id,i,missing,p.child==NONE);
+    records[(first+i)*2u+side]=vec4u(instance|(color<<16u),base,p.vertices,(i<<8u)|n);
   }
   atomicAdd(&output[8u+side],1u);
   atomicAdd(&output[10u+side],p.triangles);
@@ -76,7 +85,15 @@ function source(tangents: boolean, alpha: boolean) {
   const stride = tangents ? 16 : 12;
   return (extra: boolean) => /* wgsl */ `
 @group(0) @binding(4) var<storage,read> heap:array<u32>;
-fn pullInstance(slot:u32)->u32{return visible[slot*4u];}
+fn pullInstance(slot:u32)->u32{return visible[slot*4u]&65535u;}
+fn pageColor(code:u32,color:vec4f)->vec4f{
+  if(code==0u){return color;}
+  if(code==1u){return vec4f(2.4,.32,.0,color.w);}
+  if(code==2u){return vec4f(.0,1.9,.14,color.w);}
+  if(code==3u){return vec4f(.03,.47,2.5,color.w);}
+  let hue=fract(f32(code)*vec3f(.7498,.5698,.4383));
+  return vec4f(hue*hue*hue*2.5,color.w);
+}
 fn heap4(i:u32)->vec4f {
   return bitcast<vec4f>(vec4u(heap[i],heap[i+1u],heap[i+2u],heap[i+3u]));
 }
@@ -91,7 +108,7 @@ fn pullVertex(slot:u32,index:u32)->Vertex{
   let at=base+id*12u;
   let a=heap4(at);
   let b=heap4(at+4u);
-  return Vertex(a.xyz,vec3f(a.w,b.xy),b.zw,heap4(at+8u)
+  return Vertex(a.xyz,vec3f(a.w,b.xy),b.zw,pageColor(visible[r]>>16u,heap4(at+8u))
   ${extra ? `,${tangents ? "heap4(base+count*12u+id*4u)" : "vec4f(0,0,0,1)"},${alpha ? `bitcast<f32>(heap[base+count*${stride}u+id])` : "1.0"}` : ""});
 }`;
 }

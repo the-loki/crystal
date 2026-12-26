@@ -49,3 +49,18 @@ function cliffs(device: GPUDevice, memory: Memory, index: BlockSource) {
 `mesh.stats()` 返回最近一次完成的统计，`await mesh.collect()` 在命令提交后读取本帧反馈，`await mesh.idle()` 还会等待读取结束。新页从下一帧起参与绘制。用 `mesh.page(id)` 检查包围盒、误差、相机与阴影选中次数、请求优先级和驻留。用 `mesh.retry()` 重试失败的读取。相机和阴影的像素误差都能用 `mesh.configure(...)` 调整。像素阈值控制细化倾向，曲面误差来自采样，不能保证最终颜色误差上界。
 
 当前所有节点的元数据常驻。每个可见实例扫描一遍目录，因此需控制每个图元的页数和每批实例数。骨骼变形、透明排序、按三角形剔除和离线构建之外的运行时拓扑变化不在这个入口的支持范围内。有关资源所有权、绑定与自定义绘制见[间接几何](indirect-geometry.md)。
+
+## 开发者和智能体共用的检查入口
+
+`mesh.configure({ display: "pages" })` 按几何页着色。`"meshlets"` 为每个最多 128 个三角形的绘制组赋色，`"residency"` 用琥珀色标出等待细化的父页、蓝色标出满足误差要求的粗页、绿色标出细节叶页。色彩参与场景材质与光照。恢复常规材质用 `"shaded"`。切换时调用 `view.reset()`，清除旧画面的时域历史。
+
+通过 `@crystal/streaming/agent` 注册 `virtualMeshOperations(meshes, "stage.geometry", { archive, reset: () => view.reset() })`。操作按前缀发现，多个图元共享这组入口。
+
+| 操作     | 权限 | 作用                                                           |
+| -------- | ---- | -------------------------------------------------------------- |
+| `stats`  | 读   | 收集最后提交的可见页数、三角形数、显存预算和下载统计           |
+| `page`   | 调试 | 用从零开始的 `part` 和 `id` 检查一页的范围、误差和请求         |
+| `set`    | 写   | 配置 `errorPixels`、`shadowErrorPixels` 或 `display`，重置历史 |
+| `settle` | 写   | 等待本轮反馈触发的请求，下一帧使用新页                         |
+| `retry`  | 写   | 重试失败的页组                                                 |
+| `trim`   | 写   | 释放不用的页槽和解码块                                         |

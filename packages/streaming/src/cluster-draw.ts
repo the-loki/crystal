@@ -4,7 +4,9 @@ import { ClusterFeedback } from "./cluster-feedback.ts";
 import { reserve, selectors } from "./cluster-gpu.ts";
 import { counters, drawBytes, groupTriangles } from "./cluster-table.ts";
 
+export const displays = ["shaded", "pages", "meshlets", "residency"] as const;
 export interface ClusterSettings {
+  display: (typeof displays)[number];
   errorPixels: number;
   shadowErrorPixels: number;
 }
@@ -77,13 +79,14 @@ export function bindDraw(input: IndirectBindings, source: Tables): IndirectDraw 
       const x = Math.fround(view.width / (2 * settings.errorPixels));
       const y = Math.fround(view.height / (2 * settings.errorPixels));
       const shadow = Math.fround(shadowSize / (2 * settings.shadowErrorPixels));
-      if (pixels[0] === x && pixels[1] === y && pixels[2] === shadow) return;
-      pixels.set([x, y, shadow]);
+      const mode = displays.indexOf(settings.display);
+      if (pixels[0] === x && pixels[1] === y && pixels[2] === shadow && pixels[3] === mode) return;
+      pixels.set([x, y, shadow, mode]);
       device.queue.writeBuffer(limits, 0, pixels);
     }
     function record(encoder: GPUCommandEncoder, view: Frame, batchIndex: number) {
       const batch = view.batches[batchIndex];
-      if (batch.instances.length > device.limits.maxComputeWorkgroupsPerDimension)
+      if (batch.instances.length > Math.min(65535, device.limits.maxComputeWorkgroupsPerDimension))
         throw RangeError("Split this indirect batch into fewer instances");
       const shadow = view.shadows !== false && batch.castShadow !== false && !batch.transparent;
       source.refresh();

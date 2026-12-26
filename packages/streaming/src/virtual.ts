@@ -1,7 +1,7 @@
 import type { IndirectBindings, IndirectMesh } from "@crystal/renderer";
 import { type Memory, ResourceScope } from "@crystal/resources";
 import type { MeshReader } from "./archive.ts";
-import { bindDraw, type ClusterSettings, type Tables } from "./cluster-draw.ts";
+import { bindDraw, type ClusterSettings, displays, type Tables } from "./cluster-draw.ts";
 import { samples } from "./cluster-feedback.ts";
 import { reserve } from "./cluster-gpu.ts";
 import { pullSources } from "./cluster-shaders.ts";
@@ -15,6 +15,11 @@ export type VirtualMeshOptions = Partial<ClusterSettings> & {
   maxLoads?: number;
   signal?: AbortSignal;
 };
+
+function display(mode: ClusterSettings["display"]) {
+  if (!displays.includes(mode)) throw RangeError("Invalid cluster display");
+  return mode;
+}
 
 function dimensions(device: GPUDevice, { pages }: MeshManifest, requested?: number) {
   const limit = Math.min(device.limits.maxStorageBufferBindingSize, device.limits.maxBufferSize);
@@ -128,6 +133,7 @@ function connect(
     const previous = source.settings;
     const camera = errorPixels(options.errorPixels ?? previous.errorPixels);
     const shadow = errorPixels(options.shadowErrorPixels ?? previous.shadowErrorPixels);
+    previous.display = display(options.display ?? previous.display);
     if (shadow !== previous.shadowErrorPixels) revision++;
     previous.errorPixels = camera;
     previous.shadowErrorPixels = shadow;
@@ -175,6 +181,7 @@ export function openVirtualMesh(
     const { memory, signal, maxLoads } = options;
     signal?.throwIfAborted();
     const settings = {
+      display: display(options.display ?? "shaded"),
       errorPixels: errorPixels(options.errorPixels ?? 2),
       shadowErrorPixels: errorPixels(options.shadowErrorPixels ?? 2),
     };
