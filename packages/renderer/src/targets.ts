@@ -1,7 +1,14 @@
 import type { Optional } from "@crystal/core";
 import { type Memory, textureBytes } from "@crystal/resources";
 import { Allocation } from "./allocation.ts";
-import type { Frame } from "./types.ts";
+import type { Frame, RendererOptions } from "./types.ts";
+
+type SurfaceViews = {
+  indirect: GPUTexture;
+  normalRoughness: GPUTexture;
+  indirectView: GPUTextureView;
+  normalView: GPUTextureView;
+};
 
 export class Targets {
   private current: Optional<{
@@ -10,6 +17,7 @@ export class Targets {
     color: Optional<GPUTextureView>;
     velocityView: Optional<GPUTextureView>;
     velocity: Optional<GPUTexture>;
+    surfaces: Optional<SurfaceViews>;
     allocation: Allocation;
   }>;
   private readonly device: GPUDevice;
@@ -18,21 +26,16 @@ export class Targets {
   private readonly motion: boolean;
   private readonly sampled: boolean;
   readonly retained: boolean;
+  readonly extra: boolean;
 
-  constructor(
-    device: GPUDevice,
-    format: GPUTextureFormat,
-    motion: boolean,
-    sampled: boolean,
-    retainDepth: boolean,
-    memory?: Memory,
-  ) {
+  constructor(device: GPUDevice, format: GPUTextureFormat, options: RendererOptions) {
     this.device = device;
     this.format = format;
-    this.memory = memory;
-    this.motion = motion;
-    this.retained = retainDepth || motion;
-    this.sampled = sampled || this.retained;
+    this.memory = options.memory;
+    this.motion = !!options.motion;
+    this.extra = !!options.surfaceData;
+    this.retained = !!options.sampleDepth || this.motion || this.extra;
+    this.sampled = !!options.occlusion || this.retained;
   }
 
   private resize(width: number, height: number, sampleCount: number) {
@@ -44,9 +47,10 @@ export class Targets {
       vram:
         bytes(depthFormat) +
         (msaa ? bytes(this.format) : 0) +
-        (this.motion ? bytes("rg16float") : 0),
+        (this.motion ? bytes("rg16float") : 0) +
+        (this.extra ? bytes("rgba16float") + bytes("rgba8unorm") : 0),
     });
-    const make = (format: GPUTextureFormat, sample = false) =>
+    const make = (format: GPUTextureFormat, sample = false, read = this.motion) =>
       allocation.texture({
         label: format,
         size: [width, height],
@@ -54,7 +58,7 @@ export class Targets {
         format,
         usage:
           GPUTextureUsage.RENDER_ATTACHMENT |
-          (this.motion ? GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC : 0) |
+          (read ? GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC : 0) |
           (sample ? GPUTextureUsage.TEXTURE_BINDING : 0),
       });
     try {
@@ -63,8 +67,19 @@ export class Targets {
       const color = msaa ? make(this.format).createView() : undefined;
       const depthView = depth.createView();
       const velocityView = velocity?.createView();
+      let surfaces: Optional<SurfaceViews>;
+      if (this.extra) {
+        const indirect = make("rgba16float", true, true);
+        const normalRoughness = make("rgba8unorm", true, true);
+        surfaces = {
+          indirect,
+          normalRoughness,
+          indirectView: indirect.createView(),
+          normalView: normalRoughness.createView(),
+        };
+      }
       this.destroy();
-      return { depth, depthView, color, velocity, velocityView, allocation };
+      return { depth, depthView, color, velocity, velocityView, surfaces, allocation };
     } catch (error) {
       allocation.destroy();
       throw error;
@@ -82,7 +97,7 @@ export class Targets {
       this.current.depth.sampleCount !== sampleCount
     )
       this.current = this.resize(width, height, sampleCount);
-    const { depthView, color, velocityView } = this.current;
+    const { depthView, color, velocityView, surfaces } = this.current;
     const attachment: GPURenderPassColorAttachment = color
       ? {
           view: color,
@@ -94,6 +109,11 @@ export class Targets {
     const colorAttachments = [attachment];
     if (velocityView)
       colorAttachments.push({ view: velocityView, loadOp: "clear", storeOp: "store" });
+    if (surfaces)
+      colorAttachments.push(
+        { view: surfaces.indirectView, loadOp: "clear", storeOp: "store" },
+        { view: surfaces.normalView, loadOp: "clear", storeOp: "store" },
+      );
     return {
       label: "Forward",
       colorAttachments,
@@ -104,6 +124,11 @@ export class Targets {
         depthStoreOp: this.retained ? "store" : "discard",
       },
     };
+  }
+  surfaces() {
+    const data = this.current?.surfaces;
+    if (!data) return {};
+    return { indirect: data.indirect, normalRoughness: data.normalRoughness };
   }
   depth() {
     if (!this.current) throw Error("Missing depth attachment");

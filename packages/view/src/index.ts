@@ -34,6 +34,7 @@ export class SceneView {
   readonly renderer: Renderer;
   readonly post: PostProcessor;
   readonly temporal: Optional<Temporal>;
+  readonly surfaceData: boolean;
   readonly fog: Optional<Fog>;
   readonly graph: RenderGraph<ViewContext>;
   private readonly exposure: AutoExposureOptions;
@@ -47,7 +48,8 @@ export class SceneView {
     this.fog = fog;
     this.temporal = temporal;
     this.exposure = { ...exposure };
-    const sampled = !!(fog || temporal || options.sampleDepth);
+    this.surfaceData = !!options.surfaceData;
+    const sampled = !!(fog || temporal || options.sampleDepth || this.surfaceData);
     this.post = new PostProcessor(device, format, { hdr: true, ...(memory ? { memory } : {}) });
     try {
       this.renderer = new Renderer(device, this.post.sceneFormat, {
@@ -109,6 +111,7 @@ export class SceneView {
         : Math.max(0, input.time - this.time);
     const scene: Frame = { ...input, width, height };
     delete scene.resetHistory;
+    if (this.surfaceData) scene.msaa = false;
     if (graph.selection.fog && graph.selection.fog !== "distance")
       scene.environment = { ...input.environment, fogDensity: 0 };
     const color = post.source(input.width, input.height);

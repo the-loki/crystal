@@ -287,3 +287,111 @@ export async function checkPBRStandardShadow(device: GPUDevice) {
     await dispose();
   }
 }
+
+export async function checkSurfaceData(device: GPUDevice) {
+  for (const motion of [false, true]) {
+    const memory = new Memory();
+    const renderer = new Renderer(device, "rgba16float", {
+      motion,
+      surfaceData: true,
+      memory,
+      shadowSize: 4,
+    });
+    const mesh = renderer.createMesh(quad);
+    const pbr = renderer.createMaterial({ variant: 8 });
+    const target = device.createTexture({
+      size: [33, 33],
+      format: "rgba16float",
+      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+    });
+    const buffer = device.createBuffer({
+      size: 32,
+      usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
+    });
+    const frame: Frame = {
+      camera: { viewProjection: model(0, 0), position: [0, 0, -2] },
+      width: 33,
+      height: 33,
+      environment: {
+        sunColor: [0, 0, 0],
+        ambient: [0.5, 0.5, 0.5],
+        fogDensity: 0.09,
+        fogColor: [0, 0, 0],
+        exposure: 2,
+      },
+      batches: [
+        { mesh, pbr, instances: [{ model: model(0, 0.5, 0.5), roughness: 0.36, metallic: 0 }] },
+      ],
+    };
+    try {
+      for (const direct of [false, true]) {
+        const encoder = device.createCommandEncoder();
+        renderer.render(
+          encoder,
+          target.createView(),
+          direct
+            ? {
+                ...frame,
+                environment: {
+                  ...frame.environment,
+                  sunDirection: [0, 0, -1],
+                  sunColor: [1, 1, 1],
+                },
+              }
+            : frame,
+        );
+        const { indirect, normalRoughness, depth } = renderer.screenInputs();
+        check(
+          depth.sampleCount === 1 && indirect && normalRoughness,
+          "Missing single-sampled surface outputs",
+        );
+        check(
+          indirect.format === "rgba16float" && normalRoughness.format === "rgba8unorm",
+          "Unexpected surface formats",
+        );
+        check(indirect.width === 33 && normalRoughness.height === 33, "Surface size mismatch");
+        const copy = (texture: GPUTexture, offset: number, x = 16) =>
+          encoder.copyTextureToBuffer({ texture, origin: [x, 16, 0] }, { buffer, offset }, [1, 1]);
+        copy(target, 0);
+        copy(indirect, 8);
+        copy(normalRoughness, 16);
+        copy(normalRoughness, 20, 0);
+        copy(indirect, 24, 0);
+        device.queue.submit([encoder.finish()]);
+        await buffer.mapAsync(GPUMapMode.READ);
+        const data = buffer.getMappedRange();
+        const albedo = new Float16Array(data);
+        const normal = new Uint8Array(data, 16, 4);
+        check(albedo[4] > 0.55 && albedo[4] < 1, "Incorrect pre-exposed bounce");
+        if (direct) check(albedo[0] > albedo[4] + 0.4, "Direct light was attenuated");
+        else close(albedo[0], albedo[4]);
+        close(albedo[7], 0.04);
+        close(normal[0] / 255, 1);
+        close(normal[1] / 255, 1);
+        close(normal[2] / 255, 0.36, 0.003);
+        check(normal[3] === 255, "Missing normal");
+        check(
+          new Uint8Array(data, 20).every((n) => n === 0),
+          "Sky occupied the surface attachments",
+        );
+        buffer.unmap();
+      }
+      let error = false;
+      try {
+        renderer.render(device.createCommandEncoder(), target.createView(), {
+          ...frame,
+          msaa: true,
+        });
+      } catch (e) {
+        error = e instanceof RangeError;
+      }
+      check(error, "Expected a single sampling constraint");
+    } finally {
+      renderer.destroy();
+      target.destroy();
+      buffer.destroy();
+      await device.queue.onSubmittedWorkDone();
+      check(memory.status().count === 0, "Surface data leaked on disposal");
+    }
+  }
+}

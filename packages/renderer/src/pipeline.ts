@@ -170,6 +170,7 @@ export function pipelines(
     material,
     shadow: plugin,
     motion = false,
+    surfaceData = false,
     occlusion: enabled = false,
     memory,
   }: RendererOptions,
@@ -185,7 +186,7 @@ export function pipelines(
   const mesh = (variant: Variant) =>
     device.createShaderModule({
       label: `Mesh ${variant}`,
-      code: `${material?.code ?? ""}\n${meshSource(surfaceWGSL, plugin?.wgsl, lights?.wgsl, motion, variant, indirect?.wgsl)}`,
+      code: `${material?.code ?? ""}\n${meshSource(surfaceWGSL, plugin?.wgsl, lights?.wgsl, motion, variant, indirect?.wgsl, surfaceData)}`,
     });
   const sky = device.createShaderModule({ label: "Sky", code: skySource(skyWGSL, motion) });
   const batch = batchLayout(device, motion);
@@ -197,6 +198,7 @@ export function pipelines(
   };
   const targets: GPUColorTargetState[] = [{ format }];
   if (motion) targets.push({ format: "rg16float" });
+  if (surfaceData) targets.push({ format: "rgba16float" }, { format: "rgba8unorm" });
   const depthFormat = motion ? "depth32float" : "depth24plus";
   const mode: Mode = { batch, shadow, maps, material, targets, constants, depthFormat };
   const variant = (kind: Variant) => meshVariant(device, kind, mesh(kind), mode);
@@ -223,7 +225,9 @@ export function pipelines(
       fragment: {
         module: sky,
         entryPoint: "skyFragment",
-        targets,
+        targets: surfaceData
+          ? targets.map((target, i) => (i > Number(motion) ? { ...target, writeMask: 0 } : target))
+          : targets,
         constants,
       },
       depthStencil: { format: depthFormat, depthWriteEnabled: false, depthCompare: "less-equal" },

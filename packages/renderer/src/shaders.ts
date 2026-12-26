@@ -276,7 +276,31 @@ fn filterShadow(uv:vec2f,depth:f32)->f32 {
 }
 `;
 
-function shadeSource(local: string, motion: boolean) {
+function extraOutputs(motion: boolean) {
+  return /* wgsl */ `
+struct SurfaceOutput {
+  @location(0) color:vec4f,
+  ${motion ? "@location(1) motion:vec2f," : ""}
+  @location(${motion ? 2 : 1}) indirect:vec4f,
+  @location(${motion ? 3 : 2}) normalRoughness:vec4f,
+}
+fn packedNormal(n:vec3f)->vec2f{
+  let q=n.xy/max(1e-8,dot(abs(n),vec3f(1.)));
+  let folded=(1.-abs(q.yx))*select(vec2f(-1.),vec2f(1.),q>=vec2f(0.));
+  return select(q,folded,n.z<0.)*.5+.5;
+}
+`;
+}
+
+function result(motion: boolean, extra: boolean) {
+  const velocity = "displacement(f.position.xy,f.previousClip)";
+  if (!extra) return motion ? `TemporalOutput(color,${velocity})` : "color";
+  return `SurfaceOutput(color, ${motion ? `${velocity},` : ""}
+    vec4f(display(indirect*transmittance),saturate(dot(f0,vec3f(.2126,.7152,.0722)))),
+    vec4f(packedNormal(s.normal),s.roughness,1.))`;
+}
+
+function shadeSource(local: string, motion: boolean, extra: boolean) {
   return /* wgsl */ `
 fn shadow(world:vec3f,n:vec3f)->f32 {
   if(frame.sun.w==0.0){return 1.0;}
@@ -288,7 +312,8 @@ fn shadow(world:vec3f,n:vec3f)->f32 {
   let depth=pos.z-frame.ambient.w*(1.0+3.0*slope);
   return mix(filterShadow(uv,depth),1.0,smoothstep(0.92,1.0,edge));
 }
-@fragment fn shade(f:Fragment) -> ${output(motion)} {
+${extra ? extraOutputs(motion) : ""}
+@fragment fn shade(f:Fragment) -> ${extra ? "SurfaceOutput" : output(motion)} {
   var s=material(f);
   s.roughness=clamp(s.roughness,0.065,1.0);
   s.metallic=saturate(s.metallic);
@@ -299,11 +324,13 @@ fn shadow(world:vec3f,n:vec3f)->f32 {
   let baked=textureSample(lightmap,mapSampler,f.uv).rgb;
   if(dot(vec4f(f.world,1.0),frame.clipPlane)<0.0){discard;}
   let sun=directLight(s,v,f0,nv,normalize(frame.sun.xyz),frame.radiance.rgb);
-  let light=sun*shadow(f.world,s.normal)+bounce(f,s,v,f0,nv,baked)+s.emission${local ? "+localLights(f,s,v,f0,nv)" : ""};
+  let indirect=bounce(f,s,v,f0,nv,baked);
+  let light=sun*shadow(f.world,s.normal)+indirect+s.emission${local ? "+localLights(f,s,v,f0,nv)" : ""};
   let density=length(toCamera)*frame.fog.a;
-  let fogged=mix(light,frame.fog.rgb,1.0-exp(-density*density));
+  let transmittance=exp(-density*density);
+  let fogged=mix(light,frame.fog.rgb,1.0-transmittance);
   let color=vec4f(display(fogged),1.0);
-  return ${motion ? "TemporalOutput(color,displacement(f.position.xy,f.previousClip))" : "color"};
+  return ${result(motion, extra)};
 }
 `;
 }
@@ -315,6 +342,7 @@ export function meshSource(
   motion = false,
   variant: Variant = "plain",
   indirect = ambient,
+  extra = false,
 ) {
   const attributes = variant === "attributes";
   return (
@@ -326,6 +354,6 @@ export function meshSource(
     brdf +
     indirect +
     local +
-    shadeSource(local, motion)
+    shadeSource(local, motion, extra)
   );
 }

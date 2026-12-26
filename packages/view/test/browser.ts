@@ -152,3 +152,40 @@ export async function checkSceneViewControl(device: GPUDevice) {
     await destroy();
   }
 }
+
+export async function checkViewScreenExtension(device: GPUDevice) {
+  const memory = new Memory();
+  const view = new SceneView(device, "rgba8unorm", { memory, surfaceData: true, shadowSize: 4 });
+  const target = device.createTexture({
+    size: [frame.width, frame.height],
+    format: "rgba8unorm",
+    usage: GPUTextureUsage.RENDER_ATTACHMENT,
+  });
+  let seen = 0;
+  try {
+    view.graph.use("contact", (passes) => [
+      ...passes,
+      {
+        name: "Sample material data",
+        reads: ["normalRoughness", "indirect", "depth"],
+        sideEffect: true,
+        run: ({ scene }) => {
+          const { depth, normalRoughness, indirect } = view.renderer.screenInputs();
+          check(depth.sampleCount === 1 && normalRoughness && indirect, "Missing surface data");
+          check(
+            indirect.width === scene.width && scene.msaa === false,
+            "Unadvertised attachment dimensions or samples",
+          );
+          seen++;
+        },
+      },
+    ]);
+    submitCommands(device, (e) => view.render(e, target.createView(), frame));
+    check(seen === 1, "Dependent pass did not run");
+  } finally {
+    target.destroy();
+    view.destroy();
+    await device.queue.onSubmittedWorkDone();
+    check(memory.status().count === 0, "Leaked auxiliary view outputs");
+  }
+}

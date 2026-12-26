@@ -92,6 +92,8 @@ export interface ScreenBinding {
 }
 
 export interface ScreenInputs {
+  readonly indirect?: GPUTexture;
+  readonly normalRoughness?: GPUTexture;
   readonly depth: GPUTexture;
   readonly camera: Frame["camera"];
   readonly preExposure: number;
@@ -169,6 +171,7 @@ export interface IndirectLight {
 }
 
 export interface RendererOptions {
+  surfaceData?: boolean;
   indirect?: IndirectLight;
   sampleDepth?: boolean;
   occlusion?: boolean;

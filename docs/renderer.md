@@ -295,3 +295,26 @@ const inputs = renderer.screenInputs();
 ## 间接光扩展
 
 传入 `new Renderer(device, format, { indirect: probe })` 或同名的 `SceneView` 参数，可使用[环境光探针](environment.md)。它与可选的 PBR 贴图、光照贴图和瓦片光源共用材质绑定组。所有相机都用完后由创建者单独释放探针。
+
+## 让通道读取表面信息
+
+用 `surfaceData: true` 初始化 `Renderer` 或 [SceneView](view.md)，可在主通道之后通过 `renderer.screenInputs()` 取三张同分辨率的贴图。这个选项保留单采样深度，要求主目标为 `rgba16float`，可与运动向量、TAA 和 TSR 组合。直接调用渲染器时省略 `msaa` 或传 `false`。视图会自动选择单采样。
+
+| 图资源和字段      | 格式与语义                                                                                        |
+| ----------------- | ------------------------------------------------------------------------------------------------- |
+| `depth`           | 相机的实际深度。用 `camera.viewProjection` 的逆矩阵重建世界坐标                                   |
+| `normalRoughness` | RGBA8 UNORM，RG 用八面体编码保存世界空间着色法线，B 是感知粗糙度，A 在有表面时为 1，天空为 0      |
+| `indirect`        | RGBA16F，RGB 是可遮蔽的间接光，已乘以预曝光、材质遮蔽与前向距离雾透射率。A 是法向入射反射率的亮度 |
+
+主相机颜色、深度和这两张附加贴图在同一次绘制中生成。额外开销为每像素 12 字节，在 2560×1440 时约 42.19 MiB。未启用时两项均省略。镜头中有后绘制的透明效果时应在它们之前合成遮蔽，以免减去被效果覆盖的底色。自定义绘制应声明匹配所有附件的目标格式，可用 `writeMask: 0` 保留底层表面数据。
+
+```wgsl
+fn surfaceNormal(rg: vec2f) -> vec3f {
+  let p = rg * 2. - 1.;
+  let z = 1. - dot(abs(p), vec2f(1));
+  let xy = p - select(vec2f(-1.), vec2f(1.), p >= vec2f(0)) * max(0., -z);
+  return normalize(vec3f(xy, z));
+}
+```
+
+例如，遮蔽可见度为 `visibility` 时，在雾和时域重建前将主颜色减去 `indirect.rgb * (1.0 - visibility)`。此操作只影响环境间接光，保留太阳直射、局部灯光和发光。分辨率改变、下一次渲染或视图释放后需重新取得输入。

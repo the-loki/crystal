@@ -207,7 +207,8 @@ function compile(
 
 function plans(options: RendererOptions, occlusion?: Occlusion) {
   const outputs = ["color"];
-  if (options.sampleDepth || options.motion) outputs.push("depth");
+  if (options.sampleDepth || options.motion || options.surfaceData) outputs.push("depth");
+  if (options.surfaceData) outputs.push("indirect", "normalRoughness");
   if (options.motion) outputs.push("motion");
   const local = Boolean(options.lights);
   return {
@@ -239,6 +240,8 @@ export class Renderer {
     const size = options.shadowSize ?? 2048;
     if (!Number.isInteger(size) || size < 1 || size > device.limits.maxTextureDimension2D)
       throw RangeError("Invalid shadow map size");
+    if (options.surfaceData && format !== "rgba16float")
+      throw RangeError("Surface data requires a linear RGBA16F render target");
     this.plans = plans(options);
     this.device = device;
     this.memory = options.memory;
@@ -266,14 +269,7 @@ export class Renderer {
         size: this.uniforms.byteLength,
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
       });
-      this.targets = new Targets(
-        device,
-        format,
-        options.motion ?? false,
-        options.occlusion ?? false,
-        options.sampleDepth ?? false,
-        this.memory,
-      );
+      this.targets = new Targets(device, format, options);
       this.programs = pipelines(
         this.allocation,
         device,
@@ -360,7 +356,12 @@ export class Renderer {
     writeFrame(this.uniforms, frame);
     if (!this.programs.motion && (frame.jitter || frame.resetHistory))
       throw Error("Enable motion vectors for temporal controls");
-    const projected = this.programs.motion ? project(frame, this.uniforms) : frame;
+    if (this.targets.extra && frame.msaa) throw RangeError("Surface data requires single sampling");
+    const projected = this.programs.motion
+      ? project(frame, this.uniforms)
+      : this.targets.extra
+        ? { ...frame, msaa: false }
+        : frame;
     this.prepare(frame);
     const attachments = this.targets.attachment(target, projected);
     const selected = this.selectPlans(projected);
@@ -427,11 +428,12 @@ export class Renderer {
   screenInputs(): ScreenInputs {
     this.active();
     if (!this.recorded || !this.targets.retained)
-      throw Error("Record a frame with sampleDepth or motion enabled");
+      throw Error("Record a frame with sampleDepth, surfaceData or motion enabled");
     const u = this.uniforms;
     const { lights, shadow } = this.programs;
     return {
       depth: this.targets.depth(),
+      ...this.targets.surfaces(),
       camera: { viewProjection: u.subarray(0, 16), position: [u[16], u[17], u[18]] },
       sunDirection: [u[20], u[21], u[22]],
       sunColor: [u[24], u[25], u[26]],

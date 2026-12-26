@@ -28,6 +28,7 @@ interface Modules {
   readonly renderer: Renderer;
   readonly post: PostProcessor;
   readonly temporal: Optional<Temporal>;
+  readonly surfaceData: boolean;
   readonly fog: Optional<Fog>;
 }
 
@@ -53,6 +54,7 @@ export function passes(
   const { renderer, fog, temporal, post } = modules;
   const outputs = ["hdr"];
   if (sampled) outputs.push("depth");
+  if (modules.surfaceData) outputs.push("indirect", "normalRoughness");
   if (temporal) outputs.push("motion");
   const mode = settings.fog;
   const items: Pass<ViewContext>[] = [
