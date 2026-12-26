@@ -18,7 +18,9 @@
     "test:browser": "node scripts/test-browser.mjs",
     "examples": "node scripts/examples.mjs",
     "dev": "pnpm examples && node scripts/server.mjs",
-    "test:examples": "node scripts/test-examples.mjs"
+    "test:examples": "node scripts/test-examples.mjs",
+    "agent": "node --conditions=crystal scripts/agent.mjs",
+    "test:agent": "node --conditions=crystal --test scripts/agent.browser.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",

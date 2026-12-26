@@ -1,8 +1,10 @@
 import { type Catalog, operation, schema as s } from "@crystal/agent";
 import type { Engine } from "./index.ts";
+import { preview } from "./preview.ts";
 
 const empty = s.object({});
 const coord = s.integer({ minimum: 0 });
+const bound = s.optional(s.integer({ minimum: 1, maximum: 1024 }));
 
 export function controls<I>(engine: Engine<I>, history: Catalog["history"]) {
   return [
@@ -65,6 +67,14 @@ export function controls<I>(engine: Engine<I>, history: Catalog["history"]) {
         const index = 4 * (x + y * width);
         return { x, y, width, height, rgba: [...data.subarray(index, index + 4)] };
       },
+    }),
+    operation({
+      id: "gpu.preview",
+      summary:
+        "Capture a PNG without ticking. Fit within maxWidth × maxHeight (default 640 each) without upscaling.",
+      permission: "debug",
+      input: s.object({ maxWidth: bound, maxHeight: bound }),
+      run: async ({ maxWidth, maxHeight }) => preview(await engine.capture(), maxWidth, maxHeight),
     }),
     operation({
       id: "resources.status",

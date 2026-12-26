@@ -1,7 +1,13 @@
 import type { Nullable, Optional } from "@crystal/core";
 import { type Agent, searchSchema } from "./catalog.ts";
-import type { Result } from "./result.ts";
+import { failure, type Result, success } from "./result.ts";
 import { isRecord, schema as s, validate } from "./schema.ts";
+
+export type McpAgent = {
+  [K in keyof Agent]: (
+    ...args: Parameters<Agent[K]>
+  ) => ReturnType<Agent[K]> | Promise<Awaited<ReturnType<Agent[K]>>>;
+};
 
 const idSchema = s.string({ minLength: 1, maxLength: 128 });
 const describeSchema = s.object({ id: idSchema });
@@ -37,7 +43,30 @@ function reply<T extends object>(id: Id, result: T) {
   return { jsonrpc: "2.0", id, result };
 }
 
-async function callTool(agent: Agent, id: Id, params: unknown) {
+function toolOutput(result: Result<unknown>) {
+  const value = result.ok ? result.value : undefined;
+  const text = (body: Result<unknown>) => ({ type: "text", text: JSON.stringify(body) });
+  if (
+    isRecord(value) &&
+    value.type === "image" &&
+    value.mimeType === "image/png" &&
+    typeof value.data === "string" &&
+    value.data.startsWith("iVBORw0KGgo") &&
+    Number.isSafeInteger(value.width) &&
+    Number.isSafeInteger(value.height)
+  ) {
+    const { data, ...metadata } = value;
+    const summary = success(metadata);
+    return {
+      content: [{ type: "image", mimeType: value.mimeType, data }, text(summary)],
+      structuredContent: summary,
+      isError: false,
+    };
+  }
+  return { content: [text(result)], structuredContent: result, isError: !result.ok };
+}
+
+async function callTool(agent: McpAgent, id: Id, params: unknown) {
   if (!isRecord(params) || typeof params.name !== "string")
     return rpcError(id, -32602, "Expected tool name");
   const input = params.arguments === undefined ? {} : params.arguments;
@@ -45,10 +74,10 @@ async function callTool(agent: Agent, id: Id, params: unknown) {
   let result: Result<unknown>;
   switch (params.name) {
     case "crystal.search":
-      result = agent.search(input);
+      result = validate(searchSchema, input) ?? (await agent.search(input));
       break;
     case "crystal.describe":
-      result = validate(describeSchema, input) ?? agent.describe(input.id as string);
+      result = validate(describeSchema, input) ?? (await agent.describe(input.id as string));
       break;
     case "crystal.invoke": {
       const { args, ...header } = input;
@@ -60,11 +89,7 @@ async function callTool(agent: Agent, id: Id, params: unknown) {
     default:
       return rpcError(id, -32602, "Unknown tool");
   }
-  return reply(id, {
-    content: [{ type: "text", text: JSON.stringify(result) }],
-    structuredContent: result,
-    isError: !result.ok,
-  });
+  return reply(id, toolOutput(result));
 }
 
 function validClient(params: unknown) {
@@ -78,7 +103,7 @@ function validClient(params: unknown) {
   );
 }
 
-export function createMcpHandler(agent: Agent) {
+export function createMcpHandler(agent: McpAgent) {
   let state: "new" | "waiting" | "ready" = "new";
   return async (message: unknown) => {
     if (!isRecord(message) || message.jsonrpc !== "2.0" || typeof message.method !== "string")
@@ -112,7 +137,18 @@ export function createMcpHandler(agent: Agent) {
       if (message.params?.cursor !== undefined) return rpcError(id, -32602, "Invalid cursor");
       return reply(id, { tools: structuredClone(tools) });
     }
-    if (method === "tools/call") return callTool(agent, id, message.params);
+    if (method === "tools/call") {
+      try {
+        return await callTool(agent, id, message.params);
+      } catch {
+        return reply(
+          id,
+          toolOutput(
+            failure("EXECUTION_FAILED", "Agent call failed. Inspect the state before retrying."),
+          ),
+        );
+      }
+    }
     return rpcError(id, -32601, "Method not found");
   };
 }

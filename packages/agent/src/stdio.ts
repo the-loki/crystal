@@ -1,7 +1,6 @@
 import { once } from "node:events";
 import { createInterface } from "node:readline";
-import type { Agent } from "./catalog.ts";
-import { createMcpHandler, rpcError } from "./mcp.ts";
+import { createMcpHandler, type McpAgent, rpcError } from "./mcp.ts";
 
 async function respond(handle: ReturnType<typeof createMcpHandler>, line: string) {
   let input: unknown;
@@ -13,7 +12,7 @@ async function respond(handle: ReturnType<typeof createMcpHandler>, line: string
   return handle(input);
 }
 
-export async function serveStdio(agent: Agent) {
+export async function serveStdio(agent: McpAgent) {
   const handle = createMcpHandler(agent);
   const lines = createInterface({ input: process.stdin, crlfDelay: Infinity });
   for await (const line of lines) {

@@ -76,3 +76,39 @@ Node 专用子入口实现 [MCP 2025-11-25 的 stdio 传输](https://modelcontex
 工具返回结构化内容及兼容文本。无效 JSON、未知工具等产生协议错误。有效工具内的操作失败设置 `isError`，具体错误在 `structuredContent.error`。参见 [MCP 工具约定](https://modelcontextprotocol.io/specification/2025-11-25/server/tools)。
 
 在工作区执行 `node --conditions=crystal --test packages/agent/test/*.test.ts` 可检验权限、热卸载、输入校验、千项扩展下的固定工具列表及真实子进程通信。
+
+## 从 stdio 连接一个运行中的示例
+
+在仓库根目录执行 `pnpm install`，并确保 Playwright 能找到支持 WebGPU 的 Chromium。需要指定浏览器可执行文件时设置 `CHROMIUM_PATH`。MCP 客户端可启动以下命令。
+
+```sh
+node --conditions=crystal scripts/agent.mjs tidelight
+```
+
+进程只构建所选示例，在临时回环端口提供本地页面，并使用独立浏览器配置目录。页面通过 `?paused` 停在第一帧。它通过页面的 `window.crystal` 连接真实场景。标准输入和输出只传 MCP 消息，日志写入标准错误。关闭标准输入后，进程会处理已收到的消息，关闭浏览器和本地服务，删除临时文件。
+
+| 启动参数                     | 可用能力                                 |
+| ---------------------------- | ---------------------------------------- |
+| 只指定目录名，如 `tidelight` | 读取场景状态、实体和资源摘要             |
+| 添加 `--debug`               | 额外获取 GPU 诊断、PNG 预览和调试记录    |
+| 添加 `--write`               | 额外提交玩法输入、单步、暂停和恢复       |
+| 同时添加 `--debug --write`   | 在同一场景中执行操作，再查看变化后的图像 |
+
+权限取启动选项和页面连接的交集。命令行不开放 `external`。桥接层在调用前核对权限，使用刚读取的目录版本执行，模块替换会使旧调用失效。场景名必须对应仓库中已有的示例目录。浏览器的网络请求限于所选示例的本地资源，WebSocket 连接被阻止。只运行可信的仓库代码，命令行的权限开关无法约束示例本身的行为。
+
+### 单步查看《潮光》
+
+使用 `--write --debug` 启动服务。在完成 MCP 初始化后，按顺序调用三个常驻工具。下表给出每次调用的 `arguments`。
+
+| 工具               | 参数                                                           | 观察结果                        |
+| ------------------ | -------------------------------------------------------------- | ------------------------------- |
+| `crystal.search`   | `{"query":"tide."}`                                            | 当前可用的海域操作              |
+| `crystal.describe` | `{"id":"tide.aim"}`                                            | 坐标范围、权限和目录版本        |
+| `crystal.invoke`   | `{"id":"tide.aim","args":{"x":355,"y":140}}`                   | 输入已入队                      |
+| `crystal.invoke`   | `{"id":"game.step","args":{"count":80}}`                       | 已推进 80 个模拟步              |
+| `crystal.invoke`   | `{"id":"tide.status"}`                                         | 已收集 1 枚星贝                 |
+| `crystal.invoke`   | `{"id":"gpu.preview","args":{"maxWidth":480,"maxHeight":320}}` | 返回 PNG 图像，时钟仍在第 80 步 |
+
+`createMcpHandler` 和 `serveStdio` 也接受异步的 `McpAgent` 实现。PNG 结果使用 [MCP 图像内容块](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#image-content)。图片数据只出现在 `content` 内 `type: "image"` 的块中。文本块和 `structuredContent` 都保留尺寸、类型和 MIME 信息，避免重复传输 Base64。
+
+从仓库根目录运行 `node --conditions=crystal --test scripts/agent.browser.mjs` 可验证真实子进程、独立权限、PNG 尺寸、模拟步和退出清理。
