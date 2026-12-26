@@ -27,7 +27,16 @@ const ridge = [
   [12752, -2128, 16],
 ];
 
+const harbours = [
+  [-1024, 2680, 320],
+  [-2456, -4416, 230],
+  [8224, -2016, 190],
+  [5872, 7224, 100],
+];
 export function allowsRock(x: number, z: number, r: number) {
+  for (const [a, b, c] of harbours)
+    if (Math.abs(a - x) < c + r && (x - a) ** 2 + (z - b) ** 2 < (c + r) ** 2) return false;
+  if (Math.abs(x - 8304) < 26 + r && Math.abs(z + 1766) < 130 + r) return false;
   if (Math.abs(x - 11712) < 512 + r && Math.abs(z - 12760) < 360 + r) return false;
   if (Math.abs(x - 2048) < 85 + r && Math.abs(z - 8483) < 92 + r) return false;
   if (Math.abs(x - 2048) < 27 + r && Math.abs(z - 8220) < 183 + r) return false;

@@ -1,5 +1,5 @@
 import { Game } from "@crystal/core";
-import { camera, transform } from "@crystal/geometry";
+import { camera, type Quat, transform } from "@crystal/geometry";
 import { openGPU, type Pixels } from "@crystal/gpu";
 import type { Vec3 } from "@crystal/renderer";
 import { Memory } from "@crystal/resources";
@@ -14,8 +14,10 @@ interface Shot {
   warmup?: number;
   hide?: boolean;
   vehicle?: Vec3;
-  rotation?: Vec3;
+  rotation?: Vec3 | Quat;
+  up?: Vec3;
   gear?: number;
+  throttle?: number;
   active?: number;
   transit?: number;
   sky?: SkyOptions;
@@ -68,6 +70,7 @@ export async function start() {
       position: eye,
       target: look,
       aspect: width / height,
+      ...(shot.up && { up: shot.up }),
       fovY: shot.fov ?? 1.02,
       near: 0.29,
       far: 85000,
@@ -76,7 +79,7 @@ export async function start() {
     const craft = {
       model: transform(position, rotation),
       position,
-      throttle: 0.65,
+      throttle: shot.throttle ?? 0.65,
       hover: gear,
       boost: 0.3,
       bank: rotation[2],

@@ -51,3 +51,14 @@ test("race tapes reject unbounded steering, malformed look and non-driving comma
   ])
     assert.ok(validate(raceCommand, bad));
 });
+
+test("The stick preserves analog steering after the dead zone", () => {
+  const inputs: RaceInput[] = [];
+  const map = raceBindings(
+    (i) => inputs.push(i),
+    () => {},
+  );
+  map.sample(1, [{ index: 0, buttons: [], axes: [0.6] }]);
+  const last = inputs.at(-1);
+  assert.ok(last?.type === "drive" && Math.abs(last.left + 0.5) < 1e-5);
+});

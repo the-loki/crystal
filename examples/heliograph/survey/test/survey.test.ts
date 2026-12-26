@@ -1,0 +1,200 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { type TestContext, test } from "node:test";
+import { gunzipSync } from "node:zlib";
+import { Game } from "@crystal/core";
+import { createPhysics, physicsSystem, pose } from "@crystal/physics";
+import { Memory } from "@crystal/resources";
+import { heightmap } from "@crystal/streaming/clipmap";
+import { createFlight, flight, pilot } from "../../flight/index.ts";
+import { stationHulls } from "../../stations.ts";
+import { decodeRelief } from "../../terrain/codec.ts";
+import { plateau, side } from "../../terrain/layout.ts";
+import { outcrops } from "../../terrain/rocks.ts";
+import { progress, type SurveyInput, startSurvey, station, survey, surveyEvent } from "../index.ts";
+import { itinerary } from "../route.ts";
+
+const source = readFileSync(new URL("../../assets/basin.bin.gz", import.meta.url));
+const { heightAt } = heightmap({ ...plateau, values: decodeRelief(gunzipSync(source), side) });
+const colliders = [...stationHulls(), ...outcrops(heightAt)];
+
+async function launch(t: TestContext) {
+  const memory = new Memory();
+  const game = new Game<SurveyInput>();
+  const { world } = game;
+  const { id, physics, plugin, canWarp } = createFlight<SurveyInput>(world, {
+    heightAt,
+    colliders,
+    memory,
+  });
+  const solver = await createPhysics({ ...physics, memory });
+  const mission = startSurvey(world, id, { heightAt, canWarp });
+  const log: string[] = [];
+  game
+    .use(physicsSystem(solver))
+    .use(plugin)
+    .use(mission)
+    .use({
+      name: "survey-recorder",
+      systems: [
+        {
+          phase: "late",
+          run({ events }) {
+            for (const { value } of events.read(surveyEvent)) log.push(value.type);
+          },
+        },
+      ],
+    });
+  t.after(async () => {
+    await game.dispose();
+    assert.equal(memory.status().count, 0);
+  });
+  const s = world.singleton(survey);
+  const aircraft = world.require(id, flight);
+  const position = () => world.require(id, pose).position;
+  const commands = world.require(id, pilot);
+  const contacts = s.stations.map((entity) => world.require(entity, station));
+  return { s, aircraft, position, commands, contacts, game, log };
+}
+
+test("The radio channels use the flight ECS world and an analog input hands back the controls", async (t) => {
+  const { s, game, aircraft, commands, position, contacts } = await launch(t);
+  assert.equal(contacts.length, 6);
+  assert.equal(aircraft.grounded, true, "No landing pad underneath the gear");
+  await game.step(10);
+  assert.equal(s.phase, "dock");
+  assert.equal(s.elapsed, 0);
+  game.send({ type: "launch" });
+  await game.step(240);
+  assert.equal(s.director, true);
+  assert.ok(aircraft.speed > 90);
+  assert.ok(position()[2] < 8350);
+  game.send({
+    type: "axes",
+    thrust: 0.46,
+    turn: 0.5,
+    boost: false,
+    lift: -0.7,
+    pitch: 0,
+    brake: false,
+  });
+  await game.step(6);
+  assert.equal(commands.throttle, 0.46);
+  assert.equal(commands.turn, 0.5);
+  assert.equal(s.director, false);
+  game.send({ type: "restart" });
+  await game.step(5);
+  assert.ok(aircraft.grounded);
+  assert.equal(s.elapsed, 0);
+  assert.equal(s.director, false);
+});
+
+test("Flying the route without transmitting never claims the first contact", async (t) => {
+  const { game, s, aircraft, contacts, log } = await launch(t);
+  game.send({ type: "launch" });
+  await game.step(2800);
+  assert.equal(aircraft.crashed, false);
+  assert.ok(s.locked);
+  assert.equal(contacts[0].signal, 0);
+  game.send({ type: "scan", down: true });
+  await game.step(60);
+  assert.ok(contacts[0].signal > 0 && contacts[0].signal < 1);
+  game.send({ type: "scan", down: false });
+  await game.step(300);
+  assert.equal(contacts[0].signal, 0);
+  game.send({ type: "scan", down: true });
+  await game.step(300);
+  assert.equal(contacts[0].signal, 1);
+  assert.equal(log.filter((type) => type === "link").length, 1);
+  assert.equal(s.cut, 2, "Entering and leaving the instrument view each reset temporal history");
+  assert.equal(s.leg, 1);
+  game.send({ type: "recover" });
+  await game.step(2);
+  assert.equal(s.leg, 1);
+  assert.equal(s.recoveries, 1);
+  assert.equal(contacts[0].signal, 1);
+});
+
+test("Six station approaches complete the eclipse without teleporting or ignoring collision", async (t) => {
+  const { s, game, aircraft, position, contacts, log } = await launch(t);
+  let underBridge = false;
+  game.send({ type: "launch" });
+  for (let i = 0; i < 60 * 480 && s.phase !== "report"; i++) {
+    if (s.locked !== s.scanning) game.send({ type: "scan", down: s.locked });
+    await game.step();
+    if (s.leg === 3 && Math.abs(position()[2] - 6392) < 7 && position()[1] < 320)
+      underBridge = true;
+    if (aircraft.crashed)
+      assert.fail(JSON.stringify({ at: position(), state: progress(game.world), i }));
+  }
+  assert.equal(s.phase, "report", JSON.stringify({ at: position(), s, aircraft }));
+  assert.ok(s.distance > 80000);
+  assert.ok(underBridge);
+  assert.equal(s.recoveries, 0);
+  assert.equal(log.filter((type) => type === "link").length, 6);
+  assert.equal(log.filter((type) => type === "totality").length, 1);
+  assert.ok(contacts.every((c) => c.signal === 1));
+  assert.ok(s.peak > 305);
+  assert.equal(itinerary[s.leg].key, "solar");
+});
+
+test("The director threads the river below the viaduct and rises over the weather station", () => {
+  const crossing = itinerary.find((t) => t.key === "gorge");
+  assert.ok(crossing);
+  const low = crossing.path.filter(
+    ([x, y, z]) => Math.abs(x + 7790) < 48 && y < 350 && Math.abs(z - 6392) < 220,
+  );
+  assert.ok(low.length >= 2);
+  assert.ok(crossing.target[1] > 528);
+});
+test("One continuous key hold cannot collect remote channels or unlock the top flight grade", async (t) => {
+  const { game, s, contacts } = await launch(t);
+  game.send({ type: "launch" });
+  game.send({ type: "scan", down: true });
+  await game.step(2000);
+  assert.ok(s.locked);
+  assert.equal(contacts[0].signal, 0);
+  game.send({ type: "scan", down: false });
+  game.send({ type: "scan", down: true });
+  await game.step(300);
+  assert.equal(s.leg, 1);
+  await game.step(3300);
+  assert.ok(s.locked);
+  assert.equal(contacts[1].signal, 0);
+});
+
+test("The grade rewards taking the stick while low and resets after a new expedition", async (t) => {
+  const { s, game, contacts } = await launch(t);
+  s.contacts = 45;
+  s.manual = 0;
+  s.peak = 309;
+  s.low = 4200;
+  assert.notEqual(progress(game.world).score.grade, "S");
+  s.manual = 12600;
+  assert.equal(progress(game.world).score.grade, "S");
+  game.send({ type: "restart" });
+  await game.step();
+  assert.equal(s.manual, 0);
+  assert.ok(contacts.every((c) => c.hits === 0 && c.linkedAt === 0));
+});
+
+test("Every scheduled checkpoint recovers with a clear approach and a continuous departure", async (t) => {
+  const { s, game, aircraft, position } = await launch(t);
+  game.send({ type: "launch" });
+  await game.step();
+  for (const [leg, row] of itinerary.entries())
+    for (let node = 0; node <= row.path.length; node++) {
+      s.leg = leg;
+      s.node = node;
+      const expected = s.recoveries;
+      game.send({ type: "recover" });
+      await game.step(2);
+      assert.equal(s.recoveries, expected + 1);
+      assert.ok(
+        !aircraft.crashed && aircraft.clearance > 1,
+        JSON.stringify({ leg, node, position: position(), aircraft }),
+      );
+      await game.step(146);
+      assert.ok(!aircraft.crashed, JSON.stringify({ leg, node, position: position(), aircraft }));
+    }
+});

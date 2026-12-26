@@ -16,6 +16,10 @@ test("The shipping lane, runway, mine, mirror field, bridge and lift stations st
     [12804, -1552],
     [11944, -2296],
     [12640, -1736],
+    [-1024, 2680],
+    [-2456, -4416],
+    [8224, -2016],
+    [5872, 7224],
   ]) {
     assert.ok(!allowsRock(x, z, 2), `${x},${z}`);
   }

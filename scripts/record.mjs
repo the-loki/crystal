@@ -84,8 +84,8 @@ async function loadTape(path, name) {
       tape.hz < 1 ||
       !Number.isInteger(tape.endTick) ||
       tape.endTick < 1 ||
-      tape.endTick > 10_800 ||
-      tape.endTick > 180 * tape.hz ||
+      tape.endTick > 36_000 ||
+      tape.endTick > 600 * tape.hz ||
       !Array.isArray(tape.events) ||
       !Array.isArray(tape.plugins)
     )
@@ -114,6 +114,19 @@ async function capture({ tape, width, height, frames, stride, path, samples }) {
   let state = await invoke("replay.play", { tape, mode: "load" });
   if (!state.paused || state.tick !== 0 || !state.replay.active)
     throw Error("Expected a fresh paused replay");
+  const streams = [];
+  for (const id of ["stage.geometry.settle", "terrain.relief.settle"]) {
+    if ((await window.crystal.describe(id)).ok) streams.push(id);
+  }
+  if (streams.length) {
+    for (let i = 0; i < 12; i++) {
+      await invoke("gpu.sample", { x: 0, y: 0 });
+      for (const id of streams) await invoke(id);
+    }
+    const ready = await invoke("game.status");
+    if (!ready.paused || ready.tick !== 0 || !ready.replay.active)
+      throw Error("Warmup changed the replay");
+  }
   for (let frame = 1; frame <= frames; frame++) {
     const tick = Math.min(frame * stride, tape.endTick);
     state = await invoke("game.step", { count: tick - state.tick });

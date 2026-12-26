@@ -33,6 +33,13 @@ async function checkFlight(page) {
     if (path.startsWith("/assets/relief/")) requests.push(path);
   });
   const photos = [
+    {
+      eye: [-7157.461976432842, 637, 5548.654091265803],
+      look: [-7801.332480957798, 448, 6329.310720907016],
+      active: 1,
+      fov: 0.767,
+      hide: true,
+    },
     { eye: [7120, 67.6, 7040], look: [7138, 64, 7010], fov: 1.017, hide: true },
     { eye: [12830, 1939, -1489], look: [12848, 1935, -1568], active: 0.6 },
     { eye: [2048, 570, 8516], look: [2048, 430, 7516] },
@@ -67,6 +74,8 @@ async function checkFlight(page) {
     }
     assert.ok(s.shadows.feedback > 0, JSON.stringify(s.shadows));
     assert.equal(s.shadows.feedbackErrors, 0);
+    if (shot.fov === 0.767) assert.ok(s.lights > 0, "Unlit suspension bridge");
+    if (shot.eye[0] === 2048) assert.ok(s.lights >= 15, "Unlit launch platform");
     if (shot.eye[0] === 12830) assert.ok(s.lights >= 12, "Unlit ridge platform");
     if (shot.eye[0] === -8386) assert.ok(s.lights > 0, "Unlit mine");
     if (shot.transit === 0.5) assert.ok(s.lights >= 20, "Unlit sun crown");
