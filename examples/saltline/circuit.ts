@@ -1,59 +1,83 @@
-import { type MeshData, merge, surface, transform } from "@crystal/geometry";
+import { type MeshData, merge, surface, transform, type Vec3 } from "@crystal/geometry";
 import type { Renderer } from "@crystal/renderer";
 import type { Library } from "@crystal/scenery";
 import { mount, SetBuilder } from "./build.ts";
-import { bridge, courseLength, halfWidth, roadEnd, roadStart, trackPosition } from "./road.ts";
+import { bridgeDeck, repairs, runoff, wheelWear } from "./pavement.ts";
+import { bridge, halfWidth, laneWidth, roadEnd, roadStart, trackPosition } from "./road.ts";
+import { roadEdge } from "./road-edge.ts";
+import { roadPaint } from "./road-paint.ts";
 
-const scale = 4.4;
-export function roadPanel(start: number, end: number): MeshData {
+function aggregateTint(d: number): Vec3 {
+  if (d < 198) return [1.04, 1.015, 0.965];
+  if (d < bridge[0]) return [0.805, 0.9, 1.01];
+  if (d <= bridge[1]) return [1.19, 1.365, 1.55];
+  if (d < 1138) return [1.14, 1.08, 0.99];
+  if (d < 1396) return [0.75, 0.845, 0.954];
+  return [0.93, 1.022, 1.08];
+}
+
+function aggregate(d: number, lane: number): Vec3 {
+  const tint = aggregateTint(d);
+  const fade = 1 + 0.073 * Math.sin(0.173 * d + lane) + 0.058 * Math.cos(0.062 * d - 1.52 * lane);
+  return [tint[0] * fade, tint[1] * fade, tint[2] * fade] as const;
+}
+
+export function roadPanel(start: number, end: number, width = halfWidth): MeshData {
   const length = end - start;
-  const mesh = surface(length, 6, (u, v) =>
-    trackPosition(start + u * length, (2 * v - 1) * halfWidth),
+  const mesh = surface(
+    length,
+    6,
+    (u, v) => trackPosition(start + u * length, (2 * v - 1) * width),
+    (u, v) => aggregate(start + u * length, (2 * v - 1) * width),
   );
   const { vertices } = mesh;
   for (let i = 0; i < vertices.length; i += 12) {
     const d = start + vertices[i + 6] * length;
-    const lane = halfWidth * (2 * vertices[i + 7] - 1);
-    vertices[i + 6] = lane / scale;
-    vertices[i + 7] = -d / scale;
+    const lane = width * (2 * vertices[i + 7] - 1);
+    vertices[i + 6] = lane / laneWidth;
+    vertices[i + 7] = -d / laneWidth;
   }
   return mesh;
 }
 
-type Section = readonly [number, number, number];
-function folded(start: number, end: number, side: number, profile: Section[]) {
+type Section = readonly [offset: number, height: number, value: number];
+function folded(start: number, end: number, side: number, profile: Section[], axis: 0 | 1) {
   const length = end - start;
-  const parts = profile.slice(1).map(([x, h, b], index) => {
-    const [px, ph, pb] = profile[index];
+  const parts = profile.slice(1).map((point, index) => {
+    const previous = profile[index];
+    const edge = (v: number) => ((side > 0 ? v : 1 - v) ? point : previous);
     const mesh = surface(
       length,
       1,
       (u, v) => {
-        const outer = side > 0 ? v : 1 - v;
-        return trackPosition(start + u * length, side * (outer ? x : px), outer ? h : ph);
+        const [x, h] = edge(v);
+        return trackPosition(start + u * length, side * x, h);
       },
       (_, v) => {
-        const k = (side > 0 ? v : 1 - v) ? b : pb;
+        const k = edge(v)[2];
         return [k, k, k, Math.min(1, k * 2.2)];
       },
     );
     const { vertices } = mesh;
     for (let i = 0; i < vertices.length; i += 12) {
-      const u = vertices[i + 6],
-        v = vertices[i + 7];
-      vertices[i + 6] = start + u * length;
-      vertices[i + 7] = (side > 0 ? v : 1 - v) ? h : ph;
+      vertices[i + 6] = start + vertices[i + 6] * length;
+      vertices[i + 7] = edge(vertices[i + 7])[axis];
     }
     return { mesh };
   });
   return merge(parts);
 }
 const shoulder: Section[] = [
-  [7.2, 0.002, 0.68],
-  [7.61, 0.025, 0.87],
-  [7.67, 0.059, 0.9],
-  [7.8, 0.064, 0.36],
-  [7.92, 0.04, 0.34],
+  [7.2, 0, 0.68],
+  [7.246, 0.012, 0.74],
+  [7.51, 0.047, 0.91],
+  [7.59, 0.061, 0.97],
+  [7.634, 0.053, 0.65],
+  [7.657, 0.014, 0.46],
+  [7.672, 0.007, 0.54],
+  [7.86, 0.007, 0.54],
+  [7.9, 0.025, 0.31],
+  [7.92, 0.055, 0.41],
   [7.92, 0.19, 0.55],
   [7.96, 0.22, 0.73],
   [8.37, 0.22, 0.58],
@@ -72,21 +96,31 @@ const guard: Section[] = [
 ];
 export function* circuitGeometry() {
   for (let d = roadStart; d < roadEnd; d += 200) {
-    yield { variant: 1, mesh: roadPanel(d, d + 200) };
+    yield { variant: 1, mesh: roadPanel(d, d + 200, shoulder[0][0]) };
     for (const [i, section] of [shoulder, guard].entries()) {
-      const mesh = merge([-1, 1].map((side) => ({ mesh: folded(d, d + 200, side, section) })));
+      const mesh = merge(
+        [-1, 1].map((side) => ({ mesh: folded(d, d + 200, side, section, i === 0 ? 0 : 1) })),
+      );
       yield { variant: 2 + i, mesh };
     }
   }
 }
 
 function roadside(builder: SetBuilder) {
-  const { solid } = builder.solids();
+  const { solid, pipe } = builder.solids();
   for (let d = roadStart; d < roadEnd; d += 4) {
     for (const side of [-1, 1]) {
       const abscissa = side * 8.114;
       solid(mount(d, abscissa, 0.49, [0.14, 0.56, 0.125]), [0.14, 0.165, 0.19], 0.5, 0.72);
-      solid(mount(d, side * 7.874, 0.583, [0.06, 0.042, 0.096]), [0.24, 0.26, 0.27], 0.31, 0.85);
+      solid(mount(d, side * 8.021, 0.583, [0.073, 0.178, 0.11]), [0.15, 0.17, 0.19], 0.38, 0.76);
+      pipe(
+        trackPosition(d, side * 7.958, 0.583),
+        trackPosition(d, side * 8.01, 0.583),
+        0.054,
+        [0.24, 0.26, 0.27],
+        0.31,
+        0.85,
+      );
       if (d % 12 === 0) {
         solid(mount(d, abscissa, 0.83, [0.078, 0.3, 0.079]), [0.15, 0.16, 0.16], 0.39, 0.53);
         solid(
@@ -126,7 +160,7 @@ function roadside(builder: SetBuilder) {
 export function createCircuit(renderer: Renderer, art: Library) {
   const builder = new SetBuilder(renderer);
   try {
-    const asphalt = art.surface("asphalt", { variant: 1, normalScale: 0.76 });
+    const asphalt = art.surface("asphalt", { variant: 1, normalScale: 0.94 });
     const materials = [
       {},
       asphalt,
@@ -156,55 +190,32 @@ export const circuitSurfaceWGSL = /* wgsl */ `
 {
  let variant=materialVariant();
  if(variant==1u){
-   let lane=uv.x*${scale};
-   let d=uv.y*(-${scale});
+   let lane=uv.x*${laneWidth};
+   let d=uv.y*(-${laneWidth});
    let x=abs(lane);
-   let aa=max(uvWidth.x*4.4*.59,.002);
-   let blur=max(uvWidth.y*4.4*.58,.001);
-   let salt=noise(uv*8.2);
+   let aa=max(uvWidth.x*${laneWidth}*.59,.002);
+   let blur=max(uvWidth.y*${laneWidth}*.58,.001);
+   let salt=mix(noise(uv*8.2),.5,smoothstep(.12,.37,max(aa,blur)));
+   let coarse=smoothstep(.069,.218,max(aa,blur*.51));
+   let grains=mix(noise(vec2f(3.63*lane,1.81*d)),.5,coarse);
+   let close=1.-smoothstep(.018,.064,max(aa,blur*.63));
+   let dust=noise(vec2f(13.33*lane,8.41*d));
+   let gravel=(grains-.5)*.53+(dust-.5)*close*.26;
    let sand=clamp(.5+(dot(s.albedo,vec3f(.27,.53,.2))-.017)*8.,.18,1.);
    let grain=saturate(salt*.32+sand*.75);
    let weather=noise(vec2f(lane*1.95,d*.24));
-   let paths=abs(fract((lane+.05*sin(.065*d))*.2272727+.5)-.5)*4.4;
-   let stain=1.-smoothstep(.11,.55,abs(paths-.81)+weather*.118);
-   let seam=min(abs(fract(d*.025+.5)-.5)*40.,abs(x-4.4)*2.);
-   let join=1.-smoothstep(.022,.022+blur,seam);
-   s.albedo*=vec3f(1.57,1.84,2.15)*(.8+noise(uv*.33)*.37)*(1.-stain*.245)*(1.-join*.51);
-   s.albedo+=vec3f(.014,.016,.018)*grain;
-   let rim=smoothstep(5.9,7.65,x);
+   s.albedo*=vec3f(1.57,1.84,2.15)*(.72+noise(uv*.33)*.52+gravel);
+   s.albedo+=vec3f(.012,.014,.017)*grain*(1.+gravel);
+   ${wheelWear}
+   let rim=smoothstep(6.08,7.32,x);
    s.albedo=mix(s.albedo,vec3f(.156,.134,.114)*(.45+.61*grain),rim*.56);
    s.occlusion*=1.-smoothstep(7.16,8.,x)*.48;
-   s.roughness=clamp(s.roughness*.96+.03+stain*.027-join*.14,.32,.92);
-   let dashed=1.-smoothstep(1.95-blur,1.95+blur,abs(fract(d*.1)-.5)*10.);
-   let inner=1.-smoothstep(.078-aa,.078+aa,abs(x-2.20));
-   let border=1.-smoothstep(.099-aa,.099+aa,abs(x-6.706));
-   let narrow=1.-smoothstep(.033-aa,.033+aa,abs(x-6.921));
-   let line=max(max(border,narrow),inner*dashed);
-   let start=1.-smoothstep(.15-blur,.15+blur,abs(d-36.));
-   let finish=1.-smoothstep(1.05-blur,1.05+blur,abs(d-${courseLength}.));
-   let check=select(.023,.93,(i32(floor((lane+8.)*1.9))+i32(floor((d+1.)*1.9)))%2==0);
-   let chalk=clamp(grain*.84+weather*.33,.27,.96);
-   let paint=vec3f(.99,.94,.82)*chalk;
-   let edge=mix(paint,vec3f(1.,.47,.035)*chalk,smoothstep(6.75,6.8,x)*.44);
-   s.albedo=mix(s.albedo,edge,max(line,start)*(.81+grain*.18));
-   s.roughness=mix(s.roughness,.51,line*.78);
-   s.albedo=mix(s.albedo,vec3f(check*chalk),finish);
+   ${repairs}
+   ${roadPaint}
+   ${runoff}
+   ${bridgeDeck}
    return s;
  }
- if(variant==2u){
-  let blocks=smoothstep(.01,.024,fract(uv.x*.5));
-  let red=step(.5,fract(.25*uv.x));
-  let shoulder=mix(vec3f(.96,.915,.8),vec3f(.96,.054,.012),red);
-  let dirt=.75+.25*noise(uv*20.);
-  s.albedo*=select(shoulder,vec3f(.52,.486,.43),uv.y>.067)*dirt*(.68+blocks*.32);
-  return s;
- }
- if(variant==3u){
-   let scratch=noise(uv*vec2f(4.,450.));
-   let mark=noise(uv*vec2f(.41,7.));
-   s.albedo*=vec3f(.57,.63,.72)*(.73+.26*mark+.15*scratch);
-   s.roughness=.28+.21*scratch;
-   return s;
- }
+ ${roadEdge}
 }
 `;
