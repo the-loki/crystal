@@ -1,6 +1,7 @@
 import type { MeshData } from "@crystal/geometry";
 import type { Batch, Instance, Material, Renderer } from "@crystal/renderer";
 import { guardModel } from "./guard.ts";
+import { enamels, insignia } from "./insignia.ts";
 import type { State } from "./motion.ts";
 import { type FoeInput, foePose, foeSpecs, type Kind } from "./pose.ts";
 import { wardenModel } from "./warden.ts";
@@ -38,6 +39,14 @@ function contact(kind: Kind, bone: string) {
   return bone === "chest" || bone === "hip" || bone === "off" ? 1 : 0.29;
 }
 
+function dress(sample: FoeInput, slot: number) {
+  const pose = foePose(slot, sample);
+  const { bones } = pose;
+  if (foeSpecs[slot].kind === "guard" && sample.visible !== false)
+    bones.crest = insignia(slot, bones.head[0], bones.off[0]);
+  return pose;
+}
+
 export function createFoes(renderer: Pick<Renderer, "createMesh" | "createMaterial">) {
   const batches: Batch[] = [],
     groups: SlotGroup[] = [],
@@ -54,7 +63,7 @@ export function createFoes(renderer: Pick<Renderer, "createMesh" | "createMateri
   function update(inputs: readonly FoeInput[]) {
     if (closed) throw Error("Enemy rig is disposed");
     if (inputs.length !== foeSpecs.length) throw RangeError("Expected six enemy slots");
-    const poses = inputs.map((sample, i) => foePose(i, sample));
+    const poses = inputs.map(dress);
     for (const group of groups) {
       const { kind, bone, instances } = group;
       let count = 0;
@@ -65,6 +74,7 @@ export function createFoes(renderer: Pick<Renderer, "createMesh" | "createMateri
           instances[count] ??= { model };
           const instance = instances[count];
           instance.model = model;
+          if (kind === "guard" && bone !== "blade") instance.tint = enamels[slot];
           instance.motionId = slot * 32 + i;
           instance.roughness = charge(move, bone);
           instance.metallic = kind === "warden" ? move.open : 0;
@@ -81,7 +91,7 @@ export function createFoes(renderer: Pick<Renderer, "createMesh" | "createMateri
       const pbr = renderer.createMaterial({ variant: variants[kind] });
       surfaces.push(pbr);
       const slot = foeSpecs.findIndex((spec) => spec.kind === kind);
-      const { bones } = foePose(slot, { position: [0, 0, 0], yaw: 0, time: 0 });
+      const { bones } = dress({ position: [0, 0, 0], yaw: 0, time: 0 }, slot);
       const parts: Record<string, MeshData> = models[kind]();
       for (const [bone, data] of Object.entries(parts)) {
         const instances: Instance[] = [];

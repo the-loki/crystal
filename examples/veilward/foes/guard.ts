@@ -18,6 +18,7 @@ import {
   tau,
 } from "./alloy.ts";
 import { frame } from "./frame.ts";
+import { feather } from "./insignia.ts";
 
 function shield() {
   const f = new Forge();
@@ -298,5 +299,6 @@ export function guardModel() {
     chest: cuirass(),
     blade: glaive(),
     off: shield(),
+    crest: feather(),
   };
 }
