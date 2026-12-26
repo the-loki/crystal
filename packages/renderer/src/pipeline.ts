@@ -1,6 +1,6 @@
 import type { Allocation } from "./allocation.ts";
 import { cullSource, meshSource, skySource } from "./shaders.ts";
-import type { MaterialBinding } from "./types.ts";
+import type { RendererOptions, ShadowPass } from "./types.ts";
 
 const vertexLayout: GPUVertexBufferLayout = {
   arrayStride: 48,
@@ -23,13 +23,7 @@ function batchLayout(device: GPUDevice) {
   });
 }
 
-function shadowPass(
-  allocation: Allocation,
-  device: GPUDevice,
-  module: GPUShaderModule,
-  batch: GPUBindGroupLayout,
-  shadowSize: number,
-) {
+function shadowPass(allocation: Allocation, device: GPUDevice, shadowSize: number): ShadowPass {
   const texture = allocation.texture({
     label: "Sun depth",
     format: "depth32float",
@@ -37,12 +31,6 @@ function shadowPass(
     usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
   });
   const view = texture.createView();
-  const pipeline = device.createRenderPipeline({
-    label: "Shadow casters",
-    layout: device.createPipelineLayout({ bindGroupLayouts: [batch] }),
-    vertex: { module, entryPoint: "caster", buffers: [vertexLayout] },
-    depthStencil: { format: "depth32float", depthWriteEnabled: true, depthCompare: "less" },
-  });
   const layout = device.createBindGroupLayout({
     entries: [
       { binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: "depth" } },
@@ -61,7 +49,13 @@ function shadowPass(
       { binding: 1, resource: sampler },
     ],
   });
-  return { view, pipeline, layout, group };
+  return {
+    layout,
+    group,
+    record(frame) {
+      frame.draw(view);
+    },
+  };
 }
 
 function lightmaps(device: GPUDevice, allocation: Allocation) {
@@ -122,9 +116,8 @@ export function pipelines(
   format: GPUTextureFormat,
   uniform: GPUBuffer,
   shadowSize: number,
-  surfaceWGSL = "",
-  skyWGSL?: string,
-  material?: MaterialBinding,
+  { surfaceWGSL = "", skyWGSL, material, shadow: plugin }: RendererOptions,
+  custom?: ShadowPass,
 ) {
   const cull = device.createComputePipeline({
     label: "Frustum culling",
@@ -133,11 +126,20 @@ export function pipelines(
   });
   const mesh = device.createShaderModule({
     label: "Mesh",
-    code: `${material?.code ?? ""}\n${meshSource(surfaceWGSL)}`,
+    code: `${material?.code ?? ""}\n${meshSource(surfaceWGSL, plugin?.wgsl)}`,
   });
   const sky = device.createShaderModule({ label: "Sky", code: skySource(skyWGSL) });
   const batch = batchLayout(device);
-  const shadow = shadowPass(allocation, device, mesh, batch, shadowSize);
+  const shadow = custom ?? shadowPass(allocation, device, shadowSize);
+  const caster = device.createRenderPipeline({
+    label: "Shadow casters",
+    layout: device.createPipelineLayout({
+      bindGroupLayouts: shadow.casterLayout ? [batch, shadow.casterLayout] : [batch],
+    }),
+    vertex: { module: mesh, entryPoint: "caster", buffers: [vertexLayout] },
+    depthStencil: { format: "depth32float", depthWriteEnabled: true, depthCompare: "less" },
+  });
+
   const maps = lightmaps(device, allocation);
   const layout = device.createPipelineLayout({
     bindGroupLayouts: [batch, shadow.layout, maps.layout, ...(material ? [material.layout] : [])],
@@ -185,6 +187,6 @@ export function pipelines(
     }
     return mode;
   }
-  return { cull, batch, shaders, shadow, maps, material };
+  return { cull, batch, shaders, shadow, caster, maps, material };
 }
 export type Pipelines = ReturnType<typeof pipelines>;

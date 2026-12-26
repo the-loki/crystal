@@ -9,7 +9,7 @@ import { serve } from "./server.mjs";
 async function checkIsolation(context, server) {
   const probe = await context.newPage();
   try {
-    await probe.goto(server.url + "/probe.html");
+    await probe.goto(`${server.url}/probe.html`);
     const registered = await probe.evaluate(async () => {
       await navigator.serviceWorker.register("/probe.js");
       return (await navigator.serviceWorker.getRegistrations()).length;

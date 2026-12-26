@@ -309,6 +309,21 @@ importers:
         specifier: workspace:*
         version: link:../core
 
+  packages/shadows:
+    dependencies:
+      '@crystal/core':
+        specifier: workspace:*
+        version: link:../core
+      '@crystal/pages':
+        specifier: workspace:*
+        version: link:../pages
+      '@crystal/renderer':
+        specifier: workspace:*
+        version: link:../renderer
+      '@crystal/resources':
+        specifier: workspace:*
+        version: link:../resources
+
   packages/streaming:
     dependencies:
       '@crystal/core':
