@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { createConnection } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -22,4 +24,21 @@ test("A preview serves only selected examples, including the isolation headers n
   assert.match(worker.headers.get("content-type"), /javascript/);
   assert.equal((await fetch(`${host.url}/lab/secret`)).status, 404);
   assert.equal((await fetch(`${host.url}/lab/`, { method: "POST" })).status, 405);
+});
+
+test("preview shutdown releases browser preconnections with no HTTP request", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "crystal-preview-idle-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const host = await serve(dir, 0);
+  const socket = createConnection(Number(new URL(host.url).port), "127.0.0.1");
+  try {
+    await once(socket, "connect");
+    const closed = host.close();
+    const deadline = new Promise((_, reject) =>
+      setTimeout(() => reject(Error("shutdown stalled")), 700).unref(),
+    );
+    await Promise.race([closed, deadline]);
+  } finally {
+    socket.destroy();
+  }
 });
