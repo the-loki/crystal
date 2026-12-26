@@ -1,0 +1,109 @@
+export const templeSurfaceWGSL = /* wgsl */ `
+if(materialVariant()>=700u && materialVariant()<750u){
+ let kind=materialVariant();
+ let grain=noise(p*3.44);
+ let age=noise(p*.89+grain*.4);
+ let up=saturate(s.normal.y);
+ let damp=smoothstep(.31,.616,age*.82+grain*.27);
+ let near=1.-smoothstep(3.,32.,length(f.world-frame.eye.xyz));
+ if(kind<=702u || kind==708u){
+   let a=vec2f(p.x,f.world.y)+vec2f(f.world.z*.817,.091*p.x);
+   let drip=noise(a*vec2f(3.6,.27));
+   let worn=noise(p*39.7+grain);
+   let wet=min(1.,damp*.67+up*.231+drip*.28);
+   var tone=vec3f(.75,.946,1.);
+   if(kind==702u){tone=vec3f(.311,.56,.69);}
+   if(kind==701u){tone=vec3f(.769,1.17,1.376);}
+   if(kind==708u){
+    let split=abs(noise(p*2.116+vec2f(age,grain)*.46+worn*.057)-.525);
+    let crack=(1.-smoothstep(.003,.022,split))*smoothstep(.396,.758,age);
+    s.albedo=mix(s.albedo,f.color.rgb*.119,.582);
+    s.albedo*=vec3f(.724,.927,1.)*(1.-.896*crack);
+   }
+   let moss=smoothstep(.58,.818,(grain*.48+worn*.33+age*.36)*(.762+.38*up));
+   s.albedo=mix(s.albedo*tone,vec3f(.069,.118,.028)*(.47+worn),moss*.57);
+   s.albedo*=.98-.38*wet;
+   s.roughness=mix(.693,.142,wet)+moss*.14;
+   s.coat=.46*wet;s.coatRoughness=.12+.18*(1.-wet);
+   let stain=noise(p*142.);
+   let small=vec3f(stain-.5,worn-.5,.5-stain);
+   s.normal=unit(mix(s.normal,unit(f.normal),damp*up*.273)+small*.114*near);
+   if(kind==700u || kind==708u){
+    let puddle=noise(p*vec2f(.476,.718)+grain*.233);
+    let pool=smoothstep(.597,.714,puddle+worn*.076)*smoothstep(.67,.961,up);
+    let rim=1.-smoothstep(.004,.028,abs(puddle-.601));
+    s.normal=unit(mix(s.normal,unit(f.normal)+small*.021,pool*.912));
+    s.albedo*=1.-.382*pool+.063*rim;
+    s.roughness=mix(s.roughness,.073,pool);
+    s.metallic=.037+.215*pool;
+    s.coat=.38+.572*pool;
+    s.coatRoughness=.127-.083*pool;
+   }
+ }else if(kind==703u){
+  let code=round(f.color.a*10.);
+  let weather=noise(uv*vec2f(61.,47.)+p*13.);
+  let moss=smoothstep(.59,.87,grain*.31+age*.29+weather*.49);
+  s.metallic=.85;s.roughness=.216+.203*weather-.084*damp;
+  s.albedo*=.8+.34*weather;
+  if(code>=8.){
+    s.albedo=mix(s.albedo,vec3f(.023,.137,.117),moss*.81);
+  }else if(code>=5.){
+    s.metallic=.23;s.roughness=.22;
+    let lit=select(2.31,4.68,code==6.);
+    s.emission=f.color.rgb*lit*(.921+.083*sin(time*4.41+p.x*1.09));
+    if(code==7. && f.color.r<.5){
+      let litBay=noise(floor(f.world.xz*.186+f.world.y*.071));
+      s.emission*=.137+.827*smoothstep(.313,.737,litBay);
+    }
+  }else if(code==4.){
+    s.metallic=.05;s.roughness=.461-.26*damp;
+    s.albedo*=.624+.416*weather;
+  }else{
+    s.roughness=.67;s.metallic=.1;
+  }
+  s.occlusion=.98;
+ }else if(kind==704u){
+  let ridge=sin(uv.x*94.248);
+  let row=fract(uv.y*10.);
+  let seam=smoothstep(.71,.98,row);
+  s.normal=unit(s.normal+vec3f(ridge*.116,row*.096,ridge*.074));
+  s.albedo*=.93+.243*ridge-.392*seam;
+  s.roughness=.29+.073*age;
+  s.metallic=.18;s.coat=.315;s.coatRoughness=.181;
+  s.occlusion=.81;
+ }else if(kind==705u){
+  let q=vec2f(abs(uv.x-.5),abs(uv.y-.36)*1.93);
+  let edge=abs(q.x-.441);
+  let seal=abs(q.x+q.y*.781-.285);
+  let crest=abs(q.x+abs(fract(uv.y*7.)-.5)*.263-.234);
+  let dye=min(edge,min(seal,min(abs(seal-.049),crest)));
+  let trim=(1.-smoothstep(.006,.021,dye))*smoothstep(.089,.29,grain);
+  let fiber=sin(uv.x*717.)*.035+sin(uv.y*1329.)*.034;
+  s.albedo=mix(f.color.rgb*vec3f(1.22,.717,.61),vec3f(.704,.361,.091),trim);
+  s.albedo*=.62+grain*.661+fiber*near;
+  s.emission=s.albedo*.128;
+  s.metallic=.05+.31*trim;s.roughness=.616;
+ }else if(kind==706u){
+  let speed=uv.y-time*.421;
+  let c=vec2f(uv.x+sin(uv.y*14.+time*.581)*.011,speed);
+  let jet=noise(c*vec2f(32.,4.73)+p.y*.013);
+  let spray=noise(c*vec2f(123.,22.)+jet*1.14);
+  let fog=noise(c*vec2f(7.,6.2)+spray*.234);
+  let line=smoothstep(.48,.801,jet*.571+spray*.481);
+  let cup=saturate(.071+fog*.43+uv.y*.354+line*.46);
+  s.albedo=mix(vec3f(.036,.321,.414),vec3f(.739,.906,.984),cup);
+  s.emission=s.albedo*(.222+.223*line);
+  s.metallic=.067;s.roughness=.241+.216*cup;
+  s.normal=unit(s.normal+vec3f(jet-.5,spray-.5,0.)*.914);
+  let side=1.-smoothstep(.394,.519,abs(uv.x-.5)+.083*(spray-.5));
+  s.opacity=side*(.327+line*.317+spray*.393)*f.color.a;
+ }else if(kind==707u){
+  let v=uv-.5;
+  let r=dot(v,v);
+  let pulse=.854+.113*sin(time*5.1+p.y*.51)+.072*sin(time*8.56+p.x*.37);
+  s.albedo=vec3f(0.);
+  s.emission=vec3f(2.831,.713,.116)*pulse;
+  s.opacity=(.187*exp(-r*25.)+.371*exp(-r*95.))*smoothstep(1.3,3.7,length(f.world-frame.eye.xyz));
+ }
+}
+`;
