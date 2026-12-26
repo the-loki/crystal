@@ -12,13 +12,13 @@ export interface Patch extends Receiver {
   albedo: Vec3;
   irradiance: Vec3;
 }
-export function dot(a: Vec3, b: Vec3) {
+function dot(a: Vec3, b: Vec3) {
   return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 }
 function cross(a: Vec3, b: Vec3): Vec3 {
   return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 }
-export function offset(a: Vec3, b: Vec3): Vec3 {
+function offset(a: Vec3, b: Vec3): Vec3 {
   return [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 }
 export function point({ origin, u, v }: Plane, x: number, y: number): Vec3 {
@@ -29,7 +29,7 @@ export function point({ origin, u, v }: Plane, x: number, y: number): Vec3 {
   ];
 }
 
-export function area(plane: Plane) {
+function area(plane: Plane) {
   const value = Math.hypot(...cross(plane.u, plane.v));
   if (!(value > 0) || !Number.isFinite(value) || !plane.origin.every(Number.isFinite))
     throw RangeError("Invalid patch area or position");
@@ -44,7 +44,7 @@ export function direction(receiver: Receiver): Vec3 {
     throw RangeError("Expected a nonzero patch normal perpendicular to both edges");
   return [normal[0] / length, normal[1] / length, normal[2] / length];
 }
-export function samplePatch(patch: Patch, samples: number) {
+function samplePatch(patch: Patch, samples: number) {
   const { albedo, irradiance } = patch;
   if (
     albedo.some((a) => a < 0 || a > 1 || !Number.isFinite(a)) ||
@@ -63,9 +63,8 @@ export function samplePatch(patch: Patch, samples: number) {
   }
   return values;
 }
-export type Sample = ReturnType<typeof samplePatch>[number];
 
-export function occluder(plane: Plane) {
+function occluder(plane: Plane) {
   const size = area(plane);
   const n = cross(plane.u, plane.v);
   const dualU = cross(plane.v, n);
@@ -80,5 +79,27 @@ export function occluder(plane: Plane) {
     const u = dot(start, dualU) + t * dot(ray, dualU);
     const v = dot(start, dualV) + t * dot(ray, dualV);
     return u >= 0 && u <= limit && v >= 0 && v <= limit;
+  };
+}
+
+export function bounce(patches: readonly Patch[], blockers: readonly Plane[], samples: number) {
+  if (!Number.isSafeInteger(samples) || samples < 1) throw RangeError("Invalid bake dimensions");
+  const senders = patches.flatMap((p) => samplePatch(p, samples));
+  const obstacles = [...patches, ...blockers].map(occluder);
+  return (origin: Vec3, normal: Vec3) => {
+    const color = [0, 0, 0];
+    let sum = 0;
+    for (const sender of senders) {
+      const ray = offset(sender.position, origin);
+      const from = -dot(sender.normal, ray);
+      const to = dot(normal, ray);
+      if (from <= 0 || to <= 0 || obstacles.some((blocks) => blocks(origin, ray))) continue;
+      const squared = dot(ray, ray);
+      const factor = (from * to * sender.weight) / (squared * squared);
+      sum += factor;
+      for (let i = 0; i < 3; i++) color[i] += factor * sender.reflected[i];
+    }
+    // A close, coarsely sampled source can overestimate the hemisphere's solid angle.
+    return color.map((channel) => Math.min(65504, channel / Math.max(1, sum)));
   };
 }

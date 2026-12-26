@@ -774,9 +774,22 @@ importers:
 
   packages/lightmap:
     dependencies:
+      '@crystal/core':
+        specifier: workspace:*
+        version: link:../core
       '@crystal/renderer':
         specifier: workspace:*
         version: link:../renderer
+      '@crystal/resources':
+        specifier: workspace:*
+        version: link:../resources
+    devDependencies:
+      '@crystal/agent':
+        specifier: workspace:*
+        version: link:../agent
+      '@crystal/environment':
+        specifier: workspace:*
+        version: link:../environment
 
   packages/lights:
     dependencies:

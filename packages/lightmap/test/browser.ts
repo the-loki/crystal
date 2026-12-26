@@ -84,3 +84,13 @@ export async function checkLightmap(device: GPUDevice) {
     renderer.destroy();
   }
 }
+
+export {
+  checkIrradianceAgent,
+  checkIrradianceBudget,
+  checkIrradianceEnvironment,
+  checkIrradianceGrid,
+  checkIrradianceLighting,
+  checkIrradianceTransition,
+  checkIrradianceWall,
+} from "./irradiance.ts";

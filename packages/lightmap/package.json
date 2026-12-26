@@ -9,12 +9,36 @@
       "crystal": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./volume": {
+      "crystal": "./src/volume.ts",
+      "types": "./dist/volume.d.ts",
+      "default": "./dist/volume.js"
+    },
+    "./agent": {
+      "crystal": "./src/agent.ts",
+      "types": "./dist/agent.d.ts",
+      "default": "./dist/agent.js"
     }
   },
   "files": [
     "dist"
   ],
   "dependencies": {
-    "@crystal/renderer": "workspace:*"
+    "@crystal/core": "workspace:*",
+    "@crystal/renderer": "workspace:*",
+    "@crystal/resources": "workspace:*"
+  },
+  "devDependencies": {
+    "@crystal/agent": "workspace:*",
+    "@crystal/environment": "workspace:*"
+  },
+  "peerDependencies": {
+    "@crystal/agent": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@crystal/agent": {
+      "optional": true
+    }
   }
 }
