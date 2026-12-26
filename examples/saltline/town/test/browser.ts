@@ -6,6 +6,7 @@ import { BudgetError, Memory } from "@crystal/resources";
 import { Atmosphere, daylight } from "@crystal/sky";
 import { circuitGeometry, circuitSurfaceWGSL } from "../../circuit.ts";
 import { trackPosition } from "../../road.ts";
+import { Build, tag } from "../build.ts";
 import { createTown, townSurfaceWGSL } from "../index.ts";
 import { boroughs } from "../plan.ts";
 import { terracePoint } from "../terrain.ts";
@@ -87,6 +88,70 @@ async function save(device: GPUDevice, target: GPUTexture, name: string, photo: 
     reader.readAsDataURL(blob);
   });
   await photo(name, String(reader.result).split(",")[1]);
+}
+
+function checkStrokes(data: Uint8Array, width: number) {
+  // Inspect only the chalk rows inside the board, excluding the border and title.
+  let flips = 0,
+    min = 255,
+    max = 0;
+  for (let y = 16; y < 49; y++)
+    for (let x = 12; x < 22; x++) {
+      const sample = (i: number) => data[(y * width + x + 40 * i) * 4 + 1];
+      min = Math.min(min, sample(0));
+      max = Math.max(max, sample(0));
+      for (let i = 1; i < 7; i++) {
+        const a = sample(i) - sample(i - 1),
+          b = sample(i + 1) - sample(i);
+        if (a * b < 0 && Math.min(Math.abs(a), Math.abs(b)) >= 18) flips++;
+      }
+    }
+  console.log("Chalkboard", min, max, flips);
+  if (flips > 2 || max - min < 16)
+    throw Error("Minified chalk lettering must stay legible and stable");
+}
+
+async function checkChalk(device: GPUDevice, renderer: Renderer) {
+  // One row of identical boards shifted by 1/8px each, in a single render.
+  const width = 320,
+    height = 64;
+  const board = new Build(0);
+  board.panel(0, 0, 0, 25, 48, [0.031, 0.048, 0.033], tag.menu);
+  const pbr = renderer.createMaterial({ variant: 600 });
+  const mesh = renderer.createMesh(board.finish());
+  const instances = Array.from({ length: 8 }, (_, i) => ({
+    model: transform([40 * i - 140 + i / 8, 0, 0]),
+  }));
+  const target = device.createTexture({
+    size: [width, height],
+    format: "rgba8unorm",
+    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+  });
+  try {
+    const eye = camera({
+      position: [0, 0, 320],
+      target: [0, 0, 0],
+      fovY: 2 * Math.atan(height / 640),
+      aspect: width / height,
+    });
+    submitCommands(device, (e) =>
+      renderer.render(e, target.createView(), {
+        width,
+        height,
+        camera: eye,
+        batches: [{ mesh, pbr, surface: "custom", instances }],
+        msaa: false,
+        shadows: false,
+        environment: { sunColor: [0, 0, 0], ambient: [1, 1, 1], fogDensity: 0 },
+      }),
+    );
+    const { data } = await readPixels(device, target);
+    checkStrokes(data, width);
+  } finally {
+    mesh.destroy();
+    pbr.destroy();
+    target.destroy();
+  }
 }
 
 async function shoot(device: GPUDevice, renderer: Renderer, memory: Memory, photo: Photo) {
@@ -180,6 +245,7 @@ export async function run(photo: Photo) {
     const shader = await device.popErrorScope();
     if (shader) throw Error(shader.message);
     device.pushErrorScope("validation");
+    await checkChalk(device, renderer);
     await shoot(device, renderer, memory, photo);
     const issue = await device.popErrorScope();
     if (issue) throw Error(issue.message);
