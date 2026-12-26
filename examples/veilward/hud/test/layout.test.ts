@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { stickRadius, wardRank } from "../index.ts";
-import { controls, hit, viewport } from "../layout.ts";
+import { controls, enemyMeters, hit, viewport } from "../layout.ts";
 
 test("a thumb can reach each combat action without crossing into another control", () => {
   for (const [width, height] of [
@@ -104,4 +104,26 @@ test("a healing tap wins over the stick, whose deltas use physical pixels at eve
   assert.equal(hit(buttons, 330, 1953, v.scale), "move");
   assert.equal(stickRadius(1170, 2532), 162);
   assert.throws(() => stickRadius(390, 0), RangeError);
+});
+
+test("the locked target keeps a single readable meter when several helmets line up", () => {
+  for (const [w, h] of [
+    [2560, 1440],
+    [844, 390],
+    [390, 844],
+  ]) {
+    const v = viewport(w, h, w < 1000);
+    const target = { x: w * 0.35, y: h * 0.38, health: 0.42, lock: true, boss: false };
+    const far = { ...target, x: target.x + 2, lock: false, health: 1, range: 8 };
+    const side = { ...far, x: w * 0.971 };
+    const meters = enemyMeters(v, [far, target, side]);
+    assert.equal(meters.length, 2);
+    assert.equal(meters[0].lock, true);
+    assert.equal(meters[0].health, 0.42);
+    assert.ok(meters[1].x + meters[1].width / 2 <= v.w - 3);
+    const close = { ...target, lock: false, range: 2 };
+    assert.deepEqual(enemyMeters(v, [far, close]), enemyMeters(v, [close, far]));
+    assert.equal(enemyMeters(v, [far, close])[0].health, 0.42);
+    assert.equal(enemyMeters(v, [{ ...target, boss: true }]).length, 0);
+  }
 });

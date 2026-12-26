@@ -1,4 +1,4 @@
-import type { HudState, View } from "./layout.ts";
+import { enemyMeters, type HudState, type View } from "./layout.ts";
 import { bone, bronze, deep, gold, ink, jade, type Paint, rose, tint } from "./paint.ts";
 
 export const shrines = {
@@ -51,21 +51,39 @@ function location(p: Paint, v: View, s: HudState) {
 }
 
 function opponents(p: Paint, v: View, s: HudState) {
+  const k = v.compact ? 0.744 : 1;
+  for (const { x, y, width, health, lock, alpha, hit } of enemyMeters(v, s.targets)) {
+    const left = x - width * 0.5;
+    p.glow(x, y, width * 0.87, 21 * k, tint(ink, 0.57 * alpha));
+    p.meter(left, y, width, (lock ? 9 : 6) * k, health, tint(rose, alpha));
+    if (hit > 0.01) {
+      const at = left + width * health;
+      p.glow(at, y, 16 * k, 16 * k, tint(gold, 0.49 * hit * alpha));
+      p.diamond(at, y, (2.6 + hit * 4.9) * k, tint(bone, alpha * hit));
+    }
+    if (!lock) continue;
+    for (const side of [-1, 1]) {
+      const edge = x + side * (width / 2 + 4.1 * k);
+      p.diamond(edge, y, 5.4 * k, gold);
+      p.diamond(edge, y, 2.9 * k, ink);
+      p.line(edge, y - 2 * k, edge - side * 8 * k, y - 8 * k, bone, 1.2 * k);
+      p.line(edge - side * 8 * k, y - 8 * k, x, y - 8 * k, tint(gold, 0.79), k);
+    }
+    p.diamond(x, y + 8 * k, 7 * k, deep);
+    p.diamond(x, y + 8 * k, 5 * k, jade);
+    p.diamond(x, y + 7 * k, 2.3 * k, bone);
+  }
   for (const t of s.targets) {
+    if (!t.boss || !t.lock || t.health <= 0) continue;
     const x = t.x / v.scale,
       y = t.y / v.scale;
-    if (t.health <= 0 || x < 0 || x > v.w || y < 0 || y > v.h) continue;
-    const width = v.compact ? 61 : 88;
-    if (!t.boss) p.meter(x - width / 2, y, width, v.compact ? 6.5 : 8, t.health, rose);
-    if (!t.lock) continue;
     const top = v.portrait ? 154 : v.compact ? 98 : 0;
     const alert = v.h * (v.portrait ? 0.241 : v.compact ? 0.305 : 0.132);
-    if (t.boss && (y < top || (s.message && s.flash > 0.08 && Math.abs(y - alert) < 42))) continue;
-    const r = v.compact ? 12 : 16,
-      mark = t.boss ? y : y - r - 6;
-    p.glow(x, mark, r * 1.55, r * 1.55, tint(ink, 0.91));
-    p.icon("target", x, mark, 2.1 * r, bone, s.time * 0.34);
-    p.diamond(x, mark, r * 0.246, jade);
+    if (y < top || (s.message && s.flash > 0.08 && Math.abs(y - alert) < 42)) continue;
+    const r = v.compact ? 12 : 16;
+    p.glow(x, y, r * 1.55, r * 1.55, tint(ink, 0.91));
+    p.icon("target", x, y, 2.1 * r, bone, s.time * 0.34);
+    p.diamond(x, y, r * 0.246, jade);
   }
 }
 

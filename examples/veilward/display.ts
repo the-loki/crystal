@@ -25,11 +25,20 @@ export function display(
     const lock = s.target === id,
       boss = slot === 5;
     if (phase !== "play" || foe.body.dead >= 0) continue;
-    if (!lock && distance(hero.body, foe.body) > (boss ? 22 : 12.5)) continue;
+    const range = distance(hero.body, foe.body);
+    if (!lock && range > (boss ? 22 : 12.5)) continue;
     const at = heads[slot];
-    const spot = project(matrix, [at[0], at[1] + 0.45, at[2]]);
+    const spot = project(matrix, [at[0], at[1] + (boss ? 0.45 : 0.565), at[2]]);
     if (!spot || spot.x < 0.027 || spot.x > 0.973 || spot.y < 0 || spot.y > 0.91) continue;
-    targets.push({ x: spot.x * width, y: spot.y * height, health: unit(foe), lock, boss });
+    targets.push({
+      x: spot.x * width,
+      y: spot.y * height,
+      health: unit(foe),
+      lock,
+      boss,
+      range,
+      hit: clamp(1 - (s.tick - foe.body.hurt) / 14),
+    });
   }
   return {
     ...menu,
