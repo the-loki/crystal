@@ -20,6 +20,7 @@ test("A real 120 Hz table produces the requested number of moving, nonblack 30 f
     { env: { ...process.env, TMPDIR: dir } },
   );
   const info = JSON.parse(stdout);
+  assert.ok(!info.audio);
   assert.equal(info.tick, 48);
   assert.equal(info.frames, 12);
   assert.equal(info.duration, 0.4);
@@ -32,6 +33,7 @@ test("A real 120 Hz table produces the requested number of moving, nonblack 30 f
     "json",
     target,
   ]);
+  assert.equal(JSON.parse(probe.stdout).streams.length, 1);
   const {
     streams: [stream],
     format,
@@ -82,7 +84,7 @@ test("A custom tape ends on the last tick and a rejected player command leaves n
   const play = () =>
     run(
       process.execPath,
-      ["scripts/record.mjs", "pinball", target, "--tape", input, "--size", "638x360"],
+      ["scripts/record.mjs", "pinball", target, "--tape", input, "--size", "638x360", "--audio"],
       { env: { ...process.env, TMPDIR: dir } },
     );
   await writeFile(input, JSON.stringify(tape));
@@ -90,6 +92,7 @@ test("A custom tape ends on the last tick and a rejected player command leaves n
   assert.equal(info.tick, 5);
   assert.equal(info.frames, 3);
   assert.equal(info.duration, 0.05);
+  assert.equal(info.audio.samples, 2400);
   await rm(target);
   tape.events[0].inputs[0].key = "invalid";
   await writeFile(input, JSON.stringify(tape));
@@ -104,7 +107,7 @@ test("Interrupting a live recording removes the temporary movie and browser prof
   t.after(() => rm(dir, { recursive: true, force: true }));
   const child = spawn(
     process.execPath,
-    ["scripts/record.mjs", "tidelight", join(dir, "stop.mp4")],
+    ["scripts/record.mjs", "tidelight", join(dir, "stop.mp4"), "--audio"],
     { env: { ...process.env, TMPDIR: dir }, stdio: "ignore" },
   );
   const closed = once(child, "close");
@@ -122,4 +125,68 @@ test("Interrupting a live recording removes the temporary movie and browser prof
     if (child.exitCode === null) child.kill("SIGKILL");
     await closed;
   }
+});
+
+test("An offline game mix is stereo, synchronized and independent of the frame rate", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "crystal-soundtrack-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  async function clip(name, fps) {
+    const target = join(dir, `${name}-${fps}.mp4`);
+    const { stdout } = await run(
+      process.execPath,
+      [
+        "scripts/record.mjs",
+        name,
+        target,
+        "--audio",
+        "--size",
+        "640x360",
+        "--fps",
+        String(fps),
+        "--frames",
+        String(fps),
+      ],
+      { env: { ...process.env, TMPDIR: dir } },
+    );
+    const info = JSON.parse(stdout);
+    assert.equal(info.frames, fps);
+    assert.equal(info.duration, 1);
+    assert.equal(info.tick, name === "pinball" ? 120 : 60);
+    assert.equal(info.audio.samples, 48000);
+    assert.ok(info.audio.peak > 0.03 && info.audio.peak <= 0.95);
+    const probe = await run("ffprobe", ["-v", "error", "-show_streams", "-of", "json", target]);
+    const { streams } = JSON.parse(probe.stdout);
+    assert.deepEqual(
+      streams.map((s) => s.codec_name),
+      ["h264", "aac"],
+    );
+    const sound = streams[1];
+    assert.equal(sound.sample_rate, "48000");
+    assert.equal(sound.channels, 2);
+    assert.equal(Number(sound.start_time), 0);
+    assert.ok(Math.abs(Number(sound.duration) - 1) < 1 / 60);
+    const { stdout: pcm } = await run(
+      "ffmpeg",
+      ["-v", "error", "-i", target, "-map", "0:a:0", "-f", "s16le", "pipe:1"],
+      { encoding: "buffer" },
+    );
+    assert.ok(pcm.length >= 48000 * 4);
+    let energy = 0,
+      side = 0;
+    for (let index = 0; index < 48000 * 4; index += 4) {
+      const left = pcm.readInt16LE(index),
+        right = pcm.readInt16LE(index + 2);
+      energy += left ** 2 + right ** 2;
+      side += Math.abs(left - right);
+    }
+    assert.ok(energy > 48000 * 100 ** 2 && side > 48000 * 10);
+    await rm(target);
+    return pcm;
+  }
+  await clip("momiji", 30);
+  await clip("pinball", 60);
+  const first = await clip("tidelight", 30);
+  const second = await clip("tidelight", 60);
+  assert.ok(first.equals(second));
+  assert.deepEqual(await readdir(dir), []);
 });

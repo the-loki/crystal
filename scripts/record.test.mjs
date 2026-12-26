@@ -12,6 +12,8 @@ import { recordServer } from "./record-server.mjs";
 
 test("Recording only accepts local scenes, new MP4 destinations, and supported native formats", () => {
   const parse = (...args) => options(args, ["pinball"]);
+  assert.equal(parse("pinball", "game.mp4", "--audio").audio, true);
+  assert.throws(() => parse("pinball", "game.mp4", "--audio=source.wav"));
   assert.deepEqual(parse("pinball", "movie.mp4"), {
     name: "pinball",
     output: "movie.mp4",
@@ -125,8 +127,41 @@ test("Only a complete same-origin frame for this recording reaches the encoder",
   ])
     assert.ok((await send(request)) >= 400);
   assert.equal(sink.read(), null);
+  assert.ok((await send({ url: `${path}/audio` })) >= 400);
   assert.equal(await send(), 204);
   assert.deepEqual(sink.read(), Buffer.alloc(16, 73));
   assert.ok((await send()) >= 400);
   assert.equal(sink.read(), null);
+});
+
+test("One same-origin PCM block is accepted only after the last image", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "crystal-audio-record-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const sink = new PassThrough();
+  const audio = [];
+  const host = await recordServer(dir, "demo", 16, 1, sink, {
+    bytes: 24,
+    save: (data) => audio.push(data),
+  });
+  t.after(() => host.close());
+  const { origin, path } = host;
+  const post = (url, bytes, source = origin) =>
+    fetch(origin + url, {
+      method: "POST",
+      headers: { origin: source },
+      body: Buffer.alloc(bytes, 73),
+    });
+  const mix = `${path}/audio`;
+  assert.equal((await post(mix, 24)).status, 403);
+  assert.equal((await post(path, 16)).status, 204);
+  assert.equal((await post(mix, 24, "http://127.0.0.1:9")).status, 403);
+  assert.equal((await post(mix, 23)).status, 403);
+  assert.equal((await post(mix, 25)).status, 403);
+  assert.equal((await post(`${mix}x`, 24)).status, 403);
+  assert.equal((await fetch(origin + mix, { headers: { origin } })).status, 403);
+  assert.equal(audio.length, 0);
+  assert.equal((await post(mix, 24)).status, 204);
+  assert.equal((await post(mix, 24)).status, 403);
+  assert.deepEqual(audio, [Buffer.alloc(24, 73)]);
+  assert.deepEqual(sink.read(), Buffer.alloc(16, 73));
 });
