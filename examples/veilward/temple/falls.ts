@@ -102,23 +102,43 @@ function terraces(site: Site) {
 
 function water() {
   const all = new Mason();
-  for (let layer = 0; layer < 2; layer++) {
+  const rng = random(4711);
+  // v is flight time. The horizontal component separates the streams
+  // while the common acceleration stretches their texture downstream.
+  all.add(
+    surface(
+      33,
+      32,
+      (u, v): Vec3 => {
+        const x = u - 0.5;
+        const fold = Math.sin(51 * u + v * 4.5) + 0.71 * Math.cos(29 * u + v * 7.3);
+        return [
+          x * (0.932 + 0.281 * v) + 0.017 * v * fold,
+          -v * v,
+          -0.253 - 3.91 * v + (0.023 + 0.102 * v) * fold,
+        ];
+      },
+      [1, 0, 1, 1],
+    ),
+  );
+  for (let i = 0; i < 19; i++) {
+    const offset = (i - 9) / 19.8 + rng(-0.011, 0.011);
+    const width = rng(0.013, 0.031);
+    const wind = offset * 0.43 + rng(-0.076, 0.076);
+    const speed = rng(4.14, 5.76);
+    const phase = rng(0, 6.28);
     all.add(
       surface(
-        34,
-        35,
+        2,
+        30,
         (u, v): Vec3 => {
-          const drop = v * v;
-          const outflow = 4.043 * v + 0.22;
-          const s = u * 2 - 1;
-          const d = 0.183 * Math.sin(u * 51 + v * 5.13) + 0.129 * Math.cos(31 * u + v * 7.345);
-          return [
-            s * (0.48 + drop * 0.117) + d * 0.067 * drop,
-            -drop,
-            -outflow + layer * 0.542 + (0.163 + v) * d,
-          ];
+          const curl = 0.015 * Math.sin(phase + 7.9 * v);
+          const x = offset + (wind + curl) * v;
+          const edge = (u - 0.5) * width * (1 + v * 3.3);
+          const z = -0.29 - speed * v - 0.171 * v * Math.sin(phase + 5.3 * v);
+          return [x + edge, -v * v, z + 0.039 * Math.abs(u - 0.5)];
         },
-        [0.31, 0.637, 0.69, layer === 0 ? 1 : 0.6],
+        [width, phase, speed, 1],
       ),
     );
   }
@@ -149,5 +169,11 @@ export function falls(site: Site) {
     }
   site.add("blocks", mapStone(stone.finish(), 3.63), mounts);
   site.add("bronze", metal.finish(), mounts);
-  site.add("falls", water(), flow);
+  // The custom water material uses its two scalars for inverse flight
+  // time and phase. Each scaled spillway has the same acceleration.
+  const row = site.add("falls", water(), flow);
+  for (const [i, jet] of row.instances.entries()) {
+    jet.roughness = Math.sqrt(4.905 / jet.model[5]);
+    jet.metallic = i / flow.length;
+  }
 }
