@@ -17,6 +17,14 @@ pnpm dev
 
 打开 [127.0.0.1:4173](http://127.0.0.1:4173/) 即可切换示例。支持键盘、鼠标和触屏。按 V 启用音效。按左右键在示例之间切换，打开「查看实机截图」可浏览日夜和[竖屏视图](docs/images/gallery-phone.webp)。服务仅绑定本机。远程托管需要 HTTPS，运行时没有 WebGL 回退。
 
+### [日冕荒原 · HELIOGRAPH](examples/heliograph/README.md)
+
+[![HR-07 飞抵日全食观测阵列](examples/previews/heliograph-cover.webp)](examples/heliograph/)
+
+[驾驶科考机](http://127.0.0.1:4173/heliograph/) · [看六站回放](http://127.0.0.1:4173/#heliograph) · [查看飞行手册](examples/heliograph/README.md#起飞)
+
+在 32 × 32 公里的盐盆上空追踪日食。Enter 领航起飞，抵达观测点并锁定后按住空格。按 M 打开地形航图。也可选自由飞行，去巡检飞艇、穿越风门、降落东港或收集气象球数据。
+
 ### [风切海岸 · SALTLINE](examples/saltline/README.md)
 
 [![冲向跨海大桥的海岸公路赛车](examples/previews/saltline-cover.webp)](examples/saltline/)

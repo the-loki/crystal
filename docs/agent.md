@@ -167,7 +167,7 @@ node --conditions=crystal scripts/agent.mjs tidelight
 
 选择 `--tsr` 时对应操作前缀为 `garden.tsr`。两种模式和默认 MSAA 都可以通过 `garden.graph.stats` 查看通道、分辨率选择与修订号，通过 `garden.graph.preview` 预览依赖，再按修订号调用 `garden.graph.select`。可搜索 `volumes` 检查体积，使用 `garden.fog`、`garden.exposure` 读取体积格点和测光数据。[画面调试实例](../examples/momiji/README.md#实时调整画面)包含完整的操作顺序。
 
-运行 `node --conditions=crystal scripts/agent.mjs momiji --debug --gpu-timing`。该选项要求 `--debug`，不会授予玩法写权限。浏览器直接打开三个示例时可使用 `?paused&gpuTiming`。两种方式都要通过 `trace.configure` 再开启采样。
+运行 `node --conditions=crystal scripts/agent.mjs momiji --debug --gpu-timing`。该选项要求 `--debug`，不会授予玩法写权限。浏览器直接打开示例时可使用 `?paused&gpuTiming`。两种方式都要通过 `trace.configure` 再开启采样。
 
 按顺序将以下参数传给 `crystal.invoke`。
 
@@ -176,6 +176,8 @@ node --conditions=crystal scripts/agent.mjs tidelight
 3. `{"id":"trace.frames","args":{"limit":1}}` 取出最近一项的 `sequence`。将它填入下一步。
 4. `{"id":"trace.frame","args":{"sequence":1}}` 读取 `summary.gpu` 与 `gpuPasses`。若状态为 `pending`，稍后重查同一序号。详见[测量范围与回退](engine.md#按需测量-gpu-耗时)。
 5. `{"id":"trace.configure","args":{"enabled":false}}` 关闭采样并释放历史。
+
+[日冕荒原的操作表](../examples/heliograph/README.md#让智能体操作)展示如何从航图发现目标、提交驾驶输入、读取锁定状态并检查 GPU 页驻留与界面。
 
 ### 单步查看《潮光》
 
@@ -245,7 +247,7 @@ engine.use({
 
 ### 在两个 MCP 会话间复现《潮光》
 
-三个示例都已经注册录像操作。以 `node --conditions=crystal scripts/agent.mjs tidelight --write` 启动第一个会话，通过 `crystal.invoke` 顺序调用下表操作。
+六个示例都已经注册录像操作。以 `node --conditions=crystal scripts/agent.mjs tidelight --write` 启动第一个会话，通过 `crystal.invoke` 顺序调用下表操作。
 
 | 操作            | 参数 `args`         | 观察结果                                 |
 | --------------- | ------------------- | ---------------------------------------- |
@@ -257,4 +259,4 @@ engine.use({
 
 以相同参数启动第二个进程。用 `crystal.invoke` 调用 `replay.play`，参数 `args` 为含有 `tape` 字段的对象。再次查询 `tide.status`，检查步内输入产生的相同进度。录像由客户端保管，桥接进程不自动写入文件。
 
-`pnpm test:agent` 为《潮光》、弹珠台和《千灯山》分别在独立进程录制、快速回放和实时播放，检查输入白名单、拒绝无效录像后仍在第 0 步、现场输入屏蔽、两种模式的最终状态与退出清理。
+`pnpm test:agent` 为六个示例分别在独立进程录制、快速回放和实时播放，检查输入白名单、拒绝无效录像后仍在第 0 步、现场输入屏蔽、两种模式的最终状态与退出清理。

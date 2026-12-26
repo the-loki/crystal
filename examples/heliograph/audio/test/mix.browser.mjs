@@ -10,7 +10,7 @@ import { serve } from "../../../../scripts/server.mjs";
 async function replay(tape) {
   const call = async (id, args = {}) => {
     const result = await window.crystal.invoke(id, args);
-    if (!result.ok) throw Error(id + " " + result.error.code);
+    if (!result.ok) throw Error(`${id} ${result.error.code}`);
     return result.value;
   };
   await call("replay.play", { tape, mode: "load" });
@@ -19,7 +19,7 @@ async function replay(tape) {
   for (let i = 0; i < tape.endTick; i += 360) {
     await call("game.step", { count: Math.min(360, tape.endTick - i) });
     const mix = await call("audio.status");
-    if (mix.stolen || mix.dropped) throw Error("Voice pressure at " + i);
+    if (mix.stolen || mix.dropped) throw Error(`Voice pressure at ${i}`);
     if (mix.voices.some((v) => v.clip === "tower")) wide = true;
     max = Math.max(max, mix.active);
   }
@@ -59,7 +59,7 @@ async function inspect(context, url) {
   try {
     await page.setViewportSize({ width: 640, height: 360 });
     await page.addInitScript(recordingMode, { samples, rate: sampleRate });
-    await page.goto(url + "/heliograph/?paused");
+    await page.goto(`${url}/heliograph/?paused`);
     await page.waitForFunction(() => document.documentElement.dataset.ready === "true");
     const { windows, ...mix } = await page.evaluate(replay, tape);
     const mean = (a) => a.reduce((n, v) => n + v, 0) / a.length;
