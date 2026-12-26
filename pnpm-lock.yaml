@@ -395,12 +395,21 @@ importers:
       '@crystal/gpu':
         specifier: workspace:*
         version: link:../../packages/gpu
+      '@crystal/jobs':
+        specifier: workspace:*
+        version: link:../../packages/jobs
+      '@crystal/lightmap':
+        specifier: workspace:*
+        version: link:../../packages/lightmap
       '@crystal/lights':
         specifier: workspace:*
         version: link:../../packages/lights
       '@crystal/motion':
         specifier: workspace:*
         version: link:../../packages/motion
+      '@crystal/post':
+        specifier: workspace:*
+        version: link:../../packages/post
       '@crystal/reflections':
         specifier: workspace:*
         version: link:../../packages/reflections

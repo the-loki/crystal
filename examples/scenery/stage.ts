@@ -6,9 +6,10 @@ import { ForwardPlus, type Light } from "@crystal/lights";
 import { lightOperations } from "@crystal/lights/agent";
 import { MotionBlur, type MotionOptions } from "@crystal/motion";
 import { motionOperations } from "@crystal/motion/agent";
+import { FilmGrade, type FilmOptions } from "@crystal/post/film";
 import { Reflections } from "@crystal/reflections";
 import { reflectionOperations } from "@crystal/reflections/agent";
-import type { Vec3 } from "@crystal/renderer";
+import type { Irradiance, Vec3 } from "@crystal/renderer";
 import { type Memory, ResourceScope } from "@crystal/resources";
 import { Atmosphere, type SkyOptions } from "@crystal/sky";
 import { skyOperations } from "@crystal/sky/agent";
@@ -21,6 +22,8 @@ export type { Resolution };
 interface StageOptions {
   motion?: MotionOptions;
   sky: SkyOptions;
+  irradiance?: Irradiance;
+  grade?: FilmOptions;
   panorama?: number;
   surfaceWGSL?: string;
   indirect?: number;
@@ -63,6 +66,8 @@ export function createStage(
         lights: grid,
         sky,
         indirect: probe,
+        ...(options.irradiance && { irradiance: options.irradiance }),
+        ...(options.grade && { grade: new FilmGrade(options.grade) }),
         shadowSize: options.shadowSize ?? 4096,
         resolution: options.resolution ?? "native",
         fog: options.fog ?? "height",

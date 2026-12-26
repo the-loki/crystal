@@ -32,3 +32,11 @@
 两个大型示例从 `@crystal/scenery/stage` 导入 `createStage`。该入口组合现有的 `SceneView`、HDR 大气、环境探针、Forward+、屏幕空间反射、环境遮蔽、雾和时域重建。独立的素材入口仍可单独打包。每帧先更新光照输入，再执行视图的渲染图。天空以每秒 12 次跟随相机，环境探针每半秒重新滤波一次。手工换天会立即使缓存失效。原生分辨率是默认选项，按需选择较小的内部尺寸，界面始终在最终分辨率绘制。
 
 `stage.operations()` 注册可搜索的 `stage.graph`、`stage.fog`、`stage.ao`、`stage.exposure`、`stage.tsr`、`stage.reflections`、`stage.lights`、`stage.sky` 和 `stage.probe` 操作。智能体可按需读取一块屏幕的时域采样或光照数据。天空和灯组的覆盖设置接受空对象来恢复该游戏的配置。画质设置和调试覆盖独立于游戏输入带。使用 `node scripts/scenery.browser.mjs` 验证读写操作和释放。
+
+## 静态反弹光与画面调节
+
+`@crystal/scenery/lighting` 通过两个本地 [Worker](../../docs/jobs.md) 烘焙[方向性光照分区](../../docs/irradiance-volume.md)。《风切海岸》的六段拱廊分别近似海面开口、路面、穹顶和石壁。《雨幕遗庭》为前庭、吊桥和日轮门准备三组返光。烘焙使用布置好的近似面片，移动物体按当前的世界位置与材质法线取样。改变太阳方向不会自动重烘。
+
+烘焙完成后销毁工作线程。用 `jobs.stats` 核对完成数和释放状态，用 `stage.irradiance.stats` 检查当前驻留。授权的调试客户端可以对点和法线调用 `stage.irradiance.sample`。用 `stage.irradiance.configure` 将 `intensity` 设为 0 就能做同机位对照，传空对象还原。用 `stage.irradiance.sources` 列出允许重载的分区。卸载后再通过 `load` 指定原来的 `id` 和 `fade` 可恢复过渡。重载源以半精度保存在已计量的 CPU 缓存中。
+
+两款游戏各自传入[电影调色](../../docs/film.md)参数，也可通过 `stage.grade.stats`、`stage.grade.set` 和 `stage.grade.reset` 实时调节。线性场景色经过时域处理、辉光和最终显示曲线后才画仪表或战斗界面。
