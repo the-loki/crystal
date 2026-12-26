@@ -535,3 +535,121 @@ export async function checkReverseTemporal(device: GPUDevice) {
     await destroy();
   }
 }
+
+function ribbon(angle: number, x: number, y: number, z: number) {
+  const m = matrix((x + 0.5 - 32) / 32, (32 - y - 0.5) / 32, z);
+  const t = (angle * Math.PI) / 180;
+  m[0] = Math.cos(t) / 16;
+  m[1] = Math.sin(t) / 16;
+  m[4] = -Math.sin(t) * 3;
+  m[5] = Math.cos(t) * 3;
+  return m;
+}
+
+async function measureLine(test: ReturnType<typeof setup>, angle: number, x = 20, size = 32) {
+  const { draw, tsr, square } = test;
+  const model = ribbon(angle, x, 30, 2 ** -28);
+  const frame = {
+    width: size,
+    height: size,
+    batches: [{ mesh: square, instances: [{ motionId: "line", model, emissive: 2 }] }],
+  };
+  const theta = (angle * Math.PI) / 180;
+  const u = x + Math.round(2 * Math.cos(theta));
+  const v = 30 - Math.round(2 * Math.sin(theta));
+  const diagonal = angle === 45 || angle === 135;
+  tsr.reset();
+  for (let i = 0; i < 32; i++) draw(frame);
+  let hits = 0,
+    edge = 0,
+    adjacent = 0;
+  for (let i = 0; i < 32; i++) {
+    draw(frame);
+    const sample = await tsr.readPixel(x, 30);
+    if (sample.color[0] > 1.5) hits++;
+    edge += (await tsr.readPixel(u, v)).color[0];
+    if (diagonal) adjacent += (await tsr.readPixel(x + 1, 30)).color[0];
+  }
+  draw({ ...frame, batches: [] });
+  draw({ ...frame, batches: [] });
+  check((await tsr.readPixel(x, 30)).color[0] === 0, "A deleted ribbon survived a second frame");
+  const required = size === 32 ? (diagonal ? 32 : 30) : 24;
+  check(hits >= required && edge < 5, `Thin line at ${angle} degrees flickered or spread`);
+  if (diagonal) check(adjacent / 32 < 0.95, "Diagonal line overfilled neighboring pixels");
+  return { angle, x, size, hits };
+}
+
+export async function checkTSRLineAngles(device: GPUDevice) {
+  const test = setup(device, undefined, true);
+  try {
+    const scores = [];
+    for (const angle of [15, 30, 40, 44, 45, 46, 60, 75, 90, 135, 150]) {
+      scores.push(await measureLine(test, angle));
+    }
+    for (const angle of [45, 135]) {
+      scores.push(await measureLine(test, angle, 21));
+      scores.push(await measureLine(test, angle, 20, 37));
+    }
+    console.log("TSR angled lines", JSON.stringify(scores));
+  } finally {
+    await test.destroy();
+  }
+}
+
+export async function checkTSRLineRejection(device: GPUDevice) {
+  const { tsr, draw, square, destroy } = setup(device, undefined, true);
+  const reactive = device.createTexture({
+    size: [32, 32],
+    format: "r8unorm",
+    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+  });
+  const jitter = [0, 0] as const;
+  const line = (x: number) => ({
+    mesh: square,
+    instances: [{ motionId: "wire", model: ribbon(45, x, 30, 2 ** -28), emissive: 2 }],
+  });
+  const front = {
+    mesh: square,
+    instances: [
+      {
+        model: matrix(-0.35, 0, 2 ** -27),
+        motionId: "cover",
+        tint: [0, 0, 1] as const,
+        emissive: 1,
+      },
+    ],
+  };
+  const still = { batches: [line(20)], jitter };
+  try {
+    device.queue.writeTexture(
+      { texture: reactive },
+      new Uint8Array(32 * 32).fill(255),
+      { bytesPerRow: 32 },
+      [32, 32],
+    );
+    for (let n = 0; n < 8; n++) draw(still);
+    const ready = await tsr.readPixel(20, 30);
+    check(ready.color[0] > 1.8 && ready.age > 1, "Stationary diagonal lost coverage");
+    draw({ batches: [], jitter }, { reactive });
+    check((await tsr.readPixel(20, 30)).color[0] === 0, "Reactive mask retained a diagonal");
+    draw(still);
+    draw(still);
+    draw({ batches: [line(20), front], jitter });
+    const occluded = await tsr.readPixel(20, 30);
+    check(
+      occluded.color[0] === 0 && occluded.color[2] === 1,
+      "A line bled through a nearer surface",
+    );
+    draw(still);
+    draw(still);
+    for (const x of [28, 36, 44, 52]) {
+      draw({ batches: [line(x)], jitter });
+      const sample = await tsr.readPixel(x, 30);
+      check(sample.color[0] > 1, "A moving line vanished");
+      check((await tsr.readPixel(x - 16, 30)).color[0] === 0, "A moving line left a trail");
+    }
+  } finally {
+    reactive.destroy();
+    await destroy();
+  }
+}

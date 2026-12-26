@@ -32,6 +32,43 @@ function halton(i: number, base: number) {
   return value;
 }
 
+// One visit to each row and column. Alternate X halves and interleave quadrants
+// to avoid consecutive misses on pixel-centered diagonals at double resolution.
+const strata = [
+  [2, 18],
+  [24, 3],
+  [9, 30],
+  [21, 14],
+  [6, 20],
+  [28, 29],
+  [13, 2],
+  [20, 19],
+  [7, 15],
+  [25, 16],
+  [10, 10],
+  [23, 31],
+  [5, 5],
+  [29, 13],
+  [12, 23],
+  [22, 0],
+  [11, 17],
+  [27, 9],
+  [1, 24],
+  [17, 4],
+  [4, 28],
+  [26, 21],
+  [0, 7],
+  [19, 26],
+  [15, 8],
+  [30, 25],
+  [8, 1],
+  [16, 22],
+  [3, 12],
+  [18, 11],
+  [14, 27],
+  [31, 6],
+];
+
 function scene(device: GPUDevice, memory: Optional<Memory>, width: number, height: number) {
   const format = "rgba16float";
   const bytes = textureBytes({ width, height, format });
@@ -100,6 +137,10 @@ export class TemporalUpscaler extends TemporalView {
     dimensions(this.device, width, height);
     const period = phases({ width: renderWidth, height: renderHeight }, { width, height });
     const i = this.phase % period;
+    if (period === strata.length) {
+      const [x, y] = strata[i];
+      return [(x + 0.5) / period - 0.5, (y + 0.5) / period - 0.5];
+    }
     const sign = i % 2 ? -1 : 1;
     const pair = 1 + Math.floor(i / 2);
     return [sign * (0.5 * halton(pair, 2) - 0.5), sign * (halton(pair, 3) - 0.5)];

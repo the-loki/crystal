@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Batch, MaterialOptions, MeshData } from "@crystal/renderer";
 import { islets } from "../../islands.ts";
+import { distanceToRoad, halfWidth, station, trackPosition } from "../../road.ts";
 import { createMarina, seaHeight } from "../index.ts";
-import { routes } from "../layout.ts";
+import { birds, routes } from "../layout.ts";
+import { Fleet } from "../motion.ts";
 
 function recorder() {
   const data: MeshData[] = [],
@@ -97,6 +99,46 @@ test("A time seek restores boat, bird and wake transforms without rebuilding res
   marina.destroy();
   assert.equal(renderer.alive(), 0);
   assert.throws(() => marina.update(1, camera));
+});
+
+test("Gulls still pass overhead as the chase camera leaves the gallery", () => {
+  const gulls = new Fleet();
+  birds(gulls, new Fleet());
+  const eye = trackPosition(1401, 2, 2.45);
+  gulls.update(2037 / 60, eye);
+  const closest = Math.min(
+    ...gulls.visible.map(({ model: m }) =>
+      Math.hypot(m[12] - eye[0], m[13] - eye[1], m[14] - eye[2]),
+    ),
+  );
+  assert.ok(closest > 6 && closest < 15, `Nearest gull was ${closest} m from the camera`);
+});
+
+test("A low glide clears the elevated camera across the banked road", () => {
+  const gulls = new Fleet();
+  birds(gulls, new Fleet());
+  const bounds = new Map<string, { low: number; deck: number }>();
+  // Horizontal and vertical cycles drift apart. Compare the extremes independently.
+  for (const d of [210, 680, 1120, 1580]) {
+    const eye = trackPosition(d, 0, 2.45);
+    for (let t = 0; t < 60; t += 0.125) {
+      gulls.update(t, eye);
+      for (const { model: m, motionId } of gulls.visible) {
+        const id = String(motionId);
+        const range = bounds.get(id) ?? { low: Infinity, deck: -Infinity };
+        range.low = Math.min(range.low, m[13]);
+        const p = [m[12], m[13], m[14]] as const;
+        const s = station(p),
+          lane = distanceToRoad(p, s);
+        if (Math.abs(lane) <= halfWidth + 1.5)
+          range.deck = Math.max(range.deck, trackPosition(s, lane)[1]);
+        bounds.set(id, range);
+      }
+    }
+  }
+  // Allow for the 6.51 m camera ceiling, 1.5 m wing reach and road slope.
+  for (const [id, { low, deck }] of bounds)
+    assert.ok(low - deck >= 9.5, `${id} only clears the deck by ${low - deck} m`);
 });
 
 test("Independent sailing orbits keep full hull clearance at every phase", () => {
