@@ -9,3 +9,9 @@
 | [潮光](tidelight.mp4) | [场景](https://github.com/the-loki/crystal/tree/fb802ff2567c79418708974d4b955d406516885c/examples/tidelight) | [三关 18 枚星贝、三颗心](inputs/tidelight.json) | 1,148 |
 
 在对应的运行版本中，可用 `node scripts/record.mjs momiji ./my-movie.mp4 --audio --tape ./video/inputs/momiji.json` 复现。若在主分支运行，请先单独保存表格所链接的输入 JSON 并将路径传给 `--tape`。原始模拟在浏览器暂停状态下用真实键盘、鼠标事件和固定步推进，不直接写玩法状态。硬件、浏览器和物理库版本可能影响重放。
+
+## 日冕荒原 · 天空试验
+
+[14 秒无声录像](heliograph-clouds.mp4) · [六个机位](heliograph-clouds.jpg) · [天空与风暴参数](https://github.com/the-loki/crystal/blob/c10973e7f39bcd8eaa47cdb6f53c1f2436790128/docs/sky.md)
+
+独立的渲染试验，从日出、盐湖、风暴脊、云砧、穿云到日全食，共 840 帧。使用场景内相机和单独调节的日照与云量，按 60 Hz 更新天空。游戏航线与该试验的相机路径不同。
