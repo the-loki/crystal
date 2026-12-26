@@ -79,20 +79,35 @@ test("An opted-in game exports late input and sound past one minute without leav
   assert.deepEqual(await readdir(dir), ["test.mp4"]);
 });
 
+// Validate the MP4 movie clock as well as the individual streams exposed by ffprobe.
+async function checkMovieDuration(path, frames, fps) {
+  const data = await readFile(path);
+  const start = data.indexOf("mvhd");
+  assert.ok(start > 0);
+  const version = data[start + 4];
+  assert.ok(version === 0 || version === 1);
+  const scale = data.readUInt32BE(start + (version ? 24 : 16));
+  const duration = version
+    ? Number(data.readBigUInt64BE(start + 28))
+    : data.readUInt32BE(start + 20);
+  assert.equal(duration * fps, scale * frames);
+}
+
 test("A real 120 Hz table produces the requested number of moving, nonblack 30 fps frames", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "crystal-video-test-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const target = join(dir, "my clip.mp4");
   const { stdout } = await run(
     process.execPath,
-    ["scripts/record.mjs", "pinball", target, "--size", "640x360", "--fps", "30", "--frames", "12"],
+    ["scripts/record.mjs", "pinball", target, "--size", "640x360", "--fps", "30", "--frames", "13"],
     { env: { ...process.env, TMPDIR: dir } },
   );
   const info = JSON.parse(stdout);
   assert.ok(!info.audio);
-  assert.equal(info.tick, 48);
-  assert.equal(info.frames, 12);
-  assert.equal(info.duration, 0.4);
+  assert.equal(info.tick, 52);
+  assert.equal(info.frames, 13);
+  assert.ok(Math.abs(info.duration - 13 / 30) < 0.00001);
+  await checkMovieDuration(target, 13, 30);
   const probe = await run("ffprobe", [
     "-v",
     "error",
@@ -110,7 +125,7 @@ test("A real 120 Hz table produces the requested number of moving, nonblack 30 f
   assert.ok(format.format_name.split(",").includes("mp4"));
   assert.deepEqual(
     [stream.width, stream.height, stream.r_frame_rate, stream.nb_frames],
-    [640, 360, "30/1", "12"],
+    [640, 360, "30/1", "13"],
   );
   assert.deepEqual(
     [stream.color_primaries, stream.color_transfer, stream.color_space, stream.color_range],
@@ -135,8 +150,8 @@ test("A real 120 Hz table produces the requested number of moving, nonblack 30 f
   );
   const bytes = 80 * 45 * 3;
   const pixels = result.stdout;
-  assert.equal(pixels.length, 12 * bytes);
-  for (let n = 0; n < 12; n++)
+  assert.equal(pixels.length, 13 * bytes);
+  for (let n = 0; n < 13; n++)
     assert.ok(pixels.subarray(n * bytes, (n + 1) * bytes).some((b) => b > 90));
   assert.notDeepEqual(pixels.subarray(0, bytes), pixels.subarray(-bytes));
   assert.deepEqual(await readdir(dir), ["my clip.mp4"]);
@@ -148,8 +163,8 @@ test("A custom tape ends on the last tick and a rejected player command leaves n
   const target = join(dir, "end.mp4");
   const input = join(dir, "custom.json");
   const tape = JSON.parse(await readFile("examples/replays/pinball.json", "utf8"));
-  tape.endTick = 5;
-  tape.events = tape.events.filter((e) => e.tick <= 5);
+  tape.endTick = 7;
+  tape.events = tape.events.filter((e) => e.tick <= 7);
   const play = () =>
     run(
       process.execPath,
@@ -158,10 +173,11 @@ test("A custom tape ends on the last tick and a rejected player command leaves n
     );
   await writeFile(input, JSON.stringify(tape));
   const info = JSON.parse((await play()).stdout);
-  assert.equal(info.tick, 5);
-  assert.equal(info.frames, 3);
-  assert.equal(info.duration, 0.05);
-  assert.equal(info.audio.samples, 2400);
+  assert.equal(info.tick, 7);
+  assert.equal(info.frames, 4);
+  assert.ok(Math.abs(info.duration - 4 / 60) < 0.00001);
+  await checkMovieDuration(target, 4, 60);
+  assert.equal(info.audio.samples, 3200);
   await rm(target);
   tape.events[0].inputs[0].key = "invalid";
   await writeFile(input, JSON.stringify(tape));

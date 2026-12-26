@@ -7,7 +7,7 @@ import { parseArgs, promisify } from "node:util";
 import { build } from "esbuild";
 import { withBrowser } from "./browser.mjs";
 import { buildExamples, scenes } from "./examples.mjs";
-import { mux, recordingMode, renderMix, sampleRate } from "./record-audio.mjs";
+import { movieOptions, mux, recordingMode, renderMix, sampleRate } from "./record-audio.mjs";
 import { recordServer } from "./record-server.mjs";
 
 const usage =
@@ -196,8 +196,7 @@ function ffmpeg({ encoder, width, height, fps, signal }, target) {
       ...quality,
       "-g",
       String(2 * fps),
-      "-movflags",
-      "+faststart",
+      ...movieOptions,
       target,
     ],
     { stdio: ["pipe", "ignore", "inherit"], signal, killSignal: "SIGKILL" },

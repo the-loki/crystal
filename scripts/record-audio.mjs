@@ -2,6 +2,8 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
 export const sampleRate = 48000;
+// The default millisecond movie clock rounds fractional 30 and 60 fps frame durations.
+export const movieOptions = ["-movie_timescale", String(sampleRate), "-movflags", "+faststart"];
 
 export function recordingMode({ samples, rate }) {
   window.crystalCapture = true;
@@ -69,8 +71,7 @@ export async function mux(video, pcm, target, signal) {
       "aac",
       "-b:a",
       "192k",
-      "-movflags",
-      "+faststart",
+      ...movieOptions,
       target,
     ],
     { signal, timeout: 120000, killSignal: "SIGKILL" },
