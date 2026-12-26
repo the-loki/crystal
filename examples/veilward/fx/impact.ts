@@ -2,8 +2,19 @@ import type { Vec3 } from "@crystal/geometry";
 import { clamp, energy, hash, ice, jade, plus, red, sun, tau, unit, up } from "./light.ts";
 import type { GlowMesh } from "./mesh.ts";
 import { beacon, dissolve } from "./relic.ts";
+import { burst, heal, parry } from "./sigil.ts";
 import { rupture } from "./storm.ts";
 import type { CombatHit } from "./types.ts";
+
+const duration: Partial<Record<CombatHit["kind"], number>> = {
+  slam: 7.3,
+  lightning: 7.3,
+  death: 2.18,
+  victory: 6.68,
+  burst: 1.17,
+  heal: 1.17,
+};
+
 export function eventSample(hit: CombatHit, started: number, n: number) {
   const position: Vec3 = [...hit.position];
   const direction = hit.direction ? unit(hit.direction) : up;
@@ -11,14 +22,7 @@ export function eventSample(hit: CombatHit, started: number, n: number) {
   const seed =
     (Math.round(started * 60) * 6401 + Math.round(position[0] * 19 + position[2] * 127) + n * 439) |
     0;
-  const life =
-    hit.kind === "slam" || hit.kind === "lightning"
-      ? 7.3
-      : hit.kind === "death"
-        ? 2.18
-        : hit.kind === "victory"
-          ? 6.68
-          : 0.83;
+  const life = duration[hit.kind] ?? 0.83;
   return { ...hit, position, direction, started, power, seed, life };
 }
 export type Impact = ReturnType<typeof eventSample>;
@@ -68,6 +72,13 @@ export function impact(mesh: GlowMesh, hit: Impact, time: number, floor: number)
   const t = Math.max(0, time - hit.started);
   if (t >= hit.life) return;
   const { kind, position, power, direction } = hit;
+  if (kind === "burst") return burst(mesh, hit, t);
+  if (kind === "heal") return heal(mesh, hit, t);
+  if (kind === "parry") {
+    parry(mesh, hit, t);
+    sparks(mesh, hit, t, floor, ice);
+    return;
+  }
   if (kind === "death") dissolve(mesh, hit, t, floor);
   if (kind === "victory") beacon(mesh, hit, t);
   const color = kind === "block" ? jade : kind === "hurt" ? red : energy(hit.stage);
