@@ -57,5 +57,5 @@ export function createParticles<Input>(
   };
 }
 export { type Firework, FireworkRenderer } from "./fireworks.ts";
-export { createRain, type RainFrame, rainMesh } from "./rain.ts";
+export { createRain, type RainField, type RainFrame, rainMesh } from "./rain.ts";
 export { ParticleRenderer } from "./render.ts";

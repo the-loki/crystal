@@ -83,11 +83,24 @@ interface Options {
   memory?: Memory;
 }
 
+export interface RainField {
+  encode(encoder: GPUCommandEncoder, frame: RainFrame): boolean;
+  inspect(): {
+    closed: boolean;
+    drops: number;
+    updates: number;
+    seed: number;
+    vertexBytes: number;
+    bytes: number;
+  };
+  destroy(): void;
+}
+
 export function createRain(
   device: GPUDevice,
   vertices: GPUBuffer,
   { seed = 1, memory }: Options = {},
-) {
+): RainField {
   const drops = vertices.size / (4 * stride);
   if (
     !(vertices.usage & GPUBufferUsage.STORAGE) ||
