@@ -18,6 +18,7 @@ export function model(u = 0, y = 0, v = 0, angle = 0) {
 export const relicSites = [
   { id: "headgate", position: world(96, 389, -62) },
   { id: "tailrace", position: world(82, 55, 72) },
+  { id: "skywalk", position: world(788, 455, -434) },
 ] as const;
 
 export const bone: Color = [0.584, 0.489, 0.341, 0.9];

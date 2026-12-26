@@ -43,12 +43,12 @@ export function transfer(heightAt: HeightAt, add: Build) {
   add([788, 503, -431], [31, 16, 33], sea);
   for (const s of sides) {
     add([788, 351, -434 + s * 52], [46, 12, 76], slate);
-    add([439, 380, -434 + s * 20], [120, 72, 10], cement);
+    add([439, 372, -434 + s * 20], [120, 72, 10], cement);
     add([788, 362, -434 + s * 15], [33, 10, 4], jade);
   }
   add([788, 370, -434], [49, 6, 37], sea);
-  add([433, 419, -434], [132, 12, 52], slate);
-  add([407, 404, -434], [34, 35, 31], iron);
+  add([433, 411, -434], [132, 12, 52], slate);
+  add([458, 394, -434], [18, 30, 31], iron);
   add([739, 361, -428], [46, 8, 7], jade);
   add([827, 361, -440], [46, 8, 7], rust);
   for (let i = 0; i < incline.length - 1; i++) {
@@ -152,17 +152,17 @@ function shaft(f: Frame, z: number) {
 function portal(f: Frame) {
   for (const s of sides) {
     const z = -434 + s * 20;
-    f.block([500, 379, z], [7, 76, 9], bone);
-    f.block([504, 403, z], [3, 22, 6], jade);
-    f.block([506, 411, z], [2.1, 1.4, 3.9], amber);
-    f.block([452, 411, z - s * 6], [81, 6, 4], rust);
-    f.block([471, 404, z - s * 4.8], [6, 23, 2.8], ash);
+    f.block([500, 371, z], [7, 76, 9], bone);
+    f.block([504, 395, z], [3, 22, 6], jade);
+    f.block([506, 403, z], [2.1, 1.4, 3.9], amber);
+    f.block([452, 403, z - s * 6], [81, 6, 4], rust);
+    f.block([471, 396, z - s * 4.8], [6, 23, 2.8], ash);
   }
-  f.block([500, 419, -434], [10, 7, 54], ochre);
-  f.block([499, 424, -434], [16, 3.4, 57], bone);
+  f.block([500, 411, -434], [10, 7, 54], ochre);
+  f.block([499, 416, -434], [16, 3.4, 57], bone);
   for (let j = 0; j < 15; j++)
-    f.block([505, 418, -456 + j * 3.13], [1.3, 4.16, 1.22], iron, 0, [-0.51, 0, 0]);
-  for (let i = 0; i < 16; i++) f.block([424, 393 + i * 1.25, -434], [0.65, 0.25, 30], ash);
+    f.block([505, 410, -456 + j * 3.13], [1.3, 4.16, 1.22], iron, 0, [-0.51, 0, 0]);
+  for (let i = 0; i < 16; i++) f.block([467, 390 + i * 1.01, -434], [0.65, 0.25, 30], ash);
 }
 function platforms(f: Frame) {
   for (const s of sides) {

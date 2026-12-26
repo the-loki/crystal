@@ -73,14 +73,29 @@ if(materialVariant()>=2100u&&materialVariant()<2200u){
  let chip=.142*grain+.087*pit;
  s.normal=unit(s.normal+along*(chip+raised)+axisB*(.21*pit-.054*grain+.33*raised));
  if(tag==6.){
-   let pane=vec2f(q.x/2.93,(q.y-.27)/5.24);
-   let shutters=hash(floor(pane));
-   let joint=1.-smoothstep(.026,.041+.33*w,abs(fract(pane.x)-.5));
-   let beam=(1.-smoothstep(.01,.04+.21*w,abs(fract(pane.y)-.5)))*detail;
-   s.albedo=vec3f(.017,.033,.041)*(.41+shutters*1.58)+vec3f(.15,.123,.09)*saturate(joint*detail+beam);
-   s.roughness=.161+.286*stain;
-   s.metallic=.75;
-   s.emission=vec3f(.94,.601,.28)*(.019+.033*shutters);
+   let pane=q/vec2f(2.93,5.24);
+   let view=fract(pane);
+   let room=floor(pane)+floor(tile.y*.1);
+   let lamp=hash(room);
+   let seed=hash(room*1.31+2.751);
+   let film=1.-smoothstep(.47,2.17,w);
+   let frame=(1.-smoothstep(.015,.021+.21*w,min(view.x,1.-view.x)))*detail;
+   let bar=(1.-smoothstep(.004,.013+.1*w,abs(view.y-.66)))*detail;
+   let glazing=vec3f(.013,.043,.052)*(.36+2.64*seed);
+   let boards=vec3f(.364,.17,.044)*(.12+.86*drip+.28*grain);
+   let repair=smoothstep(.811,.96,lamp+.184*broad-.06);
+   let cracked=smoothstep(.68,.81,seed+.42*(crust-.53)+.24*(salt-.48));
+   let missing=saturate((seed-.51)*3.1)*(1.-repair);
+   let shade=mix(.73,1.-smoothstep(.25+seed*.45,.28+seed*.45,view.y),detail);
+   let roomLight=vec3f(.089,.067,.044)*shade*smoothstep(.33,.61,lamp);
+   let glass=mix(glazing+roomLight,vec3f(.002),cracked);
+   let sash=vec3f(.162,.159,.123)*(.71+.36*stain);
+   s.albedo=mix(vec3f(.035,.043,.038),mix(glass,boards,repair),film);
+   s.albedo=mix(s.albedo,sash,saturate(frame+bar));
+   s.roughness=.131+.264*stain+.197*cracked+.208*repair;
+   s.metallic=.72-.31*cracked-.17*repair;
+   s.occlusion=.84-.63*missing;
+   s.emission=vec3f(.87,.36,.178)*(.009+.02*lamp)*(1.-missing);
  }
  if(tag==5.){
    s.emission=f.color.rgb*4.;
