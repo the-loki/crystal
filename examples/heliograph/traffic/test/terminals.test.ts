@@ -149,3 +149,30 @@ test("The east transfer arm clears the landing and its rail reaches a loaded bar
   assert.ok(hi - lo > 74);
   traffic.destroy();
 });
+
+test("The southern weather buoy swings with the wind but leaves its 180 m circuit unobstructed", () => {
+  const { build, points, paints } = inspect();
+  const freight = build();
+  const site = [5872, 155, 7224] as const;
+  const orbit = (t: number) => {
+    const rows = freight
+      .update(site, t, 1, site, 0)
+      .filter((r) => r.pbr && paints.get(r.pbr) === 2012);
+    const model = rows[0]?.instances[0].model.slice();
+    assert.ok(model);
+    let ceiling = 0,
+      low = Infinity,
+      wide = 0;
+    points(rows, ([x, y, z]) => {
+      ceiling = Math.max(ceiling, y);
+      low = Math.min(low, y);
+      wide = Math.max(wide, Math.hypot(x - site[0], z - site[2]));
+    });
+    assert.ok(ceiling > 201 && ceiling < 237 && low < 132 && low > 90 && wide > 39 && wide < 64);
+    return model;
+  };
+  const a = orbit(3);
+  assert.notDeepEqual(orbit(11), a);
+  assert.deepEqual(orbit(3), a);
+  freight.destroy();
+});

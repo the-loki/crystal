@@ -3,6 +3,7 @@ import type { Material, Renderer } from "@crystal/renderer";
 import { ResourceScope } from "@crystal/resources";
 import type { HeightAt } from "../flight/terrain.ts";
 import type { Row } from "../solar/frame.ts";
+import { beacon } from "./beacon.ts";
 import { freight } from "./cargo.ts";
 import { marina } from "./depot.ts";
 import { dock } from "./dock.ts";
@@ -64,6 +65,7 @@ export function createTraffic(
     const cross = windgate(yard);
     eastport(yard);
     const transfer = loadingDock(yard);
+    const drift = beacon(yard);
     function update(
       eye: Vec3,
       time: number,
@@ -77,6 +79,7 @@ export function createTraffic(
       unload(time, active);
       cross(time, active);
       transfer(time, active);
+      drift(time);
       for (const { row, range } of groups) {
         for (const { model: m } of row.instances) {
           const dx = m[12] - eye[0],

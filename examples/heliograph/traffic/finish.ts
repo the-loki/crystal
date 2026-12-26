@@ -74,6 +74,34 @@ if(materialVariant()==2000u){
  s.emission=vec3f(0.);
  return s;
 }
+if(materialVariant()==2012u){
+ let fabric=uv*vec2f(16.,12.);
+ let seams=abs(fract(fabric)-.5);
+ let w=clamp(max(uvWidth.x*16.,uvWidth.y*12.),.009,.46);
+ let thread=smoothstep(.49-w,.5,max(seams.x,seams.y))*.031/(w+.031);
+ let gore=abs(fract(fabric.x)-.5);
+ let v=uv.y;
+ let gold=vec3f(.972,.388,.032);
+ let red=vec3f(.81,.057,.019);
+ let white=vec3f(.894,.843,.677);
+ let blue=vec3f(.015,.076,.101);
+ var paint=gold;
+ if(v<.32||v>.75){paint=red;}
+ if(abs(v-.614)<.04||abs(v-.338)<.029||abs(v-.782)<.011){paint=blue;}
+ if(abs(v-.495)<.075){
+  let cell=vec2f(uv.x*20.,(v-.42)*13.333);
+  let dark=fract(.5*(floor(cell.x)+floor(cell.y)))<.4;
+  paint=select(white,blue,dark);
+ }
+ if(abs(v-.398)<.011||abs(v-.698)<.021||abs(v-.866)<.011){paint=white;}
+ let weave=worldNoise(uv*vec2f(434.,291.));
+ s.albedo=paint*(.867+.13*weave+.08*hash(floor(fabric))-.17*gore-.37*thread);
+ s.roughness=.448;
+ s.metallic=.06;
+ s.coat=.34;
+ s.coatRoughness=.34;
+ return s;
+}
 if(materialVariant()==2002u){
  let seam=1.-smoothstep(.01,.036,abs(fract(uv.y*12.)-.5));
  let base=select(vec3f(.024,.127,.169),vec3f(.733,.746,.691),uv.y>.382);
