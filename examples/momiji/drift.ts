@@ -82,15 +82,17 @@ const falling = (() => {
   }));
 })();
 export function drift(time: number): Instance[] {
-  return falling.map(({ x, y, z, flutter, size, speed, color }) => {
+  return falling.map(({ x, y, z, flutter, size, speed, color }, i) => {
     const age = time * speed + flutter;
-    const h = 10 - ((10 - y + time * speed) % 10);
+    const travel = 10 - y + time * speed;
+    const h = 10 - (travel % 10);
+    const motionId = i + falling.length * Math.floor(travel / 10);
     const model = transform(
       [x + Math.sin(age) * 0.762, h, z + 0.42 * Math.sin(age * 1.81)],
       [age * 1.22, age * 1.71, Math.cos(age * 1.03)],
       size,
     );
-    return { model, tint: color, emissive: 0.096 };
+    return { model, motionId, tint: color, emissive: 0.096 };
   });
 }
 function lanterns(time: number): Instance[] {
@@ -103,6 +105,7 @@ function lanterns(time: number): Instance[] {
     );
     return {
       model,
+      motionId: i,
       tint: i % 3 ? [1, 0.92, 0.792] : [1, 0.565, 0.273],
       emissive: 1.91 + 0.2 * Math.sin(2 * a),
     };
@@ -117,6 +120,7 @@ function flock(time: number): Instance[] {
     const y = 10.61 + 0.348 * Math.abs(4 - i) + 0.14 * Math.cos(f * 2.81);
     for (const sign of [-1, 1])
       birds.push({
+        motionId: birds.length + 18 * Math.floor((f + 14) / 43),
         model: transform(
           [x, y, z],
           [sign * 0.61 * Math.cos(f * 3.88), 0.56, 0.06],

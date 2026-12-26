@@ -1,4 +1,5 @@
 import { type Engine, operation, replayOperations, schema as s } from "@crystal/engine";
+import { taaOperations } from "@crystal/taa/agent";
 import { sites } from "./landmarks.ts";
 import type { Input, pilgrimage } from "./play.ts";
 import type { scenery } from "./scene.ts";
@@ -24,6 +25,7 @@ export function operations(
   const orbit = { yaw: axis, pitch: axis, zoom: axis };
   const lanterns = { strength: s.number({ minimum: 0, maximum: 3 }) };
   return [
+    ...(scene.taa ? taaOperations(scene.taa, "garden.taa") : []),
     ...replayOperations(engine, {
       scene: round.status().occlusion ? "momiji/v1-occlusion" : "momiji/v1",
       input: s.anyOf([
@@ -37,7 +39,7 @@ export function operations(
     }),
     operation({
       id: "garden.stats",
-      summary: "Inspect passes, GPU visibility, lamp lists, effects and HDR grading",
+      summary: "Inspect passes, GPU visibility, lamp lists, temporal antialiasing and HDR grading",
       permission: "debug",
       input: empty,
       run: scene.stats,

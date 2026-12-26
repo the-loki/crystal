@@ -35,6 +35,8 @@ export async function verify(page) {
   await call("game.pause");
   const regular = await call("garden.stats");
   const baseline = await preview(page, call);
+  assert.deepEqual(regular.taa, { enabled: false });
+  assert.ok(!regular.graph.passes.includes("TemporalAA"));
   assert.equal(regular.occlusionLevels, 0);
   assert.equal(regular.occluded, 0);
   const url = new URL(page.url());
@@ -113,4 +115,67 @@ export async function verify(page) {
   assert.equal(memory.denied, 0);
   const pages = await call("garden.pages");
   assert.ok(pages.shadow.feedback > 0 && pages.tiles.failed === 0);
+  await temporal(page, call, url);
+}
+
+async function temporal(page, call, url) {
+  await page.setViewportSize({ width: 960, height: 600 });
+  url.searchParams.set("taa", "1");
+  url.searchParams.set("gpuTiming", "1");
+  await page.goto(url.href, { waitUntil: "networkidle" });
+  await page.waitForFunction(
+    () => document.documentElement.dataset.ready === "true" && window.crystal,
+  );
+  const stats = () => call("garden.taa.stats");
+  const sample = () => call("garden.taa.sample", { x: 76, y: 19 });
+  const scene = await call("garden.stats");
+  assert.equal(scene.taa.enabled, true);
+  assert.equal(scene.taa.historyBytes, 960 * 600 * 24);
+  assert.ok(scene.occluded > 0 && scene.occlusionLevels > 0);
+  assert.deepEqual(scene.graph.passes, [
+    "Reflection",
+    "Garden",
+    "TemporalAA",
+    "Grade",
+    "Fireflies",
+  ]);
+  const start = await stats();
+  assert.equal(start.valid, true);
+  const game = await call("game.status");
+  assert.equal(game.paused, true);
+  const pixels = await preview(page, call);
+  assert.ok(pixels.some((v, i) => i % 4 === 0 && v > 120));
+  const capture = await stats();
+  assert.equal(capture.frames, start.frames + 1);
+  assert.notDeepEqual(capture.jitter, start.jitter);
+  assert.equal((await call("game.status")).tick, game.tick);
+  const pixel = await sample();
+  assert.ok(pixel.age > 1 && pixel.color.every(Number.isFinite));
+  assert.equal(pixel.frame, capture.frames);
+  assert.equal((await stats()).frames, capture.frames);
+  assert.equal((await call("garden.taa.reset")).valid, false);
+  await call("gpu.sample", { x: 100, y: 140 });
+  assert.equal((await sample()).age, 1);
+  assert.equal((await stats()).lastReset, "manual");
+  await call("garden.time");
+  await call("game.step", { count: 1 });
+  assert.equal((await stats()).lastReset, "renderer");
+  assert.equal((await stats()).sinceReset, 1);
+  await call("garden.focus", { site: 0 });
+  await call("game.step", { count: 90 });
+  assert.equal((await stats()).sinceReset, 1);
+  await call("garden.occlusion", { enabled: false });
+  await call("game.step", { count: 1 });
+  assert.equal((await call("garden.stats")).occlusionLevels, 0);
+  assert.equal((await stats()).sinceReset, 2);
+  await page.setViewportSize({ width: 477, height: 711 });
+  await page.waitForFunction(() => document.querySelector("canvas").width === 477);
+  await preview(page, call);
+  const resized = await stats();
+  assert.equal(resized.historyBytes, 477 * 711 * 24);
+  assert.equal(resized.lastReset, "resize");
+  assert.equal((await call("resources.status")).denied, 0);
+  const pages = await call("garden.pages");
+  assert.equal(pages.shadow.feedbackErrors, 0);
+  assert.equal(pages.tiles.failed, 0);
 }

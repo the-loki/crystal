@@ -42,3 +42,34 @@ const { value } = await window.crystal.invoke("garden.stats", {});
 塔前近景的细部最密，收益最明显。其余机位的收益小，窄屏部分机位略慢。窄屏数据只改变同一 GPU 的视口尺寸，移动设备需要另测。`pnpm test:examples momiji` 会对照启停时的预览图、实例计数和资源回收，再验证相机移动、点灯与窄屏交互。
 
 录制会保存每一步的遮挡开关命令。初始状态由启动参数决定，使用 `?occlusion=1` 时录像的场景标识为 `momiji/v1-occlusion`。默认场景标识是 `momiji/v1`。回放需要匹配相同的初始标识，避免录制时就已打开的剔除设置被忽略。
+
+## 可选时域抗锯齿
+
+进入[时域模式](http://127.0.0.1:4173/momiji/?taa=1)或[暂停并开启时域与遮挡](http://127.0.0.1:4173/momiji/?paused&taa=1&occlusion=1)。默认主视图使用 4 倍 MSAA。设置 `taa=1` 后，主视图改用单采样 HDR 加[时域抗锯齿](../../docs/taa.md)，在主场景和辉光之间增加 `TemporalAA` 通道。启动参数决定主视图有没有运动向量和历史资源，切换模式需重新加载。其他示例不包含此包。
+
+![千灯山默认 MSAA 与时域抗锯齿对照，底部为屋檐和桥栏的两倍局部图](../../docs/images/momiji-taa.webp)
+
+图中两组使用相同的 1024×640 夕照全景和游戏时间。两组均关闭遮挡剔除，后处理强度相同。时域模式使屋檐高亮和远处水面更平滑，部分细节变柔。镜面反射保持原有未抖动投影。粒子与 UI 在时域处理后绘制。水波与反射内容没有独立的运动向量，快速变化时仍可能拖影。落叶、河灯和鸟翼使用稳定的运动标识，循环回到起点时更换标识。
+
+### 检查与重置
+
+`garden.stats` 的 `taa.enabled` 标识当前模式。只有时域模式注册以下三个操作。通过示例提供的 Agent 可直接执行。
+
+```js
+await window.crystal.invoke("game.pause");
+await window.crystal.invoke("garden.taa.stats");
+await window.crystal.invoke("garden.taa.sample", { x: 100, y: 80 });
+await window.crystal.invoke("garden.taa.reset");
+await window.crystal.invoke("gpu.preview", { maxWidth: 640 });
+```
+
+- `garden.taa.stats` 需要读权限，返回帧号、分辨率、历史占用、抖动和最近一次重置的原因。`garden.taa.sample` 需要调试权限，用渲染像素坐标读取线性 HDR 颜色、最近深度与有效累积量。两者都不重绘。
+- `garden.taa.reset` 需要写权限，丢弃历史并从首个抖动位置重新开始。下一次绘制前没有可采样的历史。`garden.refresh` 更新资源页时也会清空历史。尺寸变化、昼夜或灯光强度切换、游戏时间回退、相邻绘制相隔超过 0.125 秒模拟时间或相机位移超过 2 个场景单位，都让当前帧跳过历史混合。
+- `game.step` 即使推进多个模拟步，也只在最后绘制一帧。`gpu.preview` 和 `gpu.sample` 每次各重绘一帧，即使暂停也会推进抖动、颜色历史和虚拟页反馈。录制保存游戏输入，不记录这些重绘或历史重置。时域开关不改变游戏状态和回放场景标识。
+- 主视图的八相位抖动同时用于视锥剔除和已启用的分层深度剔除。静止镜头也可能因边界像素变化而请求不同的页。在 1024×640 时，双缓冲历史占 15 MiB，另有运动向量与前帧变换。这条路径省去了主视图的 4 倍多采样附件。
+
+### 复现图中条件
+
+分别打开 `?paused` 和 `?paused&taa=1`，将画布的实际像素尺寸固定为 1024×640。首帧后调用 `garden.photo` 和 `game.step({count: 1})` 隐藏 UI。连续等待 36 次 `gpu.sample({x: 10, y: 10})` 完成以预热页池。时域组再执行一次 `garden.taa.reset`。然后两组均按顺序调用 23 次 `gpu.sample` 和一次 `gpu.preview({maxWidth: 1024, maxHeight: 640})`。总绘制次数均为 62，模拟停在第 1 步。图中上排为缩略图，下排截取原图局部并按最近邻放大两倍。
+
+一次 Chromium 无头 WebGPU、NVIDIA Blackwell 运行中，用 `garden.pages` 对比最后 24 次绘制前后的 `updates`。默认组的阴影和水面页均未增加写入，时域组分别增加 10 次和 36 次。页反馈是异步的，结果受分辨率、相机、页容量和调度影响。静态截图和单次计数不能说明其他设备上的帧率或运动画质。

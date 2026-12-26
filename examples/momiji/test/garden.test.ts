@@ -69,3 +69,16 @@ test("Broad opaque surfaces block details without duplicating decorative triangl
   assert.ok(blockers.every((g) => g.surface !== "foliage" && g.surface !== "custom"));
   assert.ok(blockers.reduce((n, g) => n + triangles(g), 0) < 50000);
 });
+
+test("Leaf trajectories keep motion IDs until a leaf wraps to the top", () => {
+  const a = drift(0),
+    b = drift(1);
+  assert.equal(new Set(a.map((item) => item.motionId)).size, a.length);
+  let wrapped = 0;
+  for (let i = 0; i < a.length; i++) {
+    const jump = b[i].model[13] > a[i].model[13];
+    if (jump) wrapped++;
+    assert.equal(a[i].motionId !== b[i].motionId, jump);
+  }
+  assert.ok(wrapped > 0 && wrapped < a.length);
+});
