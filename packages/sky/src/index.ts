@@ -146,7 +146,8 @@ export class Atmosphere implements Sky {
       this.lighting = undefined;
     }
     if (panorama) {
-      (this.volume?.draw ?? this.images.clear)(encoder);
+      if (this.volume) this.volume.draw(encoder, this.staged[56] > 0);
+      else this.images.clear(encoder);
       this.updates++;
     }
     this.data.set(this.staged);

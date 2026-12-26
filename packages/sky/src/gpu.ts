@@ -119,7 +119,22 @@ export function images(device: GPUDevice, memory: Optional<Memory>, width: numbe
 
 export function cloudPrograms(device: GPUDevice) {
   const field = pipeline(device, "Cloud noise", noise);
-  const clouds = pipeline(device, "Sky panorama", panorama(true));
+  const label = "Sky panorama";
+  const module = device.createShaderModule({ label, code: panorama(true) });
+  const programs = new Map<boolean, GPUComputePipeline>();
+  function clouds(enhanced: boolean) {
+    let program = programs.get(enhanced);
+    if (!program) {
+      const constants = { enhancedClouds: Number(enhanced) };
+      program = device.createComputePipeline({
+        label,
+        layout: "auto",
+        compute: { module, constants },
+      });
+      programs.set(enhanced, program);
+    }
+    return program;
+  }
   const sampler = device.createSampler({
     addressModeU: "repeat",
     addressModeV: "repeat",
@@ -158,13 +173,21 @@ export function volume(
     const view = texture.createView();
     const generate = dispatch(device, programs.field, [view], n / 4, n / 4, n / 4);
     const resources = [...sky.build, view, programs.sampler];
-    const draw = dispatch(
-      device,
-      programs.clouds,
-      resources,
-      sky.output.width / 8,
-      sky.output.height / 8,
-    );
+    const passes = new Map<boolean, ReturnType<typeof dispatch>>();
+    function draw(encoder: GPUCommandEncoder, enhanced: boolean) {
+      let pass = passes.get(enhanced);
+      if (!pass) {
+        pass = dispatch(
+          device,
+          programs.clouds(enhanced),
+          resources,
+          sky.output.width / 8,
+          sky.output.height / 8,
+        );
+        passes.set(enhanced, pass);
+      }
+      pass(encoder);
+    }
     const entries = resources.map((resource, binding) => ({ resource, binding }));
     return { entries, generate, draw, bytes, destroy, ready: false };
   } catch (error) {
