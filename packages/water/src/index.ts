@@ -66,3 +66,5 @@ fn waterWaves(p:vec2f,dx:vec2f,dy:vec2f,t:f32,wind:vec2f)->vec4f{
  return vec4f(basis*slope*strength,waves.z*strength,roughness);
 }
 ${breakers}`;
+
+export { rainRipplesWGSL } from "./rain.ts";

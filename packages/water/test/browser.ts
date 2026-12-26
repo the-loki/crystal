@@ -1,5 +1,5 @@
 import { worldNoiseWGSL } from "@crystal/renderer";
-import { waterWGSL } from "@crystal/water";
+import { rainRipplesWGSL, waterWGSL } from "@crystal/water";
 
 function check(ok: boolean, message: string) {
   if (!ok) throw Error(message);
@@ -11,6 +11,7 @@ async function sample(device: GPUDevice, lines: string[]) {
   const source = /* wgsl */ `
  ${worldNoiseWGSL}
  ${waterWGSL}
+ ${rainRipplesWGSL}
  @group(0) @binding(0) var<storage, read_write> field:array<vec4f>;
  @compute @workgroup_size(64) fn inspect(@builtin(global_invocation_id) id:vec3u){
    let i=id.x;
@@ -185,5 +186,31 @@ export async function checkWaterShelfTransition(device: GPUDevice) {
   check(
     rms(change, 2) < 0.4 * rms(base, 2),
     "A small change in bed inclination wrapped the crest phase",
+  );
+}
+
+export async function checkDropRipples(device: GPUDevice) {
+  const samples = (time: string, pixel: number) => `vec4f(rainRipples(p,${time},${pixel}),0.,0.)`;
+  const [now, next, far, rewind, soft] = await sample(device, [
+    samples("t", 0.0001),
+    samples("t+.12", 0.0001),
+    samples("t", 0.067),
+    samples("t", 0.0001),
+    samples("t", 0.019),
+  ]);
+  const rough = rms(now, 0);
+  check(rough > 0.002 && rough < 0.12, "Missing impact normals in a close view");
+  check(Math.abs(rough / rms(now, 1) - 1) < 0.32, "Axis bias in rain rings");
+  check(
+    now.every((v, i) => v === rewind[i] && Math.abs(v) < 0.66),
+    "Rewind drift or singular rain gradient",
+  );
+  check(
+    next.some((v, i) => Math.abs(v - now[i]) > 0.05),
+    "Rain waves were static",
+  );
+  check(
+    far.every((v) => v === 0) && rms(soft, 0) < rough * 0.81,
+    "Subpixel rain streaks alias in distant views",
   );
 }
