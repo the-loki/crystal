@@ -91,10 +91,16 @@ fn diagonalSample(n:Neighborhood,p:vec2i,delta:vec2f,pixel:vec2i)->Result{
   let n=neighborhood(p,at,limit);
   let fresh=result(n.spatial,1.,n.z);
   if(controls.x==0.){return fresh;}
-  let motion=textureLoad(velocity,p,0).xy*scale;
+  let native=all(size==output);
+  var motion=textureLoad(velocity,p,0).xy*scale;
   if(any(n.nearest!=p)){
     let other=textureLoad(velocity,n.nearest,0).xy*scale;
-    if(length(motion-other)>.25){return fresh;}
+    let gap=length(motion-other);
+    // A foreground edge can cover either neighbor under jitter. Follow its
+    // motion only within one texel plus the quarter-pixel matching tolerance.
+    if(native && gap<1.25 && length(other-round(other))<.25 && !compatible(n.z,textureLoad(depth,p,0))){
+      motion=other;
+    }else if(gap>.25){return fresh;}
   }
   var response=0.;
   if(controls.y>0.){response=textureLoad(reactive,p,0).x;}
@@ -102,7 +108,8 @@ fn diagonalSample(n:Neighborhood,p:vec2i,delta:vec2f,pixel:vec2i)->Result{
   let delta=(at-vec2f(p))*scale;
   let distance=abs(delta);
   let stationary=length(motion)<.01&&response==0.;
-  let isolated=stationary&&all(n.nearest==p);
+  // A native pixel always receives a real sample, including background misses.
+  let isolated=!native&&stationary&&all(n.nearest==p);
   if(isolated && n.diagonal!=0.){
     return diagonalSample(n,p,delta,vec2i(position.xy));
   }
@@ -120,8 +127,13 @@ fn diagonalSample(n:Neighborhood,p:vec2i,delta:vec2f,pixel:vec2i)->Result{
   if(stationary && (last.a<.5||thin)){
     let pixel=vec2i(position.xy);
     let z=textureLoad(historyDepth,pixel,0).x;
+    // A third layer can enter the jittered neighborhood. Keep a stationary
+    // sample between the center and the nearest surface, never behind the center.
+    if(native && z>=textureLoad(depth,p,0) && z<=n.z+tolerance(n.z)){
+      last=textureLoad(history,pixel,0);
+    }
     // Consume a previous thin sample once. The positive depth cannot trigger another hold.
-    if(z<0. && n.z<=-z){
+    if(!native && z<0. && n.z<=-z){
       let saved=textureLoad(history,pixel,0);
       let supported=min(saved.rgb*controls.x,vec3f(65504));
       return result(supported,saved.a,-z);
@@ -134,13 +146,23 @@ fn diagonalSample(n:Neighborhood,p:vec2i,delta:vec2f,pixel:vec2i)->Result{
   }
   if(last.a<.5){return fresh;}
 
+  let prior=clamp(last.rgb*controls.x,n.low,n.high);
+  let movement=smoothstep(.1,3.,length(motion));
+  if(native){
+    // Repeated bilinear reprojection blurs fractional translations most at
+    // half a pixel. Reduce history there while preserving whole-pixel motion.
+    let drift=length(motion-round(motion));
+    let uncertainty=max(movement,smoothstep(.01,.5,drift));
+    let current=mix(textureLoad(scene,p,0).rgb,n.spatial,max(response,.5*uncertainty));
+    let age=1.+min(last.a,mix(7.,1.,uncertainty))*(1.-response);
+    return result(mix(prior,current,1./age),age,n.z);
+  }
+
   // Accumulate actual subpixel samples. The spatial estimate only fills holes.
   let kernel=1.-smoothstep(vec2f(.43),vec2f(.53),distance);
-  let movement=smoothstep(.1,3.,length(motion));
   let fallback=max(response,movement);
   let weight=mix(kernel.x*kernel.y,1.,fallback);
   let current=mix(textureLoad(scene,p,0).rgb,n.spatial,fallback);
-  let prior=clamp(last.rgb*controls.x,n.low,n.high);
   let confidence=min(max(0.,last.a-1.),mix(7.,1.,movement))*(1.-response);
   let total=confidence+weight;
   let value=mix(prior,current,weight/max(total,.0001));
