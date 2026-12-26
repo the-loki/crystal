@@ -2,7 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { failure, success } from "../packages/agent/src/result.ts";
+import { restrict } from "../packages/agent/src/restrict.ts";
 import { serveStdio } from "../packages/agent/src/stdio.ts";
 import { withBrowser } from "./browser.mjs";
 import { buildExamples, scenes } from "./examples.mjs";
@@ -43,42 +43,7 @@ export function allowedRequest(origin, name, href, method) {
   );
 }
 
-export function restrict(agent, grants) {
-  const allowed = new Set(grants);
-  const permitted = (entry) => allowed.has(entry.permission);
-  async function describe(id) {
-    const result = await agent.describe(id);
-    return result.ok && permitted(result.value)
-      ? result
-      : failure("NOT_FOUND", "Operation unavailable.");
-  }
-  async function invoke(id, args, revision) {
-    const detail = await describe(id);
-    if (!detail.ok) return detail;
-    if (revision !== undefined && revision !== detail.value.revision)
-      return failure("STALE_REVISION", "Describe this operation again.");
-    // The page may replace a module while the bridge is checking its permission.
-    return agent.invoke(id, args, detail.value.revision);
-  }
-  async function search(input = {}) {
-    const limit = input.limit ?? 10;
-    const items = [];
-    let options = input;
-    while (true) {
-      const result = await agent.search(options);
-      if (!result.ok) return result;
-      const { revision, nextCursor } = result.value;
-      const visible = result.value.items.filter(permitted);
-      // A page of hidden operations must not leave an empty final page.
-      if (items.length === limit && visible.length)
-        return success({ revision, items, nextCursor: options.cursor });
-      items.push(...visible);
-      if (!nextCursor) return success({ revision, items });
-      options = { ...input, cursor: nextCursor, limit: limit - items.length || 50 };
-    }
-  }
-  return { search, describe, invoke };
-}
+export { restrict };
 
 function browserAgent(page) {
   return {

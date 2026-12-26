@@ -1,7 +1,36 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { build } from "esbuild";
 import { Catalog, operation, schema as s } from "../packages/agent/src/index.ts";
 import { allowedRequest, options, restrict } from "./agent.mjs";
+
+test("Default browser imports exclude the optional developer bridge", async () => {
+  for (const path of ["packages/agent/src/index.ts", "packages/engine/src/index.ts"]) {
+    const bundle = await build({
+      entryPoints: [path],
+      bundle: true,
+      platform: "browser",
+      format: "esm",
+      conditions: ["crystal"],
+      metafile: true,
+      write: false,
+    });
+    const debug = Object.keys(bundle.metafile.inputs).filter((file) =>
+      /agent\/src\/(dev|dev-stdio|live|restrict|pairing)\.ts$/.test(file),
+    );
+    assert.deepEqual(debug, []);
+  }
+});
+
+test("A local transport failure stays distinct from a hidden operation", async () => {
+  const unavailable = {
+    ok: false,
+    error: { code: "EXECUTION_FAILED", message: "Pair the developer session." },
+  };
+  const agent = restrict({ describe: async () => unavailable }, ["read"]);
+  assert.deepEqual(await agent.describe("demo.action"), unavailable);
+  assert.deepEqual(await agent.invoke("demo.action"), unavailable);
+});
 
 function entry(id, permission, run = () => id) {
   return operation({ id, summary: "Operation", permission, input: s.object({}), run });

@@ -15,7 +15,7 @@ export function call(id, tool, args) {
   return request(id, "tools/call", { name: `crystal.${tool}`, arguments: args });
 }
 
-async function connect(child, run) {
+export async function connect(child, run) {
   const lines = createInterface({ input: child.stdout, crlfDelay: Infinity })[
     Symbol.asyncIterator
   ]();

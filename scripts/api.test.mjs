@@ -42,6 +42,8 @@ test("Offline discovery follows source exports and finds public members through 
   for (const entry of [
     "@crystal/engine",
     "@crystal/agent/stdio",
+    "@crystal/agent/dev",
+    "@crystal/agent/dev/stdio",
     "@crystal/assets/agent",
     "@crystal/physics/worker",
   ])

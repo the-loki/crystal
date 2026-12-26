@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import "./agent-dev.browser.mjs";
 import { test } from "node:test";
 import { coverage } from "./agent-coverage.mjs";
 import { call, session } from "./agent-session.mjs";
