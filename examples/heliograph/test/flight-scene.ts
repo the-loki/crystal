@@ -18,6 +18,7 @@ interface Shot {
   active?: number;
   transit?: number;
   sky?: SkyOptions;
+  shadow?: number;
   photo?: boolean;
 }
 
@@ -57,6 +58,7 @@ export async function start() {
   if (init) throw Error(init.message);
   async function snap(shot: Shot) {
     const { eye, look, active = 0, time = 18, rotation = [0, Math.PI, -0.11], gear = 0 } = shot;
+    if (shot.shadow !== undefined) basin.stage.cloudShadows?.configure({ strength: shot.shadow });
     const cam = camera({
       position: eye,
       target: look,

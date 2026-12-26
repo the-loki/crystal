@@ -92,7 +92,7 @@ sky.update(encoder, { ...eclipseWeather(time), position: camera.position });
 
 - `eclipse.progress` 为 0 时初亏，0.5 时两圆盘同心，1 时复圆。示例在食甚附近放慢月球移动。`inclination` 以弧度控制轨迹在太阳切平面中的倾角，默认 0。自动轨迹接管 `moonDirection`。若需偏心轨迹，传入 `eclipse: true` 和自定的 `moonDirection`。两种模式下月球都只参与遮挡。省略 `eclipse` 或传 `false` 恢复独立的日月光源。
 - `sky.inspect().obscuration` 是日面被遮挡的面积比例。按角半径求两圆重叠面积，可表现部分遮挡、全食和环食。该比例影响直射光、环境光、天空和云层。日冕与日面边缘亮度在显示片元里求值，云层仍会遮住它们。云场在世界空间中固定，此例用默认风速平流 45 秒后，偏移恰为 `[2200, 2200]`。换观测点时应在食甚时复查云隙。
-- 全景天空渲染在场景几何之后。飞行穿云或遮挡高山时，挂接可选的[深度合成通道](aerial-clouds.md)。两种模式都不会向地表投影。卷云是薄层近似。日冕和全食时地平线的余辉用于视觉表现，未模拟月球地形、天体历表或移动的地面本影。
+- 全景天空渲染在场景几何之后。飞行穿云或遮挡高山时，挂接可选的[深度合成通道](aerial-clouds.md)。还可以独立开启[云影](#云影)。卷云是薄层近似。日冕和全食时地平线的余辉用于视觉表现，未模拟月球地形、天体历表或移动的地面本影。
 - 海岸赛车可从 `{ ...daylight, horizon: "planet", mie: 0.29, ozone: 1.36, clouds: { ...daylight.clouds, convection: 0.85, cirrus: 0.11, distance: 64000, steps: 48, coverage: 0.35, scale: 1.22, base: 2200, thickness: 1700 } }` 开始试调。
 
 球面地平线附近加密采样参考 [Hillaire 的大气渲染研究](https://sebh.github.io/publications/egsr2020.pdf)。分层云形、按高度变化的密度和散射近似参考 [Schneider 的云层创作讲义](https://d3d3g8mu99pzk9.cloudfront.net/AndrewSchneider/Nubis-Authoring-Realtime-Volumetric-Cloudscapes-with-the-Decima-Engine-Final.pdf)。食甚时的日冕、色球层与地平线余辉依据 [NASA 对日食阶段的说明](https://science.nasa.gov/eclipses/future-eclipses/eclipse-2024/what-to-expect/)设计。
@@ -132,3 +132,33 @@ sky.update(encoder, { ...eclipseWeather(time), position: camera.position });
 ![初始偏食、食既前后、食甚与生光的日冕近景](images/sky-corona.webp)
 
 取自固定相机和大气参数的 2560×1440 天空测试场景，图中各格为缩图或局部原像素。沙丘是测试地形。使用放大的天体视半径以便观察，轨迹由程序驱动。
+
+## 云影
+
+`@crystal/sky/shadows` 提供可选的主光透射率图，可与常规阴影或虚拟阴影同时使用。直接渲染时按以下顺序准备。
+
+```ts
+import { CloudShadows } from "@crystal/sky/shadows";
+import { Renderer } from "@crystal/renderer";
+
+const sunFilter = new CloudShadows(device, sky, { memory, span: 32768, size: 512 });
+const renderer = new Renderer(device, format, { sky, sunFilter, memory });
+function draw(encoder, target, frame, weather) {
+  sky.update(encoder, { ...weather, position: frame.camera.position, time: frame.time });
+  sunFilter.update(encoder);
+  renderer.render(encoder, target, { ...frame, environment: sky.environment() });
+}
+```
+
+同一帧的网格、不透明与透明 PBR、清漆高光和[体积雾](fog.md)都能使用同一张透射率图。过滤只作用于主方向光。发光面、局部灯、环境探针和静态烘焙光不跟着变黑。雾的 `shadows: false` 可独立关闭雾中的采样。
+
+投影平面取云底，横向中心按纹素对齐。GPU 从云顶向下积分天空使用的三维密度。RGBA 各自存从云底、四分之一、二分之一和四分之三高度向上的透射率。按接收点高度插值，云顶及以上完全透光。云层没有启用、主光接近地平线或强度为零时跳过计算。投影边缘淡出，外侧不受影响。近似局限包括平面云底、四层插值和有限水平覆盖。薄卷云不单独投影。
+
+- `span` 是以米计的水平宽度，默认 32768，`size` 是边长像素数，默认 512。默认 24 步，范围 4 至 96，须为 4 的倍数。`strength` 取 0 至 1，默认 0.84。
+- 默认占 GPU 1048624 字节，CPU 48 字节。着色器复用天空的三维噪声。日冕荒原选用 61440 米、768 像素和 32 步，占 GPU 2359344 字节。投影启用时为网格增加一个可过滤的纹理、采样器和统一缓冲。见 [WebGPU 纹理格式能力](https://www.w3.org/TR/webgpu/#texture-format-caps)。
+- `sunFilter.configure({ strength: 0 })` 暂停投影，保留纹理。省略整个入口可免去分配和运行开销。停止使用时先释放渲染器，再销毁 `sunFilter` 和 `sky`。
+- 通过 `@crystal/sky/agent` 的 `cloudShadowOperations(sunFilter, "stage.clouds.shadow")` 注册 `stats` 和 `set`。检查启用状态、分辨率、采样数、更新次数、显存或设置强度，下一帧生效。
+
+| 日冕荒原的同一机位，强度 0                             | 强度 0.82                                                       |
+| ------------------------------------------------------ | --------------------------------------------------------------- |
+| ![盐湖与山体的日照](images/heliograph-lake-clear.webp) | ![云影覆盖湖面和岸边的山坡](images/heliograph-lake-clouds.webp) |

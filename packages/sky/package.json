@@ -15,6 +15,11 @@
       "types": "./dist/agent.d.ts",
       "default": "./dist/agent.js"
     },
+    "./shadows": {
+      "crystal": "./src/shadows.ts",
+      "types": "./dist/shadows.d.ts",
+      "default": "./dist/shadows.js"
+    },
     "./aerial": {
       "crystal": "./src/aerial.ts",
       "types": "./dist/aerial.d.ts",

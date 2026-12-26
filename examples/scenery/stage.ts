@@ -14,6 +14,7 @@ import type { Batch, Irradiance, RendererOptions, Vec3 } from "@crystal/renderer
 import { type Memory, ResourceScope } from "@crystal/resources";
 import { Atmosphere, type SkyOptions } from "@crystal/sky";
 import { skyOperations } from "@crystal/sky/agent";
+import type { CloudShadows } from "@crystal/sky/shadows";
 import type { ViewFrame } from "@crystal/view";
 import { viewOperations } from "@crystal/view/agent";
 import { createStandardView, type Resolution } from "@crystal/view/standard";
@@ -24,6 +25,7 @@ interface StageOptions extends Pick<RendererOptions, "shadow" | "material" | "su
   foreground?: boolean;
   motion?: MotionOptions;
   sky: SkyOptions;
+  cloudShadows?: (sky: Atmosphere) => CloudShadows;
   irradiance?: Irradiance;
   grade?: FilmOptions;
   panorama?: number;
@@ -69,6 +71,7 @@ export function createStage(
     const probe = scope.own(new EnvironmentProbe(device, { memory, size: 128, samples: 96 }));
     probe.configure({ intensity: options.indirect ?? 1 });
     const local = options.local ? scope.own(options.local(probe)) : undefined;
+    const cloudShadows = options.cloudShadows ? scope.own(options.cloudShadows(sky)) : undefined;
     const grid = new ForwardPlus({ maxLights: 128, maxPerTile: 24 });
     const view = scope.own(
       createStandardView(device, format, {
@@ -79,6 +82,7 @@ export function createStage(
         indirect: local ?? probe,
         ...(options.irradiance && { irradiance: options.irradiance }),
         ...(options.shadow && { shadow: options.shadow }),
+        ...(cloudShadows && { sunFilter: cloudShadows }),
         ...(options.material && { material: options.material }),
         ...(options.grade && { grade: new FilmGrade(options.grade) }),
         shadowSize: options.shadowSize ?? 4096,
@@ -143,6 +147,7 @@ export function createStage(
           color: [r * (0.012 + 0.988 * t), g * (0.021 + 0.979 * t), b * (0.046 + 0.954 * t)],
         };
       }
+      cloudShadows?.update(encoder);
       const lighting = sky.environment();
       probe.update(encoder, sky.texture(), Math.floor(time * 2));
       grid.setLights(lamps ?? lights ?? []);
@@ -165,7 +170,17 @@ export function createStage(
       }
       view.render(encoder, target, { ...content, camera, time, width, height, environment });
     }
-    return { view, operations, render, lights: grid, sky, probe, reflections, motion };
+    return {
+      view,
+      operations,
+      render,
+      cloudShadows,
+      lights: grid,
+      sky,
+      probe,
+      reflections,
+      motion,
+    };
   });
 }
 export type Stage = ReturnType<typeof createStage>;

@@ -316,9 +316,11 @@ function shadeSource(
   extra: boolean,
   irradiance: string,
   receiverNormal = false,
+  sunFilter = "",
 ) {
   return /* wgsl */ `
 ${irradiance}
+${sunFilter}
 override translucent:bool=false;
 fn shadow(world:vec3f,n:vec3f)->f32 {
   if(frame.sun.w==0.0){return 1.0;}
@@ -349,7 +351,7 @@ ${extra ? extraOutputs(motion) : ""}
       : "let baked=textureSample(lightmap,mapSampler,f.uv).rgb;"
   }
   if(dot(vec4f(f.world,1.0),frame.clipPlane)<0.0){discard;}
-  let visibility=shadow(f.world,${receiverNormal ? "unit(f.normal)" : "s.normal"});
+  let visibility=shadow(f.world,${receiverNormal ? "unit(f.normal)" : "s.normal"})${sunFilter ? "*saturate(sunTransmission(f.world))" : ""};
   let l=normalize(frame.sun.xyz);
   let sun=directLight(s,v,f0,nv,l,frame.radiance.rgb);
   var indirect=bounce(f,s,v,f0,nv,baked);
@@ -385,6 +387,7 @@ export function meshSource(
   extra = false,
   pull = "",
   irradiance = "",
+  sunFilter = "",
 ) {
   const attributes = variant === "attributes";
   return (
@@ -396,6 +399,6 @@ export function meshSource(
     brdf +
     indirect +
     local +
-    shadeSource(local, motion, extra, irradiance, shadow?.receiverNormal)
+    shadeSource(local, motion, extra, irradiance, shadow?.receiverNormal, sunFilter)
   );
 }

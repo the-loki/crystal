@@ -60,6 +60,7 @@ export type {
   ShadowMap,
   ShadowPass,
   Sky,
+  SunFilter,
   SurfaceKind,
   SurfaceProgram,
   TemporalInputs,
@@ -566,6 +567,7 @@ export class Renderer {
       preExposure: u[27],
       shadowBias: u[31],
       lightProjection: u.subarray(44, 60),
+      ...(this.programs.sunFilter?.screen && { sunFilter: this.programs.sunFilter.screen }),
       ...(u[23] && shadow.screen ? { shadow: shadow.screen } : {}),
       ...(lights?.screen ? { lights: lights.screen() } : {}),
     };

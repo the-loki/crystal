@@ -7,7 +7,8 @@ import { VirtualShadows } from "@crystal/shadows";
 import { shadowOperations } from "@crystal/shadows/agent";
 import type { SkyOptions } from "@crystal/sky";
 import { AerialClouds } from "@crystal/sky/aerial";
-import { aerialOperations } from "@crystal/sky/agent";
+import { aerialOperations, cloudShadowOperations } from "@crystal/sky/agent";
+import { CloudShadows } from "@crystal/sky/shadows";
 import { virtualTextureOperations } from "@crystal/virtual-texture/agent";
 import { clear, haze, post } from "./atmosphere.ts";
 import { type Controls, craftSurfaceWGSL, createCraft } from "./craft/index.ts";
@@ -82,6 +83,14 @@ export function createBasin(
     const stage = scope.own(
       createStage(surface, memory, {
         sky: clear,
+        cloudShadows: (sky) =>
+          new CloudShadows(device, sky, {
+            memory,
+            span: 61440,
+            size: 768,
+            strength: 0.82,
+            steps: 32,
+          }),
         fog: "volume",
         shadow,
         material: relief.binding,
@@ -110,6 +119,9 @@ export function createBasin(
     options.progress?.(1);
     const operations = [
       ...stage.operations(),
+      ...(stage.cloudShadows
+        ? cloudShadowOperations(stage.cloudShadows, "stage.clouds.shadow")
+        : []),
       ...scans.operations,
       ...ground.operations,
       ...virtualTextureOperations(relief, "terrain.relief"),
@@ -157,6 +169,7 @@ export function createBasin(
         shadows: shadow.stats(),
         relief: relief.stats(),
         clouds: clouds.inspect(),
+        skyShadow: stage.cloudShadows?.inspect(),
         lights: stage.lights.count,
       };
     }

@@ -40,7 +40,7 @@
 ### 有前提的长期项
 
 - [虚拟几何](https://dev.epicgames.com/documentation/en-us/unreal-engine/nanite-virtualized-geometry-in-unreal-engine)已有[离线簇编译器](cluster-cuts.md)、[当帧遮挡和间接绘制](cluster-visibility.md)。现阶段保留原始边界，复杂断点可能限制简化率，未引入软件光栅器。
-- [天空与大气](https://dev.epicgames.com/documentation/en-us/unreal-engine/sky-atmosphere-component-in-unreal-engine)已实现单次散射查找表和体积云。多次散射、地面云影和跨相机分区需要单独评估。
+- [天空与大气](https://dev.epicgames.com/documentation/en-us/unreal-engine/sky-atmosphere-component-in-unreal-engine)已实现单次散射查找表和体积云。地面和体积雾可选用[云影](sky.md#云影)。多次散射和跨相机分区需要单独评估。
 - [时域重建](https://dev.epicgames.com/documentation/en-us/unreal-engine/temporal-super-resolution-in-unreal-engine)已有[浏览器实现](tsr.md)。仍需在[原生宿主](temporal.md)验证设备互操作、驱动支持、延迟与运动中的稳定性。
 - [动态全局光照](https://dev.epicgames.com/documentation/en-us/unreal-engine/lumen-technical-details-in-unreal-engine)需要场景表示、遮挡查询与光照缓存。当前采用可验证的烘焙间接光。可按分区载入体积探针并用分区边界控制穿墙漏光，烘焙结果不会自动响应动态光源。
 - 保留 Jolt 物理、TypeScript 模块和 ECS，避免引入并行的对象生命周期、另一套物理求解器和单独的玩法脚本虚拟机。完整编辑器、电影制作管线和厂商 SDK 分发不进默认运行时。
