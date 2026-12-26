@@ -16,7 +16,7 @@ import { itinerary } from "../route.ts";
 
 const source = readFileSync(new URL("../../assets/basin.bin.gz", import.meta.url));
 const { heightAt } = heightmap({ ...plateau, values: decodeRelief(gunzipSync(source), side) });
-const colliders = [...stationHulls(), ...outcrops(heightAt)];
+const colliders = [...stationHulls(heightAt), ...outcrops(heightAt)];
 
 async function launch(t: TestContext) {
   const memory = new Memory();
