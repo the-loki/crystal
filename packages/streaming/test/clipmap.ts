@@ -51,7 +51,7 @@ function setup(device: GPUDevice) {
 }
 
 // Inspect the generated vertex storage before the indexed render pass.
-function reader(device: GPUDevice, n: number) {
+export function reader(device: GPUDevice, n: number) {
   const pipeline = device.createComputePipeline({
     layout: "auto",
     compute: {

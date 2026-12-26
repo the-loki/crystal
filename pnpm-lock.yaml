@@ -1085,6 +1085,9 @@ importers:
       '@crystal/geometry':
         specifier: workspace:*
         version: link:../geometry
+      '@crystal/shadows':
+        specifier: workspace:*
+        version: link:../shadows
 
   packages/taa:
     dependencies:

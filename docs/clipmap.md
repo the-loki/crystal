@@ -76,3 +76,53 @@ fn terrain(p: vec2f, pitch: f32) -> TerrainPoint {
 `heightmap` 的 `border` 默认为 0。可为四条边各预留相同数量的单元。自中心规则区域向外，第一个单元与中心间距相同，第二个是两倍，依次增加。第 `k` 个采样点距规则区域边界 `spacing * k * (k + 1) / 2`。CPU 和 GPU 都先按物理位置求所在单元，再在单元内线性插值。法线依然按米估算，UV 覆盖整张图的物理跨度。最外侧仍延续边界高度。
 
 以 4097 × 4097 的内区和 8 米间距为例，加上每边 128 个单元的外围，整张图是 4353 × 4353。单侧额外覆盖 66048 米，内区起点 `[-16384, -16384]` 对应的整图 `origin` 为 `[-82432, -82432]`。实际绘制半径由环数、分段和相机远平面决定，外围面积不应计入可玩区域。
+
+## 让山脊持续投影
+
+移动裁剪图每次更新都改变几何版本和包围盒。把覆盖数十公里的外环直接交给[虚拟阴影](shadows.md)，与之相交的页可能每帧全部失效。独立入口 `@crystal/streaming/terrain-shadows` 可以从同一份 `TerrainField` 生成固定的阳光投影网格。用它时让移动裁剪图只接收阴影。
+
+```ts
+import { createTerrainShadows } from "@crystal/streaming/terrain-shadows";
+import { terrainShadowOperations } from "@crystal/streaming/agent";
+
+const map = createClipmap(device, view.renderer, {
+  field: source,
+  memory,
+  segments: 256,
+  spacing: 2,
+  levels: 8,
+  batch: { castShadow: false, surface: "stone" },
+});
+const ridges = createTerrainShadows(device, view.renderer, {
+  field: source,
+  memory,
+  origin: [-16384, -16384],
+  tiles: 8,
+  segments: 64,
+  spacing: 64,
+  inset: 14,
+});
+const operations = terrainShadowOperations(ridges);
+
+function draw(encoder, target, frame) {
+  const ground = map.update(encoder, frame.camera.position);
+  const casters = frame.shadows === false ? [] : ridges.update(encoder);
+  view.render(encoder, target, {
+    ...frame,
+    batches: [...ground, ...frame.batches, ...casters],
+  });
+}
+
+function dispose() {
+  ridges.destroy();
+  map.destroy();
+  source.destroy();
+}
+```
+
+- `tiles` 是每边分块数，范围 1 至 32，默认 8。每块边长为 `segments × spacing`，默认 64 格、每格 64 米，合计覆盖 32768 米。分段数沿用裁剪图的限制。`origin` 指最小 X、Z，省略时整体以世界原点为中心。
+- `inset` 表示将投影网格垂直下移的米数，默认为 0。陡坡的粗网格可能高于真实地面，在迎光面形成悬浮阴影。按高度误差适当下沉，过大则丢失山脚阴影。上例的 14 米适用于台阶高约 25 米的粗网格，平坦地表从 0 开始。重点区域可以叠加一组覆盖较小的细网格。每边 4 块、每块 80 格、每格 16 米时覆盖 5120 米，先尝试 2 米偏移。
+- 首次 `update(encoder)` 将网格生成工作写入命令编码器。后续更新复用整组 `shadowOnly` 批次，不读取相机位置。着色和投影使用相同的高度函数与绑定，上传高程一次即可。网格生成使用的组 1 属于独立计算通道，不占用前向材质的组 1。
+- 更新数据源后调用 `map.invalidate()` 和 `ridges.invalidate([minX, minZ, maxX, maxZ])`。范围包含边界，相邻共边块会一起刷新。若高度函数会读取周围样本，范围应包含受影响的位置。省略范围会刷新全部块。受管提交取消后，未提交的块在下一次更新时自动重建。
+- `stats()` 报告 `builds` 累计编码的块数、`dirty` 待建块数和几何预算。默认 64 块合计 524288 个三角形，常驻顶点、索引和参数约 18.4 MiB 显存。以 256 字节常量偏移对齐时，参数和模型矩阵合计 16224 字节 RAM，另有一块临时网格的创建开销。高度源、渲染器批次、页池和阴影历史分别计费。销毁固定网格不会销毁共用高度源。
+- 在智能体目录中安装 `terrainShadowOperations(ridges)` 后，读权限可查询 `terrain.shadows.stats`，调试权限按行优先编号查询 `terrain.shadows.tile({ index })`，写权限通过 `terrain.shadows.refresh({ bounds })` 排队刷新。不同区域使用不同前缀。
