@@ -137,7 +137,7 @@ function production(game: Game, stage: Stage, scans: Scans) {
         actors.hero,
         frame.width / frame.height,
         alpha,
-        actors.foes[5],
+        actors.foes,
       );
       const key = `${s.revision}.${finishing(s) ? "play" : s.phase}`;
       const resetHistory = key !== cut || Math.abs(time - previous) > 0.125;

@@ -136,7 +136,7 @@ test("a locked overhead strike keeps both the raised axe and the knight in frame
         phase: i / 97,
         time: 3,
       };
-      const { camera } = frameCamera(s, hero, aspect, 1, boss);
+      const { camera } = frameCamera(s, hero, aspect, 1, { 5: boss });
       const peak = project(camera.viewProjection, foeSockets(5, boss).tip);
       const boots = project(camera.viewProjection, hero.position);
       assert.ok(peak && peak.y > 0.037, JSON.stringify({ aspect, i, peak }));
