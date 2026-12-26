@@ -8,7 +8,7 @@ import { respond } from "./server.mjs";
 const policy =
   "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'";
 
-export async function recordServer(directory, name, bytes, limit, sink) {
+export async function recordServer(directory, name, bytes, limit, sink, audio) {
   const root = await realpath(directory);
   const path = `/frame/${randomUUID()}`;
   let busy = false,
@@ -19,25 +19,29 @@ export async function recordServer(directory, name, bytes, limit, sink) {
     if (headers.host !== host || (headers.origin && headers.origin !== origin)) return deny();
     if (req.url.startsWith(`/${name}/`)) {
       res.setHeader("Content-Security-Policy", policy);
+      res.setHeader("Permissions-Policy", "microphone=(), camera=(), display-capture=()");
       return respond(root, req, res).catch(() => res.writeHead(404).end());
     }
+    const mix = audio && req.url === `${path}/audio` && received === limit;
+    const size = mix ? audio.bytes : bytes;
     if (
       req.method !== "POST" ||
-      req.url !== path ||
+      (!mix && (req.url !== path || received >= limit)) ||
       headers.origin !== origin ||
-      headers["content-length"] !== String(bytes) ||
+      headers["content-length"] !== String(size) ||
       headers["content-encoding"] ||
-      busy ||
-      received >= limit
+      busy
     )
       return deny();
     busy = true;
     try {
       const frame = await buffer(req);
-      if (frame.length !== bytes) return deny();
-      await new Promise((resolve, reject) =>
-        sink.write(frame, (error) => (error ? reject(error) : resolve())),
-      );
+      if (frame.length !== size) return deny();
+      if (mix) await audio.save(frame);
+      else
+        await new Promise((resolve, reject) =>
+          sink.write(frame, (error) => (error ? reject(error) : resolve())),
+        );
       received++;
       res.writeHead(204).end();
     } catch {

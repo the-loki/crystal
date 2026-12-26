@@ -1,16 +1,17 @@
 import { execFile, spawn } from "node:child_process";
 import { constants, existsSync } from "node:fs";
-import { link, mkdtemp, open, rm } from "node:fs/promises";
+import { link, mkdtemp, open, rm, writeFile } from "node:fs/promises";
 import { dirname, extname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs, promisify } from "node:util";
 import { build } from "esbuild";
 import { withBrowser } from "./browser.mjs";
 import { buildExamples, scenes } from "./examples.mjs";
+import { mux, recordingMode, renderMix, sampleRate } from "./record-audio.mjs";
 import { recordServer } from "./record-server.mjs";
 
 const usage =
-  "Usage: node scripts/record.mjs <scene> <new.mp4> [--tape input.json] [--fps 30|60] [--size 2560x1440] [--frames N] [--encoder libx264|h264_nvenc]";
+  "Usage: node scripts/record.mjs <scene> <new.mp4> [--audio] [--tape input.json] [--fps 30|60] [--size 2560x1440] [--frames N] [--encoder libx264|h264_nvenc]";
 
 function localFile(path, ext) {
   return (
@@ -25,6 +26,7 @@ export function options(args, names) {
     args,
     allowPositionals: true,
     options: {
+      audio: { type: "boolean" },
       size: { type: "string", default: "2560x1440" },
       fps: { type: "string", default: "60" },
       encoder: { type: "string", default: "libx264" },
@@ -57,6 +59,7 @@ export function options(args, names) {
     height,
     encoder,
     fps: Number(values.fps),
+    ...(values.audio && { audio: true }),
     ...(frames && { frames }),
     ...(values.tape && { input: values.tape }),
   };
@@ -93,7 +96,7 @@ async function loadTape(path, name) {
 }
 
 // Execute the entire loop on the page so the texture is copied before presentation.
-async function capture({ tape, width, height, frames, stride, path }) {
+async function capture({ tape, width, height, frames, stride, path, samples }) {
   async function invoke(id, args = {}) {
     const result = await window.crystal.invoke(id, args);
     if (!result.ok) throw Error(`${id} ${result.error.code}`);
@@ -105,6 +108,8 @@ async function capture({ tape, width, height, frames, stride, path }) {
     throw Error(`Unexpected native canvas size ${canvas.width}x${canvas.height}`);
   const context = canvas.getContext("webgpu");
   const { device } = context.getConfiguration();
+  if (samples && (await invoke("audio.status")).state !== "offline")
+    throw Error("Expected a game with an offline mixer");
   let state = await invoke("replay.play", { tape, mode: "load" });
   if (!state.paused || state.tick !== 0 || !state.replay.active)
     throw Error("Expected a fresh paused replay");
@@ -136,16 +141,26 @@ async function capture({ tape, width, height, frames, stride, path }) {
 }
 
 async function play(context, { origin, path }, settings) {
-  const { name, width, height, frames, stride, tape } = settings;
+  const { name, width, height, frames, stride, tape, samples } = settings;
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.setViewportSize({ width, height });
+  await page.addInitScript(recordingMode, { samples, rate: sampleRate });
   await page.goto(`${origin}/${name}/?paused`, { waitUntil: "networkidle" });
   await page.waitForFunction(
     () => document.documentElement.dataset.ready === "true" && !!window.crystal,
   );
-  const result = await page.evaluate(capture, { tape, width, height, frames, stride, path });
+  const result = await page.evaluate(capture, {
+    tape,
+    width,
+    height,
+    frames,
+    stride,
+    path,
+    samples,
+  });
+  if (samples) result.audio = await page.evaluate(renderMix, { path, samples });
   if (errors.length) throw Error(errors[0]);
   return result;
 }
@@ -189,7 +204,11 @@ function ffmpeg({ encoder, width, height, fps, signal }, target) {
 }
 
 async function encode(site, settings, target) {
-  const { width, height, name, frames } = settings;
+  const { width, height, name, frames, samples, signal } = settings;
+  const pcm = join(dirname(target), "mix.f32");
+  const track = samples
+    ? { bytes: samples * 8, save: (data) => writeFile(pcm, data, { flag: "wx", signal }) }
+    : undefined;
   const child = ffmpeg(settings, target);
   const closed = new Promise((resolve) => child.once("close", resolve));
   let failure;
@@ -200,7 +219,7 @@ async function encode(site, settings, target) {
     failure ??= error;
   });
   try {
-    const host = await recordServer(site, name, width * height * 4, frames, child.stdin);
+    const host = await recordServer(site, name, width * height * 4, frames, child.stdin, track);
     let result;
     try {
       result = await withBrowser((context) => play(context, host, settings), settings.signal);
@@ -209,7 +228,9 @@ async function encode(site, settings, target) {
     }
     child.stdin.end();
     if ((await closed) !== 0) throw Error("ffmpeg encoding failed");
-    return result;
+    const movie = samples ? join(dirname(target), "mixed.mp4") : target;
+    if (samples) await mux(target, pcm, movie, signal);
+    return { movie, result };
   } catch (error) {
     child.kill("SIGKILL");
     await closed;
@@ -217,17 +238,17 @@ async function encode(site, settings, target) {
   }
 }
 
-async function verify(target, { width, height, fps, frames, signal }) {
+async function verify(target, { width, height, fps, frames, signal, samples }) {
   const { stdout } = await promisify(execFile)(
     "ffprobe",
     ["-loglevel", "error", "-count_frames", "-show_streams", "-show_format", "-of", "json", target],
     { signal, timeout: 120000 },
   );
   const { streams, format } = JSON.parse(stdout);
-  const [video] = streams;
+  const [video, audio] = streams;
   if (
     !format.format_name.split(",").includes("mp4") ||
-    streams.length !== 1 ||
+    streams.length !== (samples ? 2 : 1) ||
     video.codec_name !== "h264" ||
     video.pix_fmt !== "yuv420p" ||
     video.width !== width ||
@@ -242,6 +263,16 @@ async function verify(target, { width, height, fps, frames, signal }) {
     Math.abs(Number(video.duration) - frames / fps) > 0.00001
   )
     throw Error("Encoded video does not match the replay");
+  if (
+    samples &&
+    (audio.codec_name !== "aac" ||
+      audio.channels !== 2 ||
+      Number(audio.sample_rate) !== sampleRate ||
+      Number(audio.start_time) !== 0 ||
+      !(Number(audio.nb_read_frames) > 0) ||
+      !(Math.abs(Number(audio.duration) - samples / sampleRate) <= 1024 / sampleRate))
+  )
+    throw Error("Encoded audio does not match the replay");
   return Number(video.duration);
 }
 
@@ -270,11 +301,12 @@ async function main(args, signal) {
       format: "esm",
     });
     signal.throwIfAborted();
-    const settings = { ...optionsForClip, tape, frames, stride, signal };
-    const result = await encode(site, settings, target);
-    const duration = await verify(target, settings);
+    const samples = optionsForClip.audio ? frames * (sampleRate / fps) : 0;
+    const settings = { ...optionsForClip, tape, frames, stride, signal, samples };
+    const { movie, result } = await encode(site, settings, target);
+    const duration = await verify(movie, settings);
     signal.throwIfAborted();
-    await link(target, output);
+    await link(movie, output);
     console.log(
       JSON.stringify({ name, output, width, height, fps, encoder, frames, duration, ...result }),
     );
