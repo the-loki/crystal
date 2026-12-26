@@ -38,7 +38,8 @@ export function priorities(leaves: readonly number[], slots: number, frame: Shad
 }
 
 export class Feedback {
-  #next: Optional<() => Promise<number[]>>;
+  #next: Optional<{ read: () => Promise<number[]>; serial: number }>;
+  #retained = false;
   #latest = Promise.resolve();
   #serial = 0;
   #applied = 0;
@@ -46,14 +47,15 @@ export class Feedback {
   errors = 0;
 
   capture(table: PageTable, encoder: GPUCommandEncoder) {
-    this.#next = table.capture(encoder);
+    this.#retained = !table.canCapture;
+    const read = table.capture(encoder);
+    if (!this.#retained) this.#next = { read, serial: ++this.#serial };
   }
 
   collect() {
-    const read = this.#next;
-    if (!read) return this.#latest;
+    if (!this.#next) return this.#latest;
+    const { read, serial } = this.#next;
     this.#next = undefined;
-    const serial = ++this.#serial;
     this.#latest = read().then(
       (ids) => {
         if (serial > this.#applied) {
@@ -73,8 +75,25 @@ export class Feedback {
     if (this.#next) this.collect().catch(() => {});
   }
 
-  clear() {
+  reset(device: GPUDevice, table: PageTable) {
+    this.clear();
+    if (!this.#retained) return;
+    // A skipped copy leaves requests on the GPU. Clear them before the new projection draws.
+    const encoder = device.createCommandEncoder({ label: "Reset shadow requests" });
+    encoder.clearBuffer(table.feedback);
+    device.queue.submit([encoder.finish()]);
+    this.#retained = false;
+  }
+
+  destroy() {
     this.#next = undefined;
+    this.clear();
+  }
+
+  clear() {
+    // A discarded command buffer may never have cleared the GPU bits.
+    // Keep the unread callback so its slot can still be returned after submission.
+    this.#retained ||= Boolean(this.#next);
     this.#applied = this.#serial;
     this.ids = [];
   }
