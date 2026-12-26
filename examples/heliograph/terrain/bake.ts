@@ -14,12 +14,12 @@ const rawHashes = {
 };
 function raster(root: string, name: keyof typeof rawHashes) {
   const width = 10812;
-  const path = join(root, name + ".f32");
+  const path = join(root, `${name}.f32`);
   if (endianness() !== "LE" || statSync(path).size !== width * width * 4)
     throw RangeError("Expected a little-endian survey raster");
   const raw = readFileSync(path);
   if (createHash("sha256").update(raw).digest("hex") !== rawHashes[name])
-    throw Error("Unexpected upstream tile " + name);
+    throw Error(`Unexpected upstream tile ${name}`);
   const samples = new Float32Array(raw.buffer, raw.byteOffset, width * width);
   return (u: number, v: number) => {
     const x = Math.max(0, Math.min(width - 1.001, u)),
@@ -51,7 +51,7 @@ function build(root: string) {
   writeFileSync(new URL("../assets/basin.bin.gz", import.meta.url), packed);
   writeFileSync(
     new URL("./survey.ts", import.meta.url),
-    "export const survey = " + JSON.stringify(survey, null, 2) + " as const;\n",
+    `export const survey = ${JSON.stringify(survey, null, 2)} as const;\n`,
   );
   console.log(survey);
 }

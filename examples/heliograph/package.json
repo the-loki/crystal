@@ -4,9 +4,11 @@
   "type": "module",
   "dependencies": {
     "@crystal/geometry": "workspace:*",
+    "@crystal/pages": "workspace:*",
     "@crystal/renderer": "workspace:*",
     "@crystal/resources": "workspace:*",
     "@crystal/streaming": "workspace:*",
-    "@crystal/view": "workspace:*"
+    "@crystal/view": "workspace:*",
+    "@crystal/virtual-texture": "workspace:*"
   }
 }
