@@ -167,6 +167,22 @@ async function checkSwash({ frame }: ReturnType<typeof lab>) {
   if (fine < size * size * 0.005) throw Error(`No broken edge on shoreline foam: ${fine}`);
 }
 
+async function checkSampler({ frame }: ReturnType<typeof lab>) {
+  const eye: Vec3 = [4296, 32, 3221];
+  const time = (1.76 * 84) / (2 * Math.PI);
+  const passing = await frame(eye, [0, 90, 0], time, 0, 0.34);
+  const gone = await frame(eye, [0, 90, 0], time + 42, 0, 0.34);
+  let ahead = 0,
+    behind = 0;
+  for (let i = 0; i < passing.length; i += 4) {
+    if (passing[i] < gone[i] + 32) continue;
+    if (i / 4 < size * size * 0.5) behind++;
+    if (i / 4 > size * size * 0.77) ahead++;
+  }
+  if (behind < 1200 || ahead > 24)
+    throw Error(`The launch did not leave an aft wake: ${behind} / ${ahead}`);
+}
+
 export async function verify() {
   const request = () => navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
   let adapter = await request();
@@ -186,6 +202,7 @@ export async function verify() {
       await checkGusts(test);
       await checkRegions(test);
       await checkSwash(test);
+      await checkSampler(test);
     } finally {
       test.destroy();
     }

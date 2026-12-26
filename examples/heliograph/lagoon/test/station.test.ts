@@ -250,3 +250,76 @@ test("wind reuses the water batch and preserves the current flight when rejected
     lagoon.destroy();
   }
 });
+
+test("the unmanned sampler clears the channel, stays afloat and repeats after a seek", () => {
+  const port = recorder();
+  const lagoon = createLagoon(port, water);
+  try {
+    const subject = (time: number) => {
+      const moving = lagoon
+        .update(eye, time, 0, eye)
+        .filter((b) => String(b.instances[0].motionId).includes("/sampler/"));
+      assert.ok(moving.length >= 2 && moving.every((b) => !b.castShadow));
+      const first = moving[0].instances[0].model;
+      for (const batch of moving) assert.deepEqual(batch.instances[0].model, first);
+      return first.slice();
+    };
+    const initial = subject(0);
+    let prev = initial;
+    for (let tick = 1; tick <= 84 * 4; tick++) {
+      const next = subject(tick / 4);
+      const dx = next[12] - prev[12],
+        dz = next[14] - prev[14];
+      const speed = 4 * Math.hypot(dx, dz);
+      assert.ok(speed > 10 && speed < 13);
+      assert.ok((next[8] * dx + next[10] * dz) * 4 > speed * 0.997, "The skiff moved sideways");
+      assert.ok(next[12] < 4300 && next[14] > 3060);
+      assert.ok(Math.abs(next[13]) < 0.22);
+      prev = next;
+    }
+    assert.deepEqual(subject(0), initial);
+    assert.ok(Math.hypot(prev[12] - initial[12], prev[14] - initial[14]) < 0.005);
+  } finally {
+    lagoon.destroy();
+    assert.equal(port.live(), 0);
+  }
+});
+
+test("a blocked patrol route disables the survey boat and its wash together", () => {
+  const port = recorder();
+  const lagoon = createLagoon(port, (x, z) => (Math.hypot(x - 4296, z - 3230) < 15 ? 1 : -24));
+  try {
+    assert.ok(!port.variants.includes(1511));
+    const rows = lagoon.update(eye, 0, 0, eye);
+    assert.ok(!rows.some((row) => String(row.instances[0].motionId).includes("/sampler/")));
+  } finally {
+    lagoon.destroy();
+  }
+});
+
+test("the twin bows have no exposed mesh boundaries above water", () => {
+  const port = recorder();
+  const lagoon = createLagoon(port, water);
+  try {
+    const hull = lagoon
+      .update(eye, 0, 0, eye)
+      .find((b) => String(b.instances[0].motionId).includes("/sampler/enamel"));
+    assert.ok(hull);
+    const geometry = port.meshes.get(hull.mesh);
+    assert.ok(geometry);
+    const { vertices: v, indices } = geometry;
+    const edges = new Map<string, number>();
+    const key = (i: number) => `${v[i].toFixed(4)}:${v[i + 1].toFixed(4)}:${v[i + 2].toFixed(4)}`;
+    for (let i = 0; i < indices.length; i += 3)
+      for (let k = 0; k < 3; k++) {
+        const a = 12 * indices[i + k],
+          b = 12 * indices[i + ((k + 1) % 3)];
+        if (v[a + 2] < 4.34 || v[b + 2] < 4.34) continue;
+        const edge = [key(a), key(b)].sort().join("/");
+        if (key(a) !== key(b)) edges.set(edge, (edges.get(edge) ?? 0) + 1);
+      }
+    assert.ok(edges.size > 20 && [...edges.values()].every((n) => n === 2), "Open bow");
+  } finally {
+    lagoon.destroy();
+  }
+});
