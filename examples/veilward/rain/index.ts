@@ -1,6 +1,6 @@
 import type { Vec3 } from "@crystal/geometry";
 import type { Memory } from "@crystal/resources";
-import { showers } from "./drops.ts";
+import { type Footprint, showers, wake } from "./drops.ts";
 import { fireflies, lightning } from "./glow.ts";
 import { type Factory, Sheet } from "./sheet.ts";
 
@@ -14,6 +14,17 @@ export function createRain(
   const { stats, batches } = sheet;
   let closed = false;
   const last = new Float64Array(8).fill(NaN);
+  const marks: Footprint[] = [];
+  function reset() {
+    marks.length = 0;
+    last[0] = NaN;
+  }
+  function footprint([x, , z]: Vec3, time: number, yaw: number, force: number) {
+    if (time < (marks.at(-1)?.time ?? 0)) reset();
+    if (marks.length === 6) marks.shift();
+    marks.push({ x, z, time, yaw, force });
+    last[0] = NaN;
+  }
   function update(eye: Vec3, target: Vec3, time: number, amount: number) {
     if (closed) throw Error("Weather has been disposed");
     if (
@@ -42,6 +53,7 @@ export function createRain(
     if (density > 0) {
       lightning(sheet, time, density);
       fireflies(sheet, time, density);
+      for (const mark of marks) wake(sheet, mark, time, density);
       showers(sheet, time, density);
     }
     sheet.finish();
@@ -55,5 +67,5 @@ export function createRain(
     closed = true;
     sheet.destroy();
   }
-  return { batches, stats, update, destroy };
+  return { batches, stats, update, footprint, reset, destroy };
 }

@@ -7,6 +7,7 @@ import { createLighting } from "@crystal/scenery/lighting";
 import type { Screen } from "@crystal/scenery/mount";
 import { loadScans, type Scans } from "@crystal/scenery/scans";
 import { createStage, type Stage } from "@crystal/scenery/stage";
+import { chime } from "./audio/mix.ts";
 import { templeLight } from "./bounce.ts";
 import { frameCamera } from "./camera.ts";
 import { cast, finishing } from "./cast.ts";
@@ -18,7 +19,7 @@ import { templeAssets, templeScan } from "./content.ts";
 import type { WardInput } from "./controls/index.ts";
 import { createFoes, foeSurfaceWGSL } from "./foes/index.ts";
 import { combatSurfaceWGSL, createCombatFX } from "./fx/index.ts";
-import { createHero, heroSurfaceWGSL } from "./hero/index.ts";
+import { createHero, heroSockets, heroSurfaceWGSL } from "./hero/index.ts";
 import { conditions, lanterns, weather } from "./lighting.ts";
 import { createRain, rainSurfaceWGSL, thunder } from "./rain/index.ts";
 import { createSeals, sealSurfaceWGSL } from "./seals/index.ts";
@@ -92,14 +93,26 @@ function production(game: Game, stage: Stage, scans: Scans) {
       if (s.revision !== revision || complete !== results) {
         results = complete;
         effects.reset();
+        rain.reset();
         revision = s.revision;
       }
       if (s.phase === "title" || results) return;
       const time = step.tick * step.dt;
       if (thunder(time)) sound(step, "thunder");
+      const actors = cast(world, time, 1);
+      for (const {
+        value: { kind },
+      } of step.events.read(chime)) {
+        if (kind !== "step" && kind !== "land" && kind !== "roll") continue;
+        const { hero } = actors;
+        const [a, b] = heroSockets(hero).feet;
+        const sole = a[1] <= b[1] ? a : b;
+        rain.footprint(sole, time, hero.yaw, kind === "step" ? 1 : 1.68);
+        break;
+      }
       effects.step({
         time,
-        ...cast(world, time, 1),
+        ...actors,
         hits: Array.from(step.events.read(impact), (e) => e.value),
         projectiles: projectiles(world),
         warnings: warnings(world, s),

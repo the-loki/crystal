@@ -34,6 +34,16 @@ if(materialVariant()==800u){
    let spark=1.-smoothstep(.0004,.0291,d);
    s.emission=mix(vec3f(1.77,1.18,.126),vec3f(.573,1.93,.653),seed*.63)*(1.+1.681*spark);
    s.opacity=(spark*.827+.213*exp(-d*5.71))*gain;
+ }else if(mode==8.){
+   let r=length(uv);
+   let fleck=noise(uv*11.4+vec2f(seed,phase*2.36));
+   let wave=exp2(-548.*pow(abs(r-.87+.063*fleck),2.));
+   let echo=exp2(-1134.*pow(abs(r-.62-.14*phase),2.));
+   let head=wave+echo*.54;
+   s.opacity=head*gain*(1.-phase)*(.079+.653*fleck);
+   s.emission=vec3f(.364,.543,.659)*(.53+fleck*.89);
+   s.normal=unit(vec3f(uv.x*.29,1.,-uv.y*.29));
+   s.roughness=.092;s.coat=.89;s.coatRoughness=.089;
  }else if(mode==7.){
    let core=1.-smoothstep(.043,.274,abs(uv.x));
    s.emission=vec3f(2.11,3.17,5.741)*(1.+core*1.732);
