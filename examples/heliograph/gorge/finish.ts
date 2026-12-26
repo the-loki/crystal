@@ -1,4 +1,19 @@
 export const gorgeSurfaceWGSL = /* wgsl */ `
+if(materialVariant()==1701u){
+ let code=round(f.color.a*10.);
+ s.occlusion=.96;
+ s.coat=.47;
+ s.coatRoughness=.16;
+ s.metallic=.37;
+ s.roughness=.26;
+ if(code==7.||code==4.){
+  s.metallic=.69;
+  s.roughness=.107;
+  if(code==4.){s.emission=vec3f(.293,.176,.073)*(.67+.439*noise(uv*vec2f(9.,3.)));}
+ }
+ if(code==5.){s.emission=f.color.rgb*3.14;}
+ return s;
+}
 if(materialVariant()==1700u){
  let code=round(f.color.a*10.);
  let wear=worldNoise(p*.173);

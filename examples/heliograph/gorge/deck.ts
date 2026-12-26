@@ -29,6 +29,8 @@ export function crossing(yard: Yard) {
   yard.add(f.finish());
   const truss = new Frame();
   for (const side of sides) {
+    truss.block([0, -11.31, side * 9], [0.6, 13.51, 0.6], iron);
+    truss.block([0, -17.12, side * 9], [1.17, 1.5, 1.22], ivory);
     truss.beam([-16, -29, side * 21], [-0.1, -4.63, side * 23.4], 2.41, 2.03, marine);
     truss.beam([0, -4.63, side * 23.4], [15.9, -29, side * 21], 2.41, 2.03, marine);
     truss.beam([0, -29, side * 21], [0, -4, side * 23.4], 1.72, 1.4, steel);

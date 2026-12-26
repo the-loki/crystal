@@ -7,6 +7,7 @@ import { crossing } from "./deck.ts";
 import { gantry } from "./gantry.ts";
 import { lanes } from "./lanes.ts";
 import { portals } from "./portals.ts";
+import { rail } from "./rail.ts";
 import { towers } from "./support.ts";
 import { suspension } from "./suspension.ts";
 
@@ -54,10 +55,12 @@ export function createGorge(
     lanes(yard);
     suspension(yard);
     portals(yard);
-    function update(eye: Vec3, _time: number, _active: number, _craft: Vec3): readonly Row[] {
+    const trains = rail(yard);
+    function update(eye: Vec3, time: number, _active: number, _craft: Vec3): readonly Row[] {
       if (closed) throw Error("Gorge released");
       const d = Math.hypot(eye[0] + 7768, eye[1] - 465, eye[2] - 6392);
       visible.length = 0;
+      if (d < 5100) trains(time);
       for (const { row, range } of groups) if (d < range) visible.push(row);
       return visible;
     }

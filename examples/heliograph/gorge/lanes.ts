@@ -19,6 +19,7 @@ export const railLevel = 455.81;
 export const railway = 9;
 function permanentWay(f: Frame, z: number) {
   const bed = 455;
+  f.block([0, 464.106, z], [2 * halfDeck, 0.171, 0.187], steel);
   f.block([0, bed + 0.164, z], [2 * halfDeck, 0.34, 7.4], [0.16, 0.15, 0.122, 0.2]);
   for (const k of sides) {
     const v = z + k * 1.38;
