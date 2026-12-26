@@ -11,10 +11,15 @@ export const batLength = 2.26;
 export const pivotX = (side: number) => center + side * 2.73;
 export type Side = -1 | 1;
 export const sides = [-1, 1] as const;
-export const flipper = component<{ side: Side; raised: number; pressed: boolean; pulse: number }>(
-  "pinball.flipper",
-);
-export const ball = component<{ id: number }>("pinball.ball");
+export const flipper = component<{
+  side: Side;
+  raised: number;
+  pressed: boolean;
+  pulse: number;
+  rising: boolean;
+  touching: boolean;
+}>("pinball.flipper");
+export const ball = component<{ id: number; previousY: number }>("pinball.ball");
 export const target = component<{
   kind: "drum" | "lantern" | "sling" | "gate";
   index: number;
@@ -100,7 +105,7 @@ function populate(world: World, bodies: BodyOptions[]) {
     continuous: true,
     restitution: 0.22,
   });
-  world.set(id, ball, { id });
+  world.set(id, ball, { id, previousY: start[1] });
   for (const path of rails) {
     for (let i = 1; i < path.length; i++)
       add({ motion: "static", ...segment(path[i - 1], path[i], 0.11), restitution: 0.48 });
@@ -112,7 +117,14 @@ function populate(world: World, bodies: BodyOptions[]) {
       ...batPose(side, 0),
       restitution: 0.58,
     });
-    world.set(bat, flipper, { side, pressed: false, raised: 0, pulse: 0 });
+    world.set(bat, flipper, {
+      side,
+      pressed: false,
+      raised: 0,
+      pulse: 0,
+      rising: false,
+      touching: false,
+    });
     const [a, b, c] = sling(side);
     const rubber = add({ motion: "static", ...segment(a, b, 0.15), restitution: 0.88 });
     world.set(rubber, target, makeTarget("sling", side));
@@ -157,5 +169,6 @@ export function buildTable(world: World): PhysicsOptions {
   const { id } = world.singleton(ball);
   const watchContacts: [number, number][] = [];
   world.query(target).each((other) => watchContacts.push([id, other]));
+  world.query(flipper).each((other) => watchContacts.push([id, other]));
   return { gravity: [0, -20, 0], bodies, watchContacts, timeStep: 1 / hz };
 }
