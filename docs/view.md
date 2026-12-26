@@ -1,26 +1,58 @@
 # 组合一个 3D 视图
 
-`@crystal/view` 把前向渲染器、线性 HDR 与后处理装入同一张[渲染图](graph.md)。最小用法是 `new SceneView(device, format, { memory })`。不接雾和时域模块时，视图的浏览器构建不含这两套实现。需要完全自定义通道顺序时也可直接组合[渲染器](renderer.md)与单独的着色通道。
+从 `@crystal/view/standard` 导入 `createStandardView`，即可用标准配置绘制 3D 场景。它返回 `SceneView`，把前向渲染、线性 HDR、环境遮蔽、雾、时域重建与后处理装入同一张[渲染图](graph.md)。主视图和阴影统一使用[反向 Z](renderer.md#反向-z)。
+
+```ts
+import { createStandardView } from "@crystal/view/standard";
+
+const { device, format } = engine.surface;
+const view = createStandardView(device, format, { memory: engine.resources });
+```
+
+默认按画布原生分辨率做[时域重建](tsr.md)，使用半分辨率[环境遮蔽](ao.md)、[高度雾](fog.md)和 2048 像素的太阳阴影图。GPU 先剔除视锥外的实例。只有同一视图内同时存在有效的 `occluder: true` 遮挡物和候选物体时才构建遮挡深度层级。带裁剪平面的视图会跳过这一步。可以在创建视图时传 `occlusion: false`，也可在单帧关闭遮挡测试。
+
+## 启动前增删或替换模块
+
+只导入需要的工厂即可按需打包。下面的场景保留环境遮蔽和雾，将时域解析换成原生 TAA。只需要雾的项目可以改用 `effects: { fog: createFog }`，并从同一入口单独导入 `createFog`。
+
+```ts
+import { createView, standardEffects } from "@crystal/view/standard";
+import { TemporalAA } from "@crystal/taa";
+
+const view = createView(device, format, {
+  memory: engine.resources,
+  effects: {
+    ...standardEffects,
+    temporal: (gpu, options) => new TemporalAA(gpu, options),
+  },
+  fog: "height",
+  ao: "full",
+});
+```
+
+`standardEffects` 是只读的预设。独立工厂有 `createAmbientOcclusion`、`createFog` 和 `createTemporalUpscaler`，分别填入 `ao`、`fog` 和 `temporal`。每个工厂接收设备和可选内存账本组成的配置，必须返回这个视图专用的新实例。初始化失败会释放已返回的实例。构造成功后调用一次 `view.destroy()` 即可释放整套视图。
+
+传 `effects: {}` 可裁掉这些效果及其操作。已装入的环境遮蔽和雾可设为 `off`，保留稍后切换的能力。只有支持超分的时域模块才可选择 `resolution`。未安装相应模块却选择了它的档位时，创建过程会报错。重置智能体的雾和环境遮蔽参数时会恢复启动模式。
+
+需要自己管理创建顺序时，可从 `@crystal/view` 直接使用 `new SceneView(device, format, { memory })`。这一入口默认不引入前述三个效果，也可直接注入已建好的实例，并在 `initial` 中指定图的初始选项。要自定义整个通道顺序，也可以直接组合[渲染器](renderer.md)与单独的着色通道。
 
 ## 一个有雾和时域超分的相机
 
 ```ts
-import { SceneView } from "@crystal/view";
+import { createStandardView } from "@crystal/view/standard";
 import { viewOperations } from "@crystal/view/agent";
-import { Fog } from "@crystal/fog";
-import { TemporalUpscaler } from "@crystal/taa";
 import { box, camera, transform } from "@crystal/geometry";
 
 const { device, format } = engine.surface;
 const memory = engine.resources;
-const view = new SceneView(device, format, {
+const view = createStandardView(device, format, {
   memory,
-  temporal: new TemporalUpscaler(device, { memory }),
-  fog: new Fog(device, { memory }),
+  resolution: "quality",
+  fog: "volume",
   exposure: { min: 0.7, max: 1.5 },
 });
 const mesh = view.renderer.createMesh(box([2, 2, 2]));
-view.graph.select({ fog: "volume", exposure: "auto", resolution: "quality" });
+view.graph.select({ exposure: "auto" });
 engine.use({
   name: "island",
   systems: [],
@@ -44,13 +76,13 @@ engine.use({
 
 `width` 与 `height` 始终是最终输出像素数，`view.size(width, height)` 返回三维场景的实际渲染尺寸。相机传入未抖动矩阵。镜头切换时传 `resetHistory: true`，移动物体赋稳定的 `motionId`。时间使用秒且允许暂停。视图接管传入的时域、环境遮蔽和雾实例，每个视图使用独立的实例。每次记录后提交一次，结束时 `view.destroy()` 同时释放这些模块、后处理和渲染器。另行创建的材质贴图和扩展资源仍由创建者管理。
 
-| 图选项       | 选择及效果                                                                                                                                                           |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ao`         | 注入 [AmbientOcclusion](ao.md) 时可选 `half`、`full`、`off`。默认半分辨率，启用单采样表面附件。                                                                      |
-| `fog`        | 注入 `Fog` 时可选 `distance`、`height`、`volume`、`off`。默认保留前向距离雾，其他选项会关闭距离雾。见[高度雾和参与介质](fog.md)。                                    |
-| `exposure`   | `manual` 为默认。切为 `auto` 在时域解析后测光，切回时释放直方图。见[后处理](post.md)。                                                                               |
-| `bloom`      | `scene` 使用当前帧的辉光强度。`off` 跳过亮部提取和降采样，释放中间纹理。                                                                                             |
-| `resolution` | 注入 [TSR](tsr.md) 时可选 `quality`、`balanced`、`performance` 和 `native`，分别按 2/3、0.58、1/2 和 1 渲染。默认第一项。原生 [TAA](taa.md) 和 MSAA 路径保持全尺寸。 |
+| 图选项       | 选择及效果                                                                                                                                                                                                |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ao`         | 注入 [AmbientOcclusion](ao.md) 时可选 `half`、`full`、`off`。默认半分辨率，启用单采样表面附件。                                                                                                           |
+| `fog`        | 注入 `Fog` 时可选 `distance`、`height`、`volume`、`off`。标准入口默认高度雾，直接构造时默认前向距离雾。其他选项会关闭距离雾。见[高度雾和参与介质](fog.md)。                                               |
+| `exposure`   | `manual` 为默认。切为 `auto` 在时域解析后测光，切回时释放直方图。见[后处理](post.md)。                                                                                                                    |
+| `bloom`      | `scene` 使用当前帧的辉光强度。`off` 跳过亮部提取和降采样，释放中间纹理。                                                                                                                                  |
+| `resolution` | 注入 [TSR](tsr.md) 时可选 `quality`、`balanced`、`performance` 和 `native`，分别按 2/3、0.58、1/2 和 1 渲染。标准入口默认 `native`，直接注入时默认 `quality`。原生 [TAA](taa.md) 和 MSAA 路径保持全尺寸。 |
 
 `view.graph.preview({ fog: "height" })` 可以先看依赖与读写关系。`select` 在后续绘制中生效，图修订变化会重置时域历史和测光。主通道 `Forward` 写 `hdr`，按需生成 `depth` 和 `motion`。可选环境遮蔽在雾之前读取 `depth`、`normalRoughness` 和 `indirect`，输出 `occluded`。雾合成后的颜色为 `fogged`，时域输出为 `resolved`，最后 `Grade` 写 `screen`。这些名称表示逻辑版本。高度雾在原 HDR 上混合，TSR 同时使用低分辨率 `hdr` 和全尺寸 `display` 两张纹理。想在色调映射前加自定义效果时，可在 `view.graph.use` 里插入通道并改写下游的读依赖。具体绑定和分配由扩展负责。
 

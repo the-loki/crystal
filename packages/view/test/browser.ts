@@ -1,12 +1,13 @@
 import { Catalog } from "@crystal/agent";
 import { AmbientOcclusion } from "@crystal/ao";
 import { Fog } from "@crystal/fog";
-import { camera } from "@crystal/geometry";
+import { box, camera, transform } from "@crystal/geometry";
 import { submitCommands } from "@crystal/gpu";
 import { Memory } from "@crystal/resources";
 import { TemporalAA, TemporalUpscaler } from "@crystal/taa";
 import { SceneView, type ViewFrame } from "@crystal/view";
 import { viewOperations } from "@crystal/view/agent";
+import { createStandardView, createView, standardEffects } from "@crystal/view/standard";
 
 function check(value: unknown, message: string): asserts value {
   if (!value) throw Error(message);
@@ -284,4 +285,204 @@ export async function checkViewAo(device: GPUDevice) {
     await device.queue.onSubmittedWorkDone();
     check(ao.inspect().destroyed && memory.status().count === 0, "View leaked AO");
   }
+}
+
+export async function checkStandardView(device: GPUDevice) {
+  const memory = new Memory();
+  const view = createStandardView(device, "rgba8unorm", { memory });
+  const image = device.createTexture({
+    size: [147, 87],
+    format: "rgba8unorm",
+    usage: GPUTextureUsage.RENDER_ATTACHMENT,
+  });
+  const catalog = new Catalog();
+  const remove = catalog.install(viewOperations(view, "standard"));
+  const controls = catalog.connect(["read", "write"]);
+  function draw() {
+    submitCommands(device, (encoder) => view.render(encoder, image.createView(), frame));
+  }
+  try {
+    draw();
+    const { temporal, fog, ao, renderer, graph } = view;
+    check(
+      view instanceof SceneView && temporal instanceof TemporalUpscaler,
+      "Expected the shared graph and temporal upscaler",
+    );
+    check(
+      temporal.inspect().renderWidth === 147 && temporal.inspect().width === 147,
+      "Default view downscaled its output",
+    );
+    check(
+      fog?.inspect().mode === "height" && ao?.inspect().mode === "half",
+      "Screen effects are not at their standard quality",
+    );
+    check(
+      renderer.screenInputs().depth.format === "depth32float",
+      "Standard view lost the floating-point depth attachment",
+    );
+    check((await renderer.readStats()).occlusionLevels === 0, "Built a pyramid without occluders");
+    const mesh = renderer.createMesh(box([1, 1, 1]));
+    const instances = [{ model: transform() }];
+    const batches = [
+      { mesh, occluder: true, instances },
+      { mesh, instances: [{ model: transform([0, 0, -1]) }] },
+    ];
+    submitCommands(device, (encoder) =>
+      view.render(encoder, image.createView(), { ...frame, batches }),
+    );
+    check(
+      (await renderer.readStats()).occlusionLevels > 0,
+      "Occluders did not enable hierarchical depth",
+    );
+    const response = await controls.invoke("standard.graph.select", {
+      revision: graph.revision,
+      selection: { resolution: "quality", ao: "full" },
+    });
+    check(response.ok, "The standard view bypassed graph controls");
+    draw();
+    check(
+      temporal.inspect().renderWidth === 98 && ao.inspect().width === 98,
+      "Quality selection was not applied",
+    );
+    check(
+      (await controls.invoke("standard.fog.set", { mode: "off" })).ok,
+      "Cannot disable standard fog",
+    );
+    check((await controls.invoke("standard.fog.set", {})).ok, "Cannot remove fog overrides");
+    check(graph.selection.fog === "height", "Resetting fog lost the configured height mode");
+  } finally {
+    remove();
+    image.destroy();
+    view.destroy();
+    await device.queue.onSubmittedWorkDone();
+    check(memory.status().count === 0, "Standard effects survived disposal");
+  }
+}
+
+export async function checkViewComposition(device: GPUDevice) {
+  const memory = new Memory();
+  check(
+    Object.isFrozen(standardEffects),
+    "Standard effect factories must not be mutable across applications",
+  );
+  const minimal = createView(device, "rgba8unorm", { memory, effects: {}, shadowSize: 4 });
+  try {
+    check(
+      minimal.graph.inspect().passes.join(",") === "Forward,Grade",
+      "Empty effects contain hidden passes",
+    );
+    check(
+      !minimal.temporal && !minimal.ao && !minimal.fog && !minimal.surfaceData,
+      "Empty graph allocated effects",
+    );
+  } finally {
+    minimal.destroy();
+  }
+  const custom = createView(device, "rgba8unorm", {
+    memory,
+    shadowSize: 4,
+    fog: "volume",
+    ao: "off",
+    effects: { ...standardEffects, temporal: (gpu, options) => new TemporalAA(gpu, options) },
+  });
+  try {
+    const { selection, passes } = custom.graph.inspect();
+    check(
+      custom.temporal instanceof TemporalAA && !selection.resolution,
+      "TAA should have no upscale control",
+    );
+    check(
+      passes.includes("Volumetric fog") &&
+        passes.includes("TemporalAA") &&
+        !passes.includes("Ambient occlusion"),
+      "Override ignored",
+    );
+    const catalog = new Catalog(),
+      remove = catalog.install(viewOperations(custom));
+    try {
+      const reader = catalog.connect(["read"]);
+      check(
+        (await reader.invoke("view.taa.stats")).ok && !(await reader.invoke("view.tsr.stats")).ok,
+        "Controls did not follow the installed provider",
+      );
+    } finally {
+      remove();
+    }
+  } finally {
+    custom.destroy();
+  }
+  const configured = createStandardView(device, "rgba8unorm", {
+    memory,
+    shadowSize: 4,
+    resolution: "quality",
+    fog: "off",
+    ao: "full",
+  });
+  try {
+    check(
+      configured.size(147, 87).width === 98 &&
+        configured.graph.selection.ao === "full" &&
+        configured.graph.selection.fog === "off",
+      "Startup quality settings ignored",
+    );
+    configured.overrideAO({ mode: "off" });
+    configured.overrideAO({});
+    check(
+      configured.graph.selection.ao === "full",
+      "Resetting AO lost the configured full resolution",
+    );
+    configured.overrideFog({ mode: "height" });
+    configured.overrideFog({});
+    check(configured.graph.selection.fog === "off", "Resetting fog ignored the startup preset");
+  } finally {
+    configured.destroy();
+  }
+  await device.queue.onSubmittedWorkDone();
+  check(memory.status().count === 0, "Factory left resources in the shared budget");
+}
+
+export async function checkFailedViewConstruction(device: GPUDevice) {
+  const memory = new Memory();
+  async function expectFailure(build: () => SceneView, match: RegExp) {
+    let error = "";
+    try {
+      build().destroy();
+    } catch (e) {
+      error = String(e);
+    }
+    check(match.test(error), `Expected a construction failure, got ${error}`);
+    await device.queue.onSubmittedWorkDone();
+    check(memory.status().count === 0, `Resources outlived failed startup (${error})`);
+  }
+  await expectFailure(
+    () =>
+      createView(device, "rgba8unorm", {
+        memory,
+        effects: {
+          ...standardEffects,
+          temporal() {
+            throw Error("History unavailable");
+          },
+        },
+      }),
+    /History unavailable/,
+  );
+  await expectFailure(
+    () => createStandardView(device, "rgba8unorm", { memory, shadowSize: -1 }),
+    /shadow/,
+  );
+  await expectFailure(
+    () => createView(device, "rgba8unorm", { memory, shadowSize: 4, effects: {}, fog: "height" }),
+    /fog/,
+  );
+  await expectFailure(
+    () =>
+      createView(device, "rgba8unorm", {
+        memory,
+        shadowSize: 4,
+        effects: { temporal: (gpu, options) => new TemporalAA(gpu, options) },
+        resolution: "quality",
+      }),
+    /resolution/,
+  );
 }
