@@ -1,0 +1,86 @@
+import type { Nullable } from "@crystal/core";
+export type Vec3 = readonly [number, number, number];
+export type Quat = readonly [number, number, number, number];
+
+export type Shape =
+  | { type: "box"; halfExtents: Vec3 }
+  | { type: "capsule"; halfHeight: number; radius: number }
+  | { type: "sphere"; radius: number };
+
+export interface BodyOptions {
+  id: number;
+  motion: "static" | "dynamic" | "kinematic";
+  shape: Shape;
+  position: Vec3;
+  rotation?: Quat;
+  velocity?: Vec3;
+  angularVelocity?: Vec3;
+  continuous?: boolean;
+  mass?: number;
+  restitution?: number;
+  friction?: number;
+  plane2D?: boolean;
+  sensor?: boolean;
+}
+
+export interface PhysicsOptions {
+  moduleUrl?: string;
+  bodies: readonly BodyOptions[];
+  gravity?: Vec3;
+  timeStep?: number;
+  watchContacts?: readonly (readonly [number, number])[];
+}
+
+export interface PhysicsSnapshot {
+  tick: number;
+  contacts: Contact[];
+  ids: Uint32Array<ArrayBuffer>;
+  transforms: Float32Array<ArrayBuffer>;
+}
+
+export interface PhysicsWorld {
+  step(count?: number, commands?: readonly PhysicsCommand[]): PhysicsSnapshot;
+  raycast(origin: Vec3, direction: Vec3): Nullable<RayHit>;
+  inspect(): PhysicsInfo;
+  dispose(): void;
+}
+
+export type PhysicsCommand =
+  | { type: "impulse"; id: number; impulse: Vec3; point?: Vec3 }
+  | { type: "velocity"; id: number; velocity: Vec3 }
+  | { type: "move" | "teleport"; id: number; position: Vec3; rotation?: Quat };
+
+export interface RayHit {
+  id: number;
+  fraction: number;
+  position: Vec3;
+  normal: Vec3;
+}
+
+export interface Contact {
+  tick: number;
+  type: "begin" | "end";
+  a: number;
+  b: number;
+}
+
+export interface PhysicsInfo {
+  tick: number;
+  bodyCount: number;
+  activeBodies: number;
+  timeStep: number;
+  threads: number;
+  memoryBytes: number;
+  freeBytes: number;
+}
+
+export interface PhysicsWorkerOptions extends PhysicsOptions {
+  timeoutMs?: number;
+  threads?: number;
+}
+
+export type PhysicsWorker = {
+  [K in keyof PhysicsWorld]: (
+    ...args: Parameters<PhysicsWorld[K]>
+  ) => Promise<ReturnType<PhysicsWorld[K]>>;
+};
