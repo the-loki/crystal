@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { component, event, Game, type Optional, type StepEvents } from "../src/index.ts";
 
-test("Collision events flow between ECS systems, independent readers and exactly one tick", () => {
+test("Collision events flow between ECS systems, independent readers and exactly one tick", async () => {
   const hit = event<{ target: number; points: number }>("hit");
   const score = component<{ value: number }>("score");
   const game = new Game();
@@ -42,10 +42,10 @@ test("Collision events flow between ECS systems, independent readers and exactly
       },
     ],
   });
-  game.step();
+  await game.step();
   assert.deepEqual(game.inspect().events, [{ name: "hit", count: 2 }]);
   assert.throws(() => held?.read(hit), /closed/);
-  game.step();
+  await game.step();
   assert.deepEqual(particles, [1, 1, 7, 1, 2, 3]);
   assert.equal(game.world.singleton(score).value, 10);
   assert.deepEqual(game.inspect().events, []);

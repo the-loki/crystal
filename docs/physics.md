@@ -57,9 +57,9 @@ try {
 
 ## 读取与释放
 
-每份快照含步号 `tick`、`Uint32Array` 类型的 `ids` 和 `Float32Array` 类型的 `transforms`。按定义顺序排列，每个 ID 对应位置三项与四元数四项。Worker 直接转移两块独立缓冲区，调用方可保留或继续转移。`contacts` 仅包含本批次观察到的接触变化，按步号和 ID 排序，每项为 `{tick, a, b, type}`，类型为 `begin` 或 `end`。睡眠可能导致接触缓存移除，不能仅凭 `end` 判断几何分离。
+每份快照含模拟步序号 `tick`、`Uint32Array` 类型的 `ids` 和 `Float32Array` 类型的 `transforms`。按定义顺序排列，每个 ID 对应位置三项与四元数四项。Worker 直接转移两块独立缓冲区，调用方可保留或继续转移。`contacts` 仅包含本批次观察到的接触变化，按模拟步序号和 ID 排序，每项为 `{tick, a, b, type}`，类型为 `begin` 或 `end`。睡眠可能导致接触缓存移除，不能仅凭 `end` 判断几何分离。
 
-`raycast(origin, direction)` 查询从 `origin` 到 `origin + direction` 的线段，返回最近命中的 `id`、`fraction`、`position` 与 `normal`，未命中返回 `null`。`inspect()` 返回步号、固定步长、刚体数量、活动数量、配置的作业线程上限及 WASM 线性内存统计。
+`raycast(origin, direction)` 查询从 `origin` 到 `origin + direction` 的线段，返回最近命中的 `id`、`fraction`、`position` 与 `normal`，未命中返回 `null`。`inspect()` 返回模拟步序号、固定步长、刚体数量、活动数量、配置的作业线程上限及 WASM 线性内存统计。
 
 一个 Worker 同时处理一个请求，等待上一批完成后再发送下一批。使用最近已完成的快照渲染。初始化与后续请求均受 `timeoutMs` 限制，默认 10 秒。超时或线程错误会终止 Worker，需要重新创建。参数错误仅拒绝当次请求。`dispose()` 可重复调用，空闲时释放 Jolt 资源后退出，有在途请求时立即终止并拒绝该请求。
 
@@ -79,3 +79,9 @@ try {
 ## 验证
 
 `pnpm test` 运行真实 WASM 测试。[浏览器测试](../packages/physics/test/browser.mjs)导出 `verifyPhysicsWorker(context)`，接收 Playwright 浏览器上下文，在内存构建 ESM 并启动回环服务器，分别检查单线程、隔离多线程、超时、失败恢复、快照所有权及销毁。
+
+## 接入 ECS
+
+游戏先创建实体，用实体 ID 配置刚体，给需要同步的实体添加 `pose` 组件。随后安装 `game.use(physicsSystem(solver))`。本地与 Worker 共用同一个插件。首次推进前检查初始模拟步序号和步长。每次更新只推进一次 Jolt，由调度器等待结果。安装后交给插件独占推进与释放，不要另外对同一求解器调用 `step`。
+
+在 `input` 或 `update` 阶段调用 `events.emit(force, {type:"impulse", id, impulse:[1,0,0]})`。物理阶段验证返回的模拟步序号后，将位置与四元数写入链接的组件，并把观测到的接触通过 `collision` 事件交给 `late` 阶段。未配置 `watchContacts` 的刚体对仍会解算碰撞。完整示例见[物理与 ECS 集成测试](../packages/physics/test/ecs.test.ts)。

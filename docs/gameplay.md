@@ -3,8 +3,8 @@
 游戏状态只存于 ECS 世界。每次固定时长的逻辑更新称为**模拟步**，其序号是 `tick`。在 60 Hz 的世界里，`tick = 120` 表示模拟时间到达第 2 秒。屏幕帧率可以不同。输入、物理和事件按同一序号关联。
 
 1. `game.send(input)` 复制一条外部输入。键盘、触摸与智能体共享这个队列。系统内部用事件传递事实。
-2. `game.advance(seconds)` 累积墙钟时间，每次最多推进 `maxSteps` 步，默认 5。结果中的 `dropped` 是为防止过载而放弃的完整步数，`alpha` 是剩余时间占一步的比例。暂停时忽略新时间，调试可显式使用 `game.step()`。
-3. 每步按 `input → update → physics → late` 执行系统。同阶段按插件安装顺序执行。输入仅出现在本次推进的第一步。用 `requires` 声明安装前提，卸载时逆序释放插件。
+2. `await game.advance(seconds)` 累积墙钟时间，每次最多推进 `maxSteps` 步，默认 5。结果中的 `dropped` 是为防止过载而放弃的完整步数，`alpha` 是剩余时间占一步的比例。暂停时忽略新时间，调试可显式使用 `await game.step()`。
+3. 每步按 `input → update → physics → late` 执行系统。同阶段按插件安装顺序执行。异步系统返回 Promise，调度器等待完成后再执行下一系统。所有系统成功后才递增游戏的已完成模拟步序号。输入仅出现在本次推进的第一步。用 `requires` 声明安装前提，卸载时逆序释放插件。
 4. ECS 组件保存需要跨步保留的状态。当前步的事件在系统之间传递。渲染和界面读取已经更新的组件。某次屏幕刷新若推进多步，最后一帧仍能得到累计分数。
 
 ## 从碰撞到计分
@@ -36,7 +36,7 @@ game.use({
   ],
 });
 game.send({ target: round });
-game.step();
+await game.step();
 console.log(game.world.singleton(score).points); // 10
 ```
 
@@ -50,7 +50,7 @@ console.log(game.world.singleton(score).points); // 10
 
 ## 回放
 
-在全新游戏装好插件后调用 `const finish = game.record()`。完成模拟后取 `const tape = finish()`，在相同初始世界、相同插件顺序、种子和频率的全新游戏中调用 `game.replay(tape)`。随机数来自系统参数 `random()`。回放按模拟步重放输入，不记录 GPU 缓冲和外部副作用，不保证不同物理构建或硬件逐位一致。系统抛错会暂停游戏，必要时从已知初始状态重建。
+在全新游戏装好插件后调用 `const finish = game.record()`。完成模拟后取 `const tape = finish()`，在相同初始世界、相同插件顺序、种子和频率的全新游戏中调用 `await game.replay(tape)`。随机数来自系统参数 `random()`。回放按模拟步重放输入，不记录 GPU 缓冲和外部副作用，不保证不同物理构建或硬件逐位一致。系统抛错会暂停游戏，必要时从已知初始状态重建。
 
 ## 查询实测
 

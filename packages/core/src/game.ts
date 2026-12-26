@@ -17,14 +17,14 @@ export interface Step<Input> {
 
 export interface System<Input> {
   readonly phase: Phase;
-  run(step: Step<Input>): void;
+  run(step: Step<Input>): void | Promise<void>;
 }
 
 export interface Plugin<Input = never> {
   readonly name: string;
   readonly systems: readonly System<Input>[];
   readonly requires?: readonly string[];
-  dispose?(): void;
+  dispose?(): void | Promise<void>;
 }
 
 export interface GameOptions {
@@ -90,7 +90,7 @@ export class Game<Input = never> {
     return this;
   }
 
-  unuse(name: string) {
+  async unuse(name: string) {
     this.#ready();
     if (this.#events) throw Error("Cannot change plugins while recording");
     for (const plugin of this.#plugins.values()) {
@@ -100,18 +100,18 @@ export class Game<Input = never> {
     if (!plugin) return false;
     this.#plugins.delete(name);
     this.#schedule();
-    plugin.dispose?.();
+    await plugin.dispose?.();
     return true;
   }
 
-  dispose() {
+  async dispose() {
     if (this.#disposed) return;
     this.#ready();
     this.#disposed = true;
     const errors = [];
     for (const plugin of [...this.#plugins.values()].reverse()) {
       try {
-        plugin.dispose?.();
+        await plugin.dispose?.();
       } catch (error) {
         errors.push(error);
       }
@@ -134,7 +134,7 @@ export class Game<Input = never> {
   }
 
   send(input: Input) {
-    this.#ready();
+    if (this.#disposed) throw Error("Game is disposed");
     this.#pending.push(structuredClone(input));
   }
 
@@ -156,19 +156,19 @@ export class Game<Input = never> {
     };
   }
 
-  replay(tape: Tape<Input>) {
+  async replay(tape: Tape<Input>) {
     this.#fresh();
     validateTape(tape, this.hz, this.seed, [...this.#plugins.keys()]);
     for (const { tick, inputs } of tape.events) {
       const wait = tick - this.#tick - 1;
-      if (wait > 0) this.step(wait);
+      if (wait > 0) await this.step(wait);
       this.#pending = structuredClone(inputs);
-      this.step();
+      await this.step();
     }
-    if (tape.endTick > this.#tick) this.step(tape.endTick - this.#tick);
+    if (tape.endTick > this.#tick) await this.step(tape.endTick - this.#tick);
   }
 
-  step(times = 1) {
+  async step(times = 1) {
     this.#ready();
     count(times, "steps");
     this.#stepping = true;
@@ -181,13 +181,17 @@ export class Game<Input = never> {
           events,
           world: this.world,
           random: this.#random,
-          tick: ++this.#tick,
+          tick: this.#tick + 1,
           dt: 1 / this.hz,
           inputs: this.#pending,
         };
         this.#pending = [];
         try {
-          for (const system of this.#systems) system.run(frame);
+          for (const system of this.#systems) {
+            const job = system.run(frame);
+            if (job) await job;
+          }
+          this.#tick = frame.tick;
         } finally {
           this.#lastEvents = events.close();
         }
@@ -200,7 +204,7 @@ export class Game<Input = never> {
     }
   }
 
-  advance(seconds: number) {
+  async advance(seconds: number) {
     this.#ready();
     const elapsed = seconds * this.hz;
     if (!Number.isFinite(elapsed) || elapsed < 0 || elapsed > Number.MAX_SAFE_INTEGER)
@@ -210,7 +214,7 @@ export class Game<Input = never> {
     const whole = Math.floor(total + 1e-10);
     this.#fraction = Math.max(0, total - whole);
     const steps = Math.min(whole, this.maxSteps);
-    if (steps) this.step(steps);
+    if (steps) await this.step(steps);
     return { steps, alpha: this.#fraction, dropped: whole - steps };
   }
 }

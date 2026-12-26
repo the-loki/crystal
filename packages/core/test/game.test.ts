@@ -2,13 +2,18 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Game } from "../src/index.ts";
 
-test("Clock advances fixed ticks, clamps catch-up and delivers inputs only once in phase order", () => {
+test("Clock advances fixed ticks, clamps catch-up and delivers inputs only once in phase order", async () => {
   const game = new Game<string>({ hz: 10, maxSteps: 2 });
   const events: string[] = [];
   game.use({
     name: "motion",
     systems: [
-      { phase: "late", run: ({ tick }) => events.push(`after ${tick}`) },
+      {
+        phase: "late",
+        run: ({ tick }) => {
+          events.push(`after ${tick}`);
+        },
+      },
       {
         phase: "input",
         run: ({ tick, inputs, dt }) => {
@@ -20,18 +25,18 @@ test("Clock advances fixed ticks, clamps catch-up and delivers inputs only once 
   });
   game.send("move");
   game.send("jump");
-  assert.equal(game.advance(0.05).steps, 0);
-  assert.deepEqual(game.advance(0.3), { steps: 2, alpha: 0.5, dropped: 1 });
+  assert.equal((await game.advance(0.05)).steps, 0);
+  assert.deepEqual(await game.advance(0.3), { steps: 2, alpha: 0.5, dropped: 1 });
   assert.deepEqual(events, ["before 1 move,jump", "after 1", "before 2 ", "after 2"]);
   game.paused = true;
-  assert.equal(game.advance(3).steps, 0);
-  game.step();
+  assert.equal((await game.advance(3)).steps, 0);
+  await game.step();
   assert.equal(game.tick, 3);
-  assert.throws(() => game.advance(Number.NaN), /seconds/);
+  await assert.rejects(game.advance(Number.NaN), /seconds/);
   assert.throws(() => new Game({ hz: 0 }), /hz/);
 });
 
-test("Plugins unload in reverse dependency order and cannot change scheduling mid-tick", () => {
+test("Plugins unload in reverse dependency order and cannot change scheduling mid-tick", async () => {
   const game = new Game();
   const log: string[] = [];
   const dependent = {
@@ -48,9 +53,9 @@ test("Plugins unload in reverse dependency order and cannot change scheduling mi
     systems: [
       {
         phase: "update",
-        run() {
-          assert.throws(() => game.step(), /step/);
-          assert.throws(() => game.unuse("shooter"), /step/);
+        async run() {
+          await assert.rejects(game.step(), /step/);
+          await assert.rejects(game.unuse("shooter"), /step/);
           log.push("aim");
         },
       },
@@ -61,16 +66,16 @@ test("Plugins unload in reverse dependency order and cannot change scheduling mi
   });
   game.use(dependent);
   assert.throws(() => game.use(dependent), /shooter/);
-  assert.throws(() => game.unuse("aim"), /shooter/);
-  game.step();
+  await assert.rejects(game.unuse("aim"), /shooter/);
+  await game.step();
   assert.deepEqual(game.inspect().plugins, ["aim", "shooter"]);
-  game.dispose();
-  game.dispose();
+  await game.dispose();
+  await game.dispose();
   assert.deepEqual(log, ["aim", "shooter", "aim.off"]);
-  assert.throws(() => game.step(), /disposed/);
+  await assert.rejects(game.step(), /disposed/);
 });
 
-test("Replaying a tape reproduces input and randomness from the same initial scene", () => {
+test("Replaying a tape reproduces input and randomness from the same initial scene", async () => {
   function run(seed = 11) {
     const samples: number[] = [];
     const game = new Game<{ amount: number }>({ seed });
@@ -90,17 +95,54 @@ test("Replaying a tape reproduces input and randomness from the same initial sce
   const original = run();
   const finish = original.game.record();
   const boost = { amount: 10 };
-  original.game.step(2);
+  await original.game.step(2);
   original.game.send(boost);
   boost.amount = 0;
-  original.game.step(2);
+  await original.game.step(2);
   const tape = finish();
   assert.deepEqual(tape.events, [{ tick: 3, inputs: [{ amount: 10 }] }]);
   const copy = run();
-  copy.game.replay(tape);
+  await copy.game.replay(tape);
   assert.equal(copy.game.tick, 4);
   assert.deepEqual(copy.samples, original.samples);
-  assert.throws(() => run(14).game.replay(tape), /seed/);
-  assert.throws(() => copy.game.replay(tape), /fresh/);
-  assert.throws(() => run().game.replay({ ...tape, endTick: 1 }), /tick/);
+  await assert.rejects(run(14).game.replay(tape), /seed/);
+  await assert.rejects(copy.game.replay(tape), /fresh/);
+  await assert.rejects(run().game.replay({ ...tape, endTick: 1 }), /tick/);
+});
+
+test("A pending physics job holds back the tick, events and following input until it resolves", async () => {
+  const game = new Game<number>();
+  let finish: () => void = () => {};
+  const job = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const states: number[] = [];
+  game.use({
+    name: "solver",
+    systems: [
+      {
+        phase: "physics",
+        async run() {
+          await job;
+        },
+      },
+      {
+        phase: "late",
+        run({ inputs }) {
+          states.push(...inputs);
+        },
+      },
+    ],
+  });
+  game.send(1);
+  const advance = game.step();
+  assert.equal(game.tick, 0);
+  assert.deepEqual(states, []);
+  game.send(2);
+  await assert.rejects(game.step(), /step/);
+  finish();
+  await advance;
+  assert.deepEqual(states, [1]);
+  await game.step();
+  assert.deepEqual(states, [1, 2]);
 });
