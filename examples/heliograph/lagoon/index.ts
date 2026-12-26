@@ -1,6 +1,7 @@
 import { transform } from "@crystal/geometry";
 import type { Batch, Instance, Vec3 } from "@crystal/renderer";
 import { ResourceScope } from "@crystal/resources";
+import { birds, featherLight } from "./birds.ts";
 import { finish } from "./finish.ts";
 import { navigable } from "./patrol.ts";
 import { sea } from "./sea.ts";
@@ -13,6 +14,7 @@ export { boatAt, samplerHulls } from "./patrol.ts";
 export const lagoonSurfaceWGSL = /* wgsl */ `
 {
  let kind=materialVariant();
+ ${featherLight}
  if(kind==1500u || kind==1511u) {
   ${sea}
   return s;
@@ -39,6 +41,8 @@ export function createLagoon(renderer: Port, heightAt: HeightAt): Lagoon {
     const ocean: Batch = { mesh, pbr, surface: "custom", castShadow: false, instances: [instance] };
     const batches = [ocean];
     const advance = station(renderer, scope, batches, route);
+    const count = batches.length;
+    const fly = birds(renderer, scope, heightAt);
     const wake = new Wake();
     let closed = false;
     scope.defer(() => {
@@ -61,6 +65,8 @@ export function createLagoon(renderer: Port, heightAt: HeightAt): Lagoon {
       instance.metallic = wind;
       instance.emissive = active;
       advance(time, active);
+      batches.length = count;
+      fly(batches, eye, time, craft);
       return batches;
     }
     return { update, water: ocean };

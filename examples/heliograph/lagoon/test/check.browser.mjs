@@ -25,5 +25,5 @@ await withBrowser(async (context) => {
   await page.evaluate(async () => (await import("/check.js")).verify());
 });
 console.log(
-  "PASS Lagoon with virtual texture, far wake, scanning, wind, river plume, surf and teardown",
+  "PASS Lagoon with virtual texture, far wake, scanning, wind, river plume, surf, sampler, flock and teardown",
 );
