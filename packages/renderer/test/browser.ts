@@ -558,3 +558,23 @@ export async function checkMaterialBindings(device: GPUDevice) {
     data.destroy();
   }
 }
+
+export async function checkRoughGrazing(device: GPUDevice) {
+  const scene = fixture(device);
+  try {
+    const verts = quad.vertices.slice();
+    for (let i = 0; i < verts.length; i += 12) verts.set([0, 1, 0], i + 3);
+    const mesh = scene.renderer.createMesh({ vertices: verts, indices: quad.indices });
+    const rgba = await scene.paint({
+      batches: [{ mesh, instances: [{ model: matrix(), tint: [1, 0.012, 0.008], roughness: 1 }] }],
+      environment: { sunColor: [0, 0, 0], ambient: [0.52, 0.52, 0.52], fogDensity: 0 },
+    });
+    const center = (32 * 64 + 32) * 4;
+    check(
+      rgba[center] > rgba[center + 1] + 88,
+      "Rough surfaces turned into white mirrors at grazing angles",
+    );
+  } finally {
+    scene.destroy();
+  }
+}

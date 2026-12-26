@@ -199,7 +199,10 @@ fn bounce(s:Surface,v:vec3f,f0:vec3f,nv:f32,baked:vec3f)->vec3f {
   let reflected=reflect(-v,s.normal);
   let sky=mix(frame.horizon.rgb,frame.zenith.rgb,sqrt(saturate(reflected.y)));
   let radiance=mix(frame.ambient.rgb*0.5,sky,smoothstep(-0.25,0.16,reflected.y));
-  let specular=mix(radiance,frame.ambient.rgb,s.roughness)*fresnel(f0,nv);
+  let smoothness=1.0-s.roughness;
+  let edge=max(vec3f(smoothness*smoothness),f0);
+  let factor=f0+(edge-f0)*pow(1.0-nv,5.);
+  let specular=mix(radiance,frame.ambient.rgb,s.roughness)*factor;
   return (diffuse+specular)*s.occlusion;
 }
 `;
