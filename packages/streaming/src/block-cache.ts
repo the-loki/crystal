@@ -17,7 +17,7 @@ export class BlockCache {
   hits = 0;
 
   constructor(memory: Memory, label: string, limit: number) {
-    if (!Number.isSafeInteger(limit) || limit < 0) throw RangeError("Invalid geometry cache size");
+    if (!Number.isSafeInteger(limit) || limit < 0) throw RangeError("Invalid block cache size");
     this.memory = memory;
     this.label = label;
     this.limit = limit;

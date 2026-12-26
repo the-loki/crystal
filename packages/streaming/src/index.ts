@@ -7,6 +7,7 @@ export {
   type BlockOptions,
   type BlockPart,
   type BlockSource,
+  createPackedCache,
   openBlocks,
   type PackedBytes,
   withPackedBytes,

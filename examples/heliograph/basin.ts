@@ -71,7 +71,7 @@ export function createBasin(
       maxWrites: 12,
       snapLevel: 4,
     });
-    const relief = scope.own(await createRelief(device, memory));
+    const relief = scope.own(await createRelief(device, memory, scope));
     const stage = scope.own(
       createStage(surface, memory, {
         sky: clear,
