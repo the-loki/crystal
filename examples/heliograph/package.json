@@ -26,6 +26,7 @@
     "@crystal/streaming": "workspace:*",
     "@crystal/ui": "workspace:*",
     "@crystal/view": "workspace:*",
-    "@crystal/virtual-texture": "workspace:*"
+    "@crystal/virtual-texture": "workspace:*",
+    "@crystal/water": "workspace:*"
   }
 }

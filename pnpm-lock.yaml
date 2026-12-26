@@ -287,6 +287,9 @@ importers:
       '@crystal/virtual-texture':
         specifier: workspace:*
         version: link:../../packages/virtual-texture
+      '@crystal/water':
+        specifier: workspace:*
+        version: link:../../packages/water
 
   examples/momiji:
     dependencies:
@@ -1300,6 +1303,12 @@ importers:
       '@crystal/agent':
         specifier: workspace:*
         version: link:../agent
+
+  packages/water:
+    devDependencies:
+      '@crystal/renderer':
+        specifier: workspace:*
+        version: link:../renderer
 
 packages:
 
