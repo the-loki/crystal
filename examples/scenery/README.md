@@ -1,0 +1,22 @@
+# 本地场景素材
+
+两款游戏的自然岩体、路面和石材来自 [Poly Haven](https://polyhaven.com/)，原素材依其[许可说明](https://polyhaven.com/license)为 [CC0](https://creativecommons.org/publicdomain/zero/1.0/)。以下为素材页。离线准备时使用[公开 API](https://github.com/Poly-Haven/Public-API/blob/master/ToS.md) 查询选定文件，带项目专用 User-Agent。游戏和构建过程仅访问仓库内的派生文件。
+
+| 游戏     | 本地前缀 | 来源                                                                   |
+| -------- | -------- | ---------------------------------------------------------------------- |
+| 风切海岸 | cliff    | [Coastal Cliff 01](https://polyhaven.com/a/coastal_cliff_01)           |
+| 风切海岸 | asphalt  | [Asphalt Track](https://polyhaven.com/a/asphalt_track)                 |
+| 风切海岸 | strata   | [Cliff Side](https://polyhaven.com/a/cliff_side)                       |
+| 雨幕遗庭 | rocks    | [Rock Moss Set 01](https://polyhaven.com/a/rock_moss_set_01)           |
+| 雨幕遗庭 | floor    | [Cobblestone Floor 001](https://polyhaven.com/a/cobblestone_floor_001) |
+| 雨幕遗庭 | earth    | [Forrest Ground 01](https://polyhaven.com/a/forrest_ground_01)         |
+| 雨幕遗庭 | blocks   | [Medieval Blocks 05](https://polyhaven.com/a/medieval_blocks_05)       |
+| 雨幕遗庭 | moss     | [Mossy Sandstone](https://polyhaven.com/a/mossy_sandstone)             |
+
+## 处理与复核
+
+- 上游文件的字节数和 SHA-256 指纹保存在[海岸清单](../saltline/sources.json)及[遗迹清单](../veilward/sources.json)。下载后先比对上游给出的文件长度和摘要，再独立记录 SHA-256。上游元数据和网页图片不随包分发。
+- 只提取单个网格的坐标、法线、第一组 UV 和索引，去除原场景摆放、材质引用和外部地址。近景保留原三角形，位置精度为 1/4096 米，法线分量精度为 1/8192，UV 用 16 位归一化整数。对中远景按米制网格聚类顶点，以单元平均坐标焊接，按 UV 区间拆分，去除退化和重复三角形。岩壁三档分别为 461824、38577、3907 个三角形。文件为独立、带内嵌缓冲的 gzip 压缩 GLB。
+- 从 Diffuse、OpenGL 法线与 ARM 文件导出 WebP。底色最长边 2048，法线最长边 1536，遮蔽、粗糙度和金属度共用一张最长边 768 的数据图。GPU 按三种用途分别[生成多级纹理](../../docs/textures.md)。仅游戏选用的贴图和模型会进入相应示例目录。
+- [海岸](../saltline/content.ts)与[遗迹](../veilward/content.ts)各自固定派生文件的大小、解包上限和 SHA-256。加载器限制同源、拒绝跳转、最多同时读取三个文件，通过浏览器完整性检查后才会解码。解包尺寸超出或少于声明值都会失败。解析完毕释放临时 CPU 数组。游戏拥有上传的网格和贴图，场景销毁时释放。长期保留量计入统一预算，下载缓存与驱动内部开销由浏览器管理。
+- `pnpm test` 核对所有本地摘要并解析完整几何。`pnpm test:browser` 在临时目录启动只含这两组素材的服务，验证上传、错误完整性和中途取消后的内存释放。

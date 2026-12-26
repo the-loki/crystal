@@ -1,0 +1,87 @@
+[
+  {
+    "name": "rock_moss_set_01_1k.gltf",
+    "size": 9987,
+    "sha256": "c36675aca9c6b2be7785c2534cf413b03ec82a5a2a5407a2b1c0cdb0346c9727"
+  },
+  {
+    "name": "rock_moss_set_01.bin",
+    "size": 1466380,
+    "sha256": "de8360e6175879aaf02c171911069cf5f1852547f9ca7f10e440085dbcc3315e"
+  },
+  {
+    "name": "rock_moss_set_01_diff_2k.jpg",
+    "size": 649415,
+    "sha256": "bdee6da8baba67bd7e85e414e669cd46aab9afaf755114fb5163f0e68775c3d6"
+  },
+  {
+    "name": "rock_moss_set_01_nor_gl_2k.jpg",
+    "size": 840957,
+    "sha256": "f11c238a203eebd5e82da3a50468040a78d25fd2e46783c4ad79b1022b144c0d"
+  },
+  {
+    "name": "rock_moss_set_01_arm_1k.jpg",
+    "size": 128981,
+    "sha256": "d4d78febf5c27ab3df6f573b5881badd89ac584f09e89e0f6039c2ed6be8dc3b"
+  },
+  {
+    "name": "cobblestone_floor_001_diff_1k.jpg",
+    "size": 626906,
+    "sha256": "893d3e7b4506c5935cbc6aca5b914d637bd4464484bcaa5d69e2ee205bb9ae9c"
+  },
+  {
+    "name": "cobblestone_floor_001_nor_gl_1k.jpg",
+    "size": 995098,
+    "sha256": "f5c92ea5f9d09c35fee6f75884f4496a61a08ac0a1fe427d5a1ae7d1e15c4280"
+  },
+  {
+    "name": "cobblestone_floor_001_arm_1k.jpg",
+    "size": 191651,
+    "sha256": "a22891ec85735b468ff75ae6eb8ea0d92caf0bd4fe9b2e1b029d9c578bf46cf5"
+  },
+  {
+    "name": "medieval_blocks_05_diff_1k.jpg",
+    "size": 653290,
+    "sha256": "dbaf760ed384c2202f2723b1a846bf4e2f9b128e4e7eb5fe549f51fdbbc4db84"
+  },
+  {
+    "name": "medieval_blocks_05_nor_gl_1k.jpg",
+    "size": 1167772,
+    "sha256": "f8cf72d17b2f15b981921fd5cb29cf8daa721f754fe8996794b705dbbee7b28c"
+  },
+  {
+    "name": "medieval_blocks_05_arm_1k.jpg",
+    "size": 188538,
+    "sha256": "4c4b918f1126d75956a74a3fef7d56b59e1f42a01bbefedc2e5facbea7b0b4c6"
+  },
+  {
+    "name": "forrest_ground_01_diff_1k.jpg",
+    "size": 833711,
+    "sha256": "3dd6875cb3908e022a3c45ebbffa5e84c670ff2691fbbb6dc9ea4bff88523800"
+  },
+  {
+    "name": "forrest_ground_01_nor_gl_1k.jpg",
+    "size": 1428763,
+    "sha256": "32528a7cdee962cc0b248ee4023a74d0df175737ea90e1eb425122351e0bdab4"
+  },
+  {
+    "name": "forrest_ground_01_arm_1k.jpg",
+    "size": 296969,
+    "sha256": "22eb09a2ed951377f339c08be9f1665f0db7391ed9ba0b0e91e55aea2dbef315"
+  },
+  {
+    "name": "mossy_sandstone_diff_1k.jpg",
+    "size": 764526,
+    "sha256": "61ccd3b5ec1f8d27ceee79bef9ced8064c7555570ea53d86ebac35fc337e2997"
+  },
+  {
+    "name": "mossy_sandstone_nor_gl_1k.jpg",
+    "size": 1060228,
+    "sha256": "67911c1de7fb7f5e2a98ec72ce7f77eaa15941a724e3ceeb2080966f7ebfcb3e"
+  },
+  {
+    "name": "mossy_sandstone_arm_1k.jpg",
+    "size": 608594,
+    "sha256": "0373da7ef37ddd35c130eae67e50694894d0a39b9f802c35abafa247ce3db613"
+  }
+]

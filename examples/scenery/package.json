@@ -1,0 +1,13 @@
+{
+  "name": "@crystal/scenery",
+  "private": true,
+  "type": "module",
+  "exports": "./index.ts",
+  "dependencies": {
+    "@crystal/gpu": "workspace:*",
+    "@crystal/gltf": "workspace:*",
+    "@crystal/renderer": "workspace:*",
+    "@crystal/resources": "workspace:*",
+    "@crystal/textures": "workspace:*"
+  }
+}

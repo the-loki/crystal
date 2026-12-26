@@ -296,6 +296,24 @@ importers:
         specifier: workspace:*
         version: link:../../packages/resources
 
+  examples/scenery:
+    dependencies:
+      '@crystal/gltf':
+        specifier: workspace:*
+        version: link:../../packages/gltf
+      '@crystal/gpu':
+        specifier: workspace:*
+        version: link:../../packages/gpu
+      '@crystal/renderer':
+        specifier: workspace:*
+        version: link:../../packages/renderer
+      '@crystal/resources':
+        specifier: workspace:*
+        version: link:../../packages/resources
+      '@crystal/textures':
+        specifier: workspace:*
+        version: link:../../packages/textures
+
   examples/sound:
     dependencies:
       '@crystal/audio':
