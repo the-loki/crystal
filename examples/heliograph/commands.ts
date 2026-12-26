@@ -2,7 +2,7 @@ import { type Engine, operation, replayOperations, schema as s } from "@crystal/
 import type { Basin } from "./basin.ts";
 import type { Warp } from "./flight/index.ts";
 import { ceiling, limit } from "./flight/terrain.ts";
-import { progress, type SurveyInput } from "./survey/index.ts";
+import { progress, type SurveyInput, survey } from "./survey/index.ts";
 import { itinerary } from "./survey/route.ts";
 
 import { contracts } from "./survey/trials.ts";
@@ -48,7 +48,7 @@ export const surveyCommand = s.anyOf([
 
 export function surveyOperations(
   engine: Engine<SurveyInput>,
-  basin: Pick<Basin, "stats" | "heightAt">,
+  basin: Pick<Basin, "stats" | "heightAt" | "climate">,
   canWarp: (warp: Warp) => boolean,
 ) {
   return [
@@ -95,6 +95,19 @@ export function surveyOperations(
         "Queue launch for guidance. Manual axes take over. Positive turn steers right. Hold scan only when locked. Toggle guide to rejoin or recover to a checkpoint.",
       input: s.object({ action: surveyCommand }),
       run: ({ action }) => engine.send(action),
+    }),
+    operation({
+      id: "survey.weather",
+      permission: "read",
+      summary:
+        "Read regional windborne sand, salt spray, rain, valley mist and quarry dust at an optional point in metres.",
+      input: s.object({ position: s.optional(s.vector(3)) }),
+      run({ position }) {
+        const { banks, ...region } = basin.climate.sample(
+          position ?? engine.world.singleton(survey).last,
+        );
+        return { ...region, volumes: banks.length };
+      },
     }),
     operation({
       id: "survey.ground",

@@ -243,6 +243,14 @@ async function play(name, { write, read, debug }) {
     assert.equal((await read("survey.chart")).length, 6);
     assert.equal((await read("survey.trials")).length, 4);
     assert.ok((await read("survey.ui")).sprites > 0);
+    const sky = await read("survey.weather");
+    assert.ok(sky.volumes > 0);
+    const zones = await read("volumes.stats");
+    assert.equal(zones.probes, 1);
+    assert.equal((await debug("volumes.list")).items.length, zones.volumes);
+    const position = [11712, 132, 12544];
+    assert.ok((await debug("volumes.sample", { position })).total > 0);
+    assert.ok((await read("survey.weather", { position })).sand > 0.8);
     await landscape(tools);
     await localCapture(tools);
     const at = { x: 2048, z: 8470 };

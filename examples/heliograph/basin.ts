@@ -22,7 +22,7 @@ import { AerialClouds } from "@crystal/sky/aerial";
 import { aerialOperations, cloudShadowOperations } from "@crystal/sky/agent";
 import { CloudShadows } from "@crystal/sky/shadows";
 import { virtualTextureOperations } from "@crystal/virtual-texture/agent";
-import { clear, haze, post } from "./atmosphere.ts";
+import { clear } from "./atmosphere.ts";
 import { type Controls, craftSurfaceWGSL, createCraft } from "./craft/index.ts";
 import { createFlora, floraSurfaceWGSL } from "./flora/index.ts";
 import { grid, indirect } from "./lighting.ts";
@@ -32,8 +32,9 @@ import { stoneSurfaceWGSL, terrainBody, terrainFunctions } from "./terrain/earth
 import { createGround } from "./terrain/ground.ts";
 import { allowsRock, createScree, rockBatches } from "./terrain/rocks.ts";
 import { createRelief } from "./terrain/surface-cache.ts";
-
 import { createWake, wakeSurfaceWGSL } from "./wake/index.ts";
+import { createClimate } from "./weather/climate.ts";
+import { forecast } from "./weather/sky.ts";
 
 interface Surveyor extends Omit<Controls, "time"> {
   velocity: Vec3;
@@ -73,21 +74,6 @@ const materials: SurfaceProgram = (variant) => {
     ].join("\n"),
   };
 };
-
-function forecast({ sky, transit }: Observation, eclipse: number): SkyOptions {
-  const clouds = clear.clouds;
-  const opening = eclipse * eclipse * (3 - 2 * eclipse);
-  return {
-    ...clear,
-    clouds: {
-      ...clouds,
-      coverage: clouds.coverage - 0.192 * opening,
-      cirrus: clouds.cirrus * (1 - opening),
-    },
-    ...sky,
-    ...(transit !== undefined && { eclipse: { progress: transit, inclination: 0.16 } }),
-  };
-}
 
 async function setup(
   surface: Pick<Surface, "device" | "format">,
@@ -181,6 +167,7 @@ export function createBasin(
     );
     const ground = scope.own(await createGround(device, renderer, memory, scans.art));
     const { heightAt } = ground;
+    const climate = scope.own(createClimate(options.world, memory, heightAt));
     const districts = scope.own(createScree(options.world, memory, heightAt));
     const rocks = rockBatches(scans.art, districts);
     options.progress?.(0.69);
@@ -203,6 +190,7 @@ export function createBasin(
     options.progress?.(1);
     const operations = [
       ...stage.operations(),
+      ...climate.operations,
       ...(light?.operations ?? []),
       ...(stage.cloudShadows
         ? cloudShadowOperations(stage.cloudShadows, "stage.clouds.shadow")
@@ -222,6 +210,8 @@ export function createBasin(
       if (pose) craft.update(pose.model, { ...pose, time });
       relief.update();
       const eclipse = transit === undefined ? 0 : 1 - Math.abs(2 * transit - 1);
+      const region = climate.sample(eye);
+      const weather = forecast(region, eclipse, transit);
       const structures = stations.update({
         eye,
         time,
@@ -246,9 +236,8 @@ export function createBasin(
         batches,
         ...(stage.local && { reflection: reflection(pose?.position ?? eye, structures) }),
         lights: stations.lights(),
-        sky: forecast(shot, eclipse),
-        post: { ...post, exposure: post.exposure * (1 + 1.95 * eclipse ** 6) },
-        fog: haze,
+        ...weather,
+        sky: { ...weather.sky, ...shot.sky },
         resetHistory: !!shot.resetHistory,
         environment: { shadowCenter: [eye[0], 0, eye[2]], shadowRadius: 16384 },
       });
@@ -293,7 +282,11 @@ export function createBasin(
       inspect,
       stats,
       partition: districts.partition,
-      follow: districts.follow,
+      climate,
+      follow(position: Vec3) {
+        districts.follow(position);
+        climate.follow(position);
+      },
       boxes: [...districts.boxes, ...stationHulls(heightAt)],
     };
   });

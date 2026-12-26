@@ -83,6 +83,12 @@ export async function verify(page) {
   assert.equal((await state()).phase, "dock");
   const chart = await call("survey.chart");
   assert.equal(chart.length, 6);
+  const volumes = await call("volumes.stats");
+  assert.ok(volumes.volumes >= 8 && volumes.probes === 1);
+  assert.ok((await call("survey.weather", { position: [12804, 1928, -1552] })).rain > 0.8);
+  assert.ok((await call("survey.weather", { position: [11712, 132, 12544] })).sand > 0.8);
+  assert.equal((await call("survey.weather")).rain, 0);
+  assert.ok((await call("stage.fog.stats")).volumes > 0);
   await verifyLighting(call, 9);
   const status = await call("survey.stats");
   assert.ok(status.local.valid && status.shadows.feedbackErrors === 0);
