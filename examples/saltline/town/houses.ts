@@ -99,7 +99,7 @@ function rooftop(b: Build, y: number, key: number, accent: Vec3) {
   b.block(0, y + 0.146, 0, 10.42, 0.28, 9.344, ivory, tag.marble);
   for (const sign of [-1, 1]) {
     b.block(sign * 4.85, y + 0.644, 0, 0.3, 0.77, 9, white, tag.plaster);
-    b.block(0, y + 0.644, sign * 4.34, 9.61, 0.77, 0.31, white, tag.plaster);
+    b.block(0, y + 0.644, sign * 4.34, 9.4, 0.77, 0.31, white, tag.plaster);
   }
   b.block(-1.87, y + 1.466, -1.86, 4.528, 2.55, 4.125, white, tag.plaster);
   b.block(-1.87, y + 2.77, -1.86, 4.789, 0.18, 4.269, ivory, tag.marble);

@@ -80,6 +80,7 @@ import { createTown, townSurfaceWGSL } from "../index.ts";
 function mock(stop = -1) {
   const variants: number[] = [];
   const meshes: MeshData[] = [];
+  const triangles = new Map<unknown, number>();
   const active = new Set<unknown>();
   function keep() {
     const item = {
@@ -93,6 +94,7 @@ function mock(stop = -1) {
   return {
     active,
     meshes,
+    triangles,
     variants,
     createMaterial({ variant = 0 }: MaterialOptions = {}) {
       variants.push(variant);
@@ -101,7 +103,9 @@ function mock(stop = -1) {
     createMesh(data: MeshData) {
       if (meshes.length === stop) throw Error("No more room");
       meshes.push(data);
-      return keep();
+      const mesh = keep();
+      triangles.set(mesh, data.indices.length / 3);
+      return mesh;
     },
   };
 }
@@ -119,6 +123,13 @@ test("Camera cuts select shared geometry, retain the bell tower and release all 
   assert.equal(facades.length, town.stats.buildings);
   assert.ok(new Set(facades).size === facades.length);
   assert.ok(town.reflections.length < 16);
+  let reflected = 0;
+  for (const { mesh, instances } of town.reflections) {
+    const count = renderer.triangles.get(mesh);
+    assert.ok(count);
+    reflected += count * instances.length;
+  }
+  assert.ok(reflected < 120000, `Town meshes for 128px reflections cost ${reflected} triangles`);
   for (const { vertices, indices } of renderer.meshes) {
     assert.ok(
       indices.length > 0 &&
@@ -249,5 +260,25 @@ test("Hotel pergolas keep a shaded roof silhouette outside close range", () => {
     }
     assert.ok(trellis > 15);
     if (level === 1) assert.ok(indices.length < 3 * 3600);
+  }
+});
+
+test("Flat roof parapets meet without overlapping horizontal faces", () => {
+  for (const type of ["loggia", "hotel", "villa"] as const) {
+    for (const level of [0, 1, 2] as const) {
+      const { vertices: v } = architecture(type, level);
+      const tops: number[] = [];
+      for (let i = 0; i < v.length; i += 48) {
+        if (v[i + 4] < 0.999 || Math.floor(v[i + 6]) !== tag.plaster) continue;
+        for (const j of tops) {
+          if (v[i + 1] !== v[j + 1]) continue;
+          const x = Math.min(v[i + 12], v[j + 12]) - Math.max(v[i], v[j]);
+          const z = Math.min(v[i + 2], v[j + 2]) - Math.max(v[i + 26], v[j + 26]);
+          assert.ok(x <= 0 || z <= 0, `${type} LOD ${level} parapet overlaps by ${x * z} m²`);
+        }
+        tops.push(i);
+      }
+      assert.ok(tops.length >= 4);
+    }
   }
 });

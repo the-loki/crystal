@@ -148,8 +148,9 @@ export function createTown(renderer: Factory, { device, memory }: TownOptions = 
       entries.push(placement(parcel, family));
     }
     for (const family of library.values()) {
-      const group = family[1];
-      const instances = entries.filter((p) => p.levels[1] === group).map((p) => p.instance);
+      // At 128px per cube face, rails and sills are smaller than a probe texel.
+      const group = family[2];
+      const instances = entries.filter((p) => p.levels === family).map((p) => p.instance);
       reflections.push({ mesh: group.batch.mesh, instances });
     }
     for (let i = 0; i < 3; i++) roads.push(add(streets(i)));

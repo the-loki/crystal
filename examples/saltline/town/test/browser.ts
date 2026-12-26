@@ -111,12 +111,16 @@ function checkStrokes(data: Uint8Array, width: number) {
     throw Error("Minified chalk lettering must stay legible and stable");
 }
 
-async function checkChalk(device: GPUDevice, renderer: Renderer) {
+async function checkFacade(device: GPUDevice, renderer: Renderer) {
   // One row of identical boards shifted by 1/8px each, in a single render.
   const width = 320,
     height = 64;
   const board = new Build(0);
   board.panel(0, 0, 0, 25, 48, [0.031, 0.048, 0.033], tag.menu);
+  // Two white caps in front of a black wall, viewed from below and above.
+  board.panel(-20, 0, -2, 12, 62, [0, 0, 0], tag.dark);
+  for (const y of [-26, 26])
+    board.quad([-25, y, 29], [-15, y, 29], [-25, y, 0], [-15, y, 0], [1, 1, 1], tag.plaster);
   const pbr = renderer.createMaterial({ variant: 600 });
   const mesh = renderer.createMesh(board.finish());
   const instances = Array.from({ length: 8 }, (_, i) => ({
@@ -147,6 +151,9 @@ async function checkChalk(device: GPUDevice, renderer: Renderer) {
     );
     const { data } = await readPixels(device, target);
     checkStrokes(data, width);
+    const cap = (y: number) => data[(y * width + width / 2) * 4 + 1];
+    if (cap(59) - cap(4) < 80)
+      throw Error(`Roof cap visible through wall: front ${cap(59)}, back ${cap(4)}`);
   } finally {
     mesh.destroy();
     pbr.destroy();
@@ -245,7 +252,7 @@ export async function run(photo: Photo) {
     const shader = await device.popErrorScope();
     if (shader) throw Error(shader.message);
     device.pushErrorScope("validation");
-    await checkChalk(device, renderer);
+    await checkFacade(device, renderer);
     await shoot(device, renderer, memory, photo);
     const issue = await device.popErrorScope();
     if (issue) throw Error(issue.message);
