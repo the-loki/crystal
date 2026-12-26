@@ -12,7 +12,13 @@ export {
   staticBody,
   vehicleState,
 } from "./ecs.ts";
-export { interpolatePose, type Pose, previousPose } from "./interpolate.ts";
+export {
+  interpolatePose,
+  interpolateWheels,
+  type Pose,
+  previousPose,
+  previousWheels,
+} from "./interpolate.ts";
 export { triangleMesh } from "./terrain.ts";
 export type * from "./types.ts";
 export type * from "./vehicle.ts";

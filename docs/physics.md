@@ -207,6 +207,7 @@ import {
   physicsSystem,
   pose,
   previousPose,
+  previousWheels,
   triangleMesh,
 } from "@crystal/physics";
 import { controlOperations } from "@crystal/physics/agent";
@@ -240,6 +241,7 @@ export async function installCar(engine: Engine<DriveCommand>) {
     vehicles: [{ id, drive: "all", torque: 650 }],
   });
   world.set(id, pose, { ...initial }).set(id, previousPose, { ...initial });
+  world.set(id, previousWheels, null);
   world.set(id, driver, { throttle: 0, steer: 0 });
   engine.use(physicsSystem(solver));
   engine.use({ ...controlSystem(), operations: controlOperations(engine) });
@@ -253,6 +255,10 @@ export async function installCar(engine: Engine<DriveCommand>) {
 `controlOperations(engine)` 是可选适配器。`physics.drive` 需要 write，参数为 `{ id, throttle, steer, brake?, handbrake? }`，仅接受挂有 `driver` 的实体。它通过相同的 `engine.send` 记录和回放。`physics.vehicle` 需要 read，参数为 `{ entities: [id] }`。把驾驶与游戏命令合并时使用 `controlSystem<Input>(input => input.kind === "car" ? input.command : undefined)`，再为 `controlOperations({ world, send: command => engine.send({ kind: "car", command }) })` 提供反向封装。
 
 `late` 阶段可通过 `world.get(id, vehicleState)` 读取车况。独立求解器返回 `frame.vehicles`。车速 `speed` 是沿车头方向的有符号米每秒，乘 3.6 得到公里每小时。`velocity` 为世界速度，`gear` 是挡位，`rpm` 为引擎转速，`grounded` 是接地轮数。`wheels` 按左前、右前、左后、右后排列。每个车轮提供相对车身的中心 `position`、四元数 `rotation`、悬挂长度 `suspension`、转向角 `steer`、转动角 `spin`、角速度 `angularVelocity`、接地标记 `contact` 和横向滑移角 `slip`。角度用弧度。渲染轮胎时令轮轴沿局部 X，再把轮姿态左乘车身世界矩阵。车身与护栏碰撞使用 `watchContacts`，轮胎接触使用 `contact`。
+
+平滑轮姿时，像示例一样给车辆挂上 `previousWheels`，初始值用 `null`。每个启用的实体保留前一固定步的一组轮胎遥测，未启用的实体只持有当前步。用 `interpolateWheels(world, id, alpha)` 读取车身局部的轮心与旋转，使用和 `interpolatePose` 相同的 `alpha`，暂停时传 1。车轮仍按物理顺序排列。开始模拟前没有遥测时返回 `undefined`。未启用、首帧和传送时直接返回当前轮姿。端点可能复用 ECS 原数据，按只读处理。
+
+轮心按悬挂位置线性插值。旋转先扣除轮轴自转，插值转向后再加回当前比例的转角。固定步内可转过半圈以上，算法根据上一步的角速度和步长估算经过的整圈数，再以实际起止角为准。若一次物理步内的转速变化使预测误差超过半圈，旋转方向仍可能判错。此时可提高物理更新频率。
 
 发生坠落或偏离赛道时，在 `update` 阶段发送 `events.emit(force, { type: "teleport", id, position, rotation })`，把车身中心放在检查点上方约一米并对齐路面。默认清空车速、方向盘、轮速与引擎状态。设置 `preserveSpeed: true` 时，保留原有纵向速度并沿新车头重新定向。两种传送都会切断插值历史。若希望重生后停车，也需把 `driver` 改为中性，防止下一步重新加速。传送本身不重建物理世界。
 

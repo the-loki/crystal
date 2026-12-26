@@ -6,6 +6,7 @@
 
 ```ts
 import { transform } from "@crystal/geometry";
+import { interpolateWheels } from "@crystal/physics";
 import { SceneView } from "@crystal/view";
 import { carRestHeight, carSurfaceWGSL, createCar, groupCars } from "./car/index.ts";
 
@@ -25,7 +26,7 @@ const batches = groupCars([player, rival]);
 rival.update(transform([2.5, carRestHeight, 3]));
 
 // 每次绘制前传入插值后的底盘矩阵和轮姿。
-player.update(chassis, vehicle.wheels, brake, boost);
+player.update(chassis, interpolateWheels(world, playerId, alpha), brake, boost);
 view.render(encoder, target, { width, height, camera, batches, environment, shadows: true });
 
 // 场景卸载时，先从绘制列表移除车辆。
@@ -35,7 +36,7 @@ view.destroy();
 ```
 
 - 车体坐标采用米，局部 +Z 向前、+X 向左、+Y 向上。底盘原点对应默认 Jolt 车身，平地静置预览使用 `transform([0, carRestHeight, 0])`。网格地面到车顶约 1.19 米，轴距 2.8 米，轮距 1.6 米，轮胎半径 0.35 米。
-- `wheels` 依次为左前、右前、左后、右后轮的底盘局部 `{ position, rotation }`。四元数按 xyzw 排列。省略轮姿可复位到静置轮位。卡钳跟随轮轴转向，在底盘局部保持直立，适用于常规路面行驶。
+- `wheels` 依次为左前、右前、左后、右后轮的底盘局部 `{ position, rotation }`。四元数按 xyzw 排列。省略轮姿可复位到静置轮位。给车辆设置 `previousWheels` 后，用与底盘相同的 `alpha` 做[轮姿插值](../../../docs/physics.md#四轮车辆)。暂停时取 1，重开和救援的传送会清空插值历史。卡钳跟随轮轴转向，在底盘局部保持直立，适用于常规路面行驶。
 - `brake`、`boost` 的 0 到 1 输入分别控制红灯与排气辐射强度，超范围值会钳制。车灯为表面自发光，照亮道路需宿主另加光源。驾驶员和发动机为静态展示。
 - `paint` 使用线性 RGB。车体 WGSL 占用变体 300–319，可拼接到其他场景表面逻辑之前。更新天空和环境探针后再画车，车窗会随视角改变反射与透明度。玻璃关闭阴影投射，使用渲染器的有序透明混合，多层玻璃交叠属于近似。
 - `id` 用于运动矢量跟踪。同场车辆应提供唯一且稳定的字符串或数字。切镜、重置或瞬移时调用宿主视图的 `reset()`。

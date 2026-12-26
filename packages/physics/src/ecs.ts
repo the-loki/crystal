@@ -7,7 +7,7 @@ import {
   type World,
 } from "@crystal/core";
 import type { CharacterState } from "./character.ts";
-import { pose, previousPose } from "./interpolate.ts";
+import { pose, previousPose, previousWheels, vehicleState } from "./interpolate.ts";
 import type {
   Contact,
   PhysicsCommand,
@@ -16,18 +16,17 @@ import type {
   PhysicsWorld,
   StaticCollider,
 } from "./types.ts";
-import type { VehicleState } from "./vehicle.ts";
 
 export const characterState = component<CharacterState>("physics.character");
-export const vehicleState = component<VehicleState>("physics.vehicle");
 export const staticBody = component<StaticCollider>("physics.staticBody");
-export { pose };
+export { pose, vehicleState };
 export const force = event<PhysicsCommand>("physics.command");
 export const collision = event<Contact>("physics.contact");
 
 function writePoses(
   world: World,
-  { ids, transforms }: PhysicsSnapshot,
+  { ids, transforms, vehicles }: PhysicsSnapshot,
+  dt: number,
   commands: readonly PhysicsCommand[],
 ) {
   let cuts: Optional<Set<number>>;
@@ -35,6 +34,13 @@ function writePoses(
     if (c.type === "teleport") {
       cuts ??= new Set();
       cuts.add(c.id);
+    }
+  if (vehicles)
+    for (const { id } of vehicles) {
+      if (!world.has(id, previousWheels)) continue;
+      const last = world.get(id, vehicleState);
+      const keep = last && world.has(id, pose) && !cuts?.has(id);
+      world.set(id, previousWheels, keep ? { wheels: last.wheels, dt } : null);
     }
   for (let i = 0; i < ids.length; i++) {
     const body = world.get(ids[i], pose);
@@ -123,7 +129,7 @@ export function physicsSystem<Input>(solver: PhysicsWorld | PhysicsWorker): Plug
           expected = tick + 1;
           if (snapshot.tick + offset !== tick)
             throw Error(`Received physics tick ${snapshot.tick}, expected ${tick - offset}`);
-          writePoses(world, snapshot, commands);
+          writePoses(world, snapshot, dt, commands);
           if (snapshot.characters || snapshot.vehicles) active = world;
           if (snapshot.characters) link(world, characterState, snapshot.characters);
           if (snapshot.vehicles) link(world, vehicleState, snapshot.vehicles);
@@ -135,7 +141,10 @@ export function physicsSystem<Input>(solver: PhysicsWorld | PhysicsWorker): Plug
     dispose() {
       installed.clear();
       const world = active;
-      world?.query(vehicleState).each((id) => world.defer(() => world.remove(id, vehicleState)));
+      world?.query(vehicleState).each((id) => {
+        if (world.has(id, previousWheels)) world.set(id, previousWheels, null);
+        world.defer(() => world.remove(id, vehicleState));
+      });
       world
         ?.query(characterState)
         .each((id) => world.defer(() => world.remove(id, characterState)));

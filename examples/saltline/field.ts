@@ -5,6 +5,7 @@ import {
   type Pose,
   pose,
   previousPose,
+  previousWheels,
   type VehicleOptions,
 } from "@crystal/physics";
 import { courseLength, distanceToRoad, road, roadBodies, station, trackPosition } from "./road.ts";
@@ -160,6 +161,7 @@ export function startGrid(world: World) {
     });
     world.set(id, pose, initial);
     world.set(id, previousPose, { ...initial });
+    world.set(id, previousWheels, null);
     world.set(id, racer, state);
     return id;
   });
