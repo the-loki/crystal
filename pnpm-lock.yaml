@@ -482,6 +482,9 @@ importers:
       '@crystal/gpu':
         specifier: workspace:*
         version: link:../../packages/gpu
+      '@crystal/input':
+        specifier: workspace:*
+        version: link:../../packages/input
       '@crystal/lights':
         specifier: workspace:*
         version: link:../../packages/lights
