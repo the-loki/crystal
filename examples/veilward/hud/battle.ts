@@ -1,5 +1,5 @@
 import { enemyMeters, type HudState, notice, type View } from "./layout.ts";
-import { bone, bronze, deep, gold, ink, jade, type Paint, rose, tint } from "./paint.ts";
+import { bone, bronze, deep, gold, ink, jade, type Paint, rose, tint, turn } from "./paint.ts";
 
 export const shrines = {
   approach: "Rainfall Steps",
@@ -112,9 +112,18 @@ function chain(p: Paint, v: View, s: HudState) {
   const k = v.compact ? 0.69 : 1;
   const x = v.w - (v.portrait ? 47 : 103) * k;
   const y = v.portrait ? v.h * 0.306 : v.compact ? 104 : v.h * 0.334;
-  p.glow(x, y, 81 * k, 64 * k, tint(ink, 0.77));
-  p.text(String(s.combo), x, y, 54 * k, gold, "center", 0, 112 * k);
-  p.text("HITS", x, y + 32 * k, 12.8 * k, bone, "center", 3 * k);
+  const remaining = s.comboRemaining ?? 1;
+  const pulse = Math.max(0, remaining * 9 - 8) ** 2;
+  const r = (43.5 + 3.51 * pulse) * k;
+  const shade = remaining < 0.22 ? rose : gold;
+  p.glow(x, y, 85 * k, 84 * k, tint(ink, 0.86));
+  p.arc(x, y, r, r, tint(ink, 0.256));
+  p.arc(x, y, r, 1.42 * k, tint(bronze, 0.57));
+  p.arc(x, y, r, 2.28 * k, shade, remaining, bone);
+  const angle = turn * remaining;
+  p.diamond(x + r * Math.sin(angle), y - r * Math.cos(angle), 4.5 * k, bone);
+  p.text(String(s.combo), x, y - 7 * k, (47 + 6 * pulse) * k, shade, "center", 0, 71 * k);
+  p.text("HITS", x, y + 22 * k, 12.6 * k, bone, "center", 2.91 * k);
 }
 function message(p: Paint, v: View, s: HudState) {
   if (!s.message || s.flash <= 0) return;
