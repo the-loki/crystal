@@ -29,7 +29,7 @@ fn neighborhood(p:vec2i,at:vec2f,limit:vec2i)->Neighborhood{
   let center=textureLoad(depth,p,0);
   var z=center;
   var sides=vec2f(1.);
-  var ends=vec2f(0.);
+  var ends=vec2f(-1.);
   var nearest=p;
   var lo=vec3f(65504.);
   var hi=vec3f(0.);
@@ -43,15 +43,16 @@ fn neighborhood(p:vec2i,at:vec2f,limit:vec2i)->Neighborhood{
       lo=min(lo,sample);
       hi=max(hi,sample);
       let d=textureLoad(depth,q,0);
-      if(d<z){nearest=q;z=d;}
-      if(x!=0&&y==0){sides.x=min(sides.x,d);ends.x=max(ends.x,d);}
-      if(x==0&&y!=0){sides.y=min(sides.y,d);ends.y=max(ends.y,d);}
+      let key=order(d);
+      if(key<order(z)){nearest=q;z=d;}
+      if(x!=0&&y==0){sides.x=min(sides.x,key);ends.x=max(ends.x,key);}
+      if(x==0&&y!=0){sides.y=min(sides.y,key);ends.y=max(ends.y,key);}
       let k=1.-smoothstep(vec2f(0.),vec2f(1.),abs(vec2f(tap)-at));
       spatial+=sample*k.x*k.y;
       sum+=k.x*k.y;
     }
   }
-  let threshold=vec2f(center+max(.000002,.02*(1.-center)));
+  let threshold=vec2f(order(center)+tolerance(center));
   let thin=(sides>threshold)&(ends.yx<=threshold);
   return Neighborhood(clamp(spatial/max(sum,.00001),lo,hi),lo,hi,nearest,z,thin);
 }
@@ -62,7 +63,7 @@ fn neighborhood(p:vec2i,at:vec2f,limit:vec2i)->Neighborhood{
   let scale=vec2f(output)/vec2f(size);
   let limit=vec2i(size)-1;
   // The projected scene is shifted by +jitter. History is unjittered.
-  let at=position.xy/scale+controls.yz-.5;
+  let at=position.xy/scale+controls.zw-.5;
   let p=clamp(vec2i(floor(at+.5)),vec2i(0),limit);
   let n=neighborhood(p,at,limit);
   let fresh=result(n.spatial,1.,n.z);
@@ -73,7 +74,7 @@ fn neighborhood(p:vec2i,at:vec2f,limit:vec2i)->Neighborhood{
     if(length(motion-other)>.25){return fresh;}
   }
   var response=0.;
-  if(controls.w>0.){response=textureLoad(reactive,p,0).x;}
+  if((u32(controls.y)&2u)!=0u){response=textureLoad(reactive,p,0).x;}
   if(response>=1.){return fresh;}
   let distance=abs((at-vec2f(p))*scale);
   let stationary=length(motion)<.01&&response==0.;
@@ -92,7 +93,7 @@ fn neighborhood(p:vec2i,at:vec2f,limit:vec2i)->Neighborhood{
     let pixel=vec2i(position.xy);
     let z=textureLoad(historyDepth,pixel,0).x;
     // Consume a previous thin sample once. The positive depth cannot trigger another hold.
-    if(z<0. && n.z>=-z){
+    if(z<0. && order(n.z)>=order(-z)){
       let supported=min(textureLoad(history,pixel,0).rgb*controls.x,vec3f(65504));
       return result(supported,1.,-z);
     }

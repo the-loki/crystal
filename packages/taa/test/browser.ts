@@ -182,11 +182,11 @@ export async function checkTemporalReset(device: GPUDevice) {
 }
 
 export async function checkTemporalBudget(device: GPUDevice) {
-  const budget = new Memory({ vram: 64 * 64 * 24 + 16 });
+  const budget = new Memory({ vram: 64 * 64 * 24 + 20 });
   const { taa, paint, record, destroy } = scene(device, budget);
   try {
     await paint();
-    check(budget.status().vram.used === 64 * 64 * 24 + 4, "Unexpected history allocation");
+    check(budget.status().vram.used === 64 * 64 * 24 + 8, "Unexpected history allocation");
     const encoder = device.createCommandEncoder();
     const { color, inputs } = record(encoder, { width: 128 });
     await expectError(
@@ -196,7 +196,7 @@ export async function checkTemporalBudget(device: GPUDevice) {
     );
     device.queue.submit([encoder.finish()]);
     check(
-      !taa.inspect().valid && budget.status().vram.used === 64 * 64 * 24 + 4,
+      !taa.inspect().valid && budget.status().vram.used === 64 * 64 * 24 + 8,
       "Failed resize leaked or reused history",
     );
     const recovered = await paint();

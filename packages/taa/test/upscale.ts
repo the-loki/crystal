@@ -14,8 +14,8 @@ type Options = {
   motionReady?: boolean;
 };
 
-function setup(device: GPUDevice, memory = new Memory()) {
-  const test = scene(device);
+function setup(device: GPUDevice, memory = new Memory(), invertedDepth = false) {
+  const test = scene(device, undefined, invertedDepth);
   const tsr = new TemporalUpscaler(device, { memory });
   const { post, target } = test;
   function record(encoder: GPUCommandEncoder, frame: Partial<Frame> = {}, options: Options = {}) {
@@ -358,8 +358,14 @@ export async function checkTSRBudget(device: GPUDevice) {
 }
 
 export async function checkTSRThinFeature(device: GPUDevice) {
-  const { tsr, square, draw, destroy } = setup(device);
-  const line = matrix((20.5 - 32) / 32, 0, 0.25);
+  await thinLine(device, false);
+  await thinLine(device, true);
+}
+
+async function thinLine(device: GPUDevice, inverted: boolean) {
+  const { tsr, square, draw, destroy } = setup(device, undefined, inverted);
+  const depth = inverted ? 2 ** -28 : 0.25;
+  const line = matrix((20.5 - 32) / 32, 0, depth);
   line[0] = 1 / 16;
   line[5] = 2;
   const frame = {
@@ -374,11 +380,11 @@ export async function checkTSRThinFeature(device: GPUDevice) {
       const sample = await tsr.readPixel(20, 30);
       if (sample.color[0] > 1.5) {
         hits++;
-        check(sample.depth === 0.25, "Thin-line tracking changed the public depth");
+        check(sample.depth === depth, "Thin-line tracking changed the public depth");
       }
       edge += (await tsr.readPixel(21, 30)).color[0];
     }
-    console.log("TSR thin line", JSON.stringify({ hits, edge }));
+    console.log("TSR thin line", JSON.stringify({ inverted, hits, edge }));
     check(
       hits >= 28 && edge < 5,
       "A static one-pixel line flickered or spread across output pixels",
@@ -460,4 +466,72 @@ export async function checkTSRExternal(device: GPUDevice) {
     await external.destroy();
   }
   check(memory.status().count === 0, "External-source upscaler leaked history");
+}
+export async function checkReverseTemporal(device: GPUDevice) {
+  const { taa, square, record, destroy } = scene(device, undefined, true);
+  const tsr = new TemporalUpscaler(device);
+  const near = 2 ** -27;
+  const far = 2 ** -28;
+  function frame(z?: number, invert = true) {
+    const background = matrix(0, 0, far);
+    background[0] = background[5] = 5;
+    const batches = [
+      { mesh: square, instances: [{ model: background, motionId: "back", emissive: 1 }] },
+    ];
+    if (z)
+      batches.push({
+        mesh: square,
+        instances: [{ model: matrix(0, 0, z), motionId: "front", emissive: 3 }],
+      });
+    submitCommands(device, (encoder) => {
+      const { color, inputs } = record(encoder, { batches, jitter: [0, 0] });
+      const temporal = { ...inputs, invertedDepth: invert };
+      // The two views borrow the same scene before TAA writes back.
+      tsr.source(64, 64);
+      tsr.resolveTo(encoder, color, temporal, tsr.sourceTexture());
+      taa.resolve(encoder, color, temporal);
+    });
+  }
+  try {
+    frame(near);
+    frame(near);
+    for (const view of [taa, tsr]) {
+      const center = await view.readPixel(32, 32);
+      check(
+        center.age > 1 && center.depth === near && center.color[0] === 3,
+        "Distant reverse foreground was lost",
+      );
+      check(
+        (await view.readPixel(23, 32)).depth === near,
+        "Reverse depth selected the far neighbor",
+      );
+    }
+    frame();
+    for (const view of [taa, tsr]) {
+      const back = await view.readPixel(32, 32);
+      check(
+        back.age === 1 && back.depth === far && back.color[0] === 1,
+        "Distinct far layers shared temporal history",
+      );
+    }
+    frame(0.75);
+    frame(0.75);
+    frame(0.75, false);
+    for (const view of [taa, tsr]) {
+      check(
+        view.inspect().sinceReset === 1 && (await view.readPixel(32, 32)).age === 1,
+        "Reused reversed depth in forward history",
+      );
+    }
+    frame(0.75);
+    for (const view of [taa, tsr]) {
+      check(
+        view.inspect().sinceReset === 1 && (await view.readPixel(32, 32)).age === 1,
+        "Reused forward depth in reversed history",
+      );
+    }
+  } finally {
+    tsr.destroy();
+    await destroy();
+  }
 }

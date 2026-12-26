@@ -27,7 +27,7 @@ export function programs(device: GPUDevice, label: "TAA" | "TSR", shader: string
     ? pipeline("TAA accumulate", shader, [hdr, depth])
     : pipeline("TSR reconstruct", shader, [hdr, depth, hdr]);
   const parameters = device.createBuffer({
-    label: label === "TAA" ? "TAA exposure ratio" : "TSR parameters",
+    label: `${label} parameters`,
     size: bytes,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
