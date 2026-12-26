@@ -18,7 +18,7 @@ export type Input =
   | { type: "occlusion"; enabled: boolean }
   | { type: "overview" | "reset" | "toggle" | "cancel" | "photo" };
 
-const home = { eye: [9.47, 6.6, 25.82], look: [0.16, 5.28, -1.1] } as const;
+export const home = { eye: [9.47, 6.6, 25.82], look: [0.16, 5.28, -1.1] } as const;
 function initial(occlusion: boolean) {
   return {
     occlusion,
@@ -159,7 +159,7 @@ function update(s: Progress, { dt, inputs, events }: Step<Input>) {
   }
   move(s, dt);
 }
-function fireworks(s: Progress, { dt, events, random }: Step<Input>) {
+function fireworks(s: Progress, { dt, events }: Step<Input>) {
   for (const { value } of events.read(kindled)) {
     const origin = sites[value.site].at;
     events.emit(burst, {
@@ -174,22 +174,7 @@ function fireworks(s: Progress, { dt, events, random }: Step<Input>) {
       life: 1.996,
     });
   }
-  if (!s.won) return;
-  const previous = s.festival;
-  s.festival += dt;
-  if (Math.floor(s.festival * 1.35) === Math.floor(previous * 1.35)) return;
-  const origin: Vec3 = [random() * 23.01 - 14, 8.79 + random() * 4.531, -11 - random() * 5];
-  const tint: Vec3 = random() < 0.5 ? [1, 0.54, 0.118] : [0.913, 0.224, 0.181];
-  events.emit(burst, {
-    origin,
-    count: 212,
-    color: tint,
-    spread: [3.58, 3.63, 3.1],
-    gravity: [0, -2.651, 0],
-    size: 11,
-    endSize: 1.055,
-    life: 1.545,
-  });
+  if (s.won) s.festival += dt;
 }
 
 export function pilgrimage(

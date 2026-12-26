@@ -203,3 +203,9 @@ const renderer = new Renderer(device, format, {
 `RendererOptions.lights` 接入可选的 [Forward+ 光照](lights.md)。它与单张阴影、虚拟阴影、灯光贴图及自定义材质均可组合。渲染图先执行实例剔除和瓦片光源计算，在定向光阴影及颜色绘制前完成列表写入。
 
 `LocalLights.create(device, memory)` 返回 `LightPass`。`layout` 在绑定组 2 的贴图与采样器之后声明额外布局，从绑定 3 开始。`record(encoder, frame)` 编码计算并返回对应的绑定项数组。资源不变时复用数组，资源替换时返回新数组以刷新绑定组缓存。`wgsl` 定义 `localLights(f: Fragment, s: Surface, v: vec3f, f0: vec3f, nv: f32) -> vec3f`，返回额外的线性辐亮度。`destroy()` 在渲染器卸载时调用。
+
+## 在场景通道内补绘
+
+`Frame.overlay(pass, projectedFrame)` 在天空绘制完成后、结束前向通道前同步执行。传入相机已应用本帧的投影抖动。[烟花示例](effects.md#烟花与拖尾)在此处使用场景深度测试，让火花参与 HDR 辉光和镜面反射。没有启用时不会创建额外附件。
+
+回调自行绑定管线和资源，并匹配附件的格式、采样数与深度类型。它不能结束通道或提交编码器。需要运动向量的场景还要匹配第二个颜色目标。回调抛出异常时渲染器关闭通道并向调用方传播异常，由宿主放弃该帧。

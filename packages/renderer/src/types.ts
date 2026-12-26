@@ -63,6 +63,7 @@ export interface TemporalInputs {
 }
 
 export interface Frame {
+  overlay?(pass: GPURenderPassEncoder, frame: Frame): void;
   occlusion?: boolean;
   jitter?: readonly [number, number];
   resetHistory?: boolean;

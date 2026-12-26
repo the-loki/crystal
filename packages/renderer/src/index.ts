@@ -129,19 +129,23 @@ function shadows({ encoder, batches, programs, frame, uniforms }: Context) {
 
 function forward({ encoder, batches, attachments, programs, frame }: Context) {
   const pass = encoder.beginRenderPass(timedPass(encoder, attachments));
-  const mode = programs.shaders(frame.msaa);
-  pass.setPipeline(mode.forward);
-  pass.setBindGroup(1, programs.shadow.group);
-  for (const batch of batches) {
-    const { lightmap, albedoMap, materialGroup } = frame.batches[batch.index];
-    if (programs.material) pass.setBindGroup(3, materialGroup ?? programs.material.group);
-    pass.setBindGroup(2, programs.maps.get(lightmap, albedoMap));
-    batch.encode(pass);
+  try {
+    const mode = programs.shaders(frame.msaa);
+    pass.setPipeline(mode.forward);
+    pass.setBindGroup(1, programs.shadow.group);
+    for (const batch of batches) {
+      const { lightmap, albedoMap, materialGroup } = frame.batches[batch.index];
+      if (programs.material) pass.setBindGroup(3, materialGroup ?? programs.material.group);
+      pass.setBindGroup(2, programs.maps.get(lightmap, albedoMap));
+      batch.encode(pass);
+    }
+    pass.setPipeline(mode.background);
+    pass.setBindGroup(0, mode.environment);
+    pass.draw(3);
+    frame.overlay?.(pass, frame);
+  } finally {
+    pass.end();
   }
-  pass.setPipeline(mode.background);
-  pass.setBindGroup(0, mode.environment);
-  pass.draw(3);
-  pass.end();
 }
 
 function lightTiles({ encoder, frame, programs }: Context) {
