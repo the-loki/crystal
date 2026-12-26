@@ -1,8 +1,6 @@
-import { AmbientOcclusion } from "@crystal/ao";
 import type { Optional } from "@crystal/core";
 import { EnvironmentProbe } from "@crystal/environment";
 import { environmentOperations } from "@crystal/environment/agent";
-import { Fog } from "@crystal/fog";
 import type { GPUFrame, Surface } from "@crystal/gpu";
 import { ForwardPlus, type Light } from "@crystal/lights";
 import { lightOperations } from "@crystal/lights/agent";
@@ -14,11 +12,12 @@ import type { Vec3 } from "@crystal/renderer";
 import { type Memory, ResourceScope } from "@crystal/resources";
 import { Atmosphere, type SkyOptions } from "@crystal/sky";
 import { skyOperations } from "@crystal/sky/agent";
-import { TemporalUpscaler } from "@crystal/taa";
-import { SceneView, type ViewFrame } from "@crystal/view";
+import type { ViewFrame } from "@crystal/view";
 import { viewOperations } from "@crystal/view/agent";
+import { createStandardView, type Resolution } from "@crystal/view/standard";
 
-export type Resolution = "native" | "quality" | "balanced" | "performance";
+export type { Resolution };
+
 interface StageOptions {
   motion?: MotionOptions;
   sky: SkyOptions;
@@ -35,14 +34,6 @@ interface Shot extends Omit<ViewFrame, "width" | "height" | "time"> {
   lights?: readonly Light[];
 }
 
-function shaders(device: GPUDevice, memory: Memory) {
-  return ResourceScope.build((scope) => {
-    const fog = scope.own(new Fog(device, { memory }));
-    const ao = scope.own(new AmbientOcclusion(device, { memory }));
-    const temporal = scope.own(new TemporalUpscaler(device, { memory }));
-    return { temporal, ao, fog };
-  });
-}
 function weather(
   conditions: SkyOptions,
   overrides: SkyOptions,
@@ -66,33 +57,24 @@ export function createStage(
     const probe = scope.own(new EnvironmentProbe(device, { memory, size: 128, samples: 96 }));
     probe.configure({ intensity: options.indirect ?? 1 });
     const grid = new ForwardPlus({ maxLights: 128, maxPerTile: 24 });
-    const effects = shaders(device, memory);
-    let attached = false;
-    scope.defer(() => {
-      if (!attached) effects.destroy();
-    });
     const view = scope.own(
-      new SceneView(device, format, {
+      createStandardView(device, format, {
         memory,
         lights: grid,
         sky,
         indirect: probe,
         shadowSize: options.shadowSize ?? 4096,
-        occlusion: true,
-        temporal: effects.temporal,
-        fog: effects.fog,
-        ao: effects.ao,
+        resolution: options.resolution ?? "native",
+        fog: options.fog ?? "height",
         surfaceWGSL: options.surfaceWGSL ?? "",
       }),
     );
-    attached = true;
     const reflections = scope.own(
       new Reflections(device, { memory, steps: 58, strength: options.strength ?? 0.54 }),
     );
     scope.defer(reflections.attach(view));
     const motion = scope.own(new MotionBlur(device, { memory, ...options.motion }));
     scope.defer(motion.attach(view));
-    view.graph.select({ resolution: options.resolution ?? "native", fog: options.fog ?? "height" });
     let overrides: SkyOptions = {};
     let lamps: Optional<Light[]>;
     let skyStep = -1;

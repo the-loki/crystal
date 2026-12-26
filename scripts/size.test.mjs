@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { test } from "node:test";
 import { measureEntry } from "./size.mjs";
 
@@ -47,4 +49,28 @@ test("The HDR view leaves fog, local lights, time history and remote operations 
   const view = await measureEntry("packages/view/src/index.ts");
   assert.deepEqual(view.modules, ["gpu", "graph", "post", "renderer", "resources", "view"]);
   assert.deepEqual(view.vendor, []);
+});
+
+test("Composing a view from individual factories drops every unused screen effect", async () => {
+  const root = await mkdtemp("packages/view/.size-");
+  const path = join(root, "app.mjs");
+  try {
+    for (const [factory, keep] of [
+      ["createView", []],
+      ["createView,createFog", ["fog"]],
+      ["createView,createAmbientOcclusion", ["ao"]],
+      ["createView,createTemporalUpscaler", ["taa"]],
+      ["createStandardView", ["ao", "fog", "taa"]],
+    ]) {
+      await writeFile(path, `export { ${factory} } from "@crystal/view/standard";`);
+      const output = await measureEntry(path);
+      assert.deepEqual(
+        output.modules.filter((id) => ["ao", "fog", "taa"].includes(id)),
+        keep,
+      );
+      assert.deepEqual(output.vendor, []);
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });
