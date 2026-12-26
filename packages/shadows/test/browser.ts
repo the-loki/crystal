@@ -32,6 +32,98 @@ const environment = {
   shadowBias: 0.001,
 } as const;
 const center = 32 * 260;
+
+export async function checkSunDepth(device: GPUDevice) {
+  for (const shadow of [undefined, new VirtualShadows({ pageSize: 32, maxLevel: 0 })]) {
+    const renderer = new Renderer(device, "rgba8unorm", {
+      sampleDepth: true,
+      shadowSize: 32,
+      ...(shadow && { shadow }),
+    });
+    const mesh = renderer.createMesh(quad);
+    const target = device.createTexture({
+      size: [8, 8],
+      format: "rgba8unorm",
+      usage: GPUTextureUsage.RENDER_ATTACHMENT,
+    });
+    const output = device.createBuffer({
+      size: 16,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
+    });
+    const pixels = device.createBuffer({
+      size: 16,
+      usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+    });
+    try {
+      const encoder = device.createCommandEncoder();
+      // At z = 4 and 6 the overlapping casters project to 0.25 and 0.75.
+      // The other two are outside the light, and all four are off camera.
+      renderer.render(encoder, target.createView(), {
+        width: 8,
+        height: 8,
+        msaa: false,
+        camera: { position: [0, 0, 2], viewProjection: matrix() },
+        environment: { sunDirection: [0, 0, 3], shadowCenter: [0, 0, 5], shadowRadius: 1 },
+        batches: [{ mesh, instances: [6, 4, 2, 8].map((z) => ({ model: matrix(0, 0, z) })) }],
+      });
+      const { lightProjection: m, shadow: sun } = renderer.screenInputs();
+      const project = (z: number) => m[10] * z + m[14];
+      check(
+        project(7) === 1 && project(5) === 0.5 && project(3) === 0,
+        "Sun must project near to one and far to zero",
+      );
+      if (!sun) throw Error("Missing screen shadow sampling");
+      const code =
+        sun.wgsl +
+        `
+        @group(0) @binding(0) var<storage,read_write> data:vec4f;
+        @compute @workgroup_size(1) fn probe(){
+          data=vec4f(sunVisibility(vec2f(0.5),0.749),
+                     sunVisibility(vec2f(0.5),0.75),
+                     sunVisibility(vec2f(0.5),1.0),
+                     sunVisibility(vec2f(0.9),0.0));
+        }`;
+      const pipeline = device.createComputePipeline({
+        layout: "auto",
+        compute: { module: device.createShaderModule({ code }) },
+      });
+      const pass = encoder.beginComputePass();
+      pass.setPipeline(pipeline);
+      pass.setBindGroup(
+        0,
+        device.createBindGroup({
+          layout: pipeline.getBindGroupLayout(0),
+          entries: [{ binding: 0, resource: { buffer: output } }],
+        }),
+      );
+      pass.setBindGroup(
+        1,
+        device.createBindGroup({
+          layout: pipeline.getBindGroupLayout(1),
+          entries: [...sun.entries],
+        }),
+      );
+      pass.dispatchWorkgroups(1);
+      pass.end();
+      encoder.copyBufferToBuffer(output, 0, pixels, 0, 16);
+      device.queue.submit([encoder.finish()]);
+      await pixels.mapAsync(GPUMapMode.READ);
+      const [behind, on, front, empty] = new Float32Array(pixels.getMappedRange());
+      pixels.unmap();
+      check(
+        behind === 0 && on === 1 && front === 1 && empty === 1,
+        "Sun depth leaked through a blocker or shadowed an empty texel",
+      );
+    } finally {
+      pixels.destroy();
+      output.destroy();
+      target.destroy();
+      mesh.destroy();
+      renderer.destroy();
+    }
+  }
+}
+
 function scene(device: GPUDevice, options: ShadowOptions) {
   const memory = new Memory({ vram: 4 * 1024 * 1024 });
   const shadow = new VirtualShadows(options);
@@ -123,6 +215,11 @@ export async function checkRootShadow(device: GPUDevice) {
       "Static root not reused",
     );
     check(world.shadow.stats().fallback > 0, "Fine requests did not use the root");
+    const lifted = await world.paint(true, undefined, { shadowBias: 0.12 });
+    check(
+      lifted[center] === lit[center] && world.shadow.stats().writes === 0,
+      "A positive bias should lift the receiver without redrawing depth",
+    );
   } finally {
     await world.destroy();
   }

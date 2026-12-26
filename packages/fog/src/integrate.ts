@@ -60,7 +60,7 @@ fn visibility(p:vec3f)->f32{
   let border=max(max(abs(q.x),abs(q.y)),abs(2.*q.z-1.));
   if(border>=1.){return 1.;}
   let uv=q.xy*vec2f(0.5,-0.5)+0.5;
-  let visibility=sunVisibility(uv,q.z-fog.sun.w);
+  let visibility=sunVisibility(uv,q.z+fog.sun.w);
   return mix(visibility,1.,smoothstep(0.92,1.,border));
 }
 `;

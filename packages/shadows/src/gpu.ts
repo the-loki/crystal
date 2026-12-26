@@ -33,7 +33,7 @@ function receiverBindings(device: GPUDevice, texture: GPUTexture, table: PageTab
     ],
   });
   const sampler = device.createSampler({
-    compare: "less-equal",
+    compare: "greater-equal",
     minFilter: "linear",
     magFilter: "linear",
   });

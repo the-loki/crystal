@@ -398,6 +398,12 @@ async function volumeLighting(device: GPUDevice, invertedDepth: boolean) {
       const blocked = await paint(medium, beam);
       const clear = await paint({ ...medium, shadows: false }, beam);
       close(clear[0] - blocked[0], 1 - Math.exp(-1), 0.03);
+      // The four-meter beam occupies one quarter of the sun's depth interval.
+      const lifted = await paint(medium, {
+        ...beam,
+        environment: { ...beam.environment, shadowBias: 0.25 },
+      });
+      close(lifted[0], clear[0]);
       const point = {
         type: "point",
         position: [0, 0, 2],

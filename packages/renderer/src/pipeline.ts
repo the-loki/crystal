@@ -75,7 +75,7 @@ function shadowPass(allocation: Allocation, device: GPUDevice, shadowSize: numbe
     ],
   });
   const sampler = device.createSampler({
-    compare: "less-equal",
+    compare: "greater-equal",
     minFilter: "linear",
     magFilter: "linear",
   });
@@ -152,7 +152,7 @@ function meshVariant(
       }),
       vertex: { module, entryPoint: textured ? "maskedCaster" : "caster", buffers },
       ...(textured ? { fragment: { module, entryPoint: "coverage", targets: [] } } : {}),
-      depthStencil: { format: "depth32float", depthWriteEnabled: true, depthCompare: "less" },
+      depthStencil: { format: "depth32float", depthWriteEnabled: true, depthCompare: "greater" },
     });
     return depth;
   }

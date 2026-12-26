@@ -96,7 +96,7 @@ const eye = camera({
 });
 ```
 
-相机直接构造近面为 1、远面为 0 的投影。主深度使用 `depth32float`，清除为 0，测试取较大值。天空落在 0，太阳阴影仍用各自的正向投影。自定义渲染通道通过 `screen.camera.invertedDepth` 或 `temporal.invertedDepth` 判断设备深度的方向，逆投影时直接使用原始深度。自定义矩阵也必须标记其实际方向。两个完全重合的面仍应在建模时处理。
+相机直接构造近面为 1、远面为 0 的投影。主深度使用 `depth32float`，清除为 0，测试取较大值。天空落在 0。太阳阴影独立使用反向正射投影。自定义渲染通道通过 `screen.camera.invertedDepth` 或 `temporal.invertedDepth` 判断设备深度的方向，逆投影时直接使用原始深度。自定义矩阵也必须标记其实际方向。两个完全重合的面仍应在建模时处理。
 
 [WebGPU 示例](https://webgpu.github.io/webgpu-samples/samples/reversedZ/)展示同一场景的正反向深度，[精度分析](https://developer.nvidia.com/blog/visualizing-depth-precision/)给出浮点深度和透视映射的关系。可运行[风切海岸](../examples/saltline/README.md)检查远处的窗框与灯箱。
 
@@ -293,11 +293,11 @@ const brass = renderer.createMaterial({ variant: 2, ormMap });
 
 自定义 `ShadowPass` 可提供 `abort()`，在[受管提交](engine.md#一帧的约束)同步中止时撤销对未提交阴影页的缓存标记。渲染器也会丢弃对应的运动历史。颜色和深度附件视图在尺寸与采样方式不变时复用。
 
-默认使用 `shadowSize` 指定的单张深度图。光源投影的横纵平移向最近的阴影纹素对齐，减少跟拍时静态阴影边缘的抖动。深度平移和自定义阴影保持连续。可通过 `RendererOptions.shadow` 接入[定向光虚拟阴影贴图](shadows.md)。自定义实现会替代默认深度分配，渲染器包自身不依赖虚拟页表。
+默认使用 `shadowSize` 指定的单张深度图。太阳正交投影沿 `sunDirection` 指向光源的一侧为近面 1，中心为 0.5，背光一侧的远面为 0。光源投影的横纵平移向最近的阴影纹素对齐，减少跟拍时静态阴影边缘的抖动。深度平移和自定义阴影保持连续。可通过 `RendererOptions.shadow` 接入[定向光虚拟阴影贴图](shadows.md)。自定义实现会替代默认深度分配，渲染器包自身不依赖虚拟页表。
 
 `ShadowMap.wgsl` 为网格着色器提供 `shadowPosition(pos: vec4f) -> vec4f` 和 `filterShadow(uv: vec2f, depth: f32) -> f32`。使用第 1 个绑定组（`@group(1)`）。`create(device, memory)` 创建 `ShadowPass`，其中 `layout` 和 `group` 用于颜色采样，可选的 `casterLayout` 用于深度绘制。绑定组 0、2 和 3 分别留给实例、材质贴图和材质扩展。
 
-`record` 接收当前光源矩阵、相机位置、批次、网格局部包围盒和 `draw`。包围盒按中心 XYZ、填充、半长 XYZ、填充排列。调用 `draw(depthView, projectionGroup, dynamicOffset)` 会清空单采样的 `depth32float` 目标并发出经 GPU 剔除的间接绘制。可选 `capture` 在颜色完成后编码反馈，`destroy` 随渲染器一起调用。自定义着色器和扩展须来自可信代码。
+`record` 接收当前光源矩阵、相机位置、批次、网格局部包围盒和 `draw`。包围盒按中心 XYZ、填充、半长 XYZ、填充排列。调用 `draw(depthView, projectionGroup, dynamicOffset)` 把单采样的 `depth32float` 目标清为 0，按 `greater` 保留离光源最近的投影面。自定义 `shadowPosition` 在变换 XY 时应保留光源的 ZW。比较采样器使用 `greater-equal`，接收点深度大于或等于贴图值时可见。网格通道将包含斜率系数的偏移加到深度上，再传给 `filterShadow`。正偏移使接收点靠近光源。可选 `capture` 在颜色完成后编码反馈，`destroy` 随渲染器一起调用。自定义着色器和扩展须来自可信代码。
 
 ## 局部光源扩展
 
@@ -317,7 +317,7 @@ const inputs = renderer.screenInputs();
 
 `inputs.depth` 是当前前向通道的深度纹理，`depth.sampleCount` 为 1 或 4。单采样用 WGSL 的 `texture_depth_2d`，四倍 MSAA 用 `texture_depth_multisampled_2d`。相机矩阵来自本帧实际投影，已含时域抖动。`@crystal/geometry` 提供 `invert(matrix)`，可以和 `transformPoint` 配合，将投影空间的 x、y 和 WebGPU 深度还原为世界坐标。矩阵和 GPU 对象均为借用对象，只能在本帧提交前读取，禁止销毁和改写。未记录、已取消的受管帧、已销毁的渲染器或未保留深度时会拒绝访问。
 
-可选的 `lights` 和 `shadow` 分别提供 WGSL 与匹配的绑定项。前者在绑定组 0 占用 3 至 5，可用 `tileOffset(pixel)`、`tileCount(offset)` 和 `tileLamp(offset, index)` 遍历 [Forward+](lights.md) 已剔除的光源。后者在组 1 提供 `sunVisibility(uv, depth)`，由调用方用 `lightProjection` 投影，限制在有效范围，并应用 `shadowBias`。常规阴影和[虚拟阴影](shadows.md)共用该入口。虚拟阴影只读当前驻留页，可退到祖先页，不能写入反馈。未启用光源、未绘制阴影或插件没有暴露读接口时，相应字段缺省。
+可选的 `lights` 和 `shadow` 分别提供 WGSL 与匹配的绑定项。前者在绑定组 0 占用 3 至 5，可用 `tileOffset(pixel)`、`tileCount(offset)` 和 `tileLamp(offset, index)` 遍历 [Forward+](lights.md) 已剔除的光源。后者在组 1 提供 `sunVisibility(uv, depth)`，由调用方用 `lightProjection` 投影并检查裁剪范围。光源深度在近面为 1、远面为 0，传入 `z + shadowBias`，投影范围外视为受光。常规阴影和[虚拟阴影](shadows.md)共用该入口。虚拟阴影只读当前驻留页，可退到祖先页，不能写入反馈。未启用光源、未绘制阴影或插件没有暴露读接口时，相应字段缺省。
 
 ## 在场景通道内补绘
 
