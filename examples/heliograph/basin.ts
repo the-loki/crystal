@@ -35,7 +35,7 @@ import { allowsRock, createScree, rockBatches } from "./terrain/rocks.ts";
 import { createRelief } from "./terrain/surface-cache.ts";
 import { createWake, wakeSurfaceWGSL } from "./wake/index.ts";
 import { createClimate } from "./weather/climate.ts";
-import { forecast } from "./weather/sky.ts";
+import { forecast, waveWind } from "./weather/sky.ts";
 
 interface Surveyor extends Omit<Controls, "time"> {
   velocity: Vec3;
@@ -220,6 +220,7 @@ export function createBasin(
         craft: pose?.position ?? [0, 6000, 0],
         throttle: pose?.throttle ?? 0,
         readings: shot.readings ?? {},
+        wind: waveWind(region, time),
       });
       const batches = [
         ...ground.update(frame, eye),

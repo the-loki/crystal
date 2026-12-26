@@ -73,7 +73,7 @@
 
 岩石默认走 GPU 选簇。`?geometry=classic` 取深度 4 的[固定网格](../../docs/streaming.md)，`?geometry=full` 取所有叶子，三种方式共用同一份校验目录。执行 `pnpm bench:examples heliograph --profile native --geometry compare`，用同一条飞行输入在第三段的山坡前比较 120 帧。固定精度模式不注册动态页操作。
 
-飞机的涡轮、悬停风扇、风声与贴水音量随飞行状态变化。场站有空间声源，扫描、脱锁、起降与碰撞读取 ECS 事件。[原声](audio/score.ts)用六组音型和合成音色，日食中心压低机体与环境声。执行 `node examples/heliograph/audio/test/mix.browser.mjs` 在浏览器中独立合成并检查整段双声道 PCM。
+飞机的涡轮、悬停风扇、风声与贴水音量随飞行状态变化。场站有空间声源，扫描、脱锁、起降与碰撞读取 ECS 事件。风暴脊的双声道降雨随航速变化，雷声在声波以每秒 343 米追上飞机时从落点传来。[原声](audio/score.ts)用六组音型和合成音色，日食中心压低机体与环境声。执行 `node examples/heliograph/audio/test/mix.browser.mjs` 在浏览器中独立合成并检查整段双声道 PCM。
 
 参数和材料通过[场景入口](basin.ts)组装。各区的 WGSL 片段只参与这个示例的编译。游戏不需要在线地图服务或外部材质服务器。
 
@@ -115,6 +115,7 @@
 30. 在同一条飞行记录上比较盐湖、沙海、矿区、河谷与风暴脊的天空和地面散射。修改[鸣沙海](../../docs/images/heliograph-sandstorm.webp)的沙尘消光和云量。
 31. 对照[全坑扬尘](../../docs/images/heliograph-pit-haze.webp)和[八个独立尘源](../../docs/images/heliograph-pit-work.webp)，在站台旁保留斗轮扬起的尘土，减轻其余区域的遮挡。
 32. 换用风切云层，复查[仪器群和积雨云](../../docs/images/heliograph-gust.webp)与[扫描后的气象站](../../docs/images/heliograph-storm.webp)。六站飞行用时和成绩不变。
+33. 在[七段航线](../../docs/profiling.md#飞行中的阴影与材质反馈)中比较两种阴影与材质反馈路径。复查 59 张同机位截图，尤其留意返航穿过密集支架时的细阴影。
 
 | 第二轮                                                               | 第三轮                                                       |
 | -------------------------------------------------------------------- | ------------------------------------------------------------ |

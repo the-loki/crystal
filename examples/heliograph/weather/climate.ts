@@ -6,6 +6,7 @@ import { volumeOperations } from "@crystal/volumes/agent";
 
 import { quarryHeight } from "../quarry/terrain.ts";
 import { quarryDust } from "./dust.ts";
+import { front, observe } from "./front.ts";
 
 const biomes: Volume[] = [
   {
@@ -104,7 +105,15 @@ export function createClimate(world: World, memory: Memory, heightAt = quarryHei
         banks,
       };
     }
-    return { zones, sample, follow, operations: volumeOperations(zones), systems: zones.systems };
+    const storm = front(heightAt);
+    return {
+      zones,
+      sample,
+      follow,
+      front: storm,
+      operations: volumeOperations(zones),
+      systems: [...zones.systems, observe(world, observer, storm, sample)],
+    };
   });
 }
 export type Climate = ReturnType<typeof createClimate>;

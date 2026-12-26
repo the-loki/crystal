@@ -2,6 +2,8 @@ import { transient } from "@crystal/example-sound";
 import type { Memory } from "@crystal/resources";
 import { flow, mallet, pcm, rotor, strings } from "./synthesis.ts";
 
+import { roll, shower } from "./weather.ts";
+
 function echo(length: number, spacing: number, ...tones: number[]) {
   return transient(
     938,
@@ -72,6 +74,8 @@ export function clips(memory: Memory) {
   const work = memory.reserve("HELIOGRAPH audio synthesis", { ram: 10 * 1024 ** 2 });
   try {
     return {
+      rain: pcm(shower(79), shower(17)),
+      thunder: pcm(roll()),
       turbines: pcm(rotor()),
       fans: pcm(flow(17, 2.377, 32, 287), flow(19, 2.377, 36, 327)),
       air: pcm(flow(59, 3.256, 145, 1240), flow(67, 3.256, 148, 1310)),

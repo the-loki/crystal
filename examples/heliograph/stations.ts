@@ -35,6 +35,7 @@ export function stationHulls(heightAt: HeightAt) {
   ];
 }
 interface Activity {
+  wind?: number;
   eye: Vec3;
   time: number;
   active: number;
@@ -53,11 +54,20 @@ export function createStations(renderer: Renderer, heightAt: HeightAt) {
     const traffic = scope.own(createTraffic(renderer, heightAt, allowsRock));
     const erg = scope.own(createErg(renderer, heightAt));
     const ridge = scope.own(createRidge(renderer, heightAt));
-    function update({ eye, time, active, craft, throttle, eclipse, readings }: Activity) {
+    function update({
+      eye,
+      time,
+      active,
+      craft,
+      throttle,
+      eclipse,
+      readings,
+      wind = 0.34,
+    }: Activity) {
       return [
         ...solar.update(eye, time, readings.solar ?? active, eclipse),
         ...quarry.update(eye, time, readings.quarry ?? active),
-        ...lagoon.update(eye, time, readings.lagoon ?? active, craft),
+        ...lagoon.update(eye, time, readings.lagoon ?? active, craft, wind),
         ...gorge.update(eye, time, readings.gorge ?? active, craft),
         ...traffic.update(eye, time, active, craft, eclipse),
         ...erg.update(eye, time, readings.erg ?? active, craft, eclipse),

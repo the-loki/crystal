@@ -15,12 +15,14 @@ async function replay(tape) {
   };
   await call("replay.play", { tape, mode: "load" });
   let max = 0,
-    wide = false;
+    wide = false,
+    storm = false;
   for (let i = 0; i < tape.endTick; i += 360) {
     await call("game.step", { count: Math.min(360, tape.endTick - i) });
     const mix = await call("audio.status");
     if (mix.stolen || mix.dropped) throw Error(`Voice pressure at ${i}`);
     if (mix.voices.some((v) => v.clip === "tower")) wide = true;
+    if (mix.voices.some((v) => v.clip === "thunder")) storm = true;
     max = Math.max(max, mix.active);
   }
   const end = await call("survey.state");
@@ -49,6 +51,7 @@ async function replay(tape) {
     side: Math.sqrt(side / left.length),
     max,
     wide,
+    storm,
     windows,
   };
 }
@@ -76,6 +79,7 @@ async function inspect(context, url) {
     assert.equal(mix.phase, "report");
     assert.ok(mix.peak > 0.21 && mix.peak < 0.94);
     assert.ok(mix.side > 0.005 && mix.wide);
+    assert.ok(mix.storm, "Missing storm audio during the ridge crossing");
     assert.ok(mix.max <= 24);
     assert.ok(eclipse < crossing * 0.39 && Math.min(...windows) > 0.0002);
   } finally {
