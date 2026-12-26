@@ -1,4 +1,5 @@
 export const detail = /* wgsl */ `
+override sceneHDR:bool;
 fn reconstruct(uv:vec2f,dimensions:vec2f)->vec3f {
   if(settings.detail.z==0.0){return fetch(uv);}
   let pixel=uv*dimensions-0.5;
@@ -21,6 +22,7 @@ fn reconstruct(uv:vec2f,dimensions:vec2f)->vec3f {
       result+=fetch(vec2f(xs[x],ys[y]))*wx[x]*wy[y];
     }
   }
+  if(sceneHDR){return max(result,vec3f(0));}
   return saturate(result);
 }
 
@@ -65,7 +67,7 @@ fn resolve(uv:vec2f)->vec3f {
   if(settings.detail.x>0.0){edge=antialias(uv,texel,color,n,mean);}
   let lo=min(color,min(min(n.up,n.down),min(n.left,n.right)));
   let hi=max(color,max(max(n.up,n.down),max(n.left,n.right)));
-  let residual=(edge-mean)*(1.0-0.7*(hi-lo));
+  let residual=(edge-mean)*(1.0-0.7*saturate(hi-lo));
   return clamp(edge+settings.detail.y*residual,lo,hi);
 }
 `;

@@ -71,7 +71,9 @@ fn grade(color:vec3f,uv:vec2f)->vec3f {
   let chroma=mix(vec3f(luminance(balanced)),balanced,saturation);
   let p=2.0*uv-1.0;
   let falloff=1.0-settings.effects.z*smoothstep(0.12,2.0,dot(p,p));
-  return saturate(((chroma-0.18)*contrast+0.18)*falloff);
+  let x=max(((chroma-0.18)*contrast+0.18)*falloff,vec3f(0.0));
+  if(sceneHDR){return saturate((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14));}
+  return saturate(x);
 }
 
 fn encode(x:vec3f)->vec3f {

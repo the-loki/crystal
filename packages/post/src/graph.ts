@@ -8,7 +8,7 @@ interface Context {
   target: GPUTextureView;
 }
 
-export function programs(device: GPUDevice, format: GPUTextureFormat) {
+export function programs(device: GPUDevice, format: GPUTextureFormat, hdr: boolean) {
   const glare = device.createShaderModule({ label: "Bloom", code: bloom });
   const screen = device.createShaderModule({ label: "Display", code: composite });
   function pipeline(module: GPUShaderModule, entryPoint: string, output: GPUTextureFormat) {
@@ -20,7 +20,10 @@ export function programs(device: GPUDevice, format: GPUTextureFormat) {
         module,
         entryPoint,
         targets: [{ format: output }],
-        constants: module === screen ? { hardwareSRGB: Number(format.endsWith("-srgb")) } : {},
+        constants:
+          module === screen
+            ? { hardwareSRGB: Number(format.endsWith("-srgb")), sceneHDR: Number(hdr) }
+            : {},
       },
     });
   }

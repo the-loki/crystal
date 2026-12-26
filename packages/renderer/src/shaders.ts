@@ -69,8 +69,10 @@ const lighting =
   shared +
   /* wgsl */ `
 override srgb:bool;
+override linearHDR:bool;
 fn display(rgb:vec3f)->vec3f {
   let x = max(rgb * frame.radiance.a, vec3f(0));
+  if(linearHDR){return min(x,vec3f(65504.0));}
   let mapped = saturate((x * (2.51*x+0.03))/(x * (2.43*x+0.59)+0.14));
   if(srgb) {return mapped;}
   return select(1.055*pow(mapped,vec3f(1.0/2.4))-0.055,12.92*mapped,mapped<=vec3f(0.0031308));

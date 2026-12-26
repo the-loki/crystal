@@ -7,6 +7,7 @@ interface Target {
   format: GPUTextureFormat;
   label: string;
   viewFormats?: GPUTextureFormat[];
+  readable?: boolean;
 }
 
 export function targets(
@@ -24,12 +25,15 @@ export function targets(
     textures.length = 0;
   }
   try {
-    for (const { width, height, ...texture } of items)
+    for (const { width, height, readable, ...texture } of items)
       textures.push(
         device.createTexture({
           ...texture,
           size: [width, height],
-          usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT,
+          usage:
+            GPUTextureUsage.TEXTURE_BINDING |
+            GPUTextureUsage.RENDER_ATTACHMENT |
+            (readable ? GPUTextureUsage.COPY_SRC : 0),
         }),
       );
     return { textures, destroy };
