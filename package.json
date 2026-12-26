@@ -12,7 +12,8 @@
     "lint": "biome check . && node scripts/check-types.mjs",
     "format": "biome check --write .",
     "build": "node scripts/build.mjs",
-    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build"
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
+    "test:gpu": "node scripts/test-gpu.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",

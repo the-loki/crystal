@@ -196,6 +196,10 @@ importers:
 
   packages/core: {}
 
+  packages/gpu: {}
+
+  packages/graph: {}
+
 packages:
 
   '@biomejs/biome@2.6.12':

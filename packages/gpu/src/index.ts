@@ -1,0 +1,112 @@
+import { diagnostics } from "./diagnostics.ts";
+
+export type { GPUIssue } from "./diagnostics.ts";
+
+import { readPixels } from "./readback.ts";
+
+export { type Pixels, readPixels } from "./readback.ts";
+
+export interface GPUFrame {
+  readonly view: GPUTextureView;
+  readonly encoder: GPUCommandEncoder;
+  readonly width: number;
+  readonly height: number;
+  readonly frame: number;
+}
+
+export type Draw = (frame: GPUFrame) => void;
+type Canvas = HTMLCanvasElement | OffscreenCanvas;
+
+export async function openGPU(
+  canvas: Canvas,
+  options: GPURequestAdapterOptions = { powerPreference: "high-performance" },
+) {
+  const gpu = globalThis.navigator?.gpu;
+  if (!gpu)
+    throw Error("WebGPU requires browser support and a secure context (HTTPS or localhost)");
+  const context = canvas.getContext("webgpu");
+  if (!context) throw Error("Cannot bind this canvas to WebGPU");
+  const adapter = await gpu.requestAdapter(options);
+  if (!adapter) throw Error("No compatible WebGPU adapter");
+  const device = await adapter.requestDevice();
+  const format = gpu.getPreferredCanvasFormat();
+  context.configure({
+    device,
+    format,
+    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+  });
+  return surface(canvas, context, device, format);
+}
+
+function surface(
+  canvas: Canvas,
+  context: GPUCanvasContext,
+  device: GPUDevice,
+  format: GPUTextureFormat,
+) {
+  let frame = 0;
+  let destroyed = false;
+  let lost = false;
+  const { validate, shader, snapshot } = diagnostics(
+    device,
+    () => frame,
+    () => {
+      lost = true;
+    },
+  );
+
+  function submit(draw: Draw) {
+    if (lost) throw Error("GPU device lost, recreate the surface");
+    if (destroyed) throw Error("GPU surface is destroyed");
+    const texture = context.getCurrentTexture();
+    const encoder = device.createCommandEncoder({ label: `Frame ${++frame}` });
+    draw({
+      encoder,
+      view: texture.createView(),
+      width: texture.width,
+      height: texture.height,
+      frame,
+    });
+    device.queue.submit([encoder.finish()]);
+    return texture;
+  }
+
+  function resize(width: number, height: number, pixelRatio = 1) {
+    const limit = device.limits.maxTextureDimension2D;
+    const pixels = (n: number) => Math.max(1, Math.min(Math.round(n * pixelRatio), limit));
+    if (![width, height, pixelRatio].every((v) => Number.isFinite(v) && v > 0))
+      throw RangeError("Invalid surface size");
+    if (canvas.width !== pixels(width)) canvas.width = pixels(width);
+    if (canvas.height !== pixels(height)) canvas.height = pixels(height);
+  }
+
+  return {
+    device,
+    format,
+    resize,
+    validate,
+    shader,
+    frame(draw: Draw) {
+      submit(draw);
+    },
+    capture: (draw: Draw) => readPixels(device, submit(draw)),
+    inspect: () => ({
+      frame,
+      width: canvas.width,
+      height: canvas.height,
+      format,
+      destroyed,
+      lost,
+      issues: snapshot(),
+      adapter: device.adapterInfo.vendor,
+      architecture: device.adapterInfo.architecture,
+    }),
+    destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      context.unconfigure();
+      device.destroy();
+    },
+  };
+}
+export type Surface = Awaited<ReturnType<typeof openGPU>>;
