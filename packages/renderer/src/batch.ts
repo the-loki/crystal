@@ -58,6 +58,7 @@ export class DrawBatch {
   private revision: Optional<number>;
   private surface = 0;
   private meshRevision = 0;
+  private visibility = 0;
 
   constructor(
     device: GPUDevice,
@@ -178,9 +179,16 @@ export class DrawBatch {
       this.historyMatches = false;
       this.upload(queue, batch, surface);
     }
-    if (resized || mesh.revision !== this.meshRevision) {
+    const visibility = batch.shadowOnly
+      ? 1
+      : batch.castShadow === false || batch.transparent
+        ? -1
+        : 0;
+    if (resized || mesh.revision !== this.meshRevision || visibility !== this.visibility) {
       const bounds = new Float32Array(mesh.bounds);
       bounds[3] = count;
+      bounds[7] = visibility;
+      this.visibility = visibility;
       queue.writeBuffer(this.bounds, 0, bounds);
       this.meshRevision = mesh.revision;
       this.historyMatches = false;

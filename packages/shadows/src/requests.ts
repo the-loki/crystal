@@ -2,39 +2,58 @@ import type { Optional } from "@crystal/core";
 import { type PageTable, pageAt, pageId } from "@crystal/pages";
 import type { ShadowFrame } from "@crystal/renderer";
 
-function closest(ids: readonly number[], frame: ShadowFrame, limit: number) {
+interface Candidate {
+  id: number;
+  parent: number;
+  distance: number;
+  priority: number;
+}
+
+type Focus = Pick<ShadowFrame, "light" | "camera">;
+
+function candidates(ids: readonly number[], frame: Focus) {
   const {
     light: m,
     camera: [x, y, z],
   } = frame;
   const u = 0.5 + 0.5 * (m[0] * x + m[4] * y + m[8] * z + m[12]);
   const v = 0.5 - 0.5 * (m[1] * x + m[5] * y + m[9] * z + m[13]);
-  const sorted = ids.map((id) => {
-    const { x, y, level } = pageAt(id);
-    const side = 2 ** level;
-    const distance = ((x + 0.5) / side - u) ** 2 + ((y + 0.5) / side - v) ** 2;
-    return { id, distance };
-  });
-  sorted.sort((a, b) => a.distance - b.distance || a.id - b.id);
-  return sorted.slice(0, limit).map((item) => item.id);
+  const all = new Map<number, Candidate>();
+  for (let id of ids) {
+    while (id && !all.has(id)) {
+      const { x, y, level } = pageAt(id);
+      const side = 2 ** level;
+      const parent = pageId(level - 1, x >> 1, y >> 1);
+      const dx = x + 0.5 - u * side;
+      const dy = y + 0.5 - v * side;
+      const distance = (dx * dx + dy * dy) / (side * side);
+      // Distance in page widths is monotonic along a branch, including the camera's cell.
+      const priority = Math.max(Math.abs(dx), Math.abs(dy), 0.5);
+      all.set(id, { id, parent, distance, priority });
+      id = parent;
+    }
+  }
+  return [...all.values()];
 }
 
-export function priorities(leaves: readonly number[], slots: number, frame: ShadowFrame) {
-  if (!slots || !leaves.length) return [];
-  let cover = leaves;
-  let detail: readonly number[] = [];
-  while (cover.length > slots && pageAt(cover[0]).level > 1) {
-    const parents = new Set<number>();
-    for (const id of cover) {
-      const { x, y, level } = pageAt(id);
-      parents.add(pageId(level - 1, x >> 1, y >> 1));
+export function priorities(requests: readonly number[], slots: number, frame: Focus) {
+  if (!slots || !requests.length) return [];
+  const pages = candidates(requests, frame);
+  const wanted = new Set(requests);
+  if (wanted.size > slots) {
+    // Collapse distant branches first. A fine receiver can keep its own page even
+    // when adjacent receivers share an ancestor several levels coarser.
+    pages.sort((a, b) => b.priority - a.priority || b.id - a.id);
+    for (const { id, parent } of pages) {
+      if (wanted.size <= slots) break;
+      if (parent && wanted.delete(id)) wanted.add(parent);
     }
-    detail = cover;
-    cover = [...parents];
   }
-  const chosen = closest(cover, frame, slots);
-  if (chosen.length < slots) chosen.push(...closest(detail, frame, slots - chosen.length));
-  return chosen;
+  return pages
+    .filter((page) => wanted.has(page.id))
+    .sort((a, b) => a.distance - b.distance || a.id - b.id)
+    .slice(0, slots)
+    .map((page) => page.id);
 }
 
 export class Feedback {
@@ -75,8 +94,10 @@ export class Feedback {
     if (this.#next) this.collect().catch(() => {});
   }
 
-  reset(device: GPUDevice, table: PageTable) {
+  reset(device: GPUDevice, table: PageTable, translate: (id: number) => Optional<number>) {
+    const next = this.ids.map(translate).filter((id) => id !== undefined);
     this.clear();
+    this.ids = next;
     if (!this.#retained) return;
     // A skipped copy leaves requests on the GPU. Clear them before the new projection draws.
     const encoder = device.createCommandEncoder({ label: "Reset shadow requests" });
