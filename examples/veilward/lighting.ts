@@ -94,18 +94,22 @@ export function lanterns(s: Encounter, { hero, foes }: Cast, tip: Vec3) {
   }
   const burst = hero.action === "burst";
   const blade = hero.action?.startsWith("attack") ?? false;
-  lights.push(bulb(tip, teal, burst ? 8 : blade ? 2.46 : 0.39, burst ? 6 : 2.76));
   if (s.phase === "victory" && !finishing(s)) {
+    const lift = hero.phase ?? 0;
+    const flare = ease(0.45, 0.67, lift) * ease(1, 0.67, lift);
+    const gleam = 0.39 + 3.8 * ease(0.17, 0.6, lift) + 12 * flare;
+    lights.push(bulb(tip, teal, gleam, 4.83));
     const angle = hero.yaw;
     const spot = (a: number, r: number, h: number): Vec3 => [
       x + r * Math.sin(a + angle),
       h,
       z + r * Math.cos(a + angle),
     ];
-    lights.push(bulb(spot(0.71, 1.63, 2.26), gold, 6.71, 5.28));
-    lights.push(bulb(spot(-0.82, 1.83, 1.45), teal, 2.63, 5.01));
+    lights.push(bulb(spot(1.31, 1.79, 2.63), gold, 17.3, 5.28));
+    lights.push(bulb(spot(-1.18, 1.53, 1.72), teal, 5.61, 5.01));
     return lights;
   }
+  lights.push(bulb(tip, teal, burst ? 8 : blade ? 2.46 : 0.39, burst ? 6 : 2.76));
   if (s.phase === "title") {
     lights.push(bulb([x + 0.4, 1.55, z - 0.68], teal, 0.96, 2.5));
     lights.push(bulb([x - 0.87, 2.17, z - 0.91], gold, 1.88, 3.4));

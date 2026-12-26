@@ -77,7 +77,11 @@ export function createHero(
       update(input: HeroInput) {
         if (!animate) throw Error("Hero has been disposed");
         const { bones, sockets, jacket } = pose(input);
-        for (const [joint, instance] of joints) instance.model = bones[joint];
+        for (const [joint, instance] of joints) {
+          instance.model = bones[joint];
+          if (joint === "blade")
+            instance.emissive = input.action === "victory" ? (input.phase ?? 0) : 0;
+        }
         drape.write(animate(input, jacket));
         return sockets;
       },
