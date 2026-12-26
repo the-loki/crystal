@@ -14,6 +14,7 @@ export type {
   Environment,
   Frame,
   Instance,
+  MaterialBinding,
   Mesh,
   MeshData,
   RendererOptions,
@@ -67,7 +68,8 @@ function forward({ encoder, batches, attachments, programs, msaa, materials }: C
   pass.setPipeline(mode.forward);
   pass.setBindGroup(1, programs.shadow.group);
   for (const batch of batches) {
-    const { lightmap, albedoMap } = materials[batch.index];
+    const { lightmap, albedoMap, materialGroup } = materials[batch.index];
+    if (programs.material) pass.setBindGroup(3, materialGroup ?? programs.material.group);
     pass.setBindGroup(2, programs.maps.get(lightmap, albedoMap));
     batch.encode(pass);
   }
@@ -141,6 +143,7 @@ export class Renderer {
         size,
         options.surfaceWGSL,
         options.skyWGSL,
+        options.material,
       );
     } catch (error) {
       this.allocation.destroy();

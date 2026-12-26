@@ -1,0 +1,49 @@
+# 虚拟纹理
+
+`@crystal/virtual-texture` 在一张 WebGPU 纹理数组中保存有限个 RGBA8 物理页。每个片元请求一个细节层级，缺页时沿[页表](pages.md)回退。加载任务只生成需要的页，不要求在 RAM 中解码整个纹理。细节级别 0 表示完整纹理的缩略图，数值越大，细节越多。
+
+```ts
+import { VirtualTexture, proceduralTiles } from "@crystal/virtual-texture";
+import { Renderer } from "@crystal/renderer";
+
+const { device, format } = engine.surface;
+const texture = new VirtualTexture(device, {
+  source: proceduralTiles(128, (u, v, level) => [u * 255, v * 255, level * 30, 255]),
+  memory: engine.resources,
+  maxLevel: 7,
+  capacity: 64,
+  maxLoads: 4,
+  maxUploads: 2,
+});
+const renderer = new Renderer(device, format, {
+  memory: engine.resources,
+  material: texture.binding,
+  surfaceWGSL: "s.albedo *= virtualSample(uv, 7u).rgb;",
+});
+engine.use({
+  name: "paged",
+  systems: [],
+  draw({ encoder, view, afterSubmit }) {
+    texture.update();
+    renderer.render(encoder, view, scene);
+    const read = texture.capture(encoder);
+    afterSubmit(() => {
+      void read().catch(console.error);
+    });
+  },
+  dispose() {
+    renderer.destroy();
+    texture.destroy();
+  },
+});
+```
+
+`scene` 中使用该纹理的批次指定 `surface: "custom"`。上例使用固定细节便于观察换页。对于按像素大小选择细节的着色器，在统一控制流中计算 UV 导数，再传给 `virtualSampleGrad(uv, dx, dy)`。采样范围为 [0,1]，支持线性过滤和 `rgba8unorm-srgb`。当前没有各向异性或跨层三线性过滤。
+
+## 内容来源与限制
+
+- 自有资产实现 `TileSource`。提供 `tileSize`、同步 `root()` 和 `load({level,x,y},signal)`。返回含一圈边界的 RGBA8 数据，字节数为 `(tileSize + 2) ** 2 * 4`。相邻页的边界复制邻页内部像素，外缘钳制到图像边缘。网络加载应遵守取消信号及项目的来源白名单。
+- 物理池固定计费，含常驻根页。示例的虚拟分辨率为 16384²，物理像素占 4,326,400 字节，另计页表、反馈、读回和传输。取消的任务在实际结束后才退还 RAM。
+- `request(ids)` 可手工预取。反馈按较高细节优先，在同层按逆序编号处理。过量请求截断到可用槽数，其余采样继续回退。`update()` 仅传输已完成页，`settle()` 适合截图或离线测试。实时帧避免等待传输。
+- `invalidate()` 取消请求、清空细节页和对应映射，保留根页。变更根图时重新创建纹理。`stats()` 提供容量、命中、缺页、失败与预算拒绝。通过 `retry()` 重试失败页。
+- 通过 GPU 测试检查同一画面从根页细化为四页、交界处双线性连续、失效后恢复根页与卸载归零。另有竞争测试覆盖取消后重发和双读回缓冲繁忙时保留需求。

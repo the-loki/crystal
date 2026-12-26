@@ -1,5 +1,6 @@
 import type { Allocation } from "./allocation.ts";
 import { cullSource, meshSource, skySource } from "./shaders.ts";
+import type { MaterialBinding } from "./types.ts";
 
 const vertexLayout: GPUVertexBufferLayout = {
   arrayStride: 48,
@@ -123,19 +124,23 @@ export function pipelines(
   shadowSize: number,
   surfaceWGSL = "",
   skyWGSL?: string,
+  material?: MaterialBinding,
 ) {
   const cull = device.createComputePipeline({
     label: "Frustum culling",
     layout: "auto",
     compute: { module: device.createShaderModule({ label: "Cull", code: cullSource }) },
   });
-  const mesh = device.createShaderModule({ label: "Mesh", code: meshSource(surfaceWGSL) });
+  const mesh = device.createShaderModule({
+    label: "Mesh",
+    code: `${material?.code ?? ""}\n${meshSource(surfaceWGSL)}`,
+  });
   const sky = device.createShaderModule({ label: "Sky", code: skySource(skyWGSL) });
   const batch = batchLayout(device);
   const shadow = shadowPass(allocation, device, mesh, batch, shadowSize);
   const maps = lightmaps(device, allocation);
   const layout = device.createPipelineLayout({
-    bindGroupLayouts: [batch, shadow.layout, maps.layout],
+    bindGroupLayouts: [batch, shadow.layout, maps.layout, ...(material ? [material.layout] : [])],
   });
   function compile(count: number) {
     const forward = device.createRenderPipeline({
@@ -180,6 +185,6 @@ export function pipelines(
     }
     return mode;
   }
-  return { cull, batch, shaders, shadow, maps };
+  return { cull, batch, shaders, shadow, maps, material };
 }
 export type Pipelines = ReturnType<typeof pipelines>;

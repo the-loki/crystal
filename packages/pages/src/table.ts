@@ -77,6 +77,9 @@ export class PageTable {
     this.#active();
     this.pool.invalidate(id);
   }
+  get canCapture() {
+    return !this.#destroyed && this.#available.length > 0;
+  }
   capture(encoder: GPUCommandEncoder): () => Promise<number[]> {
     this.#active();
     const target = this.#available.pop();

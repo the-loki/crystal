@@ -161,3 +161,34 @@ export async function checkResourcePolicy() {
   }
   expect(engine.resources.status().count === 0, "Resource leaked on disposal");
 }
+
+export async function checkAfterSubmit() {
+  const engine = await createEngine(new OffscreenCanvas(4, 4));
+  const order: string[] = [];
+  try {
+    engine.use({
+      name: "feedback",
+      systems: [],
+      draw: ({ afterSubmit }) => {
+        afterSubmit(() => {
+          order.push("read");
+        });
+        order.push("encode");
+      },
+    });
+    engine.use({
+      name: "overlay",
+      systems: [],
+      draw: () => {
+        order.push("overlay");
+      },
+    });
+    await engine.render();
+    expect(
+      order.join(",") === "encode,overlay,read",
+      "Feedback was processed before the last pass",
+    );
+  } finally {
+    await engine.dispose();
+  }
+}

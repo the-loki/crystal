@@ -517,3 +517,44 @@ export async function checkRendererPressure(device: GPUDevice) {
   await device.queue.onSubmittedWorkDone();
   check(memory.status().count === 0, "Failed allocation leaked memory");
 }
+
+export async function checkMaterialBindings(device: GPUDevice) {
+  const layout = device.createBindGroupLayout({
+    entries: [{ binding: 0, visibility: GPUShaderStage.FRAGMENT, buffer: { type: "uniform" } }],
+  });
+  const data = device.createBuffer({
+    size: 16,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  });
+  const group = device.createBindGroup({
+    layout,
+    entries: [{ binding: 0, resource: { buffer: data } }],
+  });
+  const renderer = new Renderer(device, "rgba8unorm", {
+    shadowSize: 16,
+    material: { layout, group, code: "@group(3) @binding(0) var<uniform> glow:vec4f;" },
+    surfaceWGSL: "s.albedo=vec3f(0);s.emission=glow.rgb;",
+  });
+  const mesh = renderer.createMesh(quad);
+  const target = device.createTexture({
+    size: [64, 64],
+    format: "rgba8unorm",
+    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+  });
+  try {
+    device.queue.writeBuffer(data, 0, new Float32Array([0, 1, 0, 0]));
+    const encoder = device.createCommandEncoder();
+    renderer.render(encoder, target.createView(), {
+      ...base,
+      batches: [{ surface: "custom", mesh, instances: [{ model: matrix() }] }],
+    });
+    device.queue.submit([encoder.finish()]);
+    const rgba = await pixels(device, target);
+    const i = (32 * 64 + 32) * 4;
+    check(rgba[i + 1] > rgba[i] + 100, "Custom material uniform was not bound");
+  } finally {
+    target.destroy();
+    renderer.destroy();
+    data.destroy();
+  }
+}

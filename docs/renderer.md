@@ -114,3 +114,7 @@ const renderer = new Renderer(device, format, {
 版本缓存用弱引用识别批次，实例列表和用户贴图无需交给缓存长期持有。静态批次上传后立即归还打包暂存。动态批次复用暂存，实例数不超过容量四分之一并持续 30 帧时尝试缩容。若剩余预算无法同时容纳新旧缓冲，该轮保留旧缓冲。空批次不占绘制槽位，多余的槽位当帧释放。
 
 尺寸或容量切换期间要为新旧资源同时留出额度。分配失败会抛出 `BudgetError`，宿主可降低分辨率、实例数或关闭 MSAA 后重新编码。已销毁的 GPU 对象仍计入 `pending`，直到队列完成。最后提交后销毁渲染器并等待 `device.queue.onSubmittedWorkDone()`，可核对预算是否回到创建前的水平。
+
+## 材质扩展
+
+`RendererOptions.material` 可以注入 `{code, layout, group}`。模块提供只供受信应用构建的 WGSL 声明和函数，使用 `@group(3)`，并自行管理其 GPU 资源。`Batch.materialGroup` 可在保持布局和着色器一致时切换绑定。普通渲染器省去此组。[虚拟纹理](virtual-texture.md)是一个完整接入示例。应用不得直接执行远程输入提供的着色器。

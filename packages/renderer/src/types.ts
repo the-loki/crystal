@@ -30,6 +30,7 @@ export const surfaceIds = {
 export type SurfaceKind = keyof typeof surfaceIds;
 export interface Batch {
   surface?: SurfaceKind;
+  materialGroup?: GPUBindGroup;
   mesh: Mesh;
   lightmap?: GPUTextureView;
   albedoMap?: GPUTextureView;
@@ -62,7 +63,13 @@ export interface Frame {
   shadows?: boolean;
 }
 
+export interface MaterialBinding {
+  code: string;
+  layout: GPUBindGroupLayout;
+  group: GPUBindGroup;
+}
 export interface RendererOptions {
+  material?: MaterialBinding;
   memory?: Memory;
   shadowSize?: number;
   surfaceWGSL?: string;

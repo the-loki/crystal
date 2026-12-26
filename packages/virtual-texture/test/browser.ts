@@ -1,0 +1,106 @@
+import { readPixels } from "@crystal/gpu";
+import { Renderer } from "@crystal/renderer";
+import { Memory } from "@crystal/resources";
+import { proceduralTiles, VirtualTexture } from "../src/index.ts";
+
+function expect(test: unknown, message: string): asserts test {
+  if (!test) throw Error(message);
+}
+
+const matrix = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+const panel = {
+  vertices: new Float32Array(
+    [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ].flatMap(([x, y]) => [x, y, 0, 0, 0, -1, 0.5 * x + 0.5, 0.5 * y + 0.5, 1, 1, 1, 1]),
+  ),
+  indices: new Uint32Array([0, 1, 2, 0, 2, 3]),
+};
+export async function checkVirtualTexture(device: GPUDevice) {
+  const memory = new Memory({ ram: 262144, vram: 262144 });
+  const source = proceduralTiles(8, (u, _v, level) =>
+    level === 0 ? [255, 0, 0, 255] : [0, 255, 255 * u, 255],
+  );
+  const vt = new VirtualTexture(device, {
+    maxLevel: 1,
+    capacity: 5,
+    source,
+    memory,
+    maxUploads: 2,
+    maxLoads: 2,
+  });
+  const renderer = new Renderer(device, "rgba8unorm", {
+    material: vt.binding,
+    shadowSize: 8,
+    surfaceWGSL: "s.albedo=vec3f(0); s.emission=virtualSample(uv,1u).rgb;",
+  });
+  const mesh = renderer.createMesh(panel);
+  const target = device.createTexture({
+    size: [64, 64],
+    format: "rgba8unorm",
+    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+  });
+  const draw = async () => {
+    const encoder = device.createCommandEncoder();
+    renderer.render(encoder, target.createView(), {
+      width: 64,
+      height: 64,
+      shadows: false,
+      msaa: false,
+      camera: { position: [0, 0, -1], viewProjection: matrix },
+      batches: [{ mesh, surface: "custom", instances: [{ model: matrix }] }],
+    });
+    const read = vt.capture(encoder);
+    device.queue.submit([encoder.finish()]);
+    await read();
+    return (await readPixels(device, target)).data;
+  };
+  try {
+    const before = await draw();
+    expect(before[0] > before[1] + 100, "Missing page had no coarse fallback");
+    expect(vt.stats().wanted === 4, "Shader did not request all four quadrants");
+    await vt.settle();
+    expect(vt.stats().resident === 5, "Feedback did not refine the texture");
+    const after = await draw();
+    expect(after[1] > after[0] + 100, "Fine pages did not replace the fallback");
+    expect(
+      Math.abs(after[31 * 4 + 2] - after[32 * 4 + 2]) <= 4,
+      "Bilinear seam at the tile boundary",
+    );
+    vt.invalidate();
+    expect(vt.stats().resident === 1, "Invalidation removed the root or retained stale pages");
+    const again = await draw();
+    expect(again[0] > again[1] + 100, "Stale GPU mapping survived invalidation");
+  } finally {
+    vt.destroy();
+    renderer.destroy();
+    target.destroy();
+  }
+  await device.queue.onSubmittedWorkDone();
+  expect(memory.status().count === 0, "Virtual texture leaked allocations");
+}
+
+export async function checkTileReadbackPressure(device: GPUDevice) {
+  const vt = new VirtualTexture(device, {
+    maxLevel: 1,
+    capacity: 2,
+    source: proceduralTiles(4, () => [0, 0, 0, 255]),
+  });
+  try {
+    vt.request([2]);
+    const encoder = device.createCommandEncoder();
+    const one = vt.capture(encoder);
+    const two = vt.capture(encoder);
+    const busy = vt.capture(encoder);
+    device.queue.submit([encoder.finish()]);
+    await busy();
+    expect(vt.stats().wanted === 1, "A skipped readback incorrectly cancelled the visible page");
+    await Promise.all([one(), two()]);
+    expect(vt.stats().wanted === 0, "Empty feedback did not release the page");
+  } finally {
+    vt.destroy();
+  }
+}

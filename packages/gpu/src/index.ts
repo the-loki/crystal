@@ -12,6 +12,7 @@ export interface GPUFrame {
   readonly width: number;
   readonly height: number;
   readonly frame: number;
+  afterSubmit(callback: () => void): void;
 }
 
 export type Draw = (frame: GPUFrame) => void;
@@ -60,14 +61,19 @@ function surface(
     if (destroyed) throw Error("GPU surface is destroyed");
     const texture = context.getCurrentTexture();
     const encoder = device.createCommandEncoder({ label: `Frame ${++frame}` });
+    const after: (() => void)[] = [];
     draw({
       encoder,
       view: texture.createView(),
       width: texture.width,
       height: texture.height,
       frame,
+      afterSubmit(callback) {
+        after.push(callback);
+      },
     });
     device.queue.submit([encoder.finish()]);
+    for (const callback of after) callback();
     return texture;
   }
 

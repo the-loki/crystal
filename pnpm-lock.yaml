@@ -324,6 +324,25 @@ importers:
         specifier: workspace:*
         version: link:../core
 
+  packages/virtual-texture:
+    dependencies:
+      '@crystal/core':
+        specifier: workspace:*
+        version: link:../core
+      '@crystal/pages':
+        specifier: workspace:*
+        version: link:../pages
+      '@crystal/resources':
+        specifier: workspace:*
+        version: link:../resources
+    devDependencies:
+      '@crystal/gpu':
+        specifier: workspace:*
+        version: link:../gpu
+      '@crystal/renderer':
+        specifier: workspace:*
+        version: link:../renderer
+
 packages:
 
   '@biomejs/biome@2.6.12':
