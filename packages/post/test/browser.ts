@@ -33,9 +33,9 @@ function overlay(device: GPUDevice, format: GPUTextureFormat) {
   };
 }
 
-function setup(device: GPUDevice, format: GPUTextureFormat, hdr = false) {
+function setup(device: GPUDevice, format: GPUTextureFormat, hdr = false, motion = false) {
   const post = new PostProcessor(device, format, { hdr });
-  const renderer = new Renderer(device, post.sceneFormat, { shadowSize: 32 });
+  const renderer = new Renderer(device, post.sceneFormat, { shadowSize: 32, motion });
   const mesh = renderer.createMesh({
     vertices: new Float32Array(
       [
@@ -97,6 +97,7 @@ function setup(device: GPUDevice, format: GPUTextureFormat, hdr = false) {
   return {
     paint,
     post,
+    renderer,
     destroy() {
       readback.destroy();
       target.destroy();
@@ -352,5 +353,41 @@ export async function checkHDRSky(device: GPUDevice) {
     target.destroy();
     renderer.destroy();
     post.destroy();
+  }
+}
+
+export async function checkTemporalScene(device: GPUDevice) {
+  const scene = setup(device, "rgba8unorm", true, true);
+  try {
+    const image = await scene.paint({ bloom: 0.2, threshold: 1.5 }, 64, true, 8);
+    const color = scene.post.sourceTexture();
+    const { depth, motion, reset } = scene.renderer.temporalInputs();
+    check(
+      reset &&
+        color.format === "rgba16float" &&
+        depth.format === "depth32float" &&
+        motion.format === "rg16float",
+      "Temporal input formats mismatch",
+    );
+    for (const texture of [color, depth, motion]) {
+      check(
+        texture.width === 64 && texture.height === 64 && texture.sampleCount === 1,
+        "Temporal frame dimensions mismatch",
+      );
+      check(
+        Boolean(texture.usage & GPUTextureUsage.TEXTURE_BINDING),
+        "Temporal input cannot be sampled",
+      );
+    }
+    check(
+      (await centerRed(device, color)) === 0x4800,
+      "Display or UI changed the temporal scene color",
+    );
+    check(
+      image.slice(center, center + 4).join(",") === "0,255,255,255",
+      "Temporal output altered the overlay",
+    );
+  } finally {
+    scene.destroy();
   }
 }

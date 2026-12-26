@@ -10,6 +10,7 @@ export interface Mesh {
 }
 
 export interface Instance {
+  motionId?: number | string;
   model: Float32Array;
   tint?: Vec3;
   roughness?: number;
@@ -51,7 +52,17 @@ export interface Environment {
   shadowRadius: number;
   shadowBias: number;
 }
+export interface TemporalInputs {
+  readonly depth: GPUTexture;
+  readonly motion: GPUTexture;
+  readonly jitter: readonly [number, number];
+  readonly preExposure: number;
+  readonly reset: boolean;
+}
+
 export interface Frame {
+  jitter?: readonly [number, number];
+  resetHistory?: boolean;
   time?: number;
   clipPlane?: readonly [number, number, number, number];
   environment?: Partial<Environment>;
@@ -104,6 +115,7 @@ export interface LocalLights {
 }
 
 export interface RendererOptions {
+  motion?: boolean;
   lights?: LocalLights;
   shadow?: ShadowMap;
   material?: MaterialBinding;

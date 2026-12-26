@@ -39,6 +39,8 @@ export class DrawBatch {
   readonly data: GPUBuffer;
   readonly bounds: GPUBuffer;
   readonly visible: GPUBuffer;
+  readonly previous: Optional<GPUBuffer>;
+  historyMatches = false;
   private readonly memory: Optional<Memory>;
   private readonly allocation: Allocation;
   private staging: Optional<Float32Array<ArrayBuffer>>;
@@ -73,7 +75,8 @@ export class DrawBatch {
       memory,
       "Draw instances, visible IDs, bounds and indirect arguments",
       {
-        vram: this.capacity * (instanceSize + 8) + 32 + drawStride * 2,
+        vram:
+          this.capacity * (instanceSize + 8 + (pipelines.motion ? 64 : 0)) + 32 + drawStride * 2,
       },
     );
     const make = (label: string, size: number, usage: number) =>
@@ -90,6 +93,10 @@ export class DrawBatch {
         this.draw,
         this.bounds,
       ]);
+      if (pipelines.motion) {
+        this.previous = make("Previous transforms", this.capacity * 64, STORAGE | COPY_DST);
+        shared.push(this.previous);
+      }
       this.render = bind(device, pipelines.batch, shared);
     } catch (error) {
       this.allocation.destroy();
@@ -142,6 +149,7 @@ export class DrawBatch {
       batch.revision === this.revision
     )
       return 0;
+    this.historyMatches = false;
     this.upload(queue, batch, surface);
     if (resized) {
       const bounds = new Float32Array(mesh.bounds);

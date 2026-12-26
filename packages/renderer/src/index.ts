@@ -5,6 +5,7 @@ import { Allocation } from "./allocation.ts";
 import { DrawBatch, drawStride, visibility } from "./batch.ts";
 import { writeFrame } from "./frame.ts";
 import { Geometry } from "./mesh.ts";
+import { project, Snapshot } from "./motion.ts";
 import { type Pipelines, pipelines } from "./pipeline.ts";
 import { Targets } from "./targets.ts";
 import type {
@@ -15,6 +16,7 @@ import type {
   MeshData,
   RendererOptions,
   ShadowPass,
+  TemporalInputs,
 } from "./types.ts";
 
 export type {
@@ -33,6 +35,7 @@ export type {
   ShadowMap,
   ShadowPass,
   SurfaceKind,
+  TemporalInputs,
   Vec3,
 } from "./types.ts";
 
@@ -109,7 +112,7 @@ function lightTiles({ encoder, frame, programs }: Context) {
   if (lights) maps.update(lights.record(encoder, frame));
 }
 
-function compile(shadow: boolean, local = false) {
+function compile(shadow: boolean, local: boolean, outputs: readonly string[]) {
   const reads = ["visible"];
   // Reserve the light lists before committing shadow cache changes.
   if (local) reads.push("tiles");
@@ -122,18 +125,23 @@ function compile(shadow: boolean, local = false) {
       {
         name: "Forward",
         reads,
-        writes: ["color"],
+        writes: outputs,
         run: forward,
       },
     ],
-    { outputs: ["color"] },
+    { outputs },
   );
 }
-const regular = { lit: compile(true), unshadowed: compile(false) };
-const tiled = { lit: compile(true, true), unshadowed: compile(false, true) };
+
+function plans(options: RendererOptions) {
+  const outputs = options.motion ? ["color", "depth", "motion"] : ["color"];
+  const local = Boolean(options.lights);
+  return { lit: compile(true, local, outputs), unshadowed: compile(false, local, outputs) };
+}
 
 export class Renderer {
   private readonly programs: Pipelines;
+  private readonly plans: ReturnType<typeof plans>;
   private readonly meshes = new Set<Geometry>();
   private readonly batches: DrawBatch[] = [];
   private readonly frame: GPUBuffer;
@@ -142,6 +150,8 @@ export class Renderer {
   private readonly uniforms: Float32Array<ArrayBuffer>;
   private readonly allocation: Allocation;
   private readonly memory: Optional<Memory>;
+  private history: Optional<Snapshot>;
+  private recorded = false;
   private destroyed = false;
   private uploadedBytes = 0;
   private total = 0;
@@ -150,12 +160,14 @@ export class Renderer {
     const size = options.shadowSize ?? 2048;
     if (!Number.isInteger(size) || size < 1 || size > device.limits.maxTextureDimension2D)
       throw RangeError("Invalid shadow map size");
+    this.plans = plans(options);
     this.device = device;
     this.memory = options.memory;
     const depth = options.shadow
       ? 0
       : textureBytes({ width: size, height: size, format: "depth32float" });
-    const constantBytes = 64 * Float32Array.BYTES_PER_ELEMENT;
+    const constantFloats = options.motion ? 84 : 64;
+    const constantBytes = constantFloats * Float32Array.BYTES_PER_ELEMENT;
     this.allocation = new Allocation(
       device,
       this.memory,
@@ -170,12 +182,12 @@ export class Renderer {
     try {
       custom = options.shadow?.create(device, this.memory);
       lights = options.lights?.create(device, this.memory);
-      this.uniforms = new Float32Array(64);
+      this.uniforms = new Float32Array(constantFloats);
       this.frame = this.allocation.buffer({
         size: this.uniforms.byteLength,
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
       });
-      this.targets = new Targets(device, format, this.memory);
+      this.targets = new Targets(device, format, options.motion ?? false, this.memory);
       this.programs = pipelines(
         this.allocation,
         device,
@@ -239,6 +251,7 @@ export class Renderer {
   }
   render(encoder: GPUCommandEncoder, target: GPUTextureView, frame: Frame): void {
     this.active();
+    this.recorded = false;
     for (const dimension of [frame.width, frame.height]) {
       if (
         !Number.isInteger(dimension) ||
@@ -248,11 +261,36 @@ export class Renderer {
         throw RangeError("Invalid render target size");
     }
     writeFrame(this.uniforms, frame);
+    if (!this.programs.motion && (frame.jitter || frame.resetHistory))
+      throw Error("Enable motion vectors for temporal controls");
+    const projected = this.programs.motion ? project(frame, this.uniforms) : frame;
     this.prepare(frame);
-    this.device.queue.writeBuffer(this.frame, 0, this.uniforms);
-    const attachments = this.targets.attachment(target, frame);
-    const plans = this.programs.lights ? tiled : regular;
-    const plan = frame.shadows === false ? plans.unshadowed : plans.lit;
+    const attachments = this.targets.attachment(target, projected);
+    const next = this.programs.motion
+      ? Snapshot.next(this.batches, this.history, this.memory)
+      : undefined;
+    try {
+      if (next)
+        this.uploadedBytes += next.capture(
+          this.device.queue,
+          this.uniforms,
+          frame,
+          this.batches,
+          this.history,
+        );
+      this.device.queue.writeBuffer(this.frame, 0, this.uniforms);
+      this.encode(encoder, attachments, projected);
+      next?.commit(frame);
+      if (next !== this.history) this.history?.destroy();
+      this.history = next;
+      this.recorded = true;
+    } catch (error) {
+      if (next !== this.history) next?.destroy();
+      throw error;
+    }
+  }
+  private encode(encoder: GPUCommandEncoder, attachments: GPURenderPassDescriptor, frame: Frame) {
+    const plan = frame.shadows === false ? this.plans.unshadowed : this.plans.lit;
     plan.run({
       frame,
       encoder,
@@ -262,6 +300,12 @@ export class Renderer {
       programs: this.programs,
     });
     if (frame.shadows !== false) this.programs.shadow.capture?.(encoder);
+  }
+  temporalInputs(): TemporalInputs {
+    this.active();
+    if (!this.recorded || !this.history) throw Error("No temporal frame has been recorded");
+    const { jitter, preExposure, reset } = this.history;
+    return { ...this.targets.inputs(), jitter, preExposure, reset };
   }
   async readStats() {
     this.active();
@@ -282,5 +326,7 @@ export class Renderer {
     this.programs.shadow.destroy?.();
     this.allocation.destroy();
     this.targets.destroy();
+    this.history?.destroy();
+    this.history = undefined;
   }
 }

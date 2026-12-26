@@ -7,24 +7,31 @@ export class Targets {
   private current: Optional<{
     depth: GPUTexture;
     color: Optional<GPUTexture>;
+    velocity: Optional<GPUTexture>;
     allocation: Allocation;
   }>;
   private readonly device: GPUDevice;
   private readonly format: GPUTextureFormat;
   private readonly memory: Optional<Memory>;
+  private readonly motion: boolean;
 
-  constructor(device: GPUDevice, format: GPUTextureFormat, memory?: Memory) {
+  constructor(device: GPUDevice, format: GPUTextureFormat, motion: boolean, memory?: Memory) {
     this.device = device;
     this.format = format;
     this.memory = memory;
+    this.motion = motion;
   }
 
   private resize(width: number, height: number, sampleCount: number) {
     const bytes = (format: GPUTextureFormat) =>
       textureBytes({ width, height, format, sampleCount });
     const msaa = sampleCount > 1;
-    const allocation = new Allocation(this.device, this.memory, "Forward depth and MSAA color", {
-      vram: bytes("depth24plus") + (msaa ? bytes(this.format) : 0),
+    const depthFormat = this.motion ? "depth32float" : "depth24plus";
+    const allocation = new Allocation(this.device, this.memory, "Forward attachments", {
+      vram:
+        bytes(depthFormat) +
+        (msaa ? bytes(this.format) : 0) +
+        (this.motion ? bytes("rg16float") : 0),
     });
     const make = (format: GPUTextureFormat) =>
       allocation.texture({
@@ -32,13 +39,16 @@ export class Targets {
         size: [width, height],
         sampleCount,
         format,
-        usage: GPUTextureUsage.RENDER_ATTACHMENT,
+        usage:
+          GPUTextureUsage.RENDER_ATTACHMENT |
+          (this.motion ? GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC : 0),
       });
     try {
-      const depth = make("depth24plus");
+      const depth = make(depthFormat);
+      const velocity = this.motion ? make("rg16float") : undefined;
       const color = msaa ? make(this.format) : undefined;
       this.destroy();
-      return { depth, color, allocation };
+      return { depth, color, velocity, allocation };
     } catch (error) {
       allocation.destroy();
       throw error;
@@ -56,7 +66,7 @@ export class Targets {
       this.current.depth.sampleCount !== sampleCount
     )
       this.current = this.resize(width, height, sampleCount);
-    const { depth, color } = this.current;
+    const { depth, color, velocity } = this.current;
     const attachment: GPURenderPassColorAttachment = color
       ? {
           view: color.createView(),
@@ -65,16 +75,23 @@ export class Targets {
           storeOp: "discard",
         }
       : { view: target, loadOp: "clear", storeOp: "store" };
+    const colorAttachments = [attachment];
+    if (velocity)
+      colorAttachments.push({ view: velocity.createView(), loadOp: "clear", storeOp: "store" });
     return {
       label: "Forward",
-      colorAttachments: [attachment],
+      colorAttachments,
       depthStencilAttachment: {
         view: depth.createView(),
         depthLoadOp: "clear",
         depthClearValue: 1,
-        depthStoreOp: "discard",
+        depthStoreOp: velocity ? "store" : "discard",
       },
     };
+  }
+  inputs() {
+    if (!this.current?.velocity) throw Error("Missing motion attachments");
+    return { depth: this.current.depth, motion: this.current.velocity };
   }
   destroy() {
     this.current?.allocation.destroy();
