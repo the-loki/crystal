@@ -1,8 +1,9 @@
-import { surface, type Vec3 } from "@crystal/geometry";
+import { surface, transform, type Vec3 } from "@crystal/geometry";
 import type { Renderer } from "@crystal/renderer";
 import { type Memory, ResourceScope } from "@crystal/resources";
 import { Textures } from "@crystal/textures";
 import { mount, SetBuilder } from "./build.ts";
+import { grandstand, point, stands } from "./festival/stands.ts";
 import { logo, paths } from "./hud/marks.ts";
 import { courseLength, road, trackPosition } from "./road.ts";
 
@@ -13,6 +14,9 @@ const areas = {
   right: [512, 512, 512, 512],
   flag: [1024, 512, 260, 512],
   banner: [1284, 512, 764, 512],
+  apron: [1298, 698, 727, 126],
+  venue: [1298, 536, 727, 137],
+  wind: [1298, 879, 727, 123],
 };
 type Label = keyof typeof areas;
 export const gantries = [
@@ -108,9 +112,25 @@ function artwork() {
   g.rotate(-Math.PI / 2);
   decal(g, 2, 11, 0.568, navy);
   g.restore();
+  g.save();
+  g.translate(1321, 552);
+  g.fillStyle = "#ff7735";
+  g.beginPath();
+  g.arc(47, 46, 42, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = navy;
+  g.fillRect(0, 49, 99, 9);
+  g.fillRect(0, 68, 99, 5);
+  g.fillStyle = paper;
+  g.font = "italic 900 91px sans-serif";
+  g.fillText("WINDWARD", 124, 81, 535);
+  g.restore();
   decal(g, 1345, 720, 0.893, paper);
   g.fillStyle = bright;
   g.fillRect(1290, 889, 758, 99);
+  g.fillStyle = navy;
+  g.font = "italic 900 83px sans-serif";
+  g.fillText("COASTAL  /  GP", 1334, 969, 623);
   return { width, height, data: new Uint8Array(g.getImageData(0, 0, width, height).data.buffer) };
 }
 export function signFace(id: Label) {
@@ -193,6 +213,30 @@ function furnish(kit: SetBuilder, albedoMap: GPUTextureView, sampler: GPUSampler
     left = row("left"),
     right = row("right"),
     billboards = row("banner");
+  const structure = {
+    surface: "custom",
+    pbr: kit.material({ variant: 320 }),
+    occluder: true,
+  } as const;
+  const bleachers = kit.group(grandstand(), structure);
+  const terrace = kit.group(grandstand(true), structure);
+  const raceName = row("apron"),
+    venue = row("venue"),
+    wind = row("wind");
+  for (const site of stands) {
+    (site.open ? terrace : bleachers).push({ model: site.model });
+    for (const z of [-6.414, 0, 6.414]) {
+      const labels = z < 0 ? venue : z > 0 ? wind : raceName;
+      labels.push({
+        model: transform(
+          point(site, 5.264, 1.716, z),
+          [0, road(site.d).yaw - Math.PI * 0.5, 0],
+          [5.39, 0.93, 1],
+        ),
+        emissive: 0.16,
+      });
+    }
+  }
   for (const { d, lane, way } of chevrons()) {
     const angle = -way * 0.32;
     solid(mount(d, lane, 0.791, [0.102, 1.643, 0.11]), steel);

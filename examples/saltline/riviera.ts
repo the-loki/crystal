@@ -3,6 +3,7 @@ import { surface, transform, type Vec3 } from "@crystal/geometry";
 import type { Batch, Instance, Renderer } from "@crystal/renderer";
 import type { Library } from "@crystal/scenery";
 import { SetBuilder } from "./build.ts";
+import { stands } from "./festival/stands.ts";
 import { ridge, sampleHash, smooth, soil } from "./islands.ts";
 import { bridge, road, roadEnd, roadStart, trackPosition } from "./road.ts";
 import { parallelEnd, terrace } from "./town/terrain.ts";
@@ -265,6 +266,7 @@ export function planting() {
     )
       continue;
     const side = d % 4 === 0 ? 1 : -1;
+    if (side < 0 && stands.some((s) => Math.abs(d - s.d) < 12.8)) continue;
     grovePatch(
       result,
       d,
