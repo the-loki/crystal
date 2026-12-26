@@ -125,7 +125,8 @@ function production(game: Game, stage: Stage, scans: Scans) {
       const sockets = hero.update(actors.hero);
       const enemies = foes.update(actors.foes);
       rain.update(camera.position, target, time, 0.72 + 0.28 * storm);
-      effects.update(camera.position, time);
+      const lights = lanterns(s, actors, sockets.tip);
+      lights.push(...effects.update(camera.position, time));
       batches.push(...hero.batches, ...foes.batches, ...rain.batches, ...effects.batches);
       displayed = batches;
       stage.render(frame, {
@@ -133,7 +134,7 @@ function production(game: Game, stage: Stage, scans: Scans) {
         camera,
         time,
         batches,
-        lights: lanterns(s, actors, sockets.tip),
+        lights,
         resetHistory,
       });
       cut = key;
