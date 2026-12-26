@@ -58,8 +58,8 @@ function landscape(engine: Engine<RaceInput>, stage: Stage, art: Library) {
       ),
     );
     const beacon = scope.own(createBeacon(renderer));
-    const sea = scope.own(createSea(device, stage.view, memory));
     const marina = scope.own(createMarina(renderer));
+    const sea = scope.own(createSea(device, stage.view, memory, marina.waterlines));
     const riviera = scope.own(createRiviera(renderer, art));
     const town = scope.own(createTown(renderer, { device, memory }));
     const grove = scope.own(
@@ -256,6 +256,13 @@ export function createScene(engine: Engine<RaceInput>, screen: Screen) {
         resolution,
       }),
     );
+    stage.reflections.configure({
+      distance: 138,
+      steps: 74,
+      thickness: 0.264,
+      strength: 0.68,
+      edge: 0.112,
+    });
     const scans = scope.own(
       await loadScans(engine.surface.device, memory, stage, coastAssets, coastScan, screen),
     );

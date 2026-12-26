@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { beaconLayout, lantern, optic } from "../beacon.ts";
 import { bayShore, headland, islandElevation, islets, makeIsland } from "../islands.ts";
 import { seaHeight } from "../marina/index.ts";
+import { road, trackPosition } from "../road.ts";
 import { oceanGrid, seaMesh, shallows } from "../sea.ts";
 
 test("sea grid concentrates samples at the two berths and rests below the cliff toe", () => {
@@ -62,4 +63,53 @@ test("the harbor beacon sweeps the bay with no drift and repeats every twelve se
     for (let i = 0; i < 16; i++) assert.ok(Math.abs(a[i] - b[i]) < 1e-4);
   }
   assert.ok(Math.abs(optic(0)[12] - optic(6)[12]) > 1);
+});
+
+test("the sea carries a continuous distance to rocks and bridge foundations without foam offshore", () => {
+  const mesh = seaMesh().vertices;
+  const grid = oceanGrid();
+  function nearby(x: number, z: number) {
+    function nearest(steps: number[], d: number) {
+      return steps.reduce((i, v, j) => (Math.abs(v - d) < Math.abs(steps[i] - d) ? j : i), 0);
+    }
+    return mesh[(nearest(grid.x, x) * grid.z.length + nearest(grid.z, z)) * 12 + 9];
+  }
+  assert.ok(nearby(-310, 576) > 0.97);
+  for (const station of [532, 760]) {
+    const sample = (u: number, v: number) => {
+      const [x, , z] = trackPosition(station, u);
+      const { yaw } = road(station);
+      if (station > 640) v = -v;
+      return nearby(x + v * Math.sin(yaw), z + v * Math.cos(yaw));
+    };
+    for (const side of [-1, 1]) {
+      assert.ok(sample(side * 13, 5) < 0.16, "Missing footing contact");
+      assert.ok(sample(side * 13, 13) > 0.21 && sample(side * 13, 13) < 0.53);
+      assert.ok(sample(side * 13, 37) > 0.92);
+    }
+  }
+  let checks = 0;
+  for (let i = 0; i < 180; i++) {
+    const a = (i * Math.PI) / 90;
+    const x = headland.x + headland.rx * Math.cos(a),
+      z = headland.z + headland.rz * Math.sin(a);
+    if (islandElevation(headland, x, z) >= 0) continue;
+    if (islandElevation(headland, x - 3.6 * Math.cos(a), z - 3.6 * Math.sin(a)) <= 0) continue;
+    assert.ok(nearby(x, z) < 0.29);
+    checks++;
+  }
+  assert.ok(checks > 8);
+});
+
+test("steep island coasts shelter the lee side while the offshore swell stays open", () => {
+  const { x, z } = oceanGrid();
+  const data = seaMesh().vertices;
+  function exposure(u: number, v: number) {
+    const i = x.findIndex((k) => k >= u),
+      j = z.findIndex((k) => k >= v);
+    return data[(i * z.length + j) * 12 + 10];
+  }
+  assert.ok(exposure(-310, 576) > 0.95);
+  assert.ok(exposure(-519, 921) > 0.89);
+  assert.ok(exposure(-378, 921) < 0.58);
 });

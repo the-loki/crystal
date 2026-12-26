@@ -198,3 +198,25 @@ test("the full sailing circuits keep a hull and reef allowance around every isla
     }
   }
 });
+
+test("the swell field follows the actual rotating hulls, stays in budget and clears after a seek", () => {
+  const fleet = createMarina(recorder());
+  fleet.update(23, [-264, 40, 594]);
+  const data = fleet.waterlines;
+  assert.ok(data instanceof Float32Array);
+  assert.equal(data[0], 23);
+  assert.ok(data[1] > 0 && data[1] <= 12);
+  const m = items(fleet.batches).find(({ motionId }) => motionId === "marina/yacht")?.model;
+  assert.ok(m);
+  assert.deepEqual([data[4], data[5]], [m[12], m[14]]);
+  assert.ok(Math.abs(data[6] * m[8] + data[7] * m[10] - 1) < 1e-4);
+  assert.deepEqual([Math.round(data[8] * 100), Math.round(data[9] * 100)], [2100, 431]);
+  assert.ok(data[10] > 0.92);
+  const recorded = data.slice(0, data[1] * 8 + 4);
+  fleet.update(0, [1700, 244, -591]);
+  assert.equal(fleet.waterlines, data);
+  assert.equal(data[1], 0);
+  fleet.update(23, [-264, 40, 594]);
+  assert.deepEqual(data.slice(0, recorded.length), recorded);
+  fleet.destroy();
+});
