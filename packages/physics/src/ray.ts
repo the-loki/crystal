@@ -1,9 +1,26 @@
 import type { Nullable } from "@crystal/core";
-import type { RayHit, Vec3 } from "./types.ts";
+import type { Ray, RayHit, RayOptions, Vec3 } from "./types.ts";
 import { vector } from "./validate.ts";
 import type { State } from "./world.ts";
 
-export function castRay({ J, system }: State, origin: Vec3, direction: Vec3): Nullable<RayHit> {
+export function casts(world: State, rays: readonly Ray[]) {
+  if (!Array.isArray(rays) || rays.length > 256) throw RangeError("Expected up to 256 rays");
+  return rays.map(({ origin, direction, ...options }) =>
+    castRay(world, origin, direction, options),
+  );
+}
+
+export function castRay(
+  world: State,
+  origin: Vec3,
+  direction: Vec3,
+  options: RayOptions = {},
+): Nullable<RayHit> {
+  const { J, system } = world;
+  const ignored = options.exclude;
+  const except =
+    ignored === undefined ? undefined : (world.bodies.get(ignored) ?? world.statics.get(ignored));
+  if (ignored !== undefined && !except) throw RangeError("Unknown excluded body");
   vector(origin, "origin");
   vector(direction, "direction");
   if (!Math.fround(Math.hypot(...direction))) throw new RangeError("Ray direction cannot be zero");
@@ -11,10 +28,11 @@ export function castRay({ J, system }: State, origin: Vec3, direction: Vec3): Nu
   ray.mOrigin.Set(...origin);
   ray.mDirection.Set(...direction);
   const settings = new J.RayCastSettings();
+  if (options.backFaces) settings.SetBackFaceMode(J.EBackFaceMode_CollideWithBackFaces);
   const closest = new J.CastRayClosestHitCollisionCollector();
   const broad = new J.BroadPhaseLayerFilter();
   const object = new J.ObjectLayerFilter();
-  const bodies = new J.BodyFilter();
+  const bodies = except ? new J.IgnoreSingleBodyFilter(except.GetID()) : new J.BodyFilter();
   const shapes = new J.ShapeFilter();
   try {
     system.GetNarrowPhaseQuery().CastRay(ray, settings, closest, broad, object, bodies, shapes);

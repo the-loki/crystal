@@ -4,7 +4,7 @@ import { applyCommands } from "./commands.ts";
 import { pollContacts, watch } from "./contacts.ts";
 import { addBody, createEngine, loadJolt, snapshot } from "./jolt.ts";
 import { bodyBytes, type PhysicsBudget, reservePhysics } from "./memory.ts";
-import { castRay } from "./ray.ts";
+import { castRay, casts } from "./ray.ts";
 import { removeBody, updateStatics } from "./statics.ts";
 import type {
   Contact,
@@ -59,14 +59,23 @@ function stop({
   J.destroy(engine);
 }
 
-export async function createWorld(options: PhysicsOptions, threads: number): Promise<PhysicsWorld> {
+export async function createWorld(
+  options: PhysicsOptions,
+  threads: number,
+  transferred = false,
+): Promise<PhysicsWorld> {
   const { memory, signal, ...scene } = options;
   signal?.throwIfAborted();
   validateOptions(scene);
   const budget = reservePhysics(scene, threads, memory);
   try {
-    const state = await start(structuredClone(scene), threads, signal);
-    return handle(state, threads, budget, signal);
+    const staging = budget.staging(scene.bodies);
+    try {
+      const state = await start(transferred ? scene : structuredClone(scene), threads, signal);
+      return handle(state, threads, budget, signal);
+    } finally {
+      staging?.release();
+    }
   } catch (error) {
     budget.release();
     throw error;
@@ -115,8 +124,11 @@ function handle(
       }
     },
     dispose,
-    raycast(origin, direction) {
-      return castRay(current(), origin, direction);
+    raycast(origin, direction, options) {
+      return castRay(current(), origin, direction, options);
+    },
+    raycasts(rays) {
+      return casts(current(), rays);
     },
     inspect() {
       return inspect(current(), threads, budget);

@@ -1,27 +1,39 @@
-import { component, event, type Plugin, type World } from "@crystal/core";
+import { component, event, type Optional, type Plugin, type World } from "@crystal/core";
+import { pose, previousPose } from "./interpolate.ts";
 import type {
   Contact,
   PhysicsCommand,
   PhysicsSnapshot,
   PhysicsWorker,
   PhysicsWorld,
-  Quat,
   StaticCollider,
-  Vec3,
 } from "./types.ts";
 
 export const staticBody = component<StaticCollider>("physics.staticBody");
-export const pose = component<{ position: Vec3; rotation: Quat }>("physics.pose");
+export { pose };
 export const force = event<PhysicsCommand>("physics.command");
 export const collision = event<Contact>("physics.contact");
 
-function writePoses(world: World, { ids, transforms }: PhysicsSnapshot) {
+function writePoses(
+  world: World,
+  { ids, transforms }: PhysicsSnapshot,
+  commands: readonly PhysicsCommand[],
+) {
+  let cuts: Optional<Set<number>>;
+  for (const c of commands)
+    if (c.type === "teleport") {
+      cuts ??= new Set();
+      cuts.add(c.id);
+    }
   for (let i = 0; i < ids.length; i++) {
     const body = world.get(ids[i], pose);
     if (!body) continue;
+    const history = world.has(ids[i], previousPose);
+    if (history && !cuts?.has(ids[i])) world.set(ids[i], previousPose, { ...body });
     const j = i * 7;
     body.position = [transforms[j], transforms[j + 1], transforms[j + 2]];
     body.rotation = [transforms[j + 3], transforms[j + 4], transforms[j + 5], transforms[j + 6]];
+    if (history && cuts?.has(ids[i])) world.set(ids[i], previousPose, { ...body });
   }
 }
 
@@ -69,7 +81,7 @@ export function physicsSystem<Input>(solver: PhysicsWorld | PhysicsWorker): Plug
           expected = tick + 1;
           if (snapshot.tick + offset !== tick)
             throw Error(`Received physics tick ${snapshot.tick}, expected ${tick - offset}`);
-          writePoses(world, snapshot);
+          writePoses(world, snapshot, commands);
           for (const contact of snapshot.contacts)
             events.emit(collision, offset ? { ...contact, tick: contact.tick + offset } : contact);
         },

@@ -51,6 +51,8 @@ class Connection {
     if (this.#pending) throw new Error("Physics worker is busy");
     const lease = request.type === "step" ? this.#budget.snapshot() : undefined;
     const finish = request.type === "statics" ? this.#budget.statics(request.changes) : undefined;
+    const staging =
+      request.type === "open" ? this.#budget.staging(request.options.bodies) : undefined;
     const timer = setTimeout(
       () => this.stop(new Error(`Physics worker ${request.type} timed out`)),
       this.#timeout,
@@ -64,6 +66,7 @@ class Connection {
       throw error;
     } finally {
       lease?.release();
+      staging?.release();
       clearTimeout(timer);
       this.#pending = undefined;
       this.#worker.onmessage = null;
@@ -126,7 +129,9 @@ function remote(link: Connection): PhysicsWorker {
   return {
     updateStatics: (changes) => link.call({ type: "statics", changes }),
     step: (count = 1, commands = []) => link.call({ type: "step", count, commands }),
-    raycast: (origin, direction) => link.call({ type: "raycast", origin, direction }),
+    raycast: (origin, direction, options) =>
+      link.call({ type: "raycast", ray: { ...options, origin, direction } }),
+    raycasts: (rays) => link.call({ type: "rays", rays }),
     inspect: () => link.call({ type: "inspect" }),
     dispose: () => (disposal ??= link.dispose()),
   };

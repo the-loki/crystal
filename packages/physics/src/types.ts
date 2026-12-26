@@ -4,7 +4,14 @@ import type { Memory } from "@crystal/resources";
 export type Vec3 = readonly [number, number, number];
 export type Quat = readonly [number, number, number, number];
 
+export interface MeshShape {
+  readonly type: "mesh";
+  readonly positions: Float32Array;
+  readonly indices: Uint32Array;
+}
+
 export type Shape =
+  | MeshShape
   | { type: "box"; halfExtents: Vec3 }
   | { type: "capsule"; halfHeight: number; radius: number }
   | { type: "sphere"; radius: number };
@@ -60,7 +67,8 @@ export interface PhysicsSnapshot {
 export interface PhysicsWorld {
   updateStatics(changes: StaticChanges): void;
   step(count?: number, commands?: readonly PhysicsCommand[]): PhysicsSnapshot;
-  raycast(origin: Vec3, direction: Vec3): Nullable<RayHit>;
+  raycast(origin: Vec3, direction: Vec3, options?: RayOptions): Nullable<RayHit>;
+  raycasts(rays: readonly Ray[]): Nullable<RayHit>[];
   inspect(): PhysicsInfo;
   dispose(): void;
 }
@@ -69,6 +77,15 @@ export type PhysicsCommand =
   | { type: "impulse"; id: number; impulse: Vec3; point?: Vec3 }
   | { type: "velocity"; id: number; velocity: Vec3 }
   | { type: "move" | "teleport"; id: number; position: Vec3; rotation?: Quat };
+
+export interface RayOptions {
+  exclude?: number;
+  backFaces?: boolean;
+}
+export interface Ray extends RayOptions {
+  origin: Vec3;
+  direction: Vec3;
+}
 
 export interface RayHit {
   id: number;

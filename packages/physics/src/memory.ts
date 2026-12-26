@@ -1,11 +1,17 @@
 import type { Memory, Reservation } from "@crystal/resources";
-import type { PhysicsOptions, StaticChanges } from "./types.ts";
+import { meshBytes, validateMesh } from "./terrain.ts";
+import type { PhysicsOptions, Shape, StaticChanges } from "./types.ts";
 
 import { maxBodies } from "./validate.ts";
 
 export const initialMemoryBytes = 128 * 1024 ** 2;
 
 export const bodyBytes = 512;
+
+function staging(bodies: readonly { shape: Shape }[], memory?: Memory) {
+  const bytes = meshBytes(bodies);
+  if (bytes) return memory?.reserve("Jolt mesh staging", { ram: bytes });
+}
 
 function staticReservations(memory?: Memory) {
   const records: Reservation[] = [];
@@ -18,20 +24,26 @@ function staticReservations(memory?: Memory) {
         throw TypeError("Expected static body arrays");
       if (add.length > maxBodies || remove.length > maxBodies)
         throw RangeError("Static batch exceeds Jolt capacity");
-      if (!memory || add.length === remove.length) return;
+      for (const item of add) if (item.shape.type === "mesh") validateMesh(item.shape);
+      const copy = staging(add, memory);
+      if (!memory || add.length === remove.length) return () => copy?.release();
       const before = records.length;
       const after = Math.max(0, before + add.length - remove.length);
       // Check the whole batch first, then keep independently releasable records.
-      if (after > before + 1)
-        memory.reserve("Jolt static batch", { ram: (after - before) * bodyBytes }).release();
       try {
+        if (after > before + 1)
+          memory.reserve("Jolt static batch", { ram: (after - before) * bodyBytes }).release();
         while (records.length < after)
           records.push(memory.reserve("Jolt static record", { ram: bodyBytes }));
       } catch (error) {
+        copy?.release();
         trim(before);
         throw error;
       }
-      return (accepted: boolean) => trim(accepted ? after : before);
+      return (accepted: boolean) => {
+        copy?.release();
+        trim(accepted ? after : before);
+      };
     },
     dispose: () => trim(0),
   };
@@ -48,6 +60,7 @@ export function reservePhysics(options: PhysicsOptions, threads: number, memory?
     ram: initialMemoryBytes + estimatedJsBytes,
   });
   return {
+    staging: (items: PhysicsOptions["bodies"]) => staging(items, memory),
     statics: statics.prepare,
     info: { initialMemoryBytes, estimatedJsBytes, snapshotBytes },
     snapshot() {

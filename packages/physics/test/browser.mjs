@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import { basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
+import { verifyTerrain } from "./terrain.mjs";
 
 async function assets() {
   const files = new Map();
@@ -381,12 +382,14 @@ export async function verifyPhysicsWorker(context) {
     const root = `http://127.0.0.1:${server.address().port}`;
     await page.goto(`${root}/plain`);
     await simulate(page, 0);
+    await verifyTerrain(page, 0);
     await failurePaths(page);
     await lifecycle(page);
     await streamedLevel(page);
     await abortStep(page);
     await page.goto(`${root}/isolated`);
     await simulate(page, 2);
+    await verifyTerrain(page, 2);
   } finally {
     await page.close();
     server.closeAllConnections();

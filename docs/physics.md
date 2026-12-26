@@ -147,6 +147,47 @@ await game.dispose();
 
 独立使用求解器时可直接调用 `await solver.updateStatics({ add: [{ id: 7, position: [0, 1, 0], shape: { type: "sphere", radius: 1 } }] })` 添加刚体，用 `await solver.updateStatics({ remove: [7] })` 卸载。安装 ECS 插件后统一通过组件操作，避免多个写入者。
 
-- 仅支持盒、球、胶囊的形状、位置、可选旋转、摩擦和恢复系数。新增静态体参与物理解算和射线查询。增删时会唤醒包围盒周围 5 厘米内的休眠体。静态体不占用初始刚体的快照槽，不接受运动命令，也不能动态加入 `watchContacts`。
+- 支持盒、球、胶囊和静态三角网格的形状、位置、可选旋转、摩擦和恢复系数。新增静态体参与物理解算和射线查询。增删时会唤醒包围盒周围 5 厘米内的休眠体。静态体不占用初始刚体的快照槽，不接受运动命令，也不能动态加入 `watchContacts`。
 - `updateStatics` 不推进时钟。单次调用先检查整批参数和容量，再创建新体，最后[移除并销毁旧体](https://github.com/jrouwe/JoltPhysics.js/blob/4a180925b90660a19b75ae576bd8abca6673bf71/Examples/proper_cleanup.html)。同一 ID 可以在同一批次内先列入 `remove` 再通过 `add` 替换。重复 ID、移除初始体或未知 ID、无效形状和容量超限都会拒绝整批。初始体、当前运行时静态体及本批新增项合计不能超过 10,240，计算峰值时包括待移除项。
 - `inspect().bodyCount` 含全部刚体，`streamedBodies` 只计运行时静态体。每个运行时静态体额外预留 512 字节，标签为 `Jolt static record`，已计入 `estimatedJsBytes`。批次失败时归还临时预留。卸载时逐体释放记录，底层形状使用的堆空间归 Jolt 重用。分区清单的资产成本无需重复计入这些预留。
+
+## 三角形地形与近地查询
+
+`triangleMesh(...pieces)` 接收一个或多个[几何网格](geometry.md)，按引用的 XYZ 坐标合并重合顶点，丢弃着色属性，返回独立的碰撞数组。所有片段应先烘焙到同一局部坐标系。赛车的路面适合用连续低模带，渲染装饰可以分块。相接的不同静态刚体无法共享内部边，高速通过时可能被顶起。多个三角形片段可以先焊成一块路面再交给求解器。
+
+```ts
+import { plane } from "@crystal/geometry";
+import { staticBody, triangleMesh } from "@crystal/physics";
+
+const road = world.create();
+world.set(road, staticBody, {
+  position: [0, 0, 0],
+  shape: triangleMesh(plane(40, 200)),
+  friction: 1.2,
+});
+```
+
+也可直接传入 `{ type: "mesh", positions: Float32Array, indices: Uint32Array }`。每个顶点紧密存放三项 XYZ，索引每三项一面。按 [Jolt 三角形约定](https://github.com/jrouwe/JoltPhysics/blob/master/Jolt/Physics/Collision/Shape/MeshShape.h)从正面看逆时针排列。只接受静态、无质量的网格。三角形退化、索引越界、非有限值、局部坐标绝对值大于一百万米、共享内存或只覆盖部分底层缓冲的数组都会被拒绝。碰撞用低模请避免极扁三角形、裂隙与重叠路面。单网格上限为 65,536 个顶点和 131,072 个三角形。初始化或一次增删请求合计最多 4 MiB 的网格数组。构造空间不足时应减少批次或简化几何。
+
+调用方保留原数组，Worker 消息会复制数据，`Jolt mesh staging` 在初始化和增删期间按数组总字节预留，完成后归还。Jolt 三角形加速结构使用已预留的 WASM 堆，暂存和构建前均检查容量。宿主常驻数组和几何生成临时数据由宿主预算承担。用 `staticBody` 时通过替换组件提交变更，切勿原地修改已安装的形状。
+
+`raycast(origin, direction, { exclude, backFaces })` 可跳过一个已有刚体并选择是否命中背面。默认忽略三角形背面。一次 `raycasts(rays)` 支持最多 256 条线段，结果按请求顺序排列。它们读取同一世界且不推进模拟。建议在 `late` 的异步系统里完成查询，避免与同一个 Worker 的 `step` 并发。
+
+```ts
+const [ground, wall] = await solver.raycasts([
+  { origin: [0, 2, 0], direction: [0, -4, 0], exclude: actor },
+  { origin: [0, 2, 0], direction: [0, 0, 5], backFaces: true },
+]);
+```
+
+## 固定步姿态插值
+
+给需要平滑显示的实体同时挂 `pose` 与 `previousPose`，初始值用同一组位置和旋转。物理阶段自动保存上一步的位置和四元数，`teleport` 当步切断历史。在 `draw` 内用 `interpolatePose(world, id, alpha)` 取线性位置与最短弧球面旋转。未挂 `previousPose` 时返回当前姿态。暂停检查、单步和屏幕截图可传 1 直接看当前步结果。插值仅供绘制和相机使用，游戏逻辑保持读取 `pose`。
+
+```ts
+import { interpolatePose, pose, previousPose } from "@crystal/physics";
+
+const initial = { position: [0, 1, 0], rotation: [0, 0, 0, 1] } as const;
+world.set(id, pose, { ...initial }).set(id, previousPose, { ...initial });
+const { position, rotation } = interpolatePose(world, id, alpha);
+```

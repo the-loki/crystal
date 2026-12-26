@@ -8,7 +8,7 @@ let world: Optional<PhysicsWorld>;
 async function dispatch(request: Request) {
   if (request.type === "open") {
     if (world) throw new Error("Physics worker already initialized");
-    world = await createWorld(request.options, request.options.threads ?? 0);
+    world = await createWorld(request.options, request.options.threads ?? 0, true);
     return;
   }
   if (!world) throw new Error("Physics worker is not initialized");
@@ -18,7 +18,9 @@ async function dispatch(request: Request) {
     case "step":
       return world.step(request.count, request.commands);
     case "raycast":
-      return world.raycast(request.origin, request.direction);
+      return world.raycast(request.ray.origin, request.ray.direction, request.ray);
+    case "rays":
+      return world.raycasts(request.rays);
     case "inspect":
       return world.inspect();
     case "dispose":
