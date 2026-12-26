@@ -78,3 +78,22 @@ test("shoreward gradients cross the 8 m and 32 m join without extra terrain look
   }
   assert.equal(checked, 9);
 });
+
+test("a deep corner does not cut a diagonal trench across the shallow bank", () => {
+  const { vertices: v, indices } = bed((x, z) => {
+    if (Math.abs(x - 52) > 4 || Math.abs(z - 4884) > 4) return 25;
+    return x === 48 && z === 4888 ? -8 : -0.4;
+  });
+  let found = 0;
+  for (let i = 0; i < indices.length; i += 3)
+    for (let k = 0; k < 3; k++) {
+      const a = 12 * indices[i + k],
+        b = 12 * indices[i + ((k + 1) % 3)];
+      if (v[a] + v[b] !== 104 || v[a + 2] + v[b + 2] !== 9768) continue;
+      if (Math.abs(v[a] - v[b]) !== 8 || Math.abs(v[a + 2] - v[b + 2]) !== 8) continue;
+      const center = (v[a + 11] + v[b + 11]) * 40 - 8;
+      assert.ok(Math.abs(center - 0.4) < 1e-5, "Deep water cut into the shelf");
+      found++;
+    }
+  assert.equal(found, 2);
+});
