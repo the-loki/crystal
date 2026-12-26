@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { stickRadius, wardRank } from "../index.ts";
-import { controls, enemyMeters, hit, viewport } from "../layout.ts";
+import { controls, enemyMeters, hit, notice, viewport } from "../layout.ts";
 
 test("a thumb can reach each combat action without crossing into another control", () => {
   for (const [width, height] of [
@@ -125,5 +125,34 @@ test("the locked target keeps a single readable meter when several helmets line 
     assert.deepEqual(enemyMeters(v, [far, close]), enemyMeters(v, [close, far]));
     assert.equal(enemyMeters(v, [far, close])[0].health, 0.42);
     assert.equal(enemyMeters(v, [{ ...target, boss: true }]).length, 0);
+  }
+});
+
+test("the objective, parry cue and boss label share the top edge without covering the action", () => {
+  for (const [width, height] of [
+    [2560, 1440],
+    [1920, 500],
+    [900, 1950],
+    [844, 390],
+    [390, 844],
+    [400, 400],
+    [2560, 1080],
+  ]) {
+    for (const touch of [true, false]) {
+      const v = viewport(width, height, touch);
+      for (const words of [
+        "THE LAST TIMEKEEPER",
+        "PERFECT GUARD",
+        "INNER SHRINE  /  THE WARDEN WAITS",
+      ]) {
+        const cue = notice(v, words);
+        assert.ok(cue.x - cue.width / 2 >= 8 && cue.x + cue.width / 2 <= v.w - 8);
+        assert.ok(cue.y - cue.size * 0.5 > 4 && cue.y + cue.size * 0.5 < v.h * 0.177);
+        if (v.portrait) assert.ok(cue.y + cue.size * 0.5 < 101);
+        else if (v.compact) assert.ok(cue.y + cue.size * 0.5 < 44);
+        else if (words === "PERFECT GUARD") assert.ok(cue.x < 380 && cue.y > 111);
+        else assert.ok(cue.x - cue.width / 2 > 390);
+      }
+    }
   }
 });

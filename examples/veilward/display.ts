@@ -28,7 +28,7 @@ export function display(
     const range = distance(hero.body, foe.body);
     if (!lock && range > (boss ? 22 : 12.5)) continue;
     const at = heads[slot];
-    const spot = project(matrix, [at[0], at[1] + (boss ? 0.45 : 0.565), at[2]]);
+    const spot = project(matrix, [at[0], at[1] + (boss ? 1.565 : 0.565), at[2]]);
     if (!spot || spot.x < 0.027 || spot.x > 0.973 || spot.y < 0 || spot.y > 0.91) continue;
     targets.push({
       x: spot.x * width,
