@@ -170,3 +170,21 @@ test("Pallets stay between the four keel rails and their locking frames", () => 
   assert.ok(low > 238 && high < 283);
   ship.destroy();
 });
+
+test("The dorsal service rail follows the hull and its antennae leave the advertised 505 m overflight clear", () => {
+  const { build, points } = inspect();
+  const ship = build();
+  const tips = new Set<number>();
+  let top = 0;
+  points(ship.update(eye, 11, 1, eye, 0), ([x, y, z], id) => {
+    if (id !== 2001) return;
+    const u = 0.94275466 * (x + 1024) - 0.33348709 * (z - 2680),
+      v = 0.33348709 * (x + 1024) + 0.94275466 * (z - 2680);
+    if (Math.abs(v) > 16 || u < -186 || u > 185 || y < 447) return;
+    top = Math.max(top, y);
+    tips.add(Math.round(u / 38));
+  });
+  assert.ok(tips.size >= 6);
+  assert.ok(top > 456 && top < 489);
+  ship.destroy();
+});

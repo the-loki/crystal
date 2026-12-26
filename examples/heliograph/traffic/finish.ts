@@ -22,6 +22,47 @@ if(materialVariant()==2000u){
  if(abs(cuff-.69)<.048||abs(cuff-.755)<.005){coat=oxide;}
  if(abs(cuff-.797)<.007){coat=blue;}
  if(abs(u-.889)<.004){coat=vec3f(.953,.417,.067);}
+ // Hull arc coordinates in metres. Mirror the baseline on the port side.
+ let x=-282.*cos(3.14159265*u);
+ let y=sin(a)*71.;
+ let lead=sign(cos(a))*(x+35.)-.087*y;
+ let aa=clamp(max(uvWidth.x*893.,uvWidth.y*456.)*.68,.18,6.);
+ if(abs(lead)<123.&&abs(y)<33.){
+  let glyph=round(lead/26.);
+  let pos=vec2f(lead-26.*glyph,y-9.);
+  let q=abs(pos);
+  let edge=max(q.x-10.,q.y-14.);
+  let uprights=10.-q.x;
+  let left=pos.x+10.;
+  let floorBar=pos.y+14.;
+  let apex=abs(q.x+pos.y*.258-4.61)-2.43;
+  var ink=15.;
+  switch i32(glyph)+4 {
+   case 0:{ink=min(left,floorBar)-4.41;}
+   case 1:{ink=min(left,min(14.-q.y,q.y+2.27))-4.41;}
+   case 2:{ink=abs(q.x-pos.y*.258-4.61)-2.43;}
+   case 3:{ink=q.x-2.98;}
+   case 4,7:{ink=min(apex,max(q.x-6.1,abs(pos.y+4.)-1.96));}
+   case 5:{ink=min(q.x-2.73,9.76-pos.y);}
+   case 6:{ink=min(uprights-4.46,q.y-2.18);}
+   case 8:{ink=min(uprights-4.51,abs(pos.x+pos.y*.551)-2.47);}
+   default:{}
+  }
+  let name=1.-smoothstep(-aa,aa,max(ink,edge));
+  let rule=max(abs(lead)-114.,abs(y+11.9)-.97);
+  let redline=1.-smoothstep(-aa,aa,rule);
+  coat=mix(mix(coat,oxide,redline),blue,name);
+ }
+ if(abs(cuff-.69)<.052&&abs(y)<36.){
+  let mark=vec2f((cuff-.69)*749.,y-2.);
+  let dist=length(mark);
+  let circle=abs(dist-19.7)-3.52;
+  let q=abs(mark);
+  let transit=min(q.y+.151*q.x-4.5,q.x+.24*q.y-3.44);
+  let star=max(transit,max(q.x-29.,q.y-15.9));
+  let stamp=min(max(circle,5.6-q.y),min(star,q.x+q.y-10.6));
+  coat=mix(coat,pearl,1.-smoothstep(-aa,aa,stamp));
+ }
  let weave=.717+.077*panel+.12*grain+.162*wash-.15*seam-.092*rib;
  s.albedo=coat*weave;
  s.occlusion=.983-.58*seam;

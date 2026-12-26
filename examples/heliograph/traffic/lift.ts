@@ -24,6 +24,33 @@ export function envelope(u: number, v: number, margin = 0): Vec3 {
   const height = (75 * k + margin) * (1 - 0.045 * Math.cos(4 * a));
   return [axialLength * q, Math.sin(a) * height - 3 - 9 * q + 9 * q * q, width * Math.cos(a)];
 }
+function dorsal(f: Frame) {
+  for (const k of sides) {
+    const rail = Array.from({ length: 24 }, (_, j) =>
+      envelope(0.292 + 0.018 * j, 0.5 + 0.018 * k, 5.91),
+    );
+    f.pipe(rail, 0.94, steel);
+    for (const [j, [x, y, z]] of rail.entries()) {
+      f.block([x, y - 3.41, z], [2.13, 7.8, 2.67], iron);
+      if (j % 3 === 0) f.block([x, y + 0.92, z], [3.64, 1.37, 1.83], amber);
+    }
+  }
+  for (const [u, h] of [
+    [0.322, 12],
+    [0.43, 19],
+    [0.694, 26],
+  ]) {
+    const [x, y] = envelope(u, 0.5);
+    f.block([x, y, 0], [25, 8.14, 24], petrol, 2.8);
+    f.block([x, y + 4, 0], [21, 3.16, 20], ivory, 1.03);
+    f.drum([x, y + 6, 0], 8.4, 3.8, iron, 7.1, 18);
+    f.drum([x, y + 9, 0], 7.72, 3.51, vermilion, 7.12, 18);
+    f.drum([x, y + h * 0.5 + 5.71, 0], 2.87, h, steel, 1.21, 12);
+    f.drum([x, y + h + 6, 0], 1.33, 2.42, amber, 1.24, 12);
+    f.block([x, y + h + 1, 0], [1.86, 2.22, 17.16], petrol);
+    for (const k of sides) f.beam([x, y + h - 4, 0], [x, y + h + 1, 6 * k], 0.87, 0.86, steel);
+  }
+}
 function frame() {
   const f = new Frame();
   f.drum([280, -3, 0], 8, 7, iron, 9, 32, across);
@@ -50,6 +77,7 @@ function frame() {
       j === 1 ? ivory : vermilion,
     );
   }
+  dorsal(f);
   return f.finish();
 }
 
