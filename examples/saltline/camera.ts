@@ -1,0 +1,124 @@
+import { camera, type Vec3 } from "@crystal/geometry";
+import { clamp } from "./driving.ts";
+import { chassisHeight, type Driver, type Session } from "./field.ts";
+import { smooth } from "./islands.ts";
+import { road } from "./road.ts";
+
+type Rig = { eye: Vec3; target: Vec3; fov: number };
+const blend = (a: number, b: number, t: number) => a + (b - a) * t;
+function join(a: Vec3, b: Vec3, t: number): Vec3 {
+  if (!t) return a;
+  if (t === 1) return b;
+  return [blend(a[0], b[0], t), blend(a[1], b[1], t), blend(a[2], b[2], t)];
+}
+function showroom(aspect: number, clock: number): Rig {
+  const portrait = smooth(1.32, 0.85, aspect);
+  const orbit = 0.35 * Math.sin(clock * 0.38);
+  const breathe = 0.127 * Math.sin(clock * 0.62);
+  return {
+    eye: join(
+      [-3.45 - orbit, 1.95 + breathe, -7.02 + orbit],
+      [-4.21 - orbit, 2.31 + breathe, -8 + orbit],
+      portrait,
+    ),
+    target: join([1.467, 0.611, -1.315], [0, 0.51, -0.295], portrait),
+    fov: blend(0.565, 1.042, portrait) * Math.max(1, Math.min(1.28, 0.397 / aspect)),
+  };
+}
+function follow(s: Session, p: Driver, aspect: number): Rig {
+  const tall = smooth(1.23, 0.72, aspect);
+  const speed = smooth(4, 62, p.speed);
+  const thrust = p.boost;
+  const widen = 0.057 * speed + 0.076 * thrust;
+  const vibration = 0.008 * thrust * Math.sin(s.clock * 77);
+  const shake = s.crash * Math.cos(s.clock * 63) * 0.115;
+  const h = shake + vibration;
+  if (s.camera === 1)
+    return {
+      eye: [shake, 1.52 + h, -5.82],
+      target: [0, 1.11, 5.86],
+      fov: 0.78 + widen + tall * 0.52,
+    };
+  if (s.camera === 2)
+    return {
+      eye: [shake, 1.226 + h, 0.66],
+      target: [0, 1.02, 15],
+      fov: 0.947 + widen + tall * 0.386,
+    };
+  if (s.camera === 3)
+    return {
+      eye: [shake, 1.638 + h, 6.87],
+      target: [0, 0.86, -0.9],
+      fov: 0.76 + widen + tall * 0.44,
+    };
+  return {
+    eye: [shake, 2.36 + 0.09 * speed + h, -6.81 - 0.23 * thrust - 0.29 * tall],
+    target: [0, 1.097 + 0.057 * speed - 0.237 * tall, 3.28],
+    fov: 0.828 + widen + tall * 0.361,
+  };
+}
+function take(s: Session, p: Driver, aspect: number) {
+  const chase = follow(s, p, aspect);
+  if (s.phase === "showcase") return showroom(aspect, s.clock);
+  if (s.phase === "countdown") {
+    const entry = showroom(aspect, 0);
+    const t = smooth(0.05, 1.87, s.clock);
+    const rig = s.camera === 2 || s.camera === 3 ? follow({ ...s, camera: 0 }, p, aspect) : chase;
+    if (t === 1) return s.clock > 2.75 ? chase : rig;
+    return {
+      eye: join(entry.eye, rig.eye, t),
+      target: join(entry.target, rig.target, t),
+      fov: blend(entry.fov, rig.fov, t),
+    };
+  }
+  if (s.phase === "finish") {
+    const w = smooth(0, 1.25, s.summary),
+      u = s.summary * 0.33;
+    return {
+      eye: join([0, 2.35, -7], [-4.13 - 1.3 * Math.sin(u), 1.11, -6.1 + 1.2 * Math.sin(u)], w),
+      target: join([0, 1, 2], [1.04, 0.784, -0.44], w),
+      fov: blend(0.871, 0.587, w) + smooth(1.21, 0.67, aspect) * 0.477,
+    };
+  }
+  return chase;
+}
+
+export function raceCamera(s: Session, p: Driver, origin: Vec3, aspect: number) {
+  const config = take(s, p, aspect);
+  const segment = road(p.distance);
+  const [spin, elevation] = s.look;
+  const grade = segment.grade;
+  const yaw = segment.yaw;
+  const drift = clamp(Math.sin(p.heading - yaw), -0.51, 0.51);
+  const heading = yaw + drift * (s.camera === 2 ? 1 : 0.26) + spin;
+  const sin = Math.sin(heading),
+    cos = Math.cos(heading);
+  const bank = segment.bank;
+  const cx = origin[0],
+    cz = origin[2];
+  const cy = origin[1] - chassisHeight;
+  function project([x, y, z]: Vec3, isEye: boolean): Vec3 {
+    const height = y + grade * z + bank * x;
+    const across = x * cos + z * sin,
+      along = z * cos - x * sin;
+    const lane = p.lane + across * Math.cos(yaw) - along * Math.sin(yaw);
+    const move = isEye ? clamp(lane, -7.46, 7.46) - lane : 0;
+    const extra = isEye ? (Math.abs(z) + 2.4) * Math.sin(elevation) : 0;
+    const floor =
+      segment.y +
+      bank * clamp(lane, -7.46, 7.46) +
+      grade * (along * Math.cos(yaw) + across * Math.sin(yaw));
+    const posY = isEye ? clamp(cy + height + extra, floor + 0.72, floor + 6.51) : cy + height;
+    return [cx + across + move * Math.cos(yaw), posY, cz + along - move * Math.sin(yaw)];
+  }
+  const tilt = 0.32 * bank;
+  return camera({
+    position: project(config.eye, true),
+    target: project(config.target, false),
+    up: [-Math.cos(yaw) * tilt, 1, Math.sin(yaw) * tilt],
+    fovY: config.fov,
+    aspect,
+    near: 0.076,
+    far: 3950,
+  });
+}
