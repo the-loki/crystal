@@ -27,7 +27,8 @@
     "@crystal/post": "workspace:*",
     "@crystal/fog": "workspace:*",
     "@crystal/taa": "workspace:*",
-    "@crystal/gpu": "workspace:*"
+    "@crystal/gpu": "workspace:*",
+    "@crystal/ao": "workspace:*"
   },
   "peerDependencies": {
     "@crystal/agent": "workspace:*"
