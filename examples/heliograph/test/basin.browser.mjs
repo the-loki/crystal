@@ -34,6 +34,12 @@ async function checkFlight(page) {
   });
   const photos = [
     {
+      eye: [-1340, 49, 4796],
+      look: [-1230, 27, 4550],
+      vehicle: [-1332, 46, 4778],
+      rotation: [0.04, 2.73, 0.19],
+    },
+    {
       eye: [-7157.461976432842, 637, 5548.654091265803],
       look: [-7801.332480957798, 448, 6329.310720907016],
       active: 1,
@@ -62,6 +68,11 @@ async function checkFlight(page) {
     assert.ok(s.map.levels >= 8);
     assert.ok(s.partition.active > 0 && s.partition.active < 35);
     assert.equal(s.partition.failed + s.partition.blocked, 0);
+    if (shot.eye[0] === -1340) {
+      assert.ok(s.flora?.trees > 120 && s.flora.shadows > 100, "Missing oasis canopy or shadows");
+      assert.ok(s.flora.ram > 0 && s.flora.ram < 6 * 1024 * 1024);
+    }
+    assert.equal(s.flora.blocked, 0);
     if (shot.eye[0] === 7120) {
       assert.ok(
         s.stones.every((n) => n > 0),
