@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { verifySound } from "../../sound/test/controls.mjs";
 
 export async function verify(page) {
@@ -49,6 +50,19 @@ export async function verify(page) {
   assert.notEqual((await state()).yaw, 0);
   await step(500);
   assert.equal((await state()).stage, "approach");
+  assert.deepEqual((await call("gpu.inspect")).issues, []);
+  await page.reload({ waitUntil: "networkidle" });
+  await page.waitForFunction(() => document.documentElement.dataset.ready === "true");
+  const tape = JSON.parse(
+    await readFile(new URL("../../replays/veilward.json", import.meta.url), "utf8"),
+  );
+  await call("replay.play", { tape, mode: "load" });
+  for (let t = 0; t < tape.endTick; t += 500) await step(Math.min(500, tape.endTick - t));
+  const victory = await state();
+  assert.equal(victory.phase, "victory");
+  assert.equal(victory.parries, 11);
+  assert.equal(victory.deaths, 0);
+  assert.equal((await call("ward.stats")).effects.quads, 0, "Clear the beacon at the victory cut");
   assert.equal((await call("resources.status")).denied, 0);
   assert.deepEqual((await call("gpu.inspect")).issues, []);
 }

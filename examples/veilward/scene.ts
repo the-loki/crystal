@@ -78,14 +78,17 @@ function production(game: Game, stage: Stage, art: Library) {
     const effects = scope.own(createCombatFX(renderer, { memory }));
     let previous = -1,
       cut = "",
-      revision = -1;
+      revision = -1,
+      results = false;
     function step(step: Turn) {
       const s = world.singleton(ward);
-      if (s.revision !== revision) {
+      const complete = s.phase === "victory" && !finishing(s);
+      if (s.revision !== revision || complete !== results) {
+        results = complete;
         effects.reset();
         revision = s.revision;
       }
-      if (s.phase === "title") return;
+      if (s.phase === "title" || results) return;
       const time = step.tick * step.dt;
       if (thunder(time)) sound(step, "thunder");
       effects.step({
