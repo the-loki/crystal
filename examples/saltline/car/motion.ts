@@ -34,7 +34,16 @@ function wheel(
     xz = 2 * (x * z - y * w);
   column(target, base, 0, xx * sign, xy * sign, xz * sign);
   column(target, base, 4, 2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w));
-  column(target, base, 8, 2 * (x * z + y * w), 2 * (y * z - x * w), 1 - 2 * (x * x + y * y));
+  // Rotate the opposite wheel by pi around local Y to keep raised sidewall
+  // markings right-handed. Only the stationary caliper needs a reflection.
+  column(
+    target,
+    base,
+    8,
+    sign * 2 * (x * z + y * w),
+    sign * 2 * (y * z - x * w),
+    sign * (1 - 2 * (x * x + y * y)),
+  );
   column(target, base, 12, a, b, c);
   const n = Math.hypot(xx, xz) || 1;
   column(caliper, base, 0, (xx * sign) / n, 0, (xz * sign) / n);

@@ -127,6 +127,17 @@ export class Kit {
       this.pair && !joined,
     );
   }
+  // Label the livery panels in UV space. Both halves use metre coordinates so
+  // the grille and door seams stay aligned on the coarse and detailed models.
+  painted(panel: "top" | "flank", u: number, v: number, fn: Surface) {
+    const mesh = surface(this.detail(u), this.detail(v), fn);
+    const vertices = mesh.vertices;
+    for (let i = 0; i < vertices.length; i += 12) {
+      vertices[i + 6] = vertices[i + 2] + (this.hero ? 5 : 12);
+      vertices[i + 7] = panel === "top" ? 8 + vertices[i] : 4 + vertices[i + 1];
+    }
+    this.add("paint", mesh);
+  }
   patch(kind: Kind, u: number, v: number, fn: Surface, color: Paint = white) {
     this.add(kind, surface(this.detail(u), this.detail(v), fn, color));
   }

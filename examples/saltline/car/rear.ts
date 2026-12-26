@@ -1,4 +1,4 @@
-import { cylinder, lathe, transform } from "@crystal/geometry";
+import { cylinder, lathe, torus, transform } from "@crystal/geometry";
 import { side } from "./body.ts";
 import { badge, face, honeycomb, panel } from "./fascia.ts";
 import {
@@ -14,6 +14,7 @@ import {
   path,
   smooth,
   steel,
+  tau,
   type Vec3,
 } from "./kit.ts";
 import { letters } from "./type.ts";
@@ -78,6 +79,13 @@ function taillamps(kit: Kit) {
   );
   if (!kit.hero) return;
   for (let i = 0; i < 17; i++) {
+    const strength = 0.074 + (0.073 * i) / 16;
+    const diode: Color = [strength, 0.0012, 0.0004];
+    for (const j of [0, 1]) {
+      const u = 0.454 + i * 0.02 + j * 0.008;
+      const h = 0.642 + j * 0.022 + (0.006 * i) / 16;
+      kit.line("rear", [at(u, h, 0.041), at(u + 0.004, h + 0.013, 0.041)], 0.0048, diode, 6);
+    }
     const x = 0.46 + i * 0.02,
       y = glow(x) - 0.034;
     kit.line(
@@ -237,23 +245,63 @@ function plate(kit: Kit) {
   kit.block("beam", [0, 0.534, -2.328], [0.184, 0.005, 0.008], [0.42, 0.36, 0.29], 0.002);
 }
 
+function recoveryEye(kit: Kit) {
+  const red: Color = [0.785, 0.021, 0.004];
+  const x = 0.413;
+  kit.add(
+    "metal",
+    cylinder(0.029, 0.029, 0.108, 6),
+    transform([x, 0.478, -2.281], [-half, 0, 0]),
+    grey,
+  );
+  kit.add(
+    "metal",
+    cylinder(0.023, 0.022, 0.035, 16),
+    transform([x, 0.478, -2.339], [-half, 0, 0]),
+    steel,
+  );
+  kit.block("trim", [x, 0.473, -2.362], [0.042, 0.032, 0.045], red, 0.008);
+  kit.add(
+    "trim",
+    torus(0.042, 0.009, 38, 10),
+    transform([x, 0.425, -2.382], [-half - 0.36, 0, 0]),
+    red,
+  );
+  kit.block("metal", [x, 0.469, -2.374], [0.054, 0.017, 0.018], steel, 0.006);
+}
+
 function exhaust(kit: Kit) {
   const z = -2.319,
     h = 0.254;
   const m = transform([0.105, h, z], [-half, 0, 0], [1, 1, 0.786]);
+  const temper: Color[] = [
+    [0.084, 0.073, 0.059],
+    [0.3, 0.162, 0.043],
+    [0.528, 0.312, 0.103],
+    [0.189, 0.091, 0.149],
+    [0.087, 0.126, 0.225],
+    [0.303, 0.365, 0.481],
+    [0.728, 0.672, 0.501],
+    [0.274, 0.244, 0.188],
+    [0.043, 0.049, 0.057],
+  ];
+  // The rolled lip and the heat bands share a single surface.
   kit.add(
     "metal",
     lathe(
       [
-        [0.093, -0.083],
-        [0.093, 0.016],
-        [0.089, 0.028],
-        [0.076, 0.029],
-        [0.072, 0.022],
-        [0.072, 0.001],
+        [0.093, -0.084],
+        [0.093, -0.015],
+        [0.093, 0.001],
+        [0.093, 0.012],
+        [0.092, 0.022],
+        [0.089, 0.029],
+        [0.085, 0.031],
+        [0.078, 0.03],
+        [0.074, 0.023],
       ],
-      kit.detail(52, 18),
-      [0.364, 0.36, 0.323],
+      kit.detail(64, 18),
+      (_, v) => temper[Math.round(v * (temper.length - 1))],
     ),
     m,
   );
@@ -261,10 +309,10 @@ function exhaust(kit: Kit) {
     "trim",
     lathe(
       [
-        [0.073, 0.019],
-        [0.068, -0.072],
+        [0.074, 0.023],
+        [0.069, -0.072],
       ],
-      kit.detail(36, 14),
+      kit.detail(64, 18),
       ink,
     ),
     m,
@@ -280,29 +328,30 @@ function exhaust(kit: Kit) {
     "metal",
     lathe(
       [
-        [0.088, 0.029],
-        [0.083, 0.03],
-        [0.078, 0.029],
+        [0.058, -0.038],
+        [0.061, 0.012],
+        [0.061, 0.019],
+        [0.057, 0.016],
+        [0.054, -0.04],
       ],
-      52,
-      [0.68, 0.665, 0.627],
+      64,
+      (_, v) => (v === 0.5 ? [0.56, 0.326, 0.143] : [0.076, 0.083, 0.105]),
     ),
     m,
   );
-  kit.add(
-    "metal",
-    lathe(
-      [
-        [0.061, 0.003],
-        [0.062, 0.012],
-        [0.059, 0.016],
-        [0.057, 0.01],
-      ],
-      48,
-      [0.21, 0.227, 0.266],
-    ),
-    m,
-  );
+  for (let i = 0; i < 20; i++) {
+    const pos = (offset: number, r: number, out: number): Vec3 => {
+      const a = ((i + offset) * tau) / 20;
+      return [0.105 + r * Math.cos(a), h + 0.786 * r * Math.sin(a), z - out];
+    };
+    kit.patch(
+      "metal",
+      2,
+      2,
+      (u, v) => pos(0.62 * u + 0.32 * v, 0.061 + 0.012 * v, 0.011 - 0.013 * v),
+      grey,
+    );
+  }
 }
 
 function diffuser(kit: Kit) {
@@ -360,4 +409,5 @@ export function tail(kit: Kit) {
   });
   badge(kit, (x, y) => at(x, y + 0.683, 0.052), 0.078);
   plate(kit);
+  if (kit.hero) recoveryEye(kit);
 }
