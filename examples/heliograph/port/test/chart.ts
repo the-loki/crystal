@@ -1,0 +1,63 @@
+import { camera } from "@crystal/geometry";
+import { openGPU } from "@crystal/gpu";
+import { Renderer } from "@crystal/renderer";
+import { ResourceScope } from "@crystal/resources";
+import { createPort, portSite, portSurfaceWGSL } from "../index.ts";
+
+export async function verify() {
+  const scope = new ResourceScope();
+  try {
+    const gpu = scope.own(await openGPU(new OffscreenCanvas(512, 512)));
+    gpu.device.pushErrorScope("validation");
+    const renderer = scope.own(
+      new Renderer(gpu.device, gpu.format, { surfaceWGSL: portSurfaceWGSL, shadowSize: 4 }),
+    );
+    const pad = scope.own(createPort(renderer, () => 512));
+    const [x, y, z] = portSite;
+    const eye = [x, y + 18, z] as const;
+    const lens = camera({
+      position: eye,
+      target: portSite,
+      up: [0, 0, 1],
+      aspect: 1,
+      fovY: 1.08,
+      near: 1,
+      far: 7000,
+    });
+    async function scan(throttle: number) {
+      const { data } = await gpu.capture(({ encoder, view, width, height }) => {
+        renderer.render(encoder, view, {
+          width,
+          height,
+          msaa: false,
+          shadows: false,
+          camera: lens,
+          environment: {
+            exposure: 0.4,
+            ambient: [0.04, 0.04, 0.04],
+            sunColor: [0, 0, 0],
+            skyTop: [0, 0, 0],
+            skyHorizon: [0, 0, 0],
+            fogDensity: 0,
+          },
+          batches: pad.update(eye, 8.25, 0, [x, y + 2, z], throttle),
+        });
+      });
+      return data;
+    }
+    const ready = await scan(0),
+      throttle = await scan(1);
+    const failure = await gpu.device.popErrorScope();
+    if (failure) throw Error(failure.message);
+    let switched = 0;
+    for (let i = 0; i < ready.length; i += 4) {
+      if (throttle[i + 2] > ready[i + 2] + 50 && ready[i] > throttle[i] + 25) switched++;
+    }
+    if (switched < 550)
+      throw Error(`Expected amber to blue landing lights, changed ${switched} pixels`);
+    pad.destroy();
+    if (pad.inspect().bytes !== 0) throw Error("Port buffers remain accounted after release");
+  } finally {
+    scope.destroy();
+  }
+}
