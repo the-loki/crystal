@@ -2,13 +2,14 @@ import type { AmbientOcclusion, OcclusionOptions } from "@crystal/ao";
 import type { Optional } from "@crystal/core";
 import type { Fog, FogOptions } from "@crystal/fog";
 import { onFrameAbort } from "@crystal/gpu";
-import { RenderGraph } from "@crystal/graph";
+import { type GraphSettings, RenderGraph } from "@crystal/graph";
 import { type AutoExposureOptions, PostProcessor } from "@crystal/post";
 import { type Frame, Renderer, type RendererOptions } from "@crystal/renderer";
 import { passes, type Temporal, type ViewContext, type ViewFrame } from "./passes.ts";
 
 export type { Temporal, ViewContext, ViewFrame } from "./passes.ts";
 export interface SceneViewOptions extends Omit<RendererOptions, "motion"> {
+  initial?: GraphSettings;
   fog?: Fog;
   ao?: AmbientOcclusion;
   temporal?: Temporal;
@@ -42,6 +43,7 @@ export class SceneView {
   readonly ao: Optional<AmbientOcclusion>;
   readonly graph: RenderGraph<ViewContext>;
   private readonly exposure: AutoExposureOptions;
+  private readonly defaults: GraphSettings;
   private revision = 0;
   private time: Optional<number>;
   private overrides: Omit<FogOptions, "mode"> = {};
@@ -49,7 +51,7 @@ export class SceneView {
   private destroyed = false;
 
   constructor(device: GPUDevice, format: GPUTextureFormat, options: SceneViewOptions = {}) {
-    const { memory, temporal, fog, ao, exposure, ...rendererOptions } = options;
+    const { memory, temporal, fog, ao, exposure, initial, ...rendererOptions } = options;
     this.fog = fog;
     this.ao = ao;
     this.temporal = temporal;
@@ -69,10 +71,18 @@ export class SceneView {
       this.post.destroy();
       throw error;
     }
-    this.graph = new RenderGraph<ViewContext>(
-      { outputs: ["screen"], choices: choices(options) },
-      (settings) => passes(this, settings, sampled),
-    );
+    try {
+      this.graph = new RenderGraph<ViewContext>(
+        { outputs: ["screen"], choices: choices(options) },
+        (settings) => passes(this, settings, sampled),
+      );
+      if (initial) this.graph.select(initial);
+      this.defaults = this.graph.selection;
+    } catch (error) {
+      this.renderer.destroy();
+      this.post.destroy();
+      throw error;
+    }
   }
 
   size(width: number, height: number) {
@@ -86,7 +96,7 @@ export class SceneView {
   overrideFog(options: FogOptions) {
     if (!this.fog || this.destroyed) throw Error("This view has no active fog module");
     const { mode, ...rest } = options;
-    const fog = mode ?? (Object.keys(rest).length ? this.graph.selection.fog : "distance");
+    const fog = mode ?? (Object.keys(rest).length ? this.graph.selection.fog : this.defaults.fog);
     this.graph.select({ fog });
     this.overrides = structuredClone(rest);
     this.reset();
@@ -95,7 +105,7 @@ export class SceneView {
   overrideAO(options: OcclusionOptions) {
     if (!this.ao || this.destroyed) throw Error("This view has no ambient occlusion");
     const { mode, ...rest } = options;
-    const ao = mode ?? (Object.keys(rest).length ? this.graph.selection.ao : "half");
+    const ao = mode ?? (Object.keys(rest).length ? this.graph.selection.ao : this.defaults.ao);
     this.graph.select({ ao });
     this.contacts = { ...rest };
     this.reset();
