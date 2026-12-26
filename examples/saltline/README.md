@@ -23,6 +23,8 @@
 
 云影覆盖相机周围约 6 公里的区域。默认以 384×384 分辨率每条光线积分 28 次，随天空更新。用 `stage.clouds.shadow.stats` 查看实际重建次数和显存占用，`stage.clouds.shadow.set` 接受 `strength`（0–1）。启动时[关闭云影](http://127.0.0.1:4173/saltline/?cloudShadows=off)可省去纹理、计算和这两个操作。
 
+两个追尾视角会沿赛道预看最多 23 米，在高速弯绕后轴偏转镜头，横屏和竖屏共用同一条轨迹。视野随车速展开，突然刹车切断增压时不会跳变。
+
 默认在时域重建之后使用[运动模糊](../../docs/motion.md)。仪表在后处理完成后再绘制。可直接[关闭运动模糊试玩](http://127.0.0.1:4173/saltline/?motion=off)，也可通过 `stage.motion.set` 调整快门、采样数或关闭并释放图层。用 `stage.motion.stats` 核对实际分辨率与占用，`stage.motion.sample` 检查像素覆盖率和运动半径。
 
 | 跨海桥                                            | 山崖拱廊                                      | 港口                                              |
