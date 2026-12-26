@@ -57,3 +57,27 @@ test("Freight resources are owned once and returned on partial construction fail
     assert.equal(meshes.size + paints.size, 0);
   }
 });
+
+test("The diverging rudders leave a symmetric stabilizer span and aircraft clearance above the flight deck", () => {
+  const { build, points } = inspect();
+  const ship = build();
+  const wings = new Set<number>(),
+    tips = new Set<number>();
+  let highest = 0,
+    outer = 0;
+  points(ship.update(eye, 5, 0, eye, 0), ([x, y, z]) => {
+    const dx = x + 1024,
+      dz = z - 2680;
+    const u = 0.94275466 * dx - 0.33348709 * dz,
+      v = 0.33348709 * dx + 0.94275466 * dz;
+    if (u > -145 || u < -341 || Math.abs(v) > 244) return;
+    if (y > 475) tips.add(Math.sign(v));
+    if (Math.abs(v) > 121 && y > 366 && y < 413) wings.add(Math.sign(v));
+    highest = Math.max(highest, y);
+    outer = Math.max(outer, Math.hypot(dx, dz));
+  });
+  assert.equal(tips.size, 2);
+  assert.equal(wings.size, 2);
+  assert.ok(highest < 497 && outer < 340);
+  ship.destroy();
+});

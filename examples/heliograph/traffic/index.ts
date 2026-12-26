@@ -5,6 +5,7 @@ import type { HeightAt } from "../flight/terrain.ts";
 import type { Row } from "../solar/frame.ts";
 import { aerostat } from "./lift.ts";
 import { type Allows, type Landing, moored } from "./routes.ts";
+import { fins } from "./tail.ts";
 
 export { trafficSurfaceWGSL } from "./finish.ts";
 export { trafficSites } from "./routes.ts";
@@ -46,6 +47,7 @@ export function createTraffic(
       },
     };
     aerostat(yard);
+    fins(yard);
     function update(
       eye: Vec3,
       _time: number,
