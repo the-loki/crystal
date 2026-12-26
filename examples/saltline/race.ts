@@ -94,12 +94,16 @@ function simulate(step: RaceStep) {
   });
 }
 
+function crossing(line: number, previous: number, d: number) {
+  return Math.min(1, Math.max(0, (line - previous) / Math.max(0.000001, d - previous)));
+}
+
 function milestone(step: RaceStep, s: Session, player: Driver, previous: number) {
   const d = player.distance;
   const split = sectors[s.splits.length];
   if (d >= split) {
-    const partial = (split - previous) / Math.max(0.001, d - previous);
-    s.splits.push(s.elapsed + step.dt * Math.min(1, Math.max(0, partial)));
+    const partial = crossing(split, previous, d);
+    s.splits.push(s.elapsed + step.dt * partial);
     step.events.emit(cue, "split");
   }
   const index = player.lastGate + 1;
@@ -144,7 +148,10 @@ function readDriver(step: RaceStep, id: number, s: Session) {
   r.heading = Math.atan2(2 * (x * z + y * w), 1 - 2 * (x * x + y * y));
   if (s.phase === "race" || s.phase === "finish") {
     if (r.index === 0 && !r.done) milestone(step, s, r, previous);
-    if (r.distance >= courseLength && !r.done) r.done = s.elapsed + step.dt + r.penalty + s.summary;
+    if (r.distance >= courseLength && !r.done) {
+      const t = crossing(courseLength, previous, r.distance);
+      r.done = s.elapsed + s.summary + step.dt * t + r.penalty;
+    }
     const wrongWay = Math.cos(r.heading - center.yaw) < 0.2;
     const stuck = r.speed < 1 && (r.index !== 0 || (s.control.gas > 0.5 && !s.control.brake));
     r.immobile = wrongWay || stuck ? r.immobile + step.dt : 0;
@@ -156,7 +163,7 @@ function standings(step: RaceStep) {
   const s = step.world.singleton(race);
   s.flash = Math.max(0, s.flash - step.dt);
   s.crash = Math.max(0, s.crash - step.dt * 2);
-  if (s.phase === "finish") s.summary += step.dt;
+
   const drivers = s.cars.map((id) => readDriver(step, id, s));
   const player = drivers[0],
     place = player.place;
@@ -166,6 +173,7 @@ function standings(step: RaceStep) {
   drivers.forEach((r, index) => {
     r.place = index + 1;
   });
+  if (s.phase === "finish") s.summary += step.dt;
   if (s.phase !== "race") return;
   s.elapsed += step.dt;
   if (player.place < place) step.events.emit(cue, "pass");
@@ -175,7 +183,9 @@ function standings(step: RaceStep) {
   }
   if (player.done) {
     s.phase = "finish";
-    s.elapsed = s.splits.at(-1) ?? s.elapsed;
+    const finish = s.splits.at(-1) ?? s.elapsed;
+    s.summary = s.elapsed - finish;
+    s.elapsed = finish;
     s.clock = 0;
     step.events.emit(cue, "finish");
     s.control = coast;

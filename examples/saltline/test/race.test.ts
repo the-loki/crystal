@@ -215,3 +215,46 @@ test("an ejected chassis cannot skip a sector and the recovery puts it back on t
     await game.dispose();
   }
 });
+
+test("the transponder and HUD share the exact finish-line crossing time for every driver", async () => {
+  const { game, grid, read } = await instance();
+  const gaps: number[] = [];
+  const passed = new Set<number>();
+  const before = grid.cars.map((id) => game.world.require(id, racer).distance);
+  let prior = 0;
+  game.use({
+    name: "timing-loop",
+    systems: [
+      {
+        phase: "late",
+        run({ world, dt }) {
+          const state = world.singleton(race);
+          if (state.phase === "countdown") return;
+          grid.cars.forEach((id, i) => {
+            const r = world.require(id, racer);
+            if (r.done && !passed.has(id)) {
+              passed.add(id);
+              const crossing = prior + (dt * (courseLength - before[i])) / (r.distance - before[i]);
+              gaps.push(Math.abs(r.done - r.penalty - crossing));
+            }
+            before[i] = r.distance;
+          });
+          prior += dt;
+        },
+      },
+    ],
+  });
+  try {
+    game.send({ ...pedal, boost: true });
+    await game.step(60 * 52);
+    const { state, driver } = read();
+    assert.equal(gaps.length, grid.cars.length);
+    assert.deepEqual(
+      gaps.map((x) => Math.round(x * 1e6)),
+      [0, 0, 0, 0, 0],
+    );
+    assert.equal(state.elapsed + driver.penalty, driver.done);
+  } finally {
+    await game.dispose();
+  }
+});
