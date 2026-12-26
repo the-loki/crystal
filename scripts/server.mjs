@@ -15,7 +15,7 @@ const types = {
   ".woff2": "font/woff2",
 };
 
-async function respond(root, req, res) {
+export async function respond(root, req, res) {
   if (req.method !== "GET" && req.method !== "HEAD") return res.writeHead(405).end();
   const href = new URL(req.url, "http://127.0.0.1");
   const path = decodeURIComponent(href.pathname);

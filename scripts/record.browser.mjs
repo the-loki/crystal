@@ -1,0 +1,125 @@
+import assert from "node:assert/strict";
+import { execFile, spawn } from "node:child_process";
+import { once } from "node:events";
+import { existsSync } from "node:fs";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
+import { promisify } from "node:util";
+
+const run = promisify(execFile);
+test("A real 120 Hz table produces the requested number of moving, nonblack 30 fps frames", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "crystal-video-test-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const target = join(dir, "my clip.mp4");
+  const { stdout } = await run(
+    process.execPath,
+    ["scripts/record.mjs", "pinball", target, "--size", "640x360", "--fps", "30", "--frames", "12"],
+    { env: { ...process.env, TMPDIR: dir } },
+  );
+  const info = JSON.parse(stdout);
+  assert.equal(info.tick, 48);
+  assert.equal(info.frames, 12);
+  assert.equal(info.duration, 0.4);
+  const probe = await run("ffprobe", [
+    "-v",
+    "error",
+    "-show_streams",
+    "-show_format",
+    "-of",
+    "json",
+    target,
+  ]);
+  const {
+    streams: [stream],
+    format,
+  } = JSON.parse(probe.stdout);
+  assert.ok(format.format_name.split(",").includes("mp4"));
+  assert.deepEqual(
+    [stream.width, stream.height, stream.r_frame_rate, stream.nb_frames],
+    [640, 360, "30/1", "12"],
+  );
+  assert.deepEqual(
+    [stream.color_primaries, stream.color_transfer, stream.color_space, stream.color_range],
+    ["bt709", "bt709", "bt709", "tv"],
+  );
+  const result = await run(
+    "ffmpeg",
+    [
+      "-loglevel",
+      "error",
+      "-i",
+      target,
+      "-vf",
+      "scale=80:45:flags=area",
+      "-pix_fmt",
+      "rgb24",
+      "-f",
+      "rawvideo",
+      "pipe:1",
+    ],
+    { encoding: "buffer" },
+  );
+  const bytes = 80 * 45 * 3;
+  const pixels = result.stdout;
+  assert.equal(pixels.length, 12 * bytes);
+  for (let n = 0; n < 12; n++)
+    assert.ok(pixels.subarray(n * bytes, (n + 1) * bytes).some((b) => b > 90));
+  assert.notDeepEqual(pixels.subarray(0, bytes), pixels.subarray(-bytes));
+  assert.deepEqual(await readdir(dir), ["my clip.mp4"]);
+});
+
+test("A custom tape ends on the last tick and a rejected player command leaves no partial movie", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "crystal-video-end-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const target = join(dir, "end.mp4");
+  const input = join(dir, "custom.json");
+  const tape = JSON.parse(await readFile("examples/replays/pinball.json", "utf8"));
+  tape.endTick = 5;
+  tape.events = tape.events.filter((e) => e.tick <= 5);
+  const play = () =>
+    run(
+      process.execPath,
+      ["scripts/record.mjs", "pinball", target, "--tape", input, "--size", "638x360"],
+      { env: { ...process.env, TMPDIR: dir } },
+    );
+  await writeFile(input, JSON.stringify(tape));
+  const info = JSON.parse((await play()).stdout);
+  assert.equal(info.tick, 5);
+  assert.equal(info.frames, 3);
+  assert.equal(info.duration, 0.05);
+  await rm(target);
+  tape.events[0].inputs[0].key = "invalid";
+  await writeFile(input, JSON.stringify(tape));
+  await assert.rejects(play(), /replay.play/);
+  assert.deepEqual(await readdir(dir), ["custom.json"]);
+});
+
+test("Interrupting a live recording removes the temporary movie and browser profile", {
+  skip: process.platform === "win32",
+}, async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "crystal-video-stop-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const child = spawn(
+    process.execPath,
+    ["scripts/record.mjs", "tidelight", join(dir, "stop.mp4")],
+    { env: { ...process.env, TMPDIR: dir }, stdio: "ignore" },
+  );
+  const closed = once(child, "close");
+  try {
+    for (let step = 0; step < 300; step++) {
+      const work = (await readdir(dir)).find((name) => name.startsWith(".crystal-record-"));
+      if (work && existsSync(join(dir, work, "clip.mp4"))) break;
+      if (child.exitCode !== null || step === 299) assert.fail("Recording failed to start");
+      await delay(100);
+    }
+    child.kill("SIGINT");
+    assert.notEqual((await closed)[0], 0);
+    assert.deepEqual(await readdir(dir), []);
+  } finally {
+    if (child.exitCode === null) child.kill("SIGKILL");
+    await closed;
+  }
+});
