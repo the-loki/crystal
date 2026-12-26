@@ -12,7 +12,7 @@ const matrix = (x = 0, sx = 1) =>
 const instances = [{ model: matrix(9) }, { model: matrix(-0.5, 0.5) }, { model: matrix(0.5, 0.5) }];
 const camera = { viewProjection: matrix(), position: [0, 0, 1] as const };
 
-function poster() {
+export function poster(splitLeft = false) {
   const pages: MeshPage[] = [],
     data: Uint8Array<ArrayBuffer>[] = [];
   let bytes = 0;
@@ -47,8 +47,12 @@ function poster() {
     data.push(array);
   }
   add(-1, 1, 1, [1, 2]);
-  add(-1, 0, 65, []);
+  add(-1, 0, 65, splitLeft ? [3, 4] : []);
   add(0, 1, 5, []);
+  if (splitLeft) {
+    add(-1, -0.5, 10, []);
+    add(-0.5, 0, 10, []);
+  }
   const manifest: MeshManifest = { version: 1, tangents: false, vertexAlpha: false, pages };
   const read: MeshReader = async ({ id }) => data[id];
   return { manifest, bytes, read };

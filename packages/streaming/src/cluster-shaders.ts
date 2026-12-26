@@ -1,9 +1,10 @@
 import { instanceWGSL } from "@crystal/renderer";
 import { counters, groupTriangles } from "./cluster-table.ts";
 
-export function selectSource() {
+export function selectSource(occlusion = "") {
   return (
     instanceWGSL() +
+    occlusion +
     /* wgsl */ `
 struct Page {
   lo:vec3f, error:f32,
@@ -53,15 +54,25 @@ fn cut(id:vec3u,side:u32,projection:mat4x4f,pixels:vec2f){
   let p=pages[id.x];
   if(!inside(p,m)){return;}
   let scale=max(length(m[0].xyz)*pixels.x,length(m[1].xyz)*pixels.y);
-  let refine=p.child!=NONE&&priority(p,m[3],scale)>1.;
-  if(refine){
-    let value=clamp(priority(p,m[3],scale)*1024.,1.,4294967040.);
-    atomicMax(&output[COUNTERS+id.x],u32(value));
-    if(address[p.child]>=0){return;}
-  }
-  if(address[id.x]<0){return;}
+  let error=priority(p,m[3],scale);
+  let refine=p.child!=NONE&&error>1.;
+  let draw=address[id.x]>=0&&(!refine||address[p.child]<0);
+  if(!refine&&!draw){return;}
   // Error never increases down a path. Resident siblings always have a resident parent.
   if(p.parent!=NONE&&priority(pages[p.parent],m[3],scale)<=1.){return;}
+  ${
+    occlusion
+      ? `if(!visibleBounds(instances[item].model,p.lo,p.hi)){
+    if(draw){atomicAdd(&output[14u],1u);}
+    return;
+  }`
+      : ""
+  }
+  if(refine){
+    let value=clamp(error*1024.,1.,4294967040.);
+    atomicMax(&output[COUNTERS+id.x],u32(value));
+  }
+  if(!draw){return;}
   emit(p,id.x,item,side,u32(address[id.x])>>2u,refine);
 }
 @compute @workgroup_size(64)

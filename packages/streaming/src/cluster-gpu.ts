@@ -1,4 +1,5 @@
 import type { Optional } from "@crystal/core";
+import type { IndirectOcclusion } from "@crystal/renderer";
 import type { Memory, ResourceScope, Size } from "@crystal/resources";
 import { selectSource } from "./cluster-shaders.ts";
 
@@ -40,7 +41,23 @@ function selection(device: GPUDevice) {
   });
   const pipeline = (entryPoint: string) =>
     device.createComputePipeline({ label: entryPoint, layout, compute: { module, entryPoint } });
-  return { camera: pipeline("cameraCut"), shadow: pipeline("shadowCut"), group };
+  const variants = new WeakMap<GPUBindGroupLayout, GPUComputePipeline>();
+  function occluded({ layout, wgsl }: IndirectOcclusion) {
+    let result = variants.get(layout);
+    if (!result) {
+      result = device.createComputePipeline({
+        label: "Camera clusters with hierarchical depth",
+        layout: device.createPipelineLayout({ bindGroupLayouts: [group, layout] }),
+        compute: {
+          module: device.createShaderModule({ code: selectSource(wgsl) }),
+          entryPoint: "cameraCut",
+        },
+      });
+      variants.set(layout, result);
+    }
+    return result;
+  }
+  return { camera: pipeline("cameraCut"), shadow: pipeline("shadowCut"), group, occluded };
 }
 const programs = new WeakMap<GPUDevice, ReturnType<typeof selection>>();
 export function selectors(device: GPUDevice) {

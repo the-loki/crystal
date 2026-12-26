@@ -14,12 +14,23 @@ export interface IndirectBindings {
   draw: GPUBuffer;
 }
 
+/** Current frame's conservative depth test. Bind group 1 is only valid for this call. */
+export interface IndirectOcclusion {
+  readonly layout: GPUBindGroupLayout;
+  readonly group: GPUBindGroup;
+  readonly wgsl: string;
+}
 export interface IndirectDraw {
   readonly records: GPUBuffer;
   readonly heap: GPUBuffer;
   /** Two non-indexed indirect draws, camera then sun. */
   readonly args: GPUBuffer;
-  record(encoder: GPUCommandEncoder, frame: Frame, batchIndex: number): void;
+  record(
+    encoder: GPUCommandEncoder,
+    frame: Frame,
+    batchIndex: number,
+    occlusion?: IndirectOcclusion,
+  ): void;
   destroy(): void;
 }
 

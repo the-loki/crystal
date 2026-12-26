@@ -27,7 +27,12 @@ import type {
   TemporalInputs,
 } from "./types.ts";
 
-export type { IndirectBindings, IndirectDraw, IndirectMesh } from "./indirect.ts";
+export type {
+  IndirectBindings,
+  IndirectDraw,
+  IndirectMesh,
+  IndirectOcclusion,
+} from "./indirect.ts";
 export { shared as instanceWGSL } from "./shaders.ts";
 export type {
   Batch,
@@ -211,10 +216,11 @@ function compile(
       ...culling(occlusion),
       {
         name: "Prepare draws",
-        reads: ["visible"],
+        reads: occlusion ? ["visible", "farthestDepth"] : ["visible"],
         writes: ["draws"],
         run({ encoder, frame, batches }: Context) {
-          for (const batch of batches) batch.stream?.record(encoder, frame, batch.index);
+          for (const batch of batches)
+            batch.stream?.record(encoder, frame, batch.index, occlusion?.indirect);
         },
       },
       ...(local ? [{ name: "Light tiles", writes: ["tiles"], run: lightTiles }] : []),

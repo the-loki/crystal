@@ -1,14 +1,14 @@
-export const testBounds = /* wgsl */ `
+export const visibleBounds = /* wgsl */ `
 @group(1) @binding(0) var hierarchy:texture_2d<f32>;
 @group(1) @binding(1) var<uniform> screenSize:vec2u;
 
-fn survives(model:mat4x4f)->bool {
+fn visibleBounds(model:mat4x4f,minimum:vec3f,maximum:vec3f)->bool {
   var lo=vec2f(1);
   var hi=vec2f(0);
   var nearest=0.0;
   for(var i=0u;i<8u;i++){
     let side=vec3u(i,i>>1u,i>>2u)&vec3u(1);
-    let local=bounds.center.xyz+(vec3f(side)*2.0-1.0)*bounds.extent.xyz;
+    let local=select(minimum,maximum,side!=vec3u(0));
     let clip=frame.camera*(model*vec4f(local,1));
     // Do not project clipped boxes, especially those crossing the eye or near plane.
     if(clip.w<=1e-5 || clip.z<=1e-5 || clip.z>=clip.w || any(abs(clip.xy)>=vec2f(clip.w))){
@@ -37,6 +37,17 @@ fn survives(model:mat4x4f)->bool {
       if(nearest>=farthest*(1.0-0.0001)){return true;}
     }
   }
+  return false;
+}
+`;
+
+export const testBounds =
+  visibleBounds +
+  /* wgsl */ `
+fn survives(model:mat4x4f)->bool {
+  let c=bounds.center.xyz;
+  let r=bounds.extent.xyz;
+  if(visibleBounds(model,c-r,c+r)){return true;}
   atomicAdd(&commands.hidden,1u);
   return false;
 }
