@@ -121,6 +121,9 @@ interface Actor {
 }
 export class Fleet {
   readonly visible: Instance[] = [];
+  get size() {
+    return this.actors.length;
+  }
   private readonly actors: Actor[] = [];
   add(id: string, pose: Pose, max: number, min = 0, tint: Vec3 = [1, 1, 1]) {
     const item = { motionId: `marina/${id}`, model: transform(), tint };
