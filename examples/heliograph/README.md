@@ -126,6 +126,8 @@
 39. 在[起飞页](../../docs/images/heliograph-midnight.webp)加入两组控制。以同一组按键在 2560 × 1440 和 393 × 852 的起飞页切换时段和气象。让[时钟](weather/README.md#时段和天气)连续跨越午夜，比较中途改选和暂停重绘。初版午夜机坪仍留有日光反弹。
 40. 在 34 处机位复查天黑后的照明。调整月光和烘焙强度，独立控制镜阵照明、日食机械和着陆灯。复测全程飞行和四项委托。用 52 张画面对照[日落](../../docs/images/heliograph-sundown.webp)、[镜阵](../../docs/images/heliograph-ember.webp)、[夜间接收站](../../docs/images/heliograph-stormwatch.webp)和[桥面灯光](../../docs/images/heliograph-lamplight.webp)。
 
+复查发现启用环境探针时使用的间接照明函数没有收到衰减参数。已移到材质调用前统一计算，增加带清漆材质的 GPU 回归测试，重拍了这轮所有机位。下面的图和第 39、40 轮的链接均指向修订后画面。
+
 | [正午](../../docs/images/heliograph-brine.webp)      | [日落](../../docs/images/heliograph-lakesunset.webp)  | [午夜](../../docs/images/heliograph-moonlake.webp)      |
 | ---------------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------- |
 | ![盐湖浅滩](../../docs/images/heliograph-brine.webp) | ![夕照](../../docs/images/heliograph-lakesunset.webp) | ![月光倒影](../../docs/images/heliograph-moonlake.webp) |
