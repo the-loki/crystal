@@ -92,3 +92,33 @@ test("Only the local worklights and nearby aircraft illuminate the visible secto
   traffic.destroy();
   assert.equal(traffic.lights().length, 0);
 });
+
+test("The starting runway retains the airship silhouette without streaming every remote bolt and fan", () => {
+  const { build, paints, meshes } = inspect();
+  const traffic = build();
+  const view = (eye: readonly [number, number, number]) => {
+    const rows = traffic.update(eye, 12, 1, eye, 0);
+    let hull = 0,
+      triangles = 0;
+    for (const row of rows) {
+      const data = meshes.get(row.mesh);
+      assert.ok(data);
+      const count = (data.indices.length / 3) * row.instances.length;
+      if (row.pbr && paints.get(row.pbr) === 2000) hull += count;
+      triangles += count;
+    }
+    return { hull, triangles, draws: rows.length };
+  };
+  const runway = view([2048, 536, 8310]);
+  const close = view([-1024, 376, 2680]);
+  const far = view([-15300, 4400, 13900]);
+  assert.ok(
+    runway.hull > 500 && runway.hull < 4000 && runway.triangles < 55000 && runway.draws < 16,
+  );
+  assert.ok(close.hull > 16000 && close.triangles < 178000);
+  assert.equal(far.draws, 0);
+  let bytes = 0;
+  for (const data of meshes.values()) bytes += data.vertices.byteLength + data.indices.byteLength;
+  assert.ok(bytes < 10 * 1024 ** 2);
+  traffic.destroy();
+});

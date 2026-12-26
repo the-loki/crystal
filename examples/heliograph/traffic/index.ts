@@ -10,12 +10,13 @@ import { marina } from "./depot.ts";
 import { dock } from "./dock.ts";
 import { engines } from "./engines.ts";
 import { windgate } from "./gate.ts";
+import { distantCarrier, distantGate, distantKite, distantPort } from "./horizon.ts";
 import { loadingDock } from "./jetty.ts";
 import { gondola } from "./keel.ts";
 import { aerostat } from "./lift.ts";
 import { navigation } from "./lights.ts";
 import { eastport } from "./port.ts";
-import { type Allows, type Landing, moored } from "./routes.ts";
+import { type Allows, carrier, gate, harbor, type Landing, mast, moored } from "./routes.ts";
 import { fins } from "./tail.ts";
 import { markers } from "./wayside.ts";
 
@@ -29,7 +30,7 @@ export function createTraffic(
   allows: Allows,
 ) {
   return ResourceScope.build((scope) => {
-    const groups: { row: Row; range: number }[] = [],
+    const groups: { row: Row; range: number; near: number; center?: Vec3 }[] = [],
       layers: Row[] = [];
     const paints = new Map<number, Material>();
     let closed = false;
@@ -39,7 +40,7 @@ export function createTraffic(
       paints.clear();
       closed = true;
     });
-    const yard: Landing = {
+    const area = (center?: Vec3, near = 0, limit = 18300): Landing => ({
       heightAt,
       allows,
       add(data, models = [moored()], variant = 2001, range = 18300) {
@@ -55,21 +56,29 @@ export function createTraffic(
           revision: 0,
           surface: "custom",
         };
-        groups.push({ row, range });
+        if (near > 0) row.castShadow = false;
+        groups.push({ row, range: Math.min(limit, range), ...(center && { center }), near });
         return row;
       },
-    };
-    aerostat(yard);
-    fins(yard);
-    gondola(yard);
-    freight(yard);
-    const rotate = engines(yard);
-    const unload = dock(yard);
-    marina(yard);
-    const cross = windgate(yard);
-    eastport(yard);
-    const transfer = loadingDock(yard);
-    const drift = beacon(yard);
+    });
+    const yard = area();
+    const ship = area(carrier, 0, 5160);
+    const port = area(harbor, 0, 4690);
+    aerostat(ship);
+    fins(ship);
+    gondola(ship);
+    freight(ship);
+    const rotate = engines(ship);
+    const unload = dock(ship);
+    marina(ship);
+    const cross = windgate(area(gate, 0, 4310));
+    eastport(port);
+    const transfer = loadingDock(port);
+    const drift = beacon(area(mast, 0, 3210));
+    distantCarrier(area(carrier, 5160));
+    distantGate(area(gate, 4310, 10100));
+    distantPort(area(harbor, 4690, 9510));
+    distantKite(area(mast, 3210, 10700));
     const flight = couriers(yard);
     const sound = markers(yard);
     const lamps = navigation(yard);
@@ -92,7 +101,15 @@ export function createTraffic(
       drift(time);
       lamps.update(eye, active, eclipse, flight(eye, time));
       sound?.(time, craft);
-      for (const { row, range } of groups) {
+      for (const { row, range, near, center } of groups) {
+        if (center) {
+          const dx = center[0] - eye[0],
+            dy = center[1] - eye[1],
+            dz = center[2] - eye[2];
+          const d2 = dx * dx + dy * dy + dz * dz;
+          if (d2 >= near * near && d2 < range * range) layers.push(row);
+          continue;
+        }
         for (const { model: m } of row.instances) {
           const dx = m[12] - eye[0],
             dy = m[13] - eye[1],

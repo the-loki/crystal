@@ -19,7 +19,7 @@ import {
   yellow,
 } from "./routes.ts";
 
-function envelope(u: number, v: number, skin = 0): Vec3 {
+export function envelope(u: number, v: number, skin = 0): Vec3 {
   const a = tau * u,
     h = -Math.cos(v * Math.PI);
   const r =

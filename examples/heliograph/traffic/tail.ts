@@ -18,7 +18,7 @@ import {
   vermilion,
 } from "./routes.ts";
 
-function blade(f: Frame, cap: Frame, sign: number, rudder: boolean) {
+function blade(f: Frame, cap: Frame, sign: number, rudder: boolean, far: boolean) {
   const sweep = rudder ? 62 : 47;
   const reach = rudder ? 109 : 103;
   const dihedral = rudder ? 0.362 : 1.509;
@@ -35,10 +35,10 @@ function blade(f: Frame, cap: Frame, sign: number, rudder: boolean) {
       sign * (28 + s * y + c * h),
     ];
   };
-  f.add(surface(32, 10, profile));
+  f.add(surface(far ? 12 : 32, far ? 4 : 10, profile));
   cap.add(
     surface(
-      32,
+      far ? 12 : 32,
       1,
       (u, v) => {
         const [x, y, z] = profile(u, 1);
@@ -71,13 +71,13 @@ function sockets(f: Frame, side: number) {
   f.beam([-276, 45, side * 46], [-265, 15, side * 58], 3.17, 2.72, steel);
   f.beam([-285, 89, side * 50], [-268, 99, side * 61], 2.13, 2.7, ivory);
 }
-export function fins(yard: Landing) {
+export function fins(yard: Landing, far = false) {
   const foil = new Frame(),
     flange = new Frame();
   for (const k of sides) {
-    blade(foil, flange, k, false);
-    blade(foil, flange, k, true);
-    sockets(flange, k);
+    blade(foil, flange, k, false, far);
+    blade(foil, flange, k, true, far);
+    if (!far) sockets(flange, k);
   }
   yard.add(foil.finish(), undefined, 2002);
   yard.add(flange.finish());

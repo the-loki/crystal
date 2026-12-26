@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { transform, transformPoint } from "@crystal/geometry";
 import { allowsRock } from "../../terrain/rocks.ts";
 import { courierAt, lanes } from "../flights.ts";
-import { heightAt } from "./field.ts";
+import { heightAt, inspect } from "./field.ts";
 
 test("Freight wings loop above the measured terrain without crossing a survey site or the dune field", () => {
   assert.ok(lanes.length >= 6);
@@ -37,8 +37,6 @@ test("Freight wings loop above the measured terrain without crossing a survey si
   }
 });
 
-import { inspect } from "./field.ts";
-
 test("Rendered freight columns bank around their published positions, then disappear beyond radio range", () => {
   const { build, points, paints } = inspect();
   const traffic = build();
@@ -52,10 +50,11 @@ test("Rendered freight columns bank around their published positions, then disap
   for (let i = 0; i < 3; i++) {
     const { position, rotation } = courierAt(lanes[0], t, i);
     const expected = transform(position, rotation);
-    const craft = row.instances.find(
+    const n = row.instances.findIndex(
       (item) => item.model[12] === expected[12] && item.model[14] === expected[14],
     );
-    assert.ok(craft);
+    assert.ok(n >= 0);
+    const craft = row.instances[n];
     assert.deepEqual(craft.model, expected);
     models.add(craft.motionId);
   }
