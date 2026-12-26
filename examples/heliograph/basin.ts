@@ -36,6 +36,7 @@ import { createRelief } from "./terrain/surface-cache.ts";
 import { createWake, wakeSurfaceWGSL } from "./wake/index.ts";
 import { createClimate } from "./weather/climate.ts";
 import { lightning } from "./weather/lightning.ts";
+import { shower } from "./weather/rain.ts";
 import { forecast, waveWind } from "./weather/sky.ts";
 
 interface Surveyor extends Omit<Controls, "time"> {
@@ -60,6 +61,7 @@ interface Options {
   bounce?: boolean;
   local?: boolean;
   lightning?: boolean;
+  rain?: boolean;
   progress?: (fraction: number) => void;
 }
 
@@ -175,6 +177,7 @@ export function createBasin(
     options.progress?.(0.69);
     const flora = scope.own(createFlora(renderer, heightAt, allowsRock, memory));
     const stations = scope.own(createStations(renderer, heightAt));
+    const rain = options.rain === false ? undefined : scope.own(shower(device, renderer, memory));
     const bolts =
       options.lightning === false
         ? undefined
@@ -236,6 +239,7 @@ export function createBasin(
         ...(bolts?.update(eye, time, region.rain) ?? []),
         ...wake.update(eye, time, shot.onboard ? undefined : pose, shot.resetHistory),
         ...(pose && !shot.onboard ? craft.batches : []),
+        ...(rain?.update(frame, eye, time, region.rain, pose?.velocity) ?? []),
       ];
       const flash = bolts?.cloud();
       displayed = batches;
@@ -278,7 +282,10 @@ export function createBasin(
         stones: rocks.counts(),
         flora: flora.inspect(),
         wake: wake.inspect(),
-        weather: bolts?.inspect() ?? { energy: 0, lights: 0, segments: 0 },
+        weather: {
+          ...(bolts?.inspect() ?? { energy: 0, lights: 0, segments: 0 }),
+          rain: rain?.inspect(),
+        },
         scans: scans.inspect(),
         shadows: shadow.stats(),
         relief: relief.stats(),
