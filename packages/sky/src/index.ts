@@ -1,0 +1,162 @@
+import type { Optional } from "@crystal/core";
+import { onFrameAbort } from "@crystal/gpu";
+import type { Sky } from "@crystal/renderer";
+import type { Memory } from "@crystal/resources";
+import { skyShader } from "./air.ts";
+import { cloudPrograms, images, volume } from "./gpu.ts";
+import { sample } from "./readback.ts";
+import { environment, pack, parameterBytes, type SkyOptions } from "./settings.ts";
+
+export { type CloudOptions, daylight, night, type SkyOptions, sunset } from "./settings.ts";
+
+export interface AtmosphereOptions {
+  width?: number;
+  height?: number;
+  noiseSize?: number;
+  memory?: Memory;
+}
+
+function dimension(n: number, limit: number) {
+  if (!Number.isInteger(n) || n < 1 || n > limit) throw RangeError("Invalid sky dimensions");
+}
+
+export class Atmosphere implements Sky {
+  readonly wgsl = skyShader;
+  readonly entries: readonly GPUBindGroupEntry[];
+  private readonly device: GPUDevice;
+  private readonly memory: Optional<Memory>;
+  private readonly data: Float32Array<ArrayBuffer>;
+  private readonly staged: Float32Array<ArrayBuffer>;
+  private readonly images: ReturnType<typeof images>;
+  private readonly noiseSize: number;
+  private weather: Optional<ReturnType<typeof cloudPrograms>>;
+  private volume: Optional<ReturnType<typeof volume>>;
+  private lighting: Optional<ReturnType<typeof environment>>;
+  private destroyed = false;
+  private valid = false;
+  private updates = 0;
+  private atmosphereUpdates = 0;
+  private noiseBuilds = 0;
+  private readonly recorded = new WeakSet<GPUCommandEncoder>();
+
+  constructor(device: GPUDevice, options: AtmosphereOptions = {}) {
+    const { width = 1024, height = Math.ceil(width / 2), noiseSize = 96, memory } = options;
+    dimension(width, device.limits.maxTextureDimension2D);
+    dimension(height, device.limits.maxTextureDimension2D);
+    dimension(noiseSize, Math.min(device.limits.maxTextureDimension3D, 256));
+    this.noiseSize = noiseSize;
+    this.device = device;
+    this.memory = memory;
+    this.images = images(device, memory, width, height);
+    this.entries = this.images.entries;
+    this.data = new Float32Array(parameterBytes / 4);
+    this.staged = new Float32Array(parameterBytes / 4);
+  }
+
+  check() {
+    if (this.destroyed) throw Error("Atmosphere was destroyed");
+    if (!this.valid) throw Error("Update the atmosphere before drawing or sampling");
+  }
+  readonly invalidate = () => {
+    this.valid = false;
+    if (this.volume) this.volume.ready = false;
+  };
+
+  private refreshClouds(encoder: GPUCommandEncoder) {
+    if (this.staged[34] === 0) {
+      this.volume?.destroy();
+      this.volume = undefined;
+      return;
+    }
+    this.weather ??= cloudPrograms(this.device);
+    this.volume ??= volume(this.device, this.memory, this.noiseSize, this.images, this.weather);
+    if (!this.volume.ready) {
+      this.volume.generate(encoder);
+      this.volume.ready = true;
+      this.noiseBuilds++;
+    }
+  }
+
+  private changed(start: number, end: number) {
+    for (let i = start; i < end; i++) if (this.staged[i] !== this.data[i]) return true;
+    return false;
+  }
+
+  update(encoder: GPUCommandEncoder, options: SkyOptions = {}) {
+    if (this.destroyed) throw Error("Atmosphere was destroyed");
+    const scatter = pack(this.staged, options, this.valid ? this.data : undefined);
+    // Ground and clouds affect the probe. Apparent radii and stars only affect the display.
+    const panorama = scatter || this.changed(16, 19) || this.changed(32, 44);
+    if (!panorama && !this.changed(23, 32)) {
+      this.recorded.add(encoder);
+      return;
+    }
+    if (this.recorded.has(encoder))
+      throw Error("A shared panorama must use one atmosphere per submission");
+    this.refreshClouds(encoder);
+    this.recorded.add(encoder);
+    onFrameAbort(encoder, this.invalidate);
+    this.device.queue.writeBuffer(this.images.params, 0, this.staged);
+    if (scatter) {
+      this.images.scatter(encoder);
+      this.atmosphereUpdates++;
+      this.lighting = undefined;
+    }
+    if (panorama) {
+      (this.volume?.draw ?? this.images.clear)(encoder);
+      this.updates++;
+    }
+    this.data.set(this.staged);
+    this.valid = true;
+  }
+
+  texture() {
+    this.check();
+    return this.images.output;
+  }
+
+  environment() {
+    this.check();
+    this.lighting ??= environment(this.data);
+    return this.lighting;
+  }
+
+  inspect() {
+    const { width, height } = this.images.output;
+    return {
+      valid: this.valid,
+      destroyed: this.destroyed,
+      width,
+      height,
+      updates: this.updates,
+      atmosphereUpdates: this.atmosphereUpdates,
+      noiseBuilds: this.noiseBuilds,
+      cloudBytes: this.volume?.bytes ?? 0,
+      airBytes: this.destroyed ? 0 : this.images.airBytes,
+      panoramaBytes: this.destroyed ? 0 : this.images.panoramaBytes,
+      parameterBytes: this.destroyed ? 0 : parameterBytes,
+      coverage: this.data[34],
+      steps: this.data[43],
+      clouds: Boolean(this.volume),
+      ...(this.valid ? { environment: this.environment() } : {}),
+    };
+  }
+
+  async readPixel(x: number, y: number) {
+    const { data } = await sample(this.device, this.memory, this.texture(), x, y, 1, 1);
+    return { x, y, color: [data[0], data[1], data[2]] as const, transmittance: data[3] };
+  }
+
+  readPixels() {
+    return sample(this.device, this.memory, this.texture());
+  }
+
+  destroy() {
+    if (this.destroyed) return;
+    this.destroyed = true;
+    this.valid = false;
+    this.volume?.destroy();
+    this.volume = undefined;
+    this.images.destroy();
+  }
+}

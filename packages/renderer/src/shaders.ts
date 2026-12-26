@@ -121,10 +121,11 @@ fn skyColor(direction:vec3f) -> vec3f {
   );
 }
 
-export function skySource(custom = "return sky;", motion = false) {
+export function skySource(custom = "return sky;", motion = false, provider?: string) {
   return (
     lighting(motion) +
     /* wgsl */ `
+${provider ?? ""}
 fn atmosphere(direction:vec3f,sky:vec3f)->vec3f {
   ${custom}
 }
@@ -143,7 +144,7 @@ struct Sky {
   let d=normalize(cross(axisX,axisY));
   let forward=select(rows[3].xyz,rows[2].xyz,dot(rows[3].xyz,rows[3].xyz)<0.000001);
   let dir=select(-d,d,dot(d,forward)>0.0);
-  let color=vec4f(display(atmosphere(dir,skyColor(dir))),1);
+  let color=vec4f(display(atmosphere(dir,${provider ? "skyRadiance" : "skyColor"}(dir))),1);
   return ${motion ? "TemporalOutput(color,displacement(s.position.xy,frame.previousCamera*vec4f(dir,0)))" : "color"};
 }
 `

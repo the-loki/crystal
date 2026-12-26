@@ -138,7 +138,12 @@ export interface LocalLights {
   create(device: GPUDevice, memory?: Memory): LightPass;
 }
 
+export interface Sky extends ScreenBinding {
+  check?(): void;
+}
+
 export interface RendererOptions {
+  sky?: Sky;
   sampleDepth?: boolean;
   occlusion?: boolean;
   motion?: boolean;

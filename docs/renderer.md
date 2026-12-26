@@ -170,6 +170,7 @@ const renderer = new Renderer(device, format, {
 
 - `frame.clipPlane = [a,b,c,d]` 在颜色通道中保留满足 `ax + by + cz + d ≥ 0` 的世界空间片元。例如倒影视角用 `[0,1,0,0]` 排除水面以下几何。阴影通道仍保留全部投影物体。
 - `batch.albedoMap` 接收可过滤的二维视图，按 UV0 采样 RGB，并乘以顶点色和实例色。贴图应解码为线性颜色。普通美术色彩贴图可使用 sRGB 纹理格式，数据贴图保留线性格式。底色贴图和 `lightmap` 可同时使用。
+- `RendererOptions.sky` 接收可共享的 `Sky`。由宿主在绘制前更新并负责销毁。其 `wgsl` 定义 `fn skyRadiance(d: vec3f) -> vec3f` 返回线性背景辐亮度，`entries` 在独立天空管线的组 0 从绑定 2 起提供资源，`check()` 可验证是否已完成更新。详见[大气散射与体积云](sky.md)。
 - `RendererOptions.skyWGSL` 是函数体，接收单位世界方向 `direction` 和默认天空辐亮度 `sky`，返回线性 `vec3f`。统一使用场景的曝光及色调映射。只允许载入可信的本地着色器源码。
 
 ## 共享资源预算
