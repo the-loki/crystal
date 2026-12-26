@@ -324,7 +324,7 @@ fn shadow(world:vec3f,n:vec3f)->f32 {
   let edge=max(max(abs(pos.x),abs(pos.y)),abs(2.0*pos.z-1.0));
   if(edge>=1.0){return 1.0;}
   let slope=1.0-saturate(dot(n,normalize(frame.sun.xyz)));
-  let depth=pos.z-frame.ambient.w*(1.0+3.0*slope);
+  let depth=pos.z+frame.ambient.w*(1.0+3.0*slope);
   return mix(filterShadow(uv,depth),1.0,smoothstep(0.92,1.0,edge));
 }
 ${extra ? extraOutputs(motion) : ""}

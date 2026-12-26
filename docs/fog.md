@@ -35,7 +35,7 @@ function draw(encoder, target, frame) {
 
 ## 高度与透射
 
-世界 Y 轴向上。每层在高度 `height` 处的消光系数为 `density`，沿高度按 `density × exp(−falloff × (y − height))` 变化。`density` 和 `falloff` 的单位都是世界长度的倒数。衰减为零表示均匀介质。两层共享散射颜色，光学厚度相加。沿视线在 `start` 和场景交点之间积分，最多至 `distance`。几乎水平的射线采用极限展开，避免小量相减。`sky: false` 保留背景。默认天空深度为 1，渲染器和相机同时启用 `invertedDepth: true` 时为 0。高度雾和体积雾按相机提供的方向生成透视或平行射线，直接用原始深度和对应的逆矩阵还原世界空间交点。方向光的常规阴影与虚拟阴影仍按光源的正向深度采样。
+世界 Y 轴向上。每层在高度 `height` 处的消光系数为 `density`，沿高度按 `density × exp(−falloff × (y − height))` 变化。`density` 和 `falloff` 的单位都是世界长度的倒数。衰减为零表示均匀介质。两层共享散射颜色，光学厚度相加。沿视线在 `start` 和场景交点之间积分，最多至 `distance`。几乎水平的射线采用极限展开，避免小量相减。`sky: false` 保留背景。默认天空深度为 1，渲染器和相机同时启用 `invertedDepth: true` 时为 0。高度雾和体积雾按相机提供的方向生成透视或平行射线，直接用原始深度和对应的逆矩阵还原世界空间交点。
 
 `color` 是线性环境散射色。`sun` 控制定向光贡献，`anisotropy` 控制散射方向，范围为 −0.95 到 0.95，零为各向同性。正值在朝向光源时产生较强光晕。此路径直接积分密度，不对每个采样点求阴影。两个层级和取值含义参考 [Exponential Height Fog](https://dev.epicgames.com/documentation/en-us/unreal-engine/exponential-height-fog-in-unreal-engine)。参数单位按 Crystal 的世界坐标约定。
 
@@ -71,7 +71,7 @@ fog.render(encoder, post.sourceTexture(), renderer.screenInputs(), {
 ```
 
 - 最多 32 个局部介质。球、旋转盒、胶囊和无限区域与 [ECS 体积](volumes.md)共用形状、过渡半径和权重。可将 `zones.entries()` 的世界空间条目附上 `density` 等介质属性再传入。后处理按相机位置和优先级混合。局部雾按每段的世界位置累加密度、散射与自发光，交换输入顺序不改变光学意义。纯局部雾传 `layers: []`。
-- `albedo` 取 0 到 1，`emission` 是单位长度内的线性发光量，密度为零的粒子也可发光。`lights` 调节点光和聚光对雾的影响。`lightRadius` 限制灯心附近的衰减峰值。方向光遮挡使用当前帧的常规阴影或虚拟阴影。关闭 `shadows` 可跳过阴影采样。局部灯目前不投射阴影。
+- `albedo` 取 0 到 1，`emission` 是单位长度内的线性发光量，密度为零的粒子也可发光。`lights` 调节点光和聚光对雾的影响。`lightRadius` 限制灯心附近的衰减峰值。方向光遮挡使用当前帧的常规阴影或虚拟阴影。体积采样点经光源矩阵投影后，在光源的反向 Z 深度上加 `shadowBias` 再比较。光源范围外视为受光。关闭 `shadows` 可跳过阴影采样。局部灯目前不投射阴影。
 - `tileSize` 为 4 至 64 像素，`slices` 为 4 至 192。第 z 个边界的世界距离为 `start + (distance − start) × (z / slices)²`。每条射线保存起点和所有段的终点。分段内对两层高度密度做解析积分，在中点采样局部形状和照明。过薄的局部雾、强光和窄阴影可能需要减小跨度或提高切片数。这里采用单次散射，没有体积自投影、多次散射和独立跨帧雾历史。
 - 配置 `tileSize: 12, slices: 48` 在 2560 × 1440 下占用 214 × 120 × 49 × 8 = 10,066,560 字节三维纹理。另有 CPU 与 GPU 各 256 字节帧参数和 2,560 字节局部介质参数。网格大小变更先申请后替换，预算拒绝时旧网格仍有效。切回高度模式或关闭时释放网格和局部参数，队列中的资源完成后归还预算。
 

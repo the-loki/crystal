@@ -129,7 +129,7 @@ function shadows({ encoder, batches, programs, frame, uniforms }: Context) {
         depthStencilAttachment: {
           view,
           depthLoadOp: "clear",
-          depthClearValue: 1,
+          depthClearValue: 0,
           depthStoreOp: "store",
         },
       });
