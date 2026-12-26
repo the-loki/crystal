@@ -71,3 +71,11 @@ test("Reverse depth keeps millimetre layers distinct at long range in float32", 
   });
   close([g.transformPoint(lens.viewProjection, [0, 0, 765])[2]], [depth(100)], 1e-8);
 });
+
+test("The rotation supplied to a physics body is the one used in its rendered transform", () => {
+  const angles = [0.041, -2.43, 0.137] as const;
+  const rotation = g.quaternion(angles);
+  close([...g.transform([0, 0, 0], rotation)], [...g.transform([0, 0, 0], angles)]);
+  close(g.quaternion([0, 0, 0, 5]), [0, 0, 0, 1]);
+  assert.throws(() => g.quaternion([NaN, 1, 2]), RangeError);
+});

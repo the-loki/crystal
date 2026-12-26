@@ -98,6 +98,16 @@ export async function verify(page) {
   assert.ok(status.local.valid && status.shadows.feedbackErrors === 0);
   assert.ok(status.visible > 0 && status.occluded >= 0 && status.instances >= status.visible);
   assert.equal(status.geometry.mode, "virtual");
+  const { moving } = status;
+  assert.equal(moving.length, 3);
+  const boat = moving.find((item) => item.route === "sampler" && item.part === 0);
+  assert.ok(boat?.size[2] > 9);
+  const [x, , z] = boat.position;
+  const blocked = await page.evaluate(
+    ({ x, z }) => window.crystal.invoke("survey.jump", { x, y: 2.5, z, heading: 0 }),
+    { x, z },
+  );
+  assert.ok(!blocked.ok, "Placing a vehicle on the moving launch was permitted");
   assert.equal((await call("stage.graph.stats")).selection.resolution, "native");
   const recorder = await call("replay.start");
   assert.equal(recorder.maxTicks, 36000);

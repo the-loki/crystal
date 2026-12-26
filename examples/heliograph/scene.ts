@@ -7,6 +7,8 @@ import { viewpoint } from "./camera.ts";
 import { surveyOperations } from "./commands.ts";
 import { createFlight, flight } from "./flight/index.ts";
 import type { Landscape } from "./flight/terrain.ts";
+import { boatAt, samplerHulls } from "./lagoon/index.ts";
+import { navigable } from "./lagoon/patrol.ts";
 import { type SurveyInput, startSurvey, station, survey } from "./survey/index.ts";
 import { itinerary } from "./survey/route.ts";
 
@@ -90,10 +92,11 @@ export async function installScene(engine: Engine<SurveyInput>, screen: Screen) 
     operations: basin.operations,
   });
   const { heightAt } = basin;
-  const { id, plugin, physics, canWarp, sight } = createFlight<SurveyInput>(world, {
+  const { id, plugin, physics, canWarp, sight, moving } = createFlight<SurveyInput>(world, {
     memory,
     heightAt,
     colliders: basin.boxes,
+    moving: navigable(heightAt) ? [{ name: "sampler", at: boatAt, hulls: samplerHulls }] : [],
   });
   const worker = await createPhysicsWorker(new URL("./physics-worker.js", import.meta.url), {
     ...physics,
@@ -110,7 +113,7 @@ export async function installScene(engine: Engine<SurveyInput>, screen: Screen) 
     name: "heliograph.route",
     requires: ["heliograph.survey", "heliograph.basin"],
     systems: [{ phase: "late", run: follow }, ...basin.climate.systems],
-    operations: surveyOperations(engine, basin, canWarp),
+    operations: surveyOperations(engine, basin, canWarp, moving),
   });
   engine.use(basin.partition);
   progress(0.94);

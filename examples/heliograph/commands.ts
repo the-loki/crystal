@@ -1,6 +1,6 @@
 import { type Engine, operation, replayOperations, schema as s } from "@crystal/engine";
 import type { Basin } from "./basin.ts";
-import type { Warp } from "./flight/index.ts";
+import type { createFlight, Warp } from "./flight/index.ts";
 import { ceiling, limit } from "./flight/terrain.ts";
 import { progress, type SurveyInput, survey } from "./survey/index.ts";
 import { itinerary } from "./survey/route.ts";
@@ -50,6 +50,7 @@ export function surveyOperations(
   engine: Engine<SurveyInput>,
   basin: Pick<Basin, "stats" | "heightAt" | "climate">,
   canWarp: (warp: Warp) => boolean,
+  moving: ReturnType<typeof createFlight>["moving"],
 ) {
   return [
     operation({
@@ -136,9 +137,12 @@ export function surveyOperations(
     operation({
       id: "survey.stats",
       permission: "debug",
-      summary: "Inspect terrain, resident detail, shadow pages, sky and streaming budgets.",
+      summary:
+        "Inspect moving hulls, terrain, resident detail, shadow pages, sky and streaming budgets.",
       input: s.object({}),
-      run: basin.stats,
+      async run() {
+        return { ...(await basin.stats()), moving: moving() };
+      },
     }),
   ];
 }

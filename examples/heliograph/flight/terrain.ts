@@ -2,6 +2,7 @@ import type { Entity, World } from "@crystal/core";
 import { type StaticCollider, staticBody, type Vec3 } from "@crystal/physics";
 import type { Memory } from "@crystal/resources";
 import { gearClearance } from "../craft/landing.ts";
+import { movingHulls, type TrafficRoute } from "./mobile.ts";
 
 export const limit = 16000,
   ceiling = 5800;
@@ -20,6 +21,7 @@ export interface Warp {
 export interface FlightOptions {
   heightAt: HeightAt;
   colliders: readonly Collider[];
+  moving?: readonly TrafficRoute[];
   memory?: Memory;
   spawn?: Vec3;
 }
@@ -172,12 +174,23 @@ function stream(world: World, heightAt: HeightAt, cells: Map<number, Obstacle[]>
   return { move, clear };
 }
 
-export function landscape(world: World, { heightAt, colliders, memory }: FlightOptions) {
+export function landscape(world: World, { heightAt, colliders, memory, moving }: FlightOptions) {
   const cells = stations(colliders);
   const live = stream(world, heightAt, cells);
   const ticket = memory?.reserve("HR-07 local collision tiles", {
-    ram: bytes * 9 + colliders.length * 256,
+    ram:
+      bytes * 9 +
+      colliders.length * 256 +
+      (moving ?? []).reduce((n, item) => n + item.hulls.length * 256, 0),
   });
+  const traffic = (() => {
+    try {
+      return movingHulls(world, moving);
+    } catch (error) {
+      ticket?.release();
+      throw error;
+    }
+  })();
   function floor([x, y, z]: Vec3) {
     let level = Math.max(0, heightAt(x, z));
     for (const box of cells.get(key(cell(x), cell(z))) ?? [])
@@ -196,6 +209,7 @@ export function landscape(world: World, { heightAt, colliders, memory }: FlightO
         v = y + dy * t,
         w = z + dz * t;
       if (v < 0.52 + Math.max(0, heightAt(u, w))) return (i - 1) / steps;
+      if (traffic.intersects(u, v, w, 0.46, 0.46)) return (i - 1) / steps;
       for (const item of cells.get(key(cell(u), cell(w))) ?? []) {
         if (v > item.bottom - 0.46 && v < item.top + 0.46 && item.overlaps(u, w, 0.46))
           return (i - 1) / steps;
@@ -219,6 +233,7 @@ export function landscape(world: World, { heightAt, colliders, memory }: FlightO
       y < floor(position) + gearClearance - 0.01
     )
       return false;
+    if (traffic.intersects(x, y, z, Math.hypot(extents[0], extents[2]), extents[1])) return false;
     const cos = Math.cos(heading),
       sin = Math.sin(heading);
     for (const u of [-extents[0], 0, extents[0]])
@@ -233,11 +248,13 @@ export function landscape(world: World, { heightAt, colliders, memory }: FlightO
   }
   return {
     heightAt,
+    traffic,
     move: live.move,
     floor,
     accepts,
     sight,
     dispose() {
+      traffic.destroy();
       live.clear();
       cells.clear();
       ticket?.release();
