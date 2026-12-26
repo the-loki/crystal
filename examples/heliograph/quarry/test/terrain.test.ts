@@ -58,3 +58,19 @@ test("the spiral road rises continuously from the core to the rim across the ang
   }
   assert.ok(Math.abs(py - 365) < 0.08);
 });
+
+test("the crawler pads and cutting wheels on three separate benches meet level soil", async () => {
+  const { diggers } = await import("../excavator.ts");
+  const elevations = new Set<number>();
+  for (const [x, z, yaw, k] of diggers) {
+    const y = sample(cx + x, cz + z);
+    elevations.add(Math.round(y));
+    for (const along of [-59, -44, 0, 44, 59, 252])
+      for (const width of [-37, 37]) {
+        const px = cx + x + k * (along * Math.cos(yaw) + width * Math.sin(yaw));
+        const pz = cz + z + k * (width * Math.cos(yaw) - along * Math.sin(yaw));
+        assert.ok(Math.abs(sample(px, pz) - y) < 0.27);
+      }
+  }
+  assert.equal(elevations.size, 3);
+});

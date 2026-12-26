@@ -92,24 +92,29 @@ function berm(path: Station[], yard: Yard) {
   return merge(gravel);
 }
 
+export function portals(path: readonly Station[]) {
+  let next = 297;
+  const signposts: Station[] = [];
+  for (const p of path) {
+    if (p.metres <= next) continue;
+    signposts.push(p);
+    next += 2210;
+  }
+  return signposts;
+}
+
 export function shoulders(yard: Yard, path: Station[]) {
   const [cx, , cz] = quarrySite;
-  const gates: Instance[] = [],
-    lights: Instance[] = [],
+  const entries = portals(path);
+  const gates = entries.map((p) => ({
+    model: transform(yard.ground(p.x, p.z), [0, Math.atan2(p.dx, p.dz), 0]),
+  }));
+  const lights: Instance[] = [],
     blocks: Instance[] = [];
-  let next = 157,
-    portal = 297;
+  let next = 157;
   for (const p of path) {
     const yaw = Math.atan2(p.dx, p.dz);
-    if (p.metres > portal) {
-      gates.push({ model: transform(yard.ground(p.x, p.z), [0, yaw, 0]) });
-      portal += 2210;
-    }
-    if (
-      p.metres < next ||
-      Math.abs(p.metres - portal) < 38 ||
-      Math.abs(p.metres - portal + 2210) < 38
-    )
+    if (p.metres < next || entries.some((entry) => Math.abs(p.metres - entry.metres) < 38))
       continue;
     next = p.metres + 61;
     for (const s of sides) {

@@ -9,6 +9,7 @@ import {
 import type { CharacterState } from "./character.ts";
 import { pose, previousPose, previousWheels, vehicleState } from "./interpolate.ts";
 import type {
+  BodyVelocity,
   Contact,
   PhysicsCommand,
   PhysicsSnapshot,
@@ -17,6 +18,7 @@ import type {
   StaticCollider,
 } from "./types.ts";
 
+export const bodyVelocity = component<BodyVelocity>("physics.velocity");
 export const characterState = component<CharacterState>("physics.character");
 export const staticBody = component<StaticCollider>("physics.staticBody");
 export { pose, vehicleState };
@@ -130,7 +132,8 @@ export function physicsSystem<Input>(solver: PhysicsWorld | PhysicsWorker): Plug
           if (snapshot.tick + offset !== tick)
             throw Error(`Received physics tick ${snapshot.tick}, expected ${tick - offset}`);
           writePoses(world, snapshot, dt, commands);
-          if (snapshot.characters || snapshot.vehicles) active = world;
+          if (snapshot.characters || snapshot.vehicles || snapshot.velocities) active = world;
+          if (snapshot.velocities) link(world, bodyVelocity, snapshot.velocities);
           if (snapshot.characters) link(world, characterState, snapshot.characters);
           if (snapshot.vehicles) link(world, vehicleState, snapshot.vehicles);
           for (const contact of snapshot.contacts)
@@ -148,6 +151,7 @@ export function physicsSystem<Input>(solver: PhysicsWorld | PhysicsWorker): Plug
       world
         ?.query(characterState)
         .each((id) => world.defer(() => world.remove(id, characterState)));
+      world?.query(bodyVelocity).each((id) => world.defer(() => world.remove(id, bodyVelocity)));
       active = undefined;
       held = undefined;
       return solver.dispose();

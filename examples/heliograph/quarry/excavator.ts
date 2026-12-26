@@ -16,6 +16,7 @@ import {
   warning,
 } from "./draft.ts";
 import { rotor, sheave } from "./equipment.ts";
+import { floodlights } from "./lamps.ts";
 import { cutter, cutterHardware } from "./wheel.ts";
 import type { Yard } from "./yard.ts";
 
@@ -107,20 +108,32 @@ function bracing() {
   return d.mesh();
 }
 
+export const diggers = [
+  [-107, -187, -0.23, 1],
+  [-1602, 807, 2.136, 0.674],
+  [1206, 181, -1.846, 0.633],
+] as const;
 export function excavators(yard: Yard) {
-  const body = { model: transform(yard.ground(-107, -187), [0, -0.23, 0]) };
-  const wheel = rotor(body.model, [252, 65, 0]);
-  const hoists = sides.map((s) => rotor(body.model, [11, 171, s * 19]));
-  yard.add(structure(), [body]);
-  crawlers(yard, [body]);
-  yard.add(cutter(), [wheel], { dynamic: true });
-  yard.add(bracing(), [body], { range: 4890 });
-  yard.add(outlets(), [body], { range: 3060 });
-  yard.add(ladders(), [body], { range: 1360 });
-  yard.add(cutterHardware(), [wheel], { range: 1620, dynamic: true });
+  const bodies = diggers.map(([x, z, yaw, scale]) => ({
+    model: transform(yard.ground(x, z), [0, yaw, 0], scale),
+  }));
+  floodlights(yard, bodies, diggers);
+  const wheels = bodies.map(({ model }) => rotor(model, [252, 65, 0]));
+  const hoists = bodies.flatMap(({ model }) => sides.map((s) => rotor(model, [11, 171, s * 19])));
+  yard.add(structure(), bodies);
+  crawlers(yard, bodies);
+  yard.add(cutter(), wheels, { dynamic: true });
+  yard.add(bracing(), bodies, { range: 4890 });
+  yard.add(outlets(), bodies, { range: 3060 });
+  yard.add(ladders(), bodies, { range: 1360 });
+  yard.add(cutterHardware(), wheels, { range: 1620, dynamic: true });
   yard.add(sheave(), hoists, { dynamic: true });
   return (time: number) => {
-    wheel.spin(time * 0.224);
-    for (const pulley of hoists) pulley.spin(Math.sin(time * 0.218) * 0.244);
+    for (let i = 0; i < wheels.length; i++) {
+      wheels[i].spin(time * (0.224 - 0.018 * i) + i * 1.692);
+      const a = Math.sin(time * 0.218 + i * 1.794) * 0.244;
+      hoists[i * 2].spin(a);
+      hoists[i * 2 + 1].spin(a);
+    }
   };
 }

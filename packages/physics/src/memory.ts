@@ -61,6 +61,7 @@ export function reservePhysics(options: PhysicsOptions, threads: number, memory?
     (vehicles + characters) * 4096 +
     (options.watchContacts?.length ?? 0) * 128;
   const snapshotBytes =
+    options.bodies.filter((body) => body.reportVelocity).length * 192 +
     characters * 256 +
     vehicles * 1024 +
     n * (Uint32Array.BYTES_PER_ELEMENT + 7 * Float32Array.BYTES_PER_ELEMENT);

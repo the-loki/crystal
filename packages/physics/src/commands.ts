@@ -28,6 +28,7 @@ function check(world: State, command: PhysicsCommand, count: number) {
     case "velocity":
       if (body.IsStatic()) throw new Error("A static body cannot have velocity");
       vector(command.velocity, "velocity");
+      if (command.angularVelocity !== undefined) vector(command.angularVelocity, "angularVelocity");
       break;
     case "move":
     case "teleport":
@@ -64,8 +65,13 @@ function execute(world: State, body: Jolt.Body, command: PhysicsCommand, duratio
   if (command.type === "drive") return world.vehicles.get(command.id)?.drive(command);
   if (command.type === "velocity" || command.type === "impulse") {
     const value = new J.Vec3(...(command.type === "velocity" ? command.velocity : command.impulse));
-    if (command.type === "velocity") api.SetLinearVelocity(id, value);
-    else if (command.point) {
+    if (command.type === "velocity") {
+      if (command.angularVelocity) {
+        const spin = new J.Vec3(...command.angularVelocity);
+        api.SetLinearAndAngularVelocity(id, value, spin);
+        J.destroy(spin);
+      } else api.SetLinearVelocity(id, value);
+    } else if (command.point) {
       const point = new J.RVec3(...command.point);
       api.AddImpulse(id, value, point);
       J.destroy(point);

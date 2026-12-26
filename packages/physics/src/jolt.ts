@@ -1,7 +1,7 @@
 import type Jolt from "jolt-physics";
 import { initialMemoryBytes } from "./memory.ts";
 import { terrain } from "./triangles.ts";
-import type { BodyOptions, Contact, PhysicsSnapshot, Shape } from "./types.ts";
+import type { BodyOptions, BodyVelocity, Contact, PhysicsSnapshot, Shape } from "./types.ts";
 import { maxBodies } from "./validate.ts";
 import type { Character } from "./walk.ts";
 
@@ -103,6 +103,13 @@ export function addBody(J: typeof Jolt, api: Jolt.BodyInterface, def: BodyOption
   if (!J.getPointer(body)) throw new Error("Jolt body capacity exceeded");
   api.AddBody(body.GetID(), body.IsStatic() ? J.EActivation_DontActivate : J.EActivation_Activate);
   return body;
+}
+
+export function readVelocity(id: number, body: Jolt.Body): BodyVelocity {
+  const v = body.GetLinearVelocity();
+  const velocity = [v.GetX(), v.GetY(), v.GetZ()] as const;
+  const w = body.GetAngularVelocity();
+  return { id, velocity, angularVelocity: [w.GetX(), w.GetY(), w.GetZ()] };
 }
 
 export function snapshot(
