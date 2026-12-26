@@ -2,6 +2,7 @@ import { transform } from "@crystal/geometry";
 import type { Batch, Instance, Vec3 } from "@crystal/renderer";
 import { ResourceScope } from "@crystal/resources";
 import { finish } from "./finish.ts";
+import { navigable } from "./patrol.ts";
 import { sea } from "./sea.ts";
 import { type Port, station } from "./station.ts";
 import { bed, type HeightAt, Wake } from "./water.ts";
@@ -11,7 +12,7 @@ export { lagoonSite } from "./parts.ts";
 export const lagoonSurfaceWGSL = /* wgsl */ `
 {
  let kind=materialVariant();
- if(kind==1500u) {
+ if(kind==1500u || kind==1511u) {
   ${sea}
   return s;
  }
@@ -31,11 +32,12 @@ export interface Lagoon {
 export function createLagoon(renderer: Port, heightAt: HeightAt): Lagoon {
   return ResourceScope.build((scope) => {
     const mesh = scope.own(renderer.createMesh(bed(heightAt)));
-    const pbr = scope.own(renderer.createMaterial({ variant: 1500 }));
+    const route = navigable(heightAt);
+    const pbr = scope.own(renderer.createMaterial({ variant: route ? 1511 : 1500 }));
     const instance: Instance = { model: transform() };
     const ocean: Batch = { mesh, pbr, surface: "custom", castShadow: false, instances: [instance] };
     const batches = [ocean];
-    const advance = station(renderer, scope, batches);
+    const advance = station(renderer, scope, batches, route);
     const wake = new Wake();
     let closed = false;
     scope.defer(() => {

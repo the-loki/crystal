@@ -98,3 +98,19 @@ export function hit(
     v = y / scale;
   return boxes.find((b) => u >= b.x && v >= b.y && u < b.x + b.width && v < b.y + b.height)?.action;
 }
+
+// The car occupies the lower half of portrait shots after the victory pan.
+// Timer and restart stay live while the standings slide in beside the car.
+export function resultLayout(v: Viewport, cta: Target, summary: number) {
+  const { w, h, x, portrait } = v;
+  const scale = portrait
+    ? Math.min((w - 2 * x) / 512, (h * 0.491 - 21) / 469)
+    : Math.min(1.34, (cta.y - 38) / 523, (w * 0.496 - x) / 512);
+  const left = portrait ? (w - 505 * scale) * 0.5 : x;
+  const top = portrait ? h * 0.028 : Math.max(19, (cta.y - 469 * scale) * 0.489);
+  const u = Math.min(1, Math.max(0, (summary - 0.279) / 0.804));
+  const reveal = u * u * (3 - 2 * u);
+  const opacity = Math.max(0, (reveal - 0.298) / 0.702);
+  const sheet = left - (1 - opacity) * 16 * scale;
+  return { left, top, sheet, scale, reveal, opacity };
+}

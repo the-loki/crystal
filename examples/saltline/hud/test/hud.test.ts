@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { driver, gates, session } from "../../field.ts";
-import { buttons, type HudState, hit, viewport } from "../layout.ts";
+import { buttons, type HudState, hit, resultLayout, viewport } from "../layout.ts";
 import { clock, proximity, readings } from "../telemetry.ts";
 
 function field(touch = false): HudState {
@@ -123,4 +123,39 @@ test("A hidden HUD removes desktop actions and readouts while pause remains acce
   assert.equal(buttons(view, data).length, 0);
   data.paused = true;
   assert.ok(buttons(view, data).some((t) => t.action === "pause"));
+});
+
+test("The result sheet fades in without clipping a name while the portrait car and restart remain clear", () => {
+  const state = field(true);
+  state.session.phase = "finish";
+  for (const [width, height] of [
+    [390, 844],
+    [1440, 2560],
+    [640, 648],
+    [844, 390],
+    [1024, 768],
+    [2560, 1440],
+    [3440, 1440],
+  ]) {
+    const v = viewport(width, height, true);
+    const [cta] = buttons(v, state);
+    const entry = resultLayout(v, cta, 0);
+    const final = resultLayout(v, cta, 2);
+    const halfway = resultLayout(v, cta, 0.654);
+    assert.equal(entry.opacity, 0);
+    assert.ok(halfway.opacity > 0 && halfway.opacity < 1);
+    assert.equal(final.opacity, 1);
+    assert.ok(entry.sheet > 6);
+    assert.ok(entry.sheet < halfway.sheet && halfway.sheet < final.sheet);
+    assert.equal(final.sheet, final.left);
+    assert.ok(final.left >= v.x - 1 && final.left + 505 * final.scale <= v.w - v.x + 1);
+    const bottom = final.top + 469 * final.scale;
+    assert.ok(bottom < cta.y - 6);
+    if (v.portrait) {
+      assert.ok(bottom < v.h * 0.512, `table covers the roof at ${width}x${height}`);
+      assert.ok(cta.y > v.h * 0.83);
+    } else {
+      assert.ok(final.left + 505 * final.scale < v.w * 0.506);
+    }
+  }
 });
