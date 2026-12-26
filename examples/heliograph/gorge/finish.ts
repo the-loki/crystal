@@ -1,4 +1,37 @@
 export const gorgeSurfaceWGSL = /* wgsl */ `
+if(materialVariant()==1703u){
+ let radius=uv.y*38.;
+ let angle=uv.x*6.283185;
+ let local=radius*vec2f(-sin(angle),cos(angle));
+ let width=clamp(max(length(worldDx),length(worldDy))*.39,.044,1.13);
+ let panel=abs(fract(local/4.5)-.5);
+ let groove=1.-smoothstep(.003,.013+.2*width,min(panel.x,panel.y));
+ let grit=worldNoise(p*8.67);
+ let wear=worldNoise(p*2.73);
+ let coat=mix(vec3f(.016,.057,.071),vec3f(.076,.145,.154),grit+.27*wear);
+ let seam=abs(fract(uv.x*16.)-.5);
+ let rim=smoothstep(25.,25.+width,radius)*(1.-smoothstep(32.,32.+width,radius));
+ let swatch=1.-smoothstep(.31,.34+width*.044,abs(fract(uv.x*58.+radius*.129)-.5));
+ let bar=1.-smoothstep(.11,.161+width,abs(fract(uv.x*32.)-.5));
+ let trim=1.-smoothstep(.18,.23+width,min(abs(radius-23.8),abs(radius-33.7)));
+ let core=1.-smoothstep(.24,.31+width,abs(radius-13.6));
+ let tick=bar*smoothstep(17.,17.21,radius)*(1.-smoothstep(21.,21.3,radius));
+ let center=abs(local);
+ let cross=1.-smoothstep(.27,.45+width,min(center.x,center.y));
+ let notch=1.-smoothstep(.52,.68+width,abs(max(center.x,center.y)-9.));
+ let mark=notch*step(5.,min(center.x,center.y))+cross*(1.-smoothstep(3.,4.1,radius));
+ let paint=mix(vec3f(.015,.035,.056),vec3f(.968,.45,.049),swatch);
+ s.albedo=mix(coat,paint,rim);
+ s.albedo=mix(s.albedo,vec3f(.795,.793,.74),saturate(trim+tick+mark));
+ s.albedo*=.61+.19*grit+.46*wear-.29*groove/(1.+width);
+ let ring=1.-smoothstep(.52,.76+width,abs(radius-35.));
+ let sweep=step(uv.x,clamp(f.material.z,0.,1.));
+ let light=mix(vec3f(1.,.261,.027),vec3f(.054,.941,1.),sweep);
+ s.emission=light*(ring*(.37+.86*step(.08,seam))+core*1.13+mark*.42);
+ s.roughness=.503+.17*grit;
+ s.metallic=.41;
+ return s;
+}
 if(materialVariant()==1701u||materialVariant()==1702u){
  let code=round(f.color.a*10.);
  s.occlusion=.96;
