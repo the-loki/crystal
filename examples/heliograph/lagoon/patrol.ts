@@ -4,6 +4,14 @@ import type { HeightAt } from "./water.ts";
 
 export const patrol = { x: 4140, z: 3230, radius: 156, rate: tau / 84, offset: -1.76 };
 
+// Local full extents, +Z bow. The deck, instrument spar and aft gantry
+// move together with the sampling catamaran.
+export const samplerHulls = [
+  { center: [0, 0.58, 0], size: [3.56, 2.3, 9.64] },
+  { center: [0, 2.36, 2], size: [1.61, 1.49, 0.64] },
+  { center: [0, 1.56, -4.04], size: [1.52, 1.02, 1.36] },
+] as const;
+
 export function boatAt(time: number) {
   const angle = patrol.rate * time + patrol.offset;
   const position: Vec3 = [

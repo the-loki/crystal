@@ -323,3 +323,31 @@ test("the twin bows have no exposed mesh boundaries above water", () => {
     lagoon.destroy();
   }
 });
+
+test("the patrol hulls cover the angled hoist and spar on every pass", async () => {
+  const { boatAt, samplerHulls } = await import("../index.ts");
+  const port = recorder(),
+    lagoon = createLagoon(port, water);
+  try {
+    const time = 7.97;
+    const { position } = boatAt(time);
+    let covered = 0;
+    for (const row of lagoon.update(eye, time, 0, eye)) {
+      const item = row.instances[0];
+      if (!String(item.motionId).includes("/sampler/")) continue;
+      const mesh = port.meshes.get(row.mesh);
+      assert.ok(mesh);
+      assert.ok(Math.abs(item.model[12] - position[0]) < 0.001);
+      for (let i = 0; i < mesh.vertices.length; i += 12) {
+        const inside = samplerHulls.some(({ center, size }) =>
+          center.every((x, axis) => Math.abs(mesh.vertices[i + axis] - x) <= size[axis] / 2),
+        );
+        if (!inside) assert.fail(`Uncovered point ${mesh.vertices.slice(i, i + 3)}`);
+        covered++;
+      }
+    }
+    assert.ok(covered > 100);
+  } finally {
+    lagoon.destroy();
+  }
+});

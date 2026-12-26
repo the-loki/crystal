@@ -9,6 +9,7 @@ import { bed, type HeightAt, Wake } from "./water.ts";
 
 export { lagoonColliders } from "./colliders.ts";
 export { lagoonSite } from "./parts.ts";
+export { boatAt, samplerHulls } from "./patrol.ts";
 export const lagoonSurfaceWGSL = /* wgsl */ `
 {
  let kind=materialVariant();
