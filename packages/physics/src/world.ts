@@ -3,7 +3,7 @@ import type Jolt from "jolt-physics";
 import { applyCommands } from "./commands.ts";
 import { pollContacts, watch } from "./contacts.ts";
 import { type Vehicle, vehicle } from "./drive.ts";
-import { addBody, createEngine, loadJolt, snapshot } from "./jolt.ts";
+import { addBody, createEngine, loadJolt, readVelocity, snapshot } from "./jolt.ts";
 import { bodyBytes, type PhysicsBudget, reservePhysics } from "./memory.ts";
 import { castRay, casts } from "./ray.ts";
 import { removeBody, updateStatics } from "./statics.ts";
@@ -30,6 +30,7 @@ async function start(options: PhysicsOptions, threads: number, signal?: AbortSig
     system,
     api,
     bodies,
+    reports: new Map<number, Jolt.Body>(),
     vehicles: new Map<number, Vehicle>(),
     actors: new Map<number, Character>(),
     statics: new Map<number, Jolt.Body>(),
@@ -48,6 +49,7 @@ async function start(options: PhysicsOptions, threads: number, signal?: AbortSig
       const drop = config ? (config.centerDrop ?? defaults.centerDrop) : 0;
       const body = addBody(J, api, def, drop);
       bodies.set(def.id, body);
+      if (def.reportVelocity) state.reports.set(def.id, body);
       if (config) state.vehicles.set(def.id, vehicle(J, system, body, config));
     }
     for (const config of options.characters ?? []) {
@@ -185,6 +187,8 @@ function advance(world: State, count: number, commands: readonly PhysicsCommand[
   }
   finish?.();
   const result = snapshot(world.bodies, world.actors, world.tick, contacts);
+  if (world.reports.size)
+    result.velocities = Array.from(world.reports, ([id, body]) => readVelocity(id, body));
   if (world.actors.size)
     result.characters = Array.from(world.actors.values(), (actor) => actor.read());
   if (world.vehicles.size)

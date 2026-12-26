@@ -84,3 +84,9 @@ export class Draft {
     return merge(this.parts);
   }
 }
+
+export const concrete: Color = [0.426, 0.368, 0.277, 9 / 16];
+export const alloy: Color = [0.692, 0.647, 0.533, 10 / 16];
+export const enamel: Color = [0.026, 0.189, 0.213, 10 / 16];
+export const ribbon: Color = [0.012, 0.051, 0.067, 11 / 16];
+export const solar: Color = [0.019, 0.036, 0.054, 12 / 16];

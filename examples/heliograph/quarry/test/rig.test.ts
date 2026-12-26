@@ -289,3 +289,43 @@ test("the flush shaft cover closes the gap between the inner seal and the survey
   assert.ok(top > 0.014 && top < 0.1);
   pit.destroy();
 });
+
+test("work lights follow the flight without exceeding the local light allowance", () => {
+  const port = recorder(),
+    pit = createQuarry(port, quarryHeight);
+  assert.equal(pit.lights().length, 0);
+  for (const eye of [
+    [cx, 130, cz],
+    [cx - 108, 140, cz - 184],
+    [cx + 52, 391, cz + 2344],
+    [cx - 936, 398, cz - 2193],
+  ] as const) {
+    pit.update(eye, 8, 0.1);
+    const lights = pit.lights();
+    assert.ok(lights.length > 0 && lights.length <= 12);
+    let last = 0;
+    for (const light of lights) {
+      const [x, y, z] = light.position;
+      const distance = Math.hypot(x - eye[0], y - eye[1], z - eye[2]);
+      assert.ok(distance >= last && distance < 1380);
+      assert.ok(light.intensity > 0 && light.radius > 0 && light.color.every(Number.isFinite));
+      last = distance;
+    }
+  }
+  pit.update([cx, 5500, cz], 8, 0.1);
+  assert.equal(pit.lights().length, 0);
+  pit.destroy();
+  assert.equal(pit.lights().length, 0);
+});
+
+test("a work light fades before it leaves the active radius and recovers on approach", async () => {
+  const { WorkLights } = await import("../lamps.ts");
+  const pool = new WorkLights();
+  pool.add([0, 0, 0], [0, -1, 0], [1, 1, 1], 1000, 100);
+  pool.select([0, 1374, 0]);
+  assert.ok(pool.values()[0].intensity < 15);
+  pool.select([0, 876, 0]);
+  assert.equal(pool.values()[0].intensity, 1000);
+  pool.select([0, 1381, 0]);
+  assert.equal(pool.values().length, 0);
+});

@@ -1,6 +1,7 @@
 import type { MeshData, Vec3 } from "@crystal/geometry";
 import type { Batch, Instance, Material, Renderer } from "@crystal/renderer";
 import type { ResourceScope } from "@crystal/resources";
+import { WorkLights } from "./lamps.ts";
 import { quarrySite } from "./terrain.ts";
 
 type Factory = Pick<Renderer, "createMesh" | "createMaterial">;
@@ -41,6 +42,7 @@ function select({ batch, all, shown, radius2 }: Group, [x, y, z]: Vec3) {
 }
 
 export class Yard {
+  readonly lamps = new WorkLights();
   private readonly groups: Group[] = [];
   private readonly materials = new Map<number, Material>();
   private readonly renderer: Factory;
@@ -58,6 +60,7 @@ export class Yard {
     scope.defer(() => {
       this.released = true;
       this.groups.length = this.list.length = this.instances = this.triangles = this.bytes = 0;
+      this.lamps.destroy();
       this.materials.clear();
     });
   }
@@ -83,6 +86,7 @@ export class Yard {
   visible(eye: Vec3) {
     if (this.released) throw Error("Quarry has been released");
     this.instances = this.triangles = this.list.length = 0;
+    this.lamps.select(eye);
     const dx = eye[0] - cx,
       dy = eye[1] - quarrySite[1],
       dz = eye[2] - cz;

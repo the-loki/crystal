@@ -12,6 +12,7 @@ function definition(input: StaticBody): BodyOptions {
     "velocity",
     "angularVelocity",
     "continuous",
+    "reportVelocity",
     "plane2D",
   ])
     if (key in input) throw TypeError(`Invalid static collider property: ${key}`);
