@@ -89,7 +89,7 @@ test("The lower reservoir spans the canyon at y=-21 under the temple", () => {
   assert.equal(surfaces.size, 0);
   assert.throws(() => wild.update([0, 0, 0], 0));
 });
-test("Eight waterfall splash rings and spray rise over the pool directly below the temple spillways", () => {
+test("Waterfall splash rings and spray rise over the pool directly below the temple spillways", () => {
   const { renderer, art, surfaces } = stage();
   const wild = createWild(renderer, art);
   wild.update([0, 0, 0], 0);
@@ -103,6 +103,7 @@ test("Eight waterfall splash rings and spray rise over the pool directly below t
       [22, 29.9],
       [23.55, 46.3],
       [10.1, 76.5],
+      [10.97, 24.72],
     ])
       for (const sign of [-1, 1]) {
         assert.ok(
@@ -301,4 +302,40 @@ test("Budget failure cleans up owned meshes only, and stats return to zero on di
   assert.equal(wild.batches.length, 0);
   assert.equal(wild.plants.length, 0);
   assert.equal(wild.stats.nearRocks + wild.stats.farRocks, 0);
+});
+
+test("The two autumn crowns grow from wooden limbs above the courts, leaving the chase camera clear", () => {
+  const { renderer, art, geometry } = stage();
+  const wild = createWild(renderer, art);
+  const wood = geometry(wild.batches, 757);
+  const crowns = wild.plants.filter(
+    (p) => p.kind === "shrub" && p.tint && p.tint[0] > 3 * p.tint[1],
+  );
+  const zones = new Set<string>();
+  for (const {
+    position: [x, y, z],
+  } of crowns) {
+    assert.ok(y > 6.45);
+    assert.ok(
+      wood.some(([a, b, c]) => Math.hypot(a - x, b - y, c - z) < 0.22),
+      "detached crown",
+    );
+    if (x > 0 && z < 16) zones.add("court");
+    if (x < 0 && z > 54) zones.add("sanctuary");
+  }
+  assert.deepEqual([...zones].sort(), ["court", "sanctuary"]);
+  wild.destroy();
+});
+
+test("Creepers drape both faces of the far spillways above the outer coping", () => {
+  const { renderer, art, geometry } = stage();
+  const wild = createWild(renderer, art);
+  const wood = geometry(wild.batches, 757);
+  for (const side of [-1, 1]) {
+    const lip = wood.filter(
+      ([x, , z]) => x * side > 20.26 && x * side < 21.66 && z > 50.12 && z < 54.7,
+    );
+    assert.ok(lip.some(([, y]) => y > 9) && lip.some(([, y]) => y < 3.1));
+  }
+  wild.destroy();
 });

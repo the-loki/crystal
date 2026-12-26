@@ -3,6 +3,10 @@ import { mapStone } from "../temple/kit.ts";
 import { random, tau } from "../temple/masonry.ts";
 import type { Site } from "./site.ts";
 
+export const terraces = [
+  [20.49, 3.92, 8.681, 4.236, 5.187],
+  [-23.489, 4.17, 70.557, 6.19, 4.132],
+];
 // The outer faces remain jagged below water, while the crowns turn inward.
 const ledges = [
   [11.76, 1.63, -30.72, 3.63, 5.62],
@@ -11,7 +15,7 @@ const ledges = [
   [-19.28, 3.63, -17.53, 7.12, 4.19],
   [19.68, 2.82, -10.25, 3.51, 3.74],
   [-22.43, 9.76, -11.173, 4.861, 5.63],
-  [21.92, 6.213, 8.681, 4.236, 5.187],
+  terraces[0],
   [-18.97, 4.25, 10.29, 3.46, 4.29],
   [15.71, -2.914, 16.26, 3.636, 3.891],
   [-23.67, 12.147, 21.94, 6.81, 4.19],
@@ -22,7 +26,7 @@ const ledges = [
   [27.344, 9.41, 61.39, 5.409, 6.317],
   [-28.343, 10.21, 60.28, 6.217, 7.53],
   [22.531, 3.111, 71.767, 6.722, 4.087],
-  [-23.489, 4.17, 70.557, 6.19, 4.132],
+  terraces[1],
 ];
 function island([x, y, z, w, d]: number[]) {
   return (u: number, v: number): Vec3 => {
@@ -56,11 +60,12 @@ function plantings(site: Site) {
     const p = shapes[i];
     const [x, y, z] = ledges[i];
     const palm = i % 4 !== 3;
-    site.plants.push({
-      kind: palm ? "palm" : "banyan",
-      position: [x, y - 0.38, z],
-      height: palm ? rng(6, 10.5) : rng(10.63, 15.413),
-    });
+    if (!terraces.includes(ledges[i]))
+      site.plants.push({
+        kind: palm ? "palm" : "banyan",
+        position: [x, y - 0.38, z],
+        height: palm ? rng(6, 10.5) : rng(10.63, 15.413),
+      });
     for (let j = 0; j < 35; j++) {
       const u = Math.floor(rng(0, 34)) / 34;
       const v = j < 12 ? 20 / 24 : j < 22 ? 21 / 24 : 22 / 24;

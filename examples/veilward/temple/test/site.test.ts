@@ -398,3 +398,217 @@ test("Accounting reserves one matrix per unique retained transform, including sh
   assert.equal(memory.usage().ram.used, matrices.size * 64);
   scene.destroy();
 });
+
+test("The gatehouse hides the eye of the dial until the broken court opens onto the bridge", () => {
+  const { renderer, art, data, surfaces } = stage();
+  const scene = createTemple(renderer, art);
+  const walls: Vec3[][] = [];
+  for (const { mesh, pbr, instances } of scene.batches) {
+    if (!pbr || surfaces.get(pbr) !== 702) continue;
+    const part = data.get(mesh);
+    assert.ok(part);
+    const { vertices, indices } = part;
+    for (const { model } of instances) {
+      const points = Array.from({ length: vertices.length / 12 }, (_, i) =>
+        transformPoint(model, [vertices[12 * i], vertices[12 * i + 1], vertices[12 * i + 2]]),
+      );
+      for (let i = 0; i < indices.length; i += 3) {
+        const tri = [points[indices[i]], points[indices[i + 1]], points[indices[i + 2]]];
+        if (tri.every(([x, , z]) => Math.abs(x) < 24 && z > 10 && z < 72)) walls.push(tri);
+      }
+    }
+  }
+  function hidden(eye: number) {
+    // Project the ray from the chase camera to the centre of the great dial.
+    const lift = (17.7 - 2.491) / (86 - eye);
+    return walls.some((tri) => {
+      if (tri.every(([, , z]) => z <= eye)) return false;
+      const [a, b, c] = tri.map(([x, y, z]) => [
+        x + (0.512 * (86 - z)) / (86 - eye),
+        y - 2.491 - lift * (z - eye),
+      ]);
+      const cross = (p: number[], q: number[]) => p[0] * q[1] - p[1] * q[0];
+      const sides = [cross(a, b), cross(b, c), cross(c, a)];
+      return sides.every((s) => s > 0) || sides.every((s) => s < 0);
+    });
+  }
+  assert.deepEqual([-30.31, -12.31, 20, 38].map(hidden), [true, true, false, false]);
+  scene.destroy();
+});
+
+test("The west gallery shelters the edge of the court while the eastern side opens to the sky", () => {
+  const { renderer, art, data, surfaces } = stage();
+  const scene = createTemple(renderer, art);
+  const sheltered = new Set<number>();
+  for (const { mesh, pbr, instances } of scene.batches) {
+    if (!pbr || surfaces.get(pbr) !== 704) continue;
+    const v = data.get(mesh)?.vertices;
+    assert.ok(v);
+    for (const { model } of instances)
+      for (let i = 0; i < v.length; i += 12) {
+        const [x, y, z] = transformPoint(model, [v[i], v[i + 1], v[i + 2]]);
+        if (Math.abs(z) > 9 || Math.hypot(x, z) > 14.5) continue;
+        assert.ok(x < 0 && y > 6.15);
+        if (y < 11) sheltered.add(Math.floor(z / 4));
+      }
+  }
+  assert.ok([-2, -1, 0, 1].every((n) => sheltered.has(n)));
+  scene.destroy();
+});
+
+test("The overshot wheel keeps its axle fixed and turns down with the water on a reversible clock", () => {
+  const { renderer, art, data } = stage();
+  const scene = createTemple(renderer, art);
+  const sample = (time: number) => scene.update([0, 3, 18], time);
+  sample(0);
+  const wheel = scene.batches.find(
+    (b) =>
+      b.revision &&
+      b.instances.length === 1 &&
+      b.instances[0].model[12] > 8 &&
+      b.instances[0].model[14] < 25,
+  );
+  assert.ok(wheel);
+  const v = data.get(wheel.mesh)?.vertices;
+  assert.ok(v);
+  const model = wheel.instances[0].model;
+  const mark = () => transformPoint(model, [0, 0, 4.5]);
+  const start = mark();
+  sample(1);
+  const later = mark();
+  assert.ok(later[1] < start[1]);
+  assert.equal(start[0], later[0]);
+  const version = wheel.revision;
+  sample(1);
+  assert.equal(wheel.revision, version);
+  for (let i = 0; i < v.length; i += 12) {
+    const [x, , z] = transformPoint(model, [v[i], v[i + 1], v[i + 2]]);
+    assert.ok(x > 7.89 && z > 16 && z < 28);
+  }
+  sample(0);
+  assert.deepEqual(mark(), start);
+  scene.destroy();
+});
+
+test("Broken springers at the far end of the bridge leave a gap across the central axis", () => {
+  const { renderer, art, data, surfaces } = stage();
+  const scene = createTemple(renderer, art);
+  const nearest = [8, 8];
+  for (const { mesh, pbr, instances } of scene.batches) {
+    if (!pbr || surfaces.get(pbr) !== 701) continue;
+    const v = data.get(mesh)?.vertices;
+    assert.ok(v);
+    for (const { model } of instances)
+      for (let i = 0; i < v.length; i += 12) {
+        const [x, y, z] = transformPoint(model, [v[i], v[i + 1], v[i + 2]]);
+        if (Math.abs(z - 33.1) > 1.6 || y < 6.1 || y > 11) continue;
+        const side = Number(x > 0);
+        nearest[side] = Math.min(nearest[side], Math.abs(x));
+      }
+  }
+  assert.ok(nearest.every((x) => x > 1.31 && x < 5.61) && Math.abs(nearest[0] - nearest[1]) > 1);
+  scene.destroy();
+});
+
+test("Wet boards carry the bridge between the two gates and the last court has a cut-stone dial", () => {
+  const { renderer, art, data, surfaces } = stage();
+  const scene = createTemple(renderer, art);
+  const planks = new Set<number>(),
+    rings = new Set<number>();
+  for (const { mesh, pbr, instances } of scene.batches) {
+    if (!pbr) continue;
+    const kind = surfaces.get(pbr);
+    if (kind !== 709 && kind !== 708) continue;
+    const v = data.get(mesh)?.vertices;
+    assert.ok(v);
+    for (const { model } of instances)
+      for (let i = 0; i < v.length; i += 12) {
+        const [x, y, z] = transformPoint(model, [v[i], v[i + 1], v[i + 2]]);
+        if (y <= 0.0001) continue;
+        assert.ok(y < 0.018);
+        if (kind === 709) {
+          assert.ok(Math.abs(x) < 4 && z > 16.4 && z < 34);
+          planks.add(Math.floor(z));
+        } else if (z > 42) {
+          const r = Math.hypot(x, z - 54);
+          if (r > 2.51) rings.add(Math.round(r * 10));
+        }
+      }
+  }
+  assert.ok(planks.size >= 17);
+  assert.ok(rings.size >= 8);
+  scene.destroy();
+});
+
+test("Windrows of fallen leaves hug the gutters and courtyard edges below the warning rings", () => {
+  const { renderer, art, data, surfaces } = stage();
+  const scene = createTemple(renderer, art);
+  const leaves = scene.batches.find(({ pbr }) => pbr && surfaces.get(pbr) === 710);
+  assert.ok(leaves);
+  const v = data.get(leaves.mesh)?.vertices;
+  assert.ok(v);
+  const zones = new Set<string>();
+  for (const { model } of leaves.instances) {
+    for (let i = 0; i < v.length; i += 12) {
+      const [x, y, z] = transformPoint(model, [v[i], v[i + 1], v[i + 2]]);
+      assert.ok(y > 0.002 && y < 0.025);
+      assert.ok(Math.hypot(x, z) > 5.6 && Math.hypot(x, z - 54) > 10.6);
+      if (z < -16 || (z > 16 && z < 34)) {
+        assert.ok(Math.abs(x) > 1.84 && Math.abs(x) < 6.14);
+        zones.add((z < 0 ? "entry" : "bridge") + Math.sign(x));
+      } else zones.add(z < 16 ? "court" : "arena");
+    }
+  }
+  assert.equal(zones.size, 6);
+  scene.destroy();
+});
+
+test("Ruined meridian ribs frame the upper sanctuary and its curved steps end outside the combat floor", () => {
+  const { renderer, art, data, surfaces } = stage();
+  const scene = createTemple(renderer, art);
+  const top = [0, 0],
+    tiers = new Set<number>();
+  for (const { mesh, pbr, instances } of scene.batches) {
+    if (!pbr || surfaces.get(pbr) !== 702) continue;
+    const v = data.get(mesh)?.vertices;
+    assert.ok(v);
+    for (const { model } of instances)
+      for (let i = 0; i < v.length; i += 12) {
+        const [x, y, z] = transformPoint(model, [v[i], v[i + 1], v[i + 2]]);
+        if (z < 62 || z > 68 || Math.abs(x) > 21) continue;
+        if (y > 8) {
+          assert.ok(Math.abs(x) > 5.7);
+          const side = Number(x > 0);
+          top[side] = Math.max(top[side], y);
+        }
+        if (y > 0.1 && y < 1.9 && Math.hypot(x, z - 54) > 20.6) tiers.add(Math.floor(y * 4));
+      }
+  }
+  assert.ok(Math.min(...top) > 12 && Math.max(...top) > 17);
+  assert.ok(tiers.size >= 4);
+  scene.destroy();
+});
+
+test("The gatehouse occludes the skyline before the tower roofs reach the fragment shader", () => {
+  const { renderer, art, surfaces } = stage();
+  const scene = createTemple(renderer, art);
+  const roofs = scene.batches.filter(({ pbr }) => pbr && surfaces.get(pbr) === 704);
+  const gate = roofs.findIndex(({ instances }) =>
+    instances.some(({ model }) => Math.abs(model[14] - 16.4) < 0.1),
+  );
+  const skyline = roofs.findIndex(({ instances }) => instances.some(({ model }) => model[14] > 90));
+  assert.ok(gate >= 0 && gate < skyline);
+  scene.destroy();
+});
+
+test("Only the solid walkway casts the shadow of the thin pavement and inlaid decking", () => {
+  const { renderer, art, surfaces } = stage();
+  const scene = createTemple(renderer, art);
+  for (const { pbr, castShadow } of scene.batches) {
+    if (!pbr) continue;
+    const kind = surfaces.get(pbr);
+    if (kind === 700) assert.ok(castShadow);
+    if (kind === 708 || kind === 709) assert.equal(castShadow, false);
+  }
+  scene.destroy();
+});

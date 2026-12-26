@@ -2,7 +2,17 @@ import type { Plant } from "@crystal/flora";
 import type { MeshData, Vec3 } from "@crystal/geometry";
 import type { Batch, Instance } from "@crystal/renderer";
 export type Kind =
-  "floor" | "moss" | "blocks" | "bronze" | "roof" | "silk" | "falls" | "halo" | "slate";
+  | "floor"
+  | "moss"
+  | "blocks"
+  | "bronze"
+  | "roof"
+  | "silk"
+  | "falls"
+  | "halo"
+  | "slate"
+  | "timber"
+  | "leaves";
 export const types = {
   floor: 700,
   moss: 701,
@@ -13,6 +23,8 @@ export const types = {
   falls: 706,
   halo: 707,
   slate: 708,
+  timber: 709,
+  leaves: 710,
 };
 export interface Site {
   plants: Plant[];

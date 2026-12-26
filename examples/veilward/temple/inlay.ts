@@ -19,6 +19,8 @@ import {
   tau,
 } from "./masonry.ts";
 
+import { astrolabe, deck } from "./pavement.ts";
+
 function compass() {
   const f = new Mason();
   for (const [r, w, finish] of [
@@ -137,13 +139,15 @@ export function engrave(site: Site) {
     f = new Mason();
   const rng = random(48908);
   const length = 1.538;
+  const planks = new Mason();
   for (const [start, n] of [
     [-32, 14],
     [10.64, 20],
   ]) {
     for (let i = 0; i < n; i++) {
       const z = start + length * (i + 0.5);
-      paving(stone, z, length, rng);
+      if (z > 16.4 && z < 33.1) deck(planks, f, z, length, rng);
+      else paving(stone, z, length, rng);
     }
     for (const s of [-1, 1])
       for (const x of [3.96, 4.32]) {
@@ -194,11 +198,11 @@ export function engrave(site: Site) {
     }
     stone.drum([0, -0.22, z], 2.477, 0.456, chalk, 2.477, 96);
   }
-  site.add("slate", mapStone(stone.finish(), 3.11));
-  site.add("bronze", f.finish());
-  site.add(
-    "bronze",
-    compass(),
-    courts.map(({ z }) => transform([0, 0, z])),
-  );
+  astrolabe(stone, f, courts[1].z);
+  // The walkable slab already casts the footprint of all four shallow reliefs.
+  site.add("timber", planks.finish()).castShadow = false;
+  site.add("slate", mapStone(stone.finish(), 3.11)).castShadow = false;
+  site.add("bronze", f.finish()).castShadow = false;
+  const centers = courts.map(({ z }) => transform([0, 0, z]));
+  site.add("bronze", compass(), centers).castShadow = false;
 }
