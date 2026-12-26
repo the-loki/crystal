@@ -3,6 +3,7 @@ import type { Material, Renderer } from "@crystal/renderer";
 import { ResourceScope } from "@crystal/resources";
 import type { Row } from "../solar/frame.ts";
 import { model, world, type Yard } from "./alignment.ts";
+import { tracking } from "./array.ts";
 import { crossing } from "./deck.ts";
 import { gantry } from "./gantry.ts";
 import { lanes } from "./lanes.ts";
@@ -61,14 +62,16 @@ export function createGorge(
     portals(yard);
     const updatePad = weather(yard);
     const wind = vanes(yard);
+    const tracker = tracking(yard);
     const trains = rail(yard);
     const vehicles = traffic(yard);
-    function update(eye: Vec3, time: number, active: number, _craft: Vec3): readonly Row[] {
+    function update(eye: Vec3, time: number, active: number, craft: Vec3): readonly Row[] {
       if (closed) throw Error("Gorge released");
       const d = Math.hypot(eye[0] + 7768, eye[1] - 465, eye[2] - 6392);
       visible.length = 0;
       updatePad(active);
       wind(active);
+      if (d < 5600) tracker(time, active, craft);
       if (d < 5100) trains(time);
       if (d < 3250) vehicles(time);
       for (const { row, range } of groups) if (d < range) visible.push(row);

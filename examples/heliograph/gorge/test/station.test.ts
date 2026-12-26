@@ -56,3 +56,49 @@ test("Sixteen recessed wind sensors open in pairs, staying outside the landing c
   assert.deepEqual(sample(0), stowed);
   span.destroy();
 });
+
+test("The range antenna swivels to the nearby aircraft, independently of chase-camera position", () => {
+  const { build, paints } = inspect();
+  const span = build();
+  function bearing(x: number, z: number, active = 1) {
+    const craft: [number, number, number] = [x, 586, z];
+    const rows = span.update(gorgeSite, 11, active, craft);
+    const array = rows.find((row) => row.pbr && paints.get(row.pbr) === 1705);
+    assert.ok(array);
+    const m = array.instances[0].model.slice();
+    const delta = [x - m[12], 586 - m[13], z - m[14]],
+      length = Math.hypot(...delta);
+    const aim = (delta[0] * m[8] + delta[1] * m[9] + delta[2] * m[10]) / length;
+    return { m, aim };
+  }
+  const near = bearing(-7610, 5740);
+  assert.ok(near.aim > 0.998);
+  assert.ok(bearing(-8350, 6000).aim > 0.998);
+  assert.notDeepEqual(bearing(-7610, 5740, 0).m, near.m);
+  assert.deepEqual(bearing(-7610, 5740).m, near.m);
+  assert.ok(bearing(8000, -8000).m.every(Number.isFinite));
+  span.destroy();
+});
+
+test("Crossing the rear bearing while acquiring a target never snaps the antenna half a turn", () => {
+  const { build, paints } = inspect();
+  const span = build();
+  const [x, y, z] = [-7844.673, 495, 5740.9];
+  const direction = (heading: number) => {
+    const rows = span.update(gorgeSite, 0, 0.515, [
+      x + 408 * Math.sin(heading),
+      y + 92,
+      z + 408 * Math.cos(heading),
+    ]);
+    const dish = rows.find((row) => row.pbr && paints.get(row.pbr) === 1705);
+    assert.ok(dish);
+    return dish.instances[0].model.slice(8, 11);
+  };
+  let before = direction(0);
+  for (let i = 1; i <= 360; i++) {
+    const next = direction((i * Math.PI) / 180);
+    assert.ok(Math.hypot(...next.map((k, j) => k - before[j])) < 0.028);
+    before = next;
+  }
+  span.destroy();
+});

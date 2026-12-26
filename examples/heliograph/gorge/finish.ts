@@ -32,7 +32,7 @@ if(materialVariant()==1703u){
  s.metallic=.41;
  return s;
 }
-if(materialVariant()==1701u||materialVariant()==1702u||materialVariant()==1704u){
+if(materialVariant()==1701u||materialVariant()==1702u||materialVariant()==1704u||materialVariant()==1705u){
  let code=round(f.color.a*10.);
  let tile=abs(fract(uv*vec2f(2.,3.))-.5);
  let joint=1.-smoothstep(.024,.053,min(tile.x,tile.y));
