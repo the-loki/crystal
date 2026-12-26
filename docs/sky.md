@@ -40,12 +40,55 @@ function draw(encoder, target, frame) {
 
 直接传入 `daylight`、`sunset`、`night` 可切换多云白天、金色日落和月夜。每次 `update` 都接收完整配置，省略 `clouds` 时晴空无云。覆盖嵌套字段时如示例展开原有 `clouds`。建议用同一位置、时间和视角切换 `clouds: false` 作对照。
 
-- `position` 是 Y 向上的世界坐标。默认每单位一米，`metersPerUnit` 指定比例。海拔按非负高度计算，支持到 80 千米。大气查找表以 10 米为单位更新，云层使用连续高度。模型针对地面与近云层相机，下半球使用 `ground` 线性反照率近似，远景仍需地形。
+- `position` 是 Y 向上的世界坐标。默认每单位一米，`metersPerUnit` 指定比例。海拔按非负高度计算，支持到 80 千米。默认 `horizon: "local"` 保持水平地平线，大气查找表以 10 米为单位更新。`"planet"` 会计算球形地平线和落到地面的视线路径，按 1 米高度更新，适合飞行视点。两者的云层都使用连续高度。`ground` 为线性反照率，远景仍需地形。
 - `sunDirection` 和 `moonDirection` 从观察点指向光源，会自动归一化。`sunIntensity`、`moonIntensity` 为相对强度，默认 9.4 和 0，`sunTint` 是线性 RGB。`sunRadius` 和 `moonRadius` 表示视半径，单位弧度。日落和月夜预设放大了天体。程序化月面根据日月方向改变亮面，`stars` 控制固定在世界方向的星点，默认 0。
 - `rayleigh`、`mie` 和 `ozone` 分别缩放分子散射、气溶胶和臭氧剖面，基准值为 1。`anisotropy` 控制气溶胶的前向散射，默认 0.79，范围 −0.95 至 0.95。
-- `clouds: true` 使用默认参数。对象中的 `base` 和 `thickness` 分别为云底高度和厚度，默认 1200 与 1050 米。`coverage` 控制密度场阈值，范围 0 至 1，并不等于画面中云的面积比。`density` 为每千米的消光系数上限。`scale` 放大纹理尺度。覆盖或密度为 0 时释放三维纹理。
+- `clouds: true` 使用默认参数。对象中的 `base` 和 `thickness` 分别为云底高度和厚度，默认 1200 与 1050 米。`coverage` 控制密度场阈值，范围 0 至 1，并不等于画面中云的面积比。`density` 为每千米的消光系数上限。`scale` 放大纹理尺度。密度为 0，或覆盖与卷云量都为 0 时释放三维纹理。
 - `time` 为模拟秒数，`wind` 是 X、Z 方向的米每秒速度，默认 `[13, 4]`。暂停时保持时间不变，回放时从游戏时钟取值。宿主可按固定时间间隔更新天空，或固定观察点用于远景。更新过慢会使云运动呈现跳步。
-- `steps` 是沿视线的积分段数，整数 4 至 96。远处的大区间使用两点密度采样和按步长过滤的细节，每个有贡献的区间另取五个朝向光源的样本估算自阴影。云层在约 23 千米外淡出。此模型使用单层云壳、有限距离的近似补光，不能向地表投射云影，也不模拟全球天气。
+- `steps` 是沿视线的积分段数，整数 4 至 96。大区间会以两到三个样本过滤细节，每个有贡献的区间另取五个朝向光源的样本估算自阴影。
+- `clouds.distance` 控制云层绘制距离，单位米，范围 1000 到 250000，默认 23000。高空视点需覆盖到云壳的斜距。`offset: [x, z]` 将整片云场平移指定米数，每轴不超过 100 万米。风在此基础上继续平流。
+- `clouds.convection` 在 0 到 1 之间调整积云的起伏、边缘侵蚀、前向散射和背光银边。默认 0 保留原云形。启用后，视点接近或进入云层时，采样位置逐渐改为沿相机距离对数分布，缓解掠射方向的水平条纹。
+- `clouds.cirrus` 在 0 到 1 之间控制薄卷云，默认 0。以云顶上方 2 千米和海拔 9.8 千米中较高者为卷云高度。可用 `{ coverage: 0, cirrus: 0.25 }` 只保留卷云。
+
+## 飞行与日蚀
+
+下面的配置适合观察点朝向 −Z、垂直视场约 1.04 弧度的沙漠飞行场景。为在 2560 × 1440 下看清日冕，示例放大了日月视半径，太阳直径约 96 像素。让角色和地形使用同一份 `sky.environment()`，固定覆盖 `sunColor` 会使地表直射光无法跟随遮挡变化。
+
+```ts
+import { daylight, type SkyOptions } from "@crystal/sky";
+
+function eclipseWeather(seconds: number): SkyOptions {
+  const t = Math.min(1, Math.max(0, seconds / 90));
+  const u = 2 * t - 1;
+  return {
+    ...daylight,
+    horizon: "planet",
+    sunDirection: [0.12, 0.24, -1],
+    sunRadius: 0.038,
+    moonRadius: 0.04,
+    sunIntensity: 8.2,
+    ground: [0.62, 0.29, 0.125],
+    mie: 0.84,
+    ozone: 1.3,
+    eclipse: { progress: 0.5 + 0.5 * u * (0.25 + 0.75 * u * u), inclination: 0.16 },
+    clouds: {
+      base: 2230, thickness: 2480, steps: 56, distance: 97000,
+      coverage: 0.21, density: 9.4, scale: 1.12,
+      convection: 0.9, cirrus: 0.14, offset: [1615, 2020],
+    },
+    time: seconds,
+  };
+}
+
+sky.update(encoder, { ...eclipseWeather(time), position: camera.position });
+```
+
+- `eclipse.progress` 为 0 时初亏，0.5 时两圆盘同心，1 时复圆。示例在食甚附近放慢月球移动。`inclination` 以弧度控制轨迹在太阳切平面中的倾角，默认 0。自动轨迹接管 `moonDirection`。若需偏心轨迹，传入 `eclipse: true` 和自定的 `moonDirection`。两种模式下月球都只参与遮挡。省略 `eclipse` 或传 `false` 恢复独立的日月光源。
+- `sky.inspect().obscuration` 是日面被遮挡的面积比例。按角半径求两圆重叠面积，可表现部分遮挡、全食和环食。该比例影响直射光、环境光、天空和云层。日冕与日面边缘亮度在显示片元里求值，云层仍会遮住它们。云场在世界空间中固定，此例用默认风速平流 45 秒后，偏移恰为 `[2200, 2200]`。换观测点时应在食甚时复查云隙。
+- 全景天空渲染在场景几何之后，不能单独让云遮住山体，也不会向地表投影。卷云是薄层近似。日冕和全食时地平线的余辉用于视觉表现，未模拟月球地形、天体历表或移动的地面本影。
+- 海岸赛车可从 `{ ...daylight, horizon: "planet", mie: 0.29, ozone: 1.36, clouds: { ...daylight.clouds, convection: 0.85, cirrus: 0.11, distance: 64000, steps: 48, coverage: 0.35, scale: 1.22, base: 2200, thickness: 1700 } }` 开始试调。
+
+球面地平线附近加密采样参考 [Hillaire 的大气渲染研究](https://sebh.github.io/publications/egsr2020.pdf)。分层云形、按高度变化的密度和散射近似参考 [Schneider 的云层创作讲义](https://d3d3g8mu99pzk9.cloudfront.net/AndrewSchneider/Nubis-Authoring-Realtime-Volumetric-Cloudscapes-with-the-Decima-Engine-Final.pdf)。食甚时的日冕、色球层与地平线余辉依据 [NASA 对日食阶段的说明](https://science.nasa.gov/eclipses/future-eclipses/eclipse-2024/what-to-expect/)设计。
 
 ## 探针、诊断与预算
 
@@ -53,21 +96,21 @@ function draw(encoder, target, frame) {
 
 提交后才可调用 `await sky.readPixel(x,y)` 或 `await sky.readPixels()`。后者返回 `{ width, height, data }`，`data` 为紧排线性 RGBA 的 `Float32Array`，由调用方持有。读回会额外申请行宽对齐的暂存缓冲与 CPU 内存。常规绘制无需读回。
 
-`skyOperations(sky, "sky", apply)` 从 `@crystal/sky/agent` 导出。`sky.stats` 要求读取权限，报告环境、尺寸、有效性、更新次数和资源字节数。`sky.sample` 要求调试权限，接受整数像素坐标。提供回调时才注册有写入权限的 `sky.set`。回调接收已校验的一组天气覆盖值，由宿主写入 ECS 并在下一帧应用，传空对象恢复关卡配置。观察点和时间仍由游戏控制。
+`skyOperations(sky, "sky", apply)` 从 `@crystal/sky/agent` 导出。`sky.stats` 要求读取权限，报告环境、地平线模式、日面遮挡比例、云层距离与形状、尺寸、有效性、更新次数和资源字节数。`sky.sample` 要求调试权限，接受整数像素坐标。提供回调时才注册有写入权限的 `sky.set`。回调接收已校验的一组天气覆盖值，由宿主写入 ECS 并在下一帧应用，传空对象恢复关卡配置。观察点和时间仍由游戏控制。
 
-全景占 `width × height × 8` 字节，默认 1024 × 512。大气查找表固定为 256 × 96 × 8 字节。另有 192 字节 GPU 参数、两份各 192 字节 CPU 参数。仅在有云时申请 `noiseSize³ × 4` 字节的三维纹理，默认边长 96。共享 [Memory](resources.md) 在分配前记账，在已提交工作结束后归还。使用 `submitCommands` 时，录制失败会自动使天空失效。手动放弃命令时调用 `sky.invalidate()` 并重新更新。计数器统计录制次数，包含放弃的录制。
+全景占 `width × height × 8` 字节，默认 1024 × 512。大气查找表固定为 256 × 96 × 8 字节。另有 224 字节 GPU 参数、两份各 224 字节 CPU 参数。仅在有云时申请 `noiseSize³ × 4` 字节的三维纹理，默认边长 96。共享 [Memory](resources.md) 在分配前记账，在已提交工作结束后归还。使用 `submitCommands` 时，录制失败会自动使天空失效。手动放弃命令时调用 `sky.invalidate()` 并重新更新。计数器统计录制次数，包含放弃的录制。
 
 下表是在一台 NVIDIA Blackwell 设备的 Chromium 中用时间戳查询得到的参考值。使用 `daylight`，三维噪声边长 96，逐帧改变风的相位，预热 16 次，再测 60 次。只计 `Sky panorama` 通道，排除了初次编译、噪声构建、背景绘制和后处理。不同设备、云量和视点会改变成本。
 
 | 全景尺寸    | 步数 |   显存字节 |   中位数 |      P95 |
 | ----------- | ---: | ---------: | -------: | -------: |
-| 512 × 256   |   16 |  4,784,320 | 0.055 ms | 0.066 ms |
-| 1024 × 512  |   40 |  7,930,048 | 0.245 ms | 0.443 ms |
-| 2048 × 1024 |   40 | 20,512,960 | 0.524 ms | 0.766 ms |
-| 2048 × 1024 |   64 | 20,512,960 | 0.770 ms | 1.396 ms |
-| 4096 × 2048 |   64 | 70,844,608 | 1.937 ms | 2.538 ms |
+| 512 × 256   |   16 |  4,784,352 | 0.067 ms | 0.068 ms |
+| 1024 × 512  |   40 |  7,930,080 | 0.306 ms | 0.320 ms |
+| 2048 × 1024 |   40 | 20,512,992 | 0.633 ms | 0.647 ms |
+| 2048 × 1024 |   64 | 20,512,992 | 0.913 ms | 0.943 ms |
+| 4096 × 2048 |   64 | 70,844,640 | 2.324 ms | 2.359 ms |
 
-`Sky scattering` 仅在大气、日月光源或量化高度改变时重算。`Cloud noise` 在首次启用或失效后计算一次。平移和风只更新带云的全景。仅改天体半径或星光强度只需上传参数。静止画面不录制上述通道。可用 `pnpm test:gpu` 核对光谱趋势、世界坐标平流、位置变化、多视图、取消重试、权限和资源回收。
+`Sky scattering` 在大气、日月光源、遮挡比例、地平线模式或量化高度变化时重算。球面模式改变地表反照率也会重算。`Cloud noise` 在首次启用或失效后计算一次。平移和风只更新带云的全景。未启用日蚀时，仅改天体半径或星光强度只需上传参数。静止画面不录制上述通道。可用 `pnpm test:gpu` 核对光谱趋势、世界坐标平流、位置变化、多视图、取消重试、权限和资源回收。
 
 大气球壳、光学厚度和消光常数参考 [Bruneton 的公式](https://ebruneton.github.io/precomputed_atmospheric_scattering/atmosphere/functions.glsl.html)和 [Hillaire 的地球参数](https://github.com/sebh/UnrealEngineSkyAtmosphere/blob/183ead5bdacc701b3b626347a680a2f3cd3d4fbd/Application/SkyAtmosphereCommon.cpp#L11-L44)。[透射率](https://www.pbr-book.org/4ed/Volume_Scattering/Transmittance)与[相函数](https://www.pbr-book.org/4ed/Volume_Scattering/Phase_Functions)决定沿途衰减和入射方向的权重。实时预算取舍参考 Epic 的[天空大气](https://dev.epicgames.com/documentation/en-us/unreal-engine/sky-atmosphere-component-in-unreal-engine)与[体积云](https://dev.epicgames.com/documentation/en-us/unreal-engine/volumetric-cloud-component-in-unreal-engine)。这里使用自研 WGSL 和单次散射积分，未求解完整多次散射。
 
