@@ -61,7 +61,17 @@ function stitch(
   return index;
 }
 
-// Terrain depth decides coverage. UV derivatives measure the footprint in metres.
+// Walk the neighbouring column once, including compacted flats and changes of pitch.
+function sounding(points: readonly number[]) {
+  let i = 0;
+  return (z: number) => {
+    while (points[i + 2] < z) i += 2;
+    const fraction = (z - points[i]) / (points[i + 2] - points[i]);
+    return points[i + 1] + fraction * (points[i + 3] - points[i + 1]);
+  };
+}
+
+// Terrain decides coverage. UV carries the depth gradient towards deeper water.
 export function bed(heightAt: HeightAt): MeshData {
   const columns = [];
   let count = 0,
@@ -82,11 +92,20 @@ export function bed(heightAt: HeightAt): MeshData {
   let first = 0,
     index = 0,
     id = 0;
-  for (const { x, points } of columns) {
+  for (let c = 0; c < columns.length; c++) {
+    const { x, points } = columns[c];
+    const west = columns[Math.max(0, c - 1)];
+    const east = columns[Math.min(columns.length - 1, c + 1)];
+    const left = sounding(west.points),
+      right = sounding(east.points);
     const second = id;
     for (let i = 0; i < points.length; i += 2) {
       const z = points[i];
-      vertices.set([x, 0, z, 0, 1, 0, x, z, 1, 1, 1, (points[i + 1] + 8) / 80], id++ * 12);
+      const a = Math.max(0, i - 2),
+        b = Math.min(points.length - 2, i + 2);
+      const dx = (right(z) - left(z)) / (east.x - west.x);
+      const dz = (points[b + 1] - points[a + 1]) / (points[b] - points[a]);
+      vertices.set([x, 0, z, 0, 1, 0, dx, dz, 1, 1, 1, (points[i + 1] + 8) / 80], id++ * 12);
     }
     if (second) index = stitch(vertices, indices, index, first, second, id);
     first = second;
