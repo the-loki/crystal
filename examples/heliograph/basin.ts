@@ -277,7 +277,7 @@ export function createBasin(
       inspect,
       partition: districts.partition,
       follow: districts.follow,
-      boxes: [...districts.boxes, ...stationHulls()],
+      boxes: [...districts.boxes, ...stationHulls(heightAt)],
     };
   });
 }
