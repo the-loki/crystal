@@ -1,5 +1,6 @@
 import type { Engine, Optional, Plugin } from "@crystal/engine";
-import { type Binding, bindInput, type Control, InputMap } from "@crystal/input";
+import { type Binding, type Control, InputMap } from "@crystal/input";
+import { surfaceControls } from "@crystal/scenery/controls";
 import { clamp } from "./driving.ts";
 import type { HudAction } from "./hud/index.ts";
 import type { RaceInput } from "./race.ts";
@@ -51,52 +52,9 @@ export function raceBindings(send: (input: RaceInput) => void, pause: () => void
   const bindings: Binding<HudAction>[] = [];
   for (const action of Object.keys(common) as HudAction[]) {
     bindings.push({ action, control: `zone:${action}` });
-    for (const control of common[action])
-      bindings.push({
-        action,
-        control,
-        threshold:
-          control.startsWith("axis") || action === "gas" || action === "brake" ? 0.015 : 0.5,
-      });
+    for (const control of common[action]) bindings.push({ action, control });
   }
   return map.add({ name: "driver", bindings });
-}
-
-function inspectCar(
-  canvas: HTMLCanvasElement,
-  send: (input: RaceInput) => void,
-  signal: AbortSignal,
-) {
-  let finger: Optional<Pick<PointerEvent, "pointerId" | "clientX" | "clientY">>;
-  function release() {
-    if (finger) send({ type: "look", yaw: 0, pitch: 0 });
-    finger = undefined;
-  }
-  canvas.addEventListener(
-    "pointermove",
-    (e) => {
-      if (!finger || finger.pointerId !== e.pointerId) return;
-      const yaw = clamp(((finger.clientX - e.clientX) / canvas.clientWidth) * 2) * Math.PI;
-      const pitch = clamp(((finger.clientY - e.clientY) / canvas.clientHeight) * 1.2, -0.14, 0.85);
-      send({ type: "look", yaw, pitch });
-    },
-    { signal },
-  );
-  for (const type of ["pointerup", "pointercancel", "lostpointercapture"] as const) {
-    canvas.addEventListener(
-      type,
-      (e) => {
-        if (e.pointerId === finger?.pointerId) release();
-      },
-      { signal },
-    );
-  }
-  window.addEventListener("blur", release, { signal });
-  return (event: PointerEvent) => {
-    if (finger) return;
-    canvas.setPointerCapture(event.pointerId);
-    finger = event;
-  };
 }
 
 export function controls(
@@ -105,44 +63,16 @@ export function controls(
   hit: (x: number, y: number) => Optional<HudAction>,
   menu: { paused: boolean; touch: boolean },
 ): Plugin<RaceInput> {
-  const abort = new AbortController();
-  function pausedPads() {
-    if (!menu.paused || abort.signal.aborted) return;
-    devices.sample(engine.tick);
-    if (menu.paused) requestAnimationFrame(pausedPads);
-  }
-  function pause() {
-    menu.paused = !menu.paused;
-    if (menu.paused) {
-      void engine.pause();
-      requestAnimationFrame(pausedPads);
-      void engine.render();
-    } else engine.start();
-  }
-  const send = (input: RaceInput) => {
-    if (menu.paused && input.type !== "drive" && input.type !== "look") pause();
-    engine.send(input);
-  };
-  const map = raceBindings(send, pause);
-  const drag = inspectCar(canvas, send, abort.signal);
-  function pointer(event: PointerEvent): Optional<Control> {
-    if (event.button !== 0) return;
-    if (event.pointerType === "touch") menu.touch = true;
-    const box = canvas.getBoundingClientRect();
-    const action = hit(
-      ((event.clientX - box.x) * canvas.width) / box.width,
-      ((event.clientY - box.y) * canvas.height) / box.height,
-    );
-    if (action) return `zone:${action}`;
-    if (!menu.paused) drag(event);
-  }
-  const devices = bindInput(canvas, map, { pointer });
-  return {
+  return surfaceControls(engine, canvas, {
     name: "saltline.input",
-    systems: [{ phase: "late", run: ({ tick }) => devices.sample(tick) }],
-    dispose() {
-      abort.abort();
-      devices.dispose(false);
-    },
-  };
+    menu,
+    hit,
+    bind: raceBindings,
+    wake: (i) => i.type !== "drive" && i.type !== "look",
+    look: (dx, dy) => ({
+      type: "look",
+      yaw: clamp(dx * 2) * Math.PI,
+      pitch: clamp(dy * 1.2, -0.14, 0.85),
+    }),
+  });
 }

@@ -215,15 +215,24 @@ importers:
 
   examples/heliograph:
     dependencies:
+      '@crystal/agent':
+        specifier: workspace:*
+        version: link:../../packages/agent
       '@crystal/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@crystal/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
       '@crystal/geometry':
         specifier: workspace:*
         version: link:../../packages/geometry
       '@crystal/gpu':
         specifier: workspace:*
         version: link:../../packages/gpu
+      '@crystal/input':
+        specifier: workspace:*
+        version: link:../../packages/input
       '@crystal/pages':
         specifier: workspace:*
         version: link:../../packages/pages
@@ -443,6 +452,9 @@ importers:
       '@crystal/gpu':
         specifier: workspace:*
         version: link:../../packages/gpu
+      '@crystal/input':
+        specifier: workspace:*
+        version: link:../../packages/input
       '@crystal/jobs':
         specifier: workspace:*
         version: link:../../packages/jobs

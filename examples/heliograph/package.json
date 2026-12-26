@@ -3,9 +3,12 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@crystal/agent": "workspace:*",
     "@crystal/core": "workspace:*",
+    "@crystal/engine": "workspace:*",
     "@crystal/geometry": "workspace:*",
     "@crystal/gpu": "workspace:*",
+    "@crystal/input": "workspace:*",
     "@crystal/pages": "workspace:*",
     "@crystal/partition": "workspace:*",
     "@crystal/physics": "workspace:*",
