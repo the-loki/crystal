@@ -12,6 +12,7 @@ async function assets() {
     absWorkingDir: prefix,
     conditions: ["crystal"],
     entryPoints: {
+      core: "@crystal/core",
       resources: "@crystal/resources",
       physics: "@crystal/physics",
       "physics-worker": "@crystal/physics/worker",
@@ -306,6 +307,73 @@ async function lifecycle(page) {
   assert.equal(result.tick, 10);
 }
 
+async function runLevel(tape) {
+  const { Game } = await import("/core.js");
+  const { createPhysicsWorker, physicsSystem, staticBody } = await import("/physics.js");
+  const { Memory } = await import("/resources.js");
+  const memory = new Memory(),
+    game = new Game(),
+    hits = [];
+  const open = () => createPhysicsWorker("/physics-worker.js", { bodies: [], memory });
+  let solver = await open(),
+    entity;
+  function update({ inputs, world }) {
+    for (const active of inputs) {
+      if (!active) {
+        world.destroy(entity);
+        continue;
+      }
+      entity = world.create();
+      world.set(entity, staticBody, { shape: { type: "sphere", radius: 1 }, position: [0, 0, 0] });
+    }
+  }
+  async function probe({ tick }) {
+    const hit = await solver.raycast([0, 2, 0], [0, -3, 0]);
+    hits.push([tick, hit?.id ?? 0]);
+  }
+  game.use(physicsSystem(solver));
+  game.use({
+    name: "level",
+    systems: [
+      { phase: "update", run: update },
+      { phase: "late", run: probe },
+    ],
+  });
+  try {
+    if (tape) await game.replay(tape);
+    else {
+      const stop = game.record();
+      for (const state of [true, false, true]) {
+        game.send(state);
+        await game.step();
+      }
+      tape = stop();
+    }
+    await game.unuse("physics");
+    if (memory.status().count) throw Error("Old worker retained its budget");
+    solver = await open();
+    game.use(physicsSystem(solver));
+    await game.step();
+  } finally {
+    await game.dispose();
+  }
+  return { hits, tape, remaining: memory.status().count };
+}
+
+async function streamedLevel(page) {
+  const first = await page.evaluate(runLevel);
+  const second = await page.evaluate(runLevel, first.tape);
+  assert.deepEqual(first.hits, [
+    [1, 1],
+    [2, 0],
+    [3, 2],
+    [4, 2],
+  ]);
+  assert.deepEqual(second.hits, first.hits);
+  assert.equal(first.remaining, 0);
+  assert.equal(second.remaining, 0);
+}
+
 export async function verifyPhysicsWorker(context) {
   const server = await serve();
   const page = await context.newPage();
@@ -315,6 +383,7 @@ export async function verifyPhysicsWorker(context) {
     await simulate(page, 0);
     await failurePaths(page);
     await lifecycle(page);
+    await streamedLevel(page);
     await abortStep(page);
     await page.goto(`${root}/isolated`);
     await simulate(page, 2);

@@ -102,6 +102,10 @@ try {
 
 游戏先创建实体，用实体 ID 配置刚体，给需要同步的实体添加 `pose` 组件。随后安装 `game.use(physicsSystem(solver))`。本地与 Worker 共用同一个插件。首次推进前检查初始模拟步序号和步长。每次更新只推进一次 Jolt，由调度器等待结果。安装后交给插件独占推进与释放，不要另外对同一求解器调用 `step`。
 
+在游戏中途首次加载或更换物理关卡，可以安装全新的求解器。其本地步号从 0 起算，插件以安装时的游戏步号为偏移量校验后续快照。`solver.inspect().tick` 显示本地步号，`collision` 的 `tick` 始终对应游戏步号。已经推进过的求解器必须与当前游戏步号一致。换入新关卡前先 `await game.unuse("physics")` 并按新关卡配置初始刚体，仍在世界中的 `staticBody` 会自动重新注册。
+
+物理推进后的系统失败不会回滚 Jolt。重复尝试同一游戏步时，插件会在再次推进求解器之前报错。应从已知初始状态重建并回放有效输入。录制期间保持模块列表固定。
+
 在 `input` 或 `update` 阶段调用 `events.emit(force, {type:"impulse", id, impulse:[1,0,0]})`。物理阶段验证返回的模拟步序号后，将位置与四元数写入链接的组件，并把观测到的接触通过 `collision` 事件交给 `late` 阶段。未配置 `watchContacts` 的刚体对仍会解算碰撞。完整示例见[物理与 ECS 集成测试](../packages/physics/test/ecs.test.ts)。
 
 ## 运行时静态碰撞体

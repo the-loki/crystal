@@ -74,3 +74,96 @@ test("Different physics and gameplay frequencies fail before advancing either cl
     await game.dispose();
   }
 });
+
+test("a fresh world can join mid-game and replacement contacts keep the gameplay tick", async () => {
+  const game = new Game();
+  const floor = game.world.create(),
+    ball = game.world.create();
+  const hits: number[] = [];
+  game.world.set(ball, pose, { position: [0, 3, 0], rotation: [0, 0, 0, 1] });
+  game.use({
+    name: "scoring",
+    systems: [
+      {
+        phase: "late",
+        run({ events, tick }) {
+          for (const { value } of events.read(collision)) {
+            assert.equal(value.tick, tick);
+            if (value.type === "begin") hits.push(tick);
+          }
+        },
+      },
+    ],
+  });
+  await game.step(3);
+  for (const tick of [4, 5]) {
+    const solver = await createPhysics({
+      bodies: [
+        {
+          id: floor,
+          motion: "static",
+          shape: { type: "box", halfExtents: [3, 0.5, 3] },
+          position: [0, -0.5, 0],
+        },
+        {
+          id: ball,
+          motion: "dynamic",
+          shape: { type: "sphere", radius: 0.5 },
+          position: [0, 0.48, 0],
+        },
+      ],
+      watchContacts: [[floor, ball]],
+    });
+    game.use(physicsSystem(solver));
+    try {
+      await game.step();
+      assert.equal(game.tick, tick);
+      assert.equal(solver.inspect().tick, 1);
+      assert.ok(game.world.singleton(pose).position[1] < 1);
+    } finally {
+      await game.unuse("physics");
+    }
+    assert.throws(() => solver.inspect(), /disposed/);
+  }
+  assert.deepEqual(hits, [4, 5]);
+  await game.dispose();
+});
+
+test("a previously advanced solver must match the gameplay clock when attached", async () => {
+  const game = new Game();
+  await game.step(2);
+  const solver = await createPhysics({ bodies: [] });
+  solver.step();
+  game.use(physicsSystem(solver));
+  try {
+    await assert.rejects(game.step(), /clock/);
+    assert.equal(solver.inspect().tick, 1);
+  } finally {
+    await game.dispose();
+  }
+});
+
+test("a late phase failure cannot advance the solver twice for one gameplay tick", async () => {
+  const game = new Game();
+  const solver = await createPhysics({ bodies: [] });
+  game.use(physicsSystem(solver)).use({
+    name: "failure",
+    systems: [
+      {
+        phase: "late",
+        run() {
+          throw Error("late failure");
+        },
+      },
+    ],
+  });
+  try {
+    await assert.rejects(game.step(), /late failure/);
+    await game.unuse("failure");
+    await assert.rejects(game.step(), /tick|clock/);
+    assert.equal(game.tick, 0);
+    assert.equal(solver.inspect().tick, 1);
+  } finally {
+    await game.dispose();
+  }
+});
