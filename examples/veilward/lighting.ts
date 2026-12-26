@@ -5,6 +5,7 @@ import { type Cast, finishing } from "./cast.ts";
 import { clamp } from "./combat/path.ts";
 import type { Encounter } from "./combat/world.ts";
 import { foeSpecs } from "./foes/index.ts";
+import { state } from "./foes/motion.ts";
 import { skyFlash } from "./rain/index.ts";
 import { ease } from "./seals/gold.ts";
 
@@ -28,7 +29,9 @@ const mist = {
   slices: 56,
 };
 
-export function conditions(s: Encounter, { hero }: Cast) {
+export function conditions(s: Encounter, { hero, foes }: Cast) {
+  const close = s.phase === "victory" ? ease(0, 68, hero.time * 60 - s.ended) : 0;
+  const storm = s.stage === "warden" ? state(foes[5]).open * (1 - close) : 0;
   const pulse = skyFlash(hero.time) * 0.72;
   const lightning = 1 + pulse * 0.17;
   const direct = 1 + pulse * 0.12;
@@ -39,14 +42,15 @@ export function conditions(s: Encounter, { hero }: Cast) {
   const span = title ? 0 : ease(4, 21, z) * ease(43, 27, z);
   const shrine = ease(31, 44, z);
   const sunColor: Vec3 = [
-    (8.96 - 5.22 * span - 1.73 * shrine) * direct,
-    (6.39 - 1.61 * span - 1.51 * shrine) * direct,
-    (4.31 + 1.07 * span - 0.73 * shrine) * direct,
+    (8.96 - 5.22 * span - 1.73 * shrine - 4.37 * storm) * direct,
+    (6.39 - 1.61 * span - 1.51 * shrine - 0.96 * storm) * direct,
+    (4.31 + 1.07 * span - 0.73 * shrine + 4.22 * storm) * direct,
   ];
   return {
+    storm,
     environment: {
       sunColor,
-      ambient: [0.158 * lightning, 0.207 * lightning, 0.267 * lightning] as Vec3,
+      ambient: [0.158 * lightning, 0.207 * lightning, (0.267 + 0.126 * storm) * lightning] as Vec3,
       shadowCenter: center,
       shadowRadius: 37.8,
       shadowBias: 0.000114,
@@ -54,8 +58,12 @@ export function conditions(s: Encounter, { hero }: Cast) {
     },
     fog: {
       ...mist,
-      color: [0.028, 0.075 + 0.04 * span, 0.128 + 0.057 * span] as Vec3,
-      sun: 0.45 - 0.19 * span - 0.16 * shrine,
+      color: [
+        0.028 + 0.009 * storm,
+        0.075 + 0.04 * span,
+        0.128 + 0.057 * span + 0.108 * storm,
+      ] as Vec3,
+      sun: 0.45 - 0.19 * span - 0.16 * shrine + 0.134 * storm,
     },
     ao: { radius: 1.03, intensity: 1.14 },
     post: {

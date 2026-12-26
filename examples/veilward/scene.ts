@@ -7,6 +7,7 @@ import { createLighting } from "@crystal/scenery/lighting";
 import type { Screen } from "@crystal/scenery/mount";
 import { loadScans, type Scans } from "@crystal/scenery/scans";
 import { createStage, type Stage } from "@crystal/scenery/stage";
+import { chime } from "./audio/mix.ts";
 import { templeLight } from "./bounce.ts";
 import { frameCamera } from "./camera.ts";
 import { cast, finishing } from "./cast.ts";
@@ -18,7 +19,7 @@ import { templeAssets, templeScan } from "./content.ts";
 import type { WardInput } from "./controls/index.ts";
 import { createFoes, foeSurfaceWGSL } from "./foes/index.ts";
 import { combatSurfaceWGSL, createCombatFX } from "./fx/index.ts";
-import { createHero, heroSurfaceWGSL } from "./hero/index.ts";
+import { createHero, heroSockets, heroSurfaceWGSL } from "./hero/index.ts";
 import { conditions, lanterns, weather } from "./lighting.ts";
 import { createRain, rainSurfaceWGSL, thunder } from "./rain/index.ts";
 import { createSeals, sealSurfaceWGSL } from "./seals/index.ts";
@@ -53,8 +54,8 @@ function valley(game: Game, stage: Stage, art: Library) {
     );
     const seals = scope.own(createSeals(renderer, { memory }));
     const fixed = [...temple.batches, ...wild.batches];
-    function update(s: Encounter, eye: Vec3, time: number) {
-      temple.update(eye, time);
+    function update(s: Encounter, eye: Vec3, time: number, storm: number) {
+      temple.update(eye, time, storm);
       wild.update(eye, time);
       grove.update(eye, time);
       const opened = (tick: number) => (tick < 0 ? 0 : clamp((time * 60 - tick) / 51));
@@ -92,14 +93,26 @@ function production(game: Game, stage: Stage, scans: Scans) {
       if (s.revision !== revision || complete !== results) {
         results = complete;
         effects.reset();
+        rain.reset();
         revision = s.revision;
       }
       if (s.phase === "title" || results) return;
       const time = step.tick * step.dt;
       if (thunder(time)) sound(step, "thunder");
+      const actors = cast(world, time, 1);
+      for (const {
+        value: { kind },
+      } of step.events.read(chime)) {
+        if (kind !== "step" && kind !== "land" && kind !== "roll") continue;
+        const { hero } = actors;
+        const [a, b] = heroSockets(hero).feet;
+        const sole = a[1] <= b[1] ? a : b;
+        rain.footprint(sole, time, hero.yaw, kind === "step" ? 1 : 1.68);
+        break;
+      }
       effects.step({
         time,
-        ...cast(world, time, 1),
+        ...actors,
         hits: Array.from(step.events.read(impact), (e) => e.value),
         projectiles: projectiles(world),
         warnings: warnings(world, s),
@@ -120,19 +133,21 @@ function production(game: Game, stage: Stage, scans: Scans) {
       );
       const key = `${s.revision}.${finishing(s) ? "play" : s.phase}`;
       const resetHistory = key !== cut || Math.abs(time - previous) > 0.125;
-      const batches = valleyScene.update(s, camera.position, time);
+      const { storm, ...climate } = conditions(s, actors);
+      const batches = valleyScene.update(s, camera.position, time, storm);
       const sockets = hero.update(actors.hero);
       const enemies = foes.update(actors.foes);
-      rain.update(camera.position, target, time, 0.72);
-      effects.update(camera.position, time);
+      rain.update(camera.position, target, time, 0.72 + 0.28 * storm);
+      const lights = lanterns(s, actors, sockets.tip);
+      lights.push(...effects.update(camera.position, time));
       batches.push(...hero.batches, ...foes.batches, ...rain.batches, ...effects.batches);
       displayed = batches;
       stage.render(frame, {
-        ...conditions(s, actors),
+        ...climate,
         camera,
         time,
         batches,
-        lights: lanterns(s, actors, sockets.tip),
+        lights,
         resetHistory,
       });
       cut = key;

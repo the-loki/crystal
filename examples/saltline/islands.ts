@@ -143,6 +143,30 @@ function shelter(tile: Uint8Array, index: number) {
   return 1 - 0.46 * smooth(-1.3, 5.4, basin);
 }
 
+// Eight horizon angles on the actual mesh, including the non-square erosion tiles.
+// The unused blue channel becomes the visible fraction of the sky above the rock.
+function horizons(points: Float32Array, n: number, land: Island) {
+  const row = n + 1;
+  for (let d = 0; d < 8; d++) {
+    const x = Math.round(Math.sin(d * Math.PI * 0.25)),
+      z = Math.round(Math.cos(d * Math.PI * 0.25));
+    const reach = n / (2.5 * Math.hypot(x * land.rx, z * land.rz));
+    const stride = 12 * (x * row + z);
+    for (let i = 0; i <= n; i++)
+      for (let j = 0; j <= n; j++) {
+        const k = 12 * (i * row + j);
+        const y = points[k + 1];
+        if (y <= 0) continue;
+        let slope = 0;
+        const stops = Math.min(x > 0 ? n - i : x < 0 ? i : n, z > 0 ? n - j : z < 0 ? j : n, 32);
+        for (let r = 1; r <= stops; r *= 2)
+          slope = Math.max(slope, (points[k + stride * r + 1] - y) / r);
+        slope *= reach;
+        points[k + 10] -= (0.125 * slope) / Math.sqrt(1 + slope * slope);
+      }
+  }
+}
+
 export function makeIsland(land: Island, tile?: Uint8Array) {
   const { x, z, rx, rz, seed } = land;
   const density = land.height > 130 ? segments : land === headland ? 116 : 66;
@@ -154,7 +178,9 @@ export function makeIsland(land: Island, tile?: Uint8Array) {
           (land.height + 3.5) -
         3.5
       : islandElevation(land, wx, wz);
-    return [wx, h, wz];
+    // A tapered apron eases the eroded walls into the sea. Retain the sampled crests.
+    const apron = tile && h > 0 ? 0.516 + 0.484 * smooth(0.08, 0.93, h / land.height) : 1;
+    return [wx, h * apron, wz];
   });
   const { vertices: a } = p;
   for (let i = 0; i < a.length; i += 12) {
@@ -169,9 +195,10 @@ export function makeIsland(land: Island, tile?: Uint8Array) {
     a[i + 7] = (-pz + py * 0.47) / size;
     a[i + 8] = 0.64 + detail * 0.36;
     a[i + 9] = grass;
-    a[i + 10] = seed * 0.002;
+    a[i + 10] = 1;
     a[i + 11] = tile ? shelter(tile, i / 12) : 0.62 + 0.38 * ny;
   }
+  horizons(a, density, land);
   return p;
 }
 
@@ -179,7 +206,7 @@ export function createIslands(renderer: Renderer, art: Library, atlas: Uint8Arra
   const tiles = reliefTiles(atlas);
   const kit = new SetBuilder(renderer);
   try {
-    const stone = art.surface("strata", { variant: 6, normalScale: 0.67 });
+    const stone = art.surface("strata", { variant: 6, normalScale: 0.482 });
     for (const island of islets)
       kit.add(
         makeIsland(island, tiles.get(island)),
@@ -221,18 +248,35 @@ export function createIslands(renderer: Renderer, art: Library, atlas: Uint8Arra
 
 export const islandSurfaceWGSL = /* wgsl */ `
 if(materialVariant()==6u){
- let stone=(.47+.62*s.albedo.r+.47*s.albedo.g)*vec3f(.61,.49,.37);
- let grain=s.albedo.r*1.5;
- let brush=vec3f(.038,.072,.025)*(.52+grain*1.32)+vec3f(.055,.047,.012)*noise(p*.27);
- let scree=mix(vec3f(.51,.46,.367),stone,smoothstep(.7,2.55,f.world.y));
- s.albedo=mix(scree*(.58+grain*.67),brush,f.color.g);
- s.roughness=.85;
- s.albedo*=(.76+.4*noise(p*.06))*mix(.3,1.,f.color.a);
- let fold=smoothstep(.44,.75,noise(p*.031)+noise(p*.103)*.24);
- let canopy=mix(vec3f(.048,.1,.037),vec3f(.108,.139,.048),fold);
- let forest=smoothstep(.37,.87,f.color.g+fold*.14)*smoothstep(6.,26.,f.world.y);
- let sunlit=mix(vec3f(.9,.96,1.08),vec3f(1.13,1.03,.91),fold);
- s.albedo=mix(s.albedo*sunlit,canopy*(f.color.a*f.color.a)*(grain+.67),forest*.92);
+ let sky=f.color.b;
+ let y=f.world.y;
+ let pixel=max(length(worldDx),length(worldDy));
+ let grain=s.albedo.r*1.53;
+ let slope=saturate(f.normal.y);
+ let slopeRock=1.-smoothstep(.45,.935,slope);
+ let broad=noise(p*.017);
+ let face=noise(p*.066+3.11*broad);
+ let seam=noise(p*.253+2.62*face);
+ let height=y+dot(f.world.xz,vec2f(.147,.041))+13.*broad+3.8*face+1.774*seam;
+ let bedding=noise(vec2f(height*.142,dot(p,vec2f(.022,.011))));
+ let edge=1.-smoothstep(.0,.13,abs(fract(.215*height)-.5));
+ let micro=1.-smoothstep(.78,3.99,pixel);
+ let stratum=mix(.817,1.113,bedding)-.241*edge*micro;
+ let exposure=.414+.586*sky;
+ let lichen=smoothstep(.471,.728,.41*face+.26*seam+.33*broad);
+ let stone=mix(vec3f(.329,.278,.217),vec3f(.526,.391,.235),bedding);
+ let scree=mix(vec3f(.513,.421,.287),stone,smoothstep(1.428,5.66,y));
+ let shale=mix(vec3f(.114,.126,.118),scree,smoothstep(.373,.794,broad+.246*face));
+ let cover=vec3f(.064,.093,.026)*(.45+grain*1.34)+vec3f(.107,.092,.025)*face;
+ let canopy=mix(vec3f(.016,.041,.023),vec3f(.076,.118,.028),lichen);
+ let forest=smoothstep(.24,.887,f.color.g+.343*lichen-.175*sky)*smoothstep(4.,22.,y);
+ let conifers=mix(cover,canopy*(grain+.617)*(.64+.53*seam),forest);
+ let cliff=shale*(.611+grain*.851)*stratum*(.77+.433*face);
+ let habitat=saturate(f.color.g*1.19-.18*seam+.117*lichen);
+ s.albedo=mix(cliff,conifers,habitat)*mix(.472,1.,f.color.a)*exposure;
+ s.albedo*=mix(vec3f(.79,.87,1.031),vec3f(1.17,1.04,.91),sky);
+ s.occlusion*=.331+.669*sky;
+ s.roughness=.836+.091*slopeRock;
  return s;
 }
 `;

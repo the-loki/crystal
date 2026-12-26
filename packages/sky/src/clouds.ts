@@ -5,6 +5,12 @@ export const cloudy = /* wgsl */ `
 @group(0) @binding(4) var volumes:texture_3d<f32>;
 @group(0) @binding(5) var repeatNoise:sampler;
 
+override enhancedClouds:u32=1u;
+fn cloudQuality()->f32{
+  if(enhancedClouds==0u){return 0.;}
+  return weather.optics.x;
+}
+
 fn sphere(direction:f32,h:f32,targetHeight:f32)->vec2f{
   let b=(earth+h)*direction;
   let disc=b*b+(targetHeight-h)*(2.*earth+h+targetHeight);
@@ -57,14 +63,19 @@ fn cloudDensity(p:vec3f,footprint:f32)->f32{
   let feather=mix(1.,smoothstep(-.27,-.1,density),lift);
   if(density<-.17-.1*lift||shape<=0.){return 0.;}
   if(footprint<.24){
-    let edge=textureSampleLevel(volumes,repeatNoise,q*mix(2.27,3.16,lift)+large.bga*.18,0.);
-    let wisps=textureSampleLevel(volumes,repeatNoise,q*mix(6.91,9.35,lift)+edge.abr*.07,0.);
+    var detail=q;
+    if(cloudQuality()>0.) {
+      let excess=max(0.,horizontal*weather.layer.y-.18);
+      detail.y+=(h-.38)*excess*.81*cloudQuality()/weather.origin.w;
+    }
+    let edge=textureSampleLevel(volumes,repeatNoise,detail*mix(2.27,3.16,lift)+large.bga*.18,0.);
+    let wisps=textureSampleLevel(volumes,repeatNoise,detail*mix(6.91,9.35,lift)+edge.abr*.07,0.);
     let shapeDetail=.21*(edge.g-.5)+.18*(edge.b-.5)+.115*(edge.a-.5);
     let fine=.105*(wisps.g-.5)+.083*(wisps.b-.5);
     density+=feather*shapeDetail*(1.+.58*lift)*(1.-smoothstep(.04,.24,footprint));
     density+=feather*fine*(1.+1.06*lift)*(1.-smoothstep(.009,mix(.102,.17,lift),footprint));
     if(lift>0. && footprint<.12 && abs(density)<.19){
-      let flecks=textureSampleLevel(volumes,repeatNoise,q*21.57+wisps.agr*.072,0.);
+      let flecks=textureSampleLevel(volumes,repeatNoise,detail*21.57+wisps.agr*.072,0.);
       let fineEdge=.123*(flecks.g-.46)+.099*(flecks.b-.46)+.073*(flecks.a-.5);
       density+=lift*feather*(1.-smoothstep(.08,.19,abs(density)))*fineEdge*(1.-smoothstep(.026,.12,footprint));
     }
@@ -76,11 +87,12 @@ fn cloudDensity(p:vec3f,footprint:f32)->f32{
 fn sunlight(p:vec3f)->f32{
   let d=weather.key.xyz;
   let s=weather.layer.y;
-  var tau=cloudDensity(p+d*s*.032,.052)*.07;
-  tau+=cloudDensity(p+d*s*.13,.12)*.17;
-  tau+=cloudDensity(p+d*s*.34,.25)*.28;
-  tau+=cloudDensity(p+d*s*.69,.25)*.53;
-  tau+=cloudDensity(p+d*s*1.35,.25)*.86;
+  let width=saturate(s/weather.origin.w*.42)*cloudQuality();
+  var tau=cloudDensity(p+d*s*.032,.052+.072*width)*.07;
+  tau+=cloudDensity(p+d*s*.13,.12+.105*width)*.17;
+  tau+=cloudDensity(p+d*s*.34,.25+.26*width)*.28;
+  tau+=cloudDensity(p+d*s*.69,.25+.57*width)*.53;
+  tau+=cloudDensity(p+d*s*1.35,.25+.96*width)*.86;
   return s*tau;
 }
 
@@ -117,9 +129,18 @@ fn march(d:vec3f,bg:vec3f,seed:f32,limit:f32,steps:u32)->vec4f{
   // Scaling every sample by the exit distance produces stripes at grazing angles.
   let near=max(.045,.47*weather.origin.w);
   let spread=log2(1.+weather.profile.y/near);
+  let span=near*3.8;
+  let shape=1.-inverseSqrt(1.+weather.profile.y/span);
   let height=weather.origin.y-weather.layer.x;
   let inside=smoothstep(-.75,0.,min(height,weather.layer.y-height));
+  let advanced=cloudQuality();
   let shifted=inside*smoothstep(0.,.1,weather.profile.z);
+  let aligned=max(advanced,shifted);
+  let centerWeight=select(smoothstep(0.,.16,advanced),1.,advanced==0.||shifted>0.);
+  // Only rays close to the disc need to suppress the amplified residual
+  // transmission. Other directions stop at the usual diffuse tolerance.
+  let glare=smoothstep(.978,.991,dot(d,weather.key.xyz));
+  let cutoff=.002*exp2(-7.*advanced*glare);
   var transmission=1.;
   var light=vec3f(0.);
   var start=range.x;
@@ -128,23 +149,43 @@ fn march(d:vec3f,bg:vec3f,seed:f32,limit:f32,steps:u32)->vec4f{
     if(start>=stop){break;}
     let ordinary=range.x+len*mix(u,u*u,curvature);
     let extended=range.x+near*(exp2(u*spread)-1.);
-    let end=min(stop,mix(ordinary,extended,shifted));
+    let reciprocal=1./max(.0001,1.-u*shape);
+    let shell=span*(reciprocal*reciprocal-1.);
+    let end=min(stop,mix(mix(ordinary,extended,shifted),shell,advanced));
     if(end<=start){continue;}
     let step=end-start;
-    let t=start+mix(seed,.5,shifted*.85)*step;
+    let t=start+mix(seed,.5,aligned*.85)*step;
     start=end;
     var p=cloudPosition(d,t);
     let footprint=step/weather.origin.w;
     var density:f32;
-    if(shifted>0. && footprint>.095) {
-      let filterWidth=min(.32,.018+t*.005+footprint*.052);
-      let offset=d*(step/3.);
+    if(aligned>0. && footprint>.095) {
+      let resolved=.018+t*.005+footprint*.052;
+      let edge=.035*smoothstep(.24,1.74,t)*(1.-smoothstep(5.,13.,t));
+      var filterWidth=min(.32,resolved+advanced*edge);
+      var offset=d*(step/3.);
+      if(centerWeight<1.){
+        filterWidth=mix(min(.32,footprint*.62),filterWidth,centerWeight);
+        offset=d*mix(step*.25,step/3.,centerWeight);
+      }
       let front=cloudDensity(p-offset,filterWidth);
       let back=cloudDensity(p+offset,filterWidth);
-      let sum=front+cloudDensity(p,filterWidth)+back;
+      let center=cloudDensity(p,filterWidth);
+      var sum=front+center+back;
       density=sum/3.;
-      // Evaluate the light at the density-weighted midpoint.
-      p+=offset*((back-front)/max(sum,.0001));
+      if(centerWeight<1.){
+        sum=front+center*centerWeight+back;
+        density=sum/(2.+centerWeight);
+      }
+      var centroid=(back-front)/max(sum,.0001);
+      if(advanced>0.){
+        // Prefer the front irradiated surface when the interval is opaque.
+        let weights=1.-exp(-vec3f(front,center*centerWeight,back)*(step/(2.+centerWeight)));
+        let visible=weights*vec3f(1.,1.-weights.x,(1.-weights.x)*(1.-weights.y));
+        let middle=(visible.z-visible.x)/max(dot(visible,vec3f(1.)),.0001);
+        centroid=mix(centroid*centerWeight,middle,advanced);
+      }
+      p+=offset*centroid;
     }else if(footprint>.048){
       let filterWidth=min(.32,footprint*.62);
       let offset=d*(step*.25);
@@ -159,7 +200,7 @@ fn march(d:vec3f,bg:vec3f,seed:f32,limit:f32,steps:u32)->vec4f{
     let haze=exp(-t*air)*(1.-smoothstep(extent*8./23.,extent*22./23.,t));
     light+=transmission*opacity*mix(bg,radiance(d,p,density),haze);
     transmission*=1.-opacity;
-    if(transmission<.002){break;}
+    if(transmission<cutoff){break;}
   }
   return vec4f(light+transmission*bg,transmission);
 }

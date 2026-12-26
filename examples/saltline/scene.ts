@@ -9,6 +9,8 @@ import { createLighting } from "@crystal/scenery/lighting";
 import type { Screen } from "@crystal/scenery/mount";
 import { loadScans, type Scans } from "@crystal/scenery/scans";
 import { createStage, type Stage } from "@crystal/scenery/stage";
+import { cloudShadowOperations } from "@crystal/sky/agent";
+import { CloudShadows } from "@crystal/sky/shadows";
 import { withPackedBytes } from "@crystal/streaming";
 import { createBeacon, islandGarden } from "./beacon.ts";
 import { arcadeLight } from "./bounce.ts";
@@ -58,8 +60,8 @@ function landscape(engine: Engine<RaceInput>, stage: Stage, art: Library) {
       ),
     );
     const beacon = scope.own(createBeacon(renderer));
-    const sea = scope.own(createSea(device, stage.view, memory));
     const marina = scope.own(createMarina(renderer));
+    const sea = scope.own(createSea(device, stage.view, memory, marina.waterlines));
     const riviera = scope.own(createRiviera(renderer, art));
     const town = scope.own(createTown(renderer, { device, memory }));
     const grove = scope.own(
@@ -240,6 +242,16 @@ export function createScene(engine: Engine<RaceInput>, screen: Screen) {
         motion: { mode: blur ? "half" : "off" },
         ...coastLight(params.get("light") ?? ""),
         indirect: 1.35,
+        ...(params.get("cloudShadows") !== "off" && {
+          cloudShadows: (sky) =>
+            new CloudShadows(engine.surface.device, sky, {
+              memory,
+              span: 5952,
+              size: 384,
+              steps: 28,
+              strength: 0.382,
+            }),
+        }),
         ...(params.get("reflections") !== "sky" && {
           local: (probe) => {
             const capture = new LocalReflections(engine.surface.device, probe, {
@@ -256,13 +268,27 @@ export function createScene(engine: Engine<RaceInput>, screen: Screen) {
         resolution,
       }),
     );
+    stage.reflections.configure({
+      distance: 138,
+      steps: 74,
+      thickness: 0.264,
+      strength: 0.68,
+      edge: 0.112,
+    });
     const scans = scope.own(
       await loadScans(engine.surface.device, memory, stage, coastAssets, coastScan, screen),
     );
     const content = scope.own(await scenery(engine, scans, stage));
     return {
       systems: content.systems,
-      operations: [...stage.operations(), ...scans.operations, ...lighting.operations],
+      operations: [
+        ...stage.operations(),
+        ...scans.operations,
+        ...lighting.operations,
+        ...(stage.cloudShadows
+          ? cloudShadowOperations(stage.cloudShadows, "stage.clouds.shadow")
+          : []),
+      ],
       draw: content.draw,
       stats: content.stats,
     };

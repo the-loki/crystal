@@ -84,6 +84,25 @@ if(materialVariant()>=650u && materialVariant()<700u){
   s.opacity=saturate((lit*.93+aura)*strength);
   s.emission=mix(f.color.rgb,vec3f(1.,.642,.126),max(mark,tick))*(1.07+lit*1.87+gem*1.6);
  }
+ if(kind==13){
+   let flash=exp2(-711.*p.y*p.y);
+   let corona=exp2(-14.*p.y*p.y);
+   s.opacity=saturate(strength*(flash+.109*corona));
+   s.emission=strength*(mix(f.color.rgb,vec3f(.86,.921,1.),.81*flash)*(.68+4.3*flash+.91*corona));
+ }
+ if(kind==12){
+   let age=strength-1.;
+   let front=1.-.918*(1.-age)*(1.-age);
+   let spray=noise(f.world.xz*17.+age*1.84);
+   let radius=length(p)*1.09+(spray-.5)*.031;
+   let wave=exp2(-2394.*(radius-front)*(radius-front));
+   let wake=exp2(-6346.*(radius-.889*front)*(radius-.889*front));
+   let wash=exp2(-243.*(radius-front)*(radius-front));
+   let gain=pow(saturate(1.-age),1.37);
+   let crest=max(wake*.65,wave);
+   s.opacity=saturate((crest+.218*wash)*gain*2.1);
+   s.emission=mix(f.color.rgb,vec3f(.76,.931,1.),.71*wake)*gain*(.65+crest*3.11+wash*spray);
+ }
  if(kind==11){
   let v=.5+.5*p.y;
   let u=.5+.5*p.x;

@@ -187,3 +187,53 @@ export function showers(sheet: Sheet, time: number, amount: number) {
       }
     }
 }
+
+export interface Footprint {
+  x: number;
+  z: number;
+  yaw: number;
+  time: number;
+  force: number;
+}
+
+export function wake(sheet: Sheet, mark: Footprint, now: number, amount: number) {
+  const { x, z, yaw, time, force } = mark;
+  const t = now - time;
+  if (t < 0 || t >= 0.63) return;
+  const phase = t / 0.63;
+  const radius = (0.094 + 0.553 * phase ** 0.63) * force;
+  // Less water collects on the open joints of the wooden span.
+  const pool = 1 - 0.51 * smooth(z - 15.7) * smooth(33.8 - z);
+  sheet.quad(8, x, 0.026, z, radius, 0, 0, 0, 0, -radius, amount * force * pool, phase, x);
+  sheet.stats.ripples++;
+  const seed = Math.round(time * 60) * 97;
+  for (let i = 0; i < 32; i++) {
+    const k = seed + i * 7;
+    const speed = (0.63 + random(k) * 1.45) * force;
+    const vy = (0.51 + 1.13 * random(k + 1)) * force;
+    const h = t * (vy - 4.9 * t);
+    if (h < 0) continue;
+    const azimuth = yaw + Math.PI + (random(k + 2) - 0.5) * 4.93;
+    const dx = speed * Math.sin(azimuth),
+      dz = speed * Math.cos(azimuth);
+    const w = 0.005 + random(k + 3) * 0.008;
+    const opacity = amount * (0.61 + random(k + 4)) * smooth(h / 0.06);
+    const exposure = 0.008 + 0.014 * random(k + 5);
+    sheet.quad(
+      4,
+      x + dx * t,
+      0.031 + h,
+      z + dz * t,
+      sheet.rx * w,
+      0,
+      sheet.rz * w,
+      dx * exposure,
+      (vy - 9.8 * t) * exposure + w,
+      dz * exposure,
+      opacity,
+      phase,
+      random(k + 6),
+    );
+    sheet.stats.splashes++;
+  }
+}
