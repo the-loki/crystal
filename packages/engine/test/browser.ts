@@ -74,6 +74,7 @@ export async function checkClock() {
     "world.entities",
     "gpu.inspect",
     "gpu.sample",
+    "gpu.preview",
     "debug.history",
   ];
   try {
@@ -106,6 +107,43 @@ export async function checkClock() {
       result.ok && JSON.stringify(result.value).includes("[255,0,0,255]"),
       "Wrong sampled pixel",
     );
+    const preview = await agent.invoke("gpu.preview", { maxWidth: 70, maxHeight: 32 });
+    expect(preview.ok, "Preview failed");
+    const picture = preview.value as {
+      width: number;
+      height: number;
+      mimeType: string;
+      data: string;
+    };
+    expect(
+      picture.width === 40 && picture.height === 32,
+      "Preview stretched or exceeded its bound",
+    );
+    expect(picture.mimeType === "image/png", "Wrong preview type");
+    const bytes = Uint8Array.from(atob(picture.data), (ch) => ch.charCodeAt(0));
+    const image = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+    try {
+      expect(image.width === 40 && image.height === 32, "Encoded PNG dimensions differ");
+      const paint = new OffscreenCanvas(1, 1).getContext("2d");
+      expect(paint, "Cannot check the pixel");
+      paint.drawImage(image, 0, 0);
+      expect(
+        paint.getImageData(0, 0, 1, 1).data.join(",") === "255,0,0,255",
+        "Preview color mismatch",
+      );
+    } finally {
+      image.close();
+    }
+    const original = await agent.invoke("gpu.preview");
+    expect(
+      original.ok && JSON.stringify(original.value).includes('"width":100'),
+      "Upscaled the frame",
+    );
+    expect(!engine.connect(["read"]).describe("gpu.preview").ok, "Preview bypassed debug grant");
+    for (const maxWidth of [0, 1.5, 1025]) {
+      const invalid = await agent.invoke("gpu.preview", { maxWidth });
+      expect(!invalid.ok && invalid.error.code === "INVALID_ARGUMENT", "Accepted invalid width");
+    }
     expect(current === engine.tick, "Diagnostic advanced simulation");
     await Promise.all([engine.step(2), engine.step(3)]);
     expect(engine.tick === current + 5, "Manual ticks overlapped");

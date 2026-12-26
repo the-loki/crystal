@@ -132,3 +132,66 @@ test("A browser-hosted connection keeps its tool definitions fixed as modules co
   assert.match(JSON.stringify(await describe()), /NOT_FOUND/);
   assert.deepEqual(await list(), before);
 });
+
+test("PNG previews appear once as image content with small text and structured metadata", async (t) => {
+  const [, preview] = await exchange(t, [
+    ...handshake,
+    call("view", "invoke", { id: "demo.preview" }),
+  ]);
+  const { content, structuredContent, isError } = preview.result;
+  assert.equal(isError, false);
+  const [image, text] = content;
+  assert.equal(image.type, "image");
+  assert.equal(image.mimeType, "image/png");
+  assert.equal(Buffer.from(image.data, "base64").toString("ascii", 1, 4), "PNG");
+  assert.deepEqual(structuredContent, {
+    ok: true,
+    value: { type: "image", mimeType: "image/png", width: 1, height: 1 },
+  });
+  assert.equal(text.type, "text");
+  assert.deepEqual(JSON.parse(text.text), structuredContent);
+  assert.equal(JSON.stringify(preview).split(image.data).length, 2);
+});
+
+test("MCP can search and describe operations through an asynchronous page bridge", async () => {
+  const { Catalog, createMcpHandler, operation, schema: s } = await import("@crystal/agent");
+  const catalog = new Catalog();
+  catalog.install([
+    operation({
+      id: "play.read",
+      permission: "read",
+      summary: "Read",
+      input: s.object({}),
+      run: () => 1,
+    }),
+  ]);
+  const source = catalog.connect(["read"]);
+  const handle = createMcpHandler({
+    search: async (options) => source.search(options),
+    describe: async (id) => source.describe(id),
+    invoke: source.invoke,
+  });
+  for (const message of handshake) await handle(message);
+  for (const [method, args] of [
+    ["search", {}],
+    ["describe", { id: "play.read" }],
+  ] as const) {
+    const result = await handle(call(method, method, args));
+    assert.match(JSON.stringify(result), /play.read/);
+  }
+});
+
+test("An asynchronous transport failure stays local to its request", async () => {
+  const { Catalog, createMcpHandler } = await import("@crystal/agent");
+  const handle = createMcpHandler({
+    ...new Catalog().connect(),
+    invoke: async () => {
+      throw Error("private bridge details");
+    },
+  });
+  for (const message of handshake) await handle(message);
+  const reply = await handle(call("remote", "invoke", { id: "scene.read" }));
+  assert.match(JSON.stringify(reply), /EXECUTION_FAILED/);
+  assert.doesNotMatch(JSON.stringify(reply), /private bridge details/);
+  assert.deepEqual(await handle(rpc("next", "ping")), { jsonrpc: "2.0", id: "next", result: {} });
+});

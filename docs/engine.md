@@ -75,3 +75,16 @@ engine.start();
 - 失败时自动帧循环停下，`game.status` 给出最近错误和已完成的序号。对已经修改过组件的失败系统没有事务回滚，应从已知场景重建。通过 `gpu.inspect` 查看设备丢失和最近验证错误。设备丢失后需重建画布资源。
 
 引擎持有共享的[资源预算](resources.md)。模块在分配前登记成本，卸载时释放自己的预留或租约。引擎销毁时关闭缓存并等待已提交的 GPU 命令完成。
+
+## 预览当前画面
+
+`gpu.preview` 需要 `debug` 权限。它会调用 `engine.capture()`，读取 WebGPU 输出再编码为 PNG，保持纵横比并且不会放大原图。`maxWidth` 和 `maxHeight` 均为可选整数，各自默认为 640，范围为 1 至 1024 像素。尺寸限制只作用于输出图像，GPU 读回仍按原画布尺寸进行。建议按需调用。
+
+```ts
+const preview = await engine.connect(["debug"]).invoke("gpu.preview", {
+  maxWidth: 480,
+  maxHeight: 320,
+});
+```
+
+成功时，浏览器端的 `preview.value` 包含 `type`、`mimeType`、`width`、`height` 和 Base64 编码的 `data`。[MCP 桥接层](agent.md) 把图像交给客户端的原生图像块。预览不会主动推进模拟。要比较两个确切的模拟步，请先暂停帧循环。

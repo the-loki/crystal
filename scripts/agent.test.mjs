@@ -1,0 +1,97 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Catalog, operation, schema as s } from "../packages/agent/src/index.ts";
+import { allowedRequest, options, restrict } from "./agent.mjs";
+
+function entry(id, permission, run = () => id) {
+  return operation({ id, summary: "Operation", permission, input: s.object({}), run });
+}
+
+test("Only known scene names and explicit local grants are accepted", () => {
+  const names = ["demo"];
+  for (const args of [
+    [],
+    ["other"],
+    ["../demo"],
+    ["demo/"],
+    ["demo", "--external"],
+    ["--write", "demo"],
+    ["demo", "--write=false"],
+  ])
+    assert.throws(() => options(args, names));
+  assert.deepEqual(options(["demo"], names), { name: "demo", grants: ["read"] });
+  assert.deepEqual(options(["demo", "--write", "--debug"], names), {
+    name: "demo",
+    grants: ["read", "write", "debug"],
+  });
+});
+
+test("The browser only loads the selected scene from the temporary server", () => {
+  const origin = "http://127.0.0.1:43210";
+  const allow = (url, method = "GET") => allowedRequest(origin, "demo", url, method);
+  assert.ok(allow(`${origin}/demo/?paused`));
+  assert.ok(allow(`${origin}/demo/assets/sky.png`, "HEAD"));
+  assert.ok(!allow(`${origin}/second/`));
+  assert.ok(!allow(`${origin}/demo/main.js`, "POST"));
+  assert.ok(!allow("http://127.0.0.1:43211/demo/"));
+  assert.ok(!allow("https://example.org/demo/"));
+});
+
+test("A restricted bridge pages over hidden operations and never advertises or executes them", async () => {
+  const catalog = new Catalog();
+  const grants = ["read", "write", "debug", "external"];
+  catalog.install([
+    entry("a", "write"),
+    entry("b", "read"),
+    entry("c", "debug"),
+    entry("d", "read"),
+    entry("e", "external"),
+  ]);
+  const source = catalog.connect(grants);
+  const safe = restrict(source, ["read"]);
+  const first = await safe.search({ limit: 1 });
+  assert.deepEqual(
+    first.value.items.map((op) => op.id),
+    ["b"],
+  );
+  const second = await safe.search({ limit: 1, cursor: first.value.nextCursor });
+  assert.deepEqual(
+    second.value.items.map((op) => op.id),
+    ["d"],
+  );
+  assert.equal(second.value.nextCursor, undefined);
+  assert.deepEqual(
+    (await safe.search()).value.items.map((op) => op.id),
+    ["b", "d"],
+  );
+  assert.equal((await safe.invoke("b")).value, "b");
+  for (const id of ["a", "c", "e"]) {
+    assert.equal((await safe.describe(id)).error.code, "NOT_FOUND");
+    assert.equal((await safe.invoke(id)).error.code, "NOT_FOUND");
+  }
+  assert.deepEqual(
+    catalog.history().map((row) => row.id),
+    ["b"],
+  );
+});
+
+test("A module replacement cannot use an earlier read authorization to execute a write", async () => {
+  const catalog = new Catalog();
+  const source = catalog.connect(["read", "write"]);
+  let writes = 0;
+  const remove = catalog.install([entry("sample", "read")]);
+  const bridge = restrict(
+    {
+      ...source,
+      describe: async (id) => {
+        const detail = source.describe(id);
+        remove();
+        catalog.install([entry("sample", "write", () => ++writes)]);
+        return detail;
+      },
+    },
+    ["read"],
+  );
+  assert.equal((await bridge.invoke("sample")).error.code, "STALE_REVISION");
+  assert.equal(writes, 0);
+});
