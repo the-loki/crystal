@@ -1,4 +1,4 @@
-import { type MeshData, merge, surface, transform, type Vec3 } from "@crystal/geometry";
+import { type MeshData, merge, multiply, surface, transform, type Vec3 } from "@crystal/geometry";
 import type { PointLight } from "@crystal/lights";
 import type { Renderer } from "@crystal/renderer";
 import type { Library } from "@crystal/scenery";
@@ -160,11 +160,24 @@ function trim(parts: Parts, d: number) {
   }
 }
 
-function portal(kit: SetBuilder, parts: Parts, d: number, entering: boolean) {
-  const { bar, solid } = parts;
-  const edge = entering ? 1 : -1;
+export function portalPlaque(d: number, side: number) {
+  // The stripe relief follows the same grade and crossfall as the stone backing.
+  const frame = mount(d, side * 10.39, 1.77);
+  const front = d === start ? -1 : 1;
+  const base = multiply(frame, transform([0, 0, front * 0.92], [0, 0, 0], [1.88, 1.94, 0.4]));
+  const stripes = Array.from({ length: 7 }, (_, i) =>
+    multiply(
+      frame,
+      transform([0, (i - 3) * 0.2, front * 1.12], [0, 0, side * 0.179], [1.76, 0.161, 0.06]),
+    ),
+  );
+  return { base, stripes };
+}
+
+function portal(kit: SetBuilder, parts: Parts, d: number) {
+  const { solid } = parts;
   const a = surface(42, 4, (u, v) => {
-    const theta = (entering ? u : 1 - u) * Math.PI;
+    const theta = (d === start ? u : 1 - u) * Math.PI;
     const [x, y, z] = channel(d, theta, 0);
     return [x, y + v * (4.85 - 4.06 * Math.sin(theta)), z];
   });
@@ -182,17 +195,9 @@ function portal(kit: SetBuilder, parts: Parts, d: number, entering: boolean) {
   for (const side of [-1, 1]) {
     solid(mount(d, side * 10.58, 9.28, [2.4, 4.36, 2.12]), limestone);
     solid(mount(d, side * 10.62, 11.16, [2.72, 0.62, 2.56]), white);
-    solid(mount(d - edge * 0.93, side * 10.24, 1.59, [1.96, 3.11, 0.24]), white);
-    const mark = (lane: number, h: number) => trackPosition(d - edge * 1.003, lane * side, h);
-    for (let i = 0; i < 7; i++) {
-      bar(
-        mark(9.29, i * 0.386 + 0.285),
-        mark(10.86, i * 0.386 + 0.725),
-        0.205,
-        i % 2 === 0 ? white : coral,
-        0.22,
-      );
-    }
+    const { base, stripes } = portalPlaque(d, side);
+    solid(base, white);
+    for (const [i, m] of stripes.entries()) solid(m, i % 2 === 0 ? white : coral, 0.48, 0.35);
   }
 }
 
@@ -291,8 +296,8 @@ export function createGallery(renderer: Renderer, art: Library) {
       { model: transform(), tint: [1.14, 1.23, 1.31], roughness: 0.89 },
     );
     trim(parts, end);
-    portal(kit, parts, start, true);
-    portal(kit, parts, end, false);
+    portal(kit, parts, start);
+    portal(kit, parts, end);
     return kit;
   } catch (error) {
     kit.destroy();
