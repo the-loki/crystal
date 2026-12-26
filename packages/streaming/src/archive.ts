@@ -54,7 +54,7 @@ function nesting(page: MeshPage, parent: MeshPage) {
     throw RangeError("Page escapes its parent's error or bounds");
 }
 
-function directory(manifest: MeshManifest) {
+export function directory(manifest: MeshManifest) {
   const { pages, tangents, vertexAlpha } = manifest;
   if (
     manifest.version !== 1 ||
@@ -97,7 +97,7 @@ function directory(manifest: MeshManifest) {
   return { table, nodes, tangents, vertexAlpha };
 }
 
-function decode(
+export function decode(
   data: Uint8Array,
   page: MeshPage,
   tangents: boolean,
