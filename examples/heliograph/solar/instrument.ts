@@ -1,4 +1,5 @@
 import { transform } from "@crystal/geometry";
+import { corona } from "./corona.ts";
 import {
   amber,
   ceramic,
@@ -79,7 +80,8 @@ export function instrument(site: Site): Update {
   forks(site);
   const axis = transform(hub),
     row = site.add(barrel(), [axis]);
-  const adjust = shutter(site, axis);
+  const adjust = shutter(site, axis),
+    unfold = corona(site, axis);
   let last = NaN;
   return (_, __, active, eclipse) => {
     const pitch = -0.443 + (elevation + 0.443) * ramp(active, 0.11, 0.87);
@@ -89,5 +91,6 @@ export function instrument(site: Site): Update {
       row.revision++;
     }
     adjust(pitch, active, eclipse);
+    unfold(pitch, active * eclipse);
   };
 }

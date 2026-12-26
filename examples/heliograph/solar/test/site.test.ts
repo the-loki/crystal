@@ -434,3 +434,23 @@ test("Steam starts above the fans, takes no shadow pages, and follows thermal lo
   assert.equal(steam.revision, revision);
   station.destroy();
 });
+
+test("Only an active observatory extends the coronal sensors above the rim during totality", () => {
+  const { renderer, inspect, types } = lab();
+  const station = createSolar(renderer, () => 180);
+  function crest(active: number, obscuration: number) {
+    let peak = 0;
+    for (const row of station.update(approach, 3, active, obscuration)) {
+      if (!row.pbr || types.get(row.pbr) !== 1409) continue;
+      inspect(row, ([, height]) => {
+        peak = Math.max(peak, height);
+      });
+    }
+    return peak;
+  }
+  const ready = crest(1, 0);
+  assert.equal(crest(0, 1), crest(0, 0));
+  assert.ok(ready > 690 && crest(1, 1) > ready + 27);
+  assert.equal(ready, crest(1, 0));
+  station.destroy();
+});
