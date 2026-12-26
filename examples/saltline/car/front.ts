@@ -185,10 +185,11 @@ function splitter(kit: Kit) {
   kit.line(
     "gold",
     path(42, (t) => {
-      const [x, y, z] = lip(t, 1);
-      return [x, y + 0.012, z + 0.015];
+      // End the stripe before the lip turns away from the nose.
+      const [x, y, z] = lip(t * 0.72, 1);
+      return [x, y + 0.013, z + 0.018];
     }),
-    0.0042,
+    0.0024,
     gold,
   );
   kit.patch(

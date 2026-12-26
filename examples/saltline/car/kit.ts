@@ -79,7 +79,7 @@ export class Kit {
   detail(n: number, reduced = Math.max(1, Math.ceil(n / 3))) {
     return this.hero ? n : reduced;
   }
-  add(kind: Kind, mesh: MeshData, model = transform(), color: Color = white) {
+  add(kind: Kind, mesh: MeshData, model = transform(), color: Color = white, mirror = this.pair) {
     if (!this.hero) {
       if (kind === "gold") kind = "metal";
       if (kind === "trim") kind = "carbon";
@@ -88,7 +88,7 @@ export class Kit {
     const parts = this.parts.get(kind) ?? [];
     if (!parts.length) this.parts.set(kind, parts);
     parts.push({ mesh, model, color });
-    if (this.pair) parts.push({ mesh, model: multiply(reflection, model), color });
+    if (mirror) parts.push({ mesh, model: multiply(reflection, model), color });
   }
   block(kind: Kind, pos: Vec3, size: Vec3, color: Color = white, r = 0, angle: Vec3 = [0, 0, 0]) {
     const mesh =
@@ -108,7 +108,24 @@ export class Kit {
       this.hero || points.length < 14
         ? points
         : points.filter((_, i) => !(i % 2) || i === points.length - 1);
-    this.add(kind, tube(path, radius, this.detail(sides, 4)), transform(), color);
+    // One continuous tube across the centerline avoids mirrored end caps.
+    const joined = this.pair && path[0][0] === 0;
+    const fullPath = joined
+      ? [
+          ...path
+            .slice(1)
+            .reverse()
+            .map(([x, y, z]): Vec3 => [-x, y, z]),
+          ...path,
+        ]
+      : path;
+    this.add(
+      kind,
+      tube(fullPath, radius, this.detail(sides, 4)),
+      transform(),
+      color,
+      this.pair && !joined,
+    );
   }
   patch(kind: Kind, u: number, v: number, fn: Surface, color: Paint = white) {
     this.add(kind, surface(this.detail(u), this.detail(v), fn, color));
