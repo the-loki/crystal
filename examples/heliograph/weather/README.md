@@ -30,6 +30,14 @@ await crystal.invoke("survey.weather", {});
 - 不传 `preset` 就轮到下一项。`survey.weather` 的 `hour` 是小数小时，`sun` 和 `weather` 表示所选模式，`daylight` 和 `blend` 是两条过渡各自的完成比例。暂停重绘不会让时间前进。
 - 午夜时[烘焙间接光](../../../docs/lightmap.md)降至日间的 14%，机库和灯塔照明接手。太阳站不会因天黑而展开日食传感器。
 
+## 夜航
+
+入夜后，北面出现随时间移动的[高空光帘](../../../docs/sky.md#加入高空发光层)。机坪按 N 两次，等待三秒，再按 Enter 沿湖起飞。按 H 隐藏界面，用鼠标或手指向上环视。按 B 切换晴朗可以看见更完整的弧带。它与天际云和镜面反光共享全景。环境探针每半秒才刷新一次，低飞时水面反射还受波浪、粗糙度和屏幕空间反射影响。
+
+- 用 `stage.sky.stats` 查看 `hasLayer`、`upper` 和图层版本。用 `stage.aurora.stats` 读取通量和天空纹理的生成次数、尺寸、显存与积分参数。
+- 用 `stage.aurora.set` 传入 `{ heading: 0.4, speed: 0.7, steps: 48 }` 改变弧带角度、速度和质量。用 `stage.sky.set` 传入 `{ upper: 0 }` 关闭发光，传入空对象撤回天气覆盖。这些开发调节不写入玩家录像。暂停时用 `gpu.sample` 重绘。
+- 启动时用 `?aurora=off` 省去约 15.47 MiB 资源与对应调参入口。也可组合 `?bounce=off&reflections=sky&rain=off&aurora=off&lightning=off`，已验证雨夜下可以读取 `survey.stats` 并继续飞行。
+
 ## 近景降雨
 
 在风暴脊体积内，风吹动的[三维雨场](../../../docs/effects.md#跟随视点的三维雨场)会在相机附近绘制 16,384 条雨线。计算着色器按下落、侧风和相对运动生成顶点，沿途的飞机和建筑参与深度遮挡。它不检测室内屋顶，不会为每一滴水创建物理实体。显存预留 3.375 MiB 的网格和 192 字节参数。离开雨区后跳过计算与绘制，保留这块存储供下次穿越。

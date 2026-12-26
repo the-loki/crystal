@@ -1106,6 +1106,9 @@ importers:
       '@crystal/resources':
         specifier: workspace:*
         version: link:../resources
+      '@crystal/textures':
+        specifier: workspace:*
+        version: link:../textures
     devDependencies:
       '@crystal/agent':
         specifier: workspace:*

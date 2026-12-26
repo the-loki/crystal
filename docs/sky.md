@@ -2,6 +2,25 @@
 
 `@crystal/sky` 在 GPU 上生成线性 HDR 天空，可供[渲染器](renderer.md)的多个视图和环境探针共用。球形大气默认采用单次散射，可选多次散射和近地沙尘。可选的云层沿世界空间射线积分三维密度和自阴影。省略 `RendererOptions.sky` 时沿用原来的解析天空。
 
+## 加入高空发光层
+
+[极光](../packages/sky/src/aurora.ts)从独立入口引入。没有 `layer` 的场景不加载其着色器或纹理。可直接用已有 `SkyLayer` 实现，或给出只含 `view` 的静态贴图。宿主拥有图层和它的生命周期。
+
+```ts
+import { Atmosphere, night } from "@crystal/sky";
+import { Aurora } from "@crystal/sky/aurora";
+
+const aurora = new Aurora(device, { width: 2048, memory, heading: 0, steps: 68 });
+const sky = new Atmosphere(device, { layer: aurora, width: 2048, memory });
+sky.update(encoder, { ...night, time, position: eye, upper: 1 });
+```
+
+- `upper` 是线性亮度系数。设为 0 或省略时跳过图层更新，仍保留贴图。若启动时未绑定图层，正值会被拒绝。完成渲染后先调用 `sky.destroy()` 再调用 `aurora.destroy()`。同一批提交中的多个视图只能共用一个观察点和一份天空。
+- 图层贴图只覆盖上半球，线性 RGB，水平方向环绕，垂直方向从天顶到地平线。横坐标 0.5 对应 +X，0.25 对应 −Z。动态源的 `update(encoder, state)` 必须在内容变化后返回新的整数版本。版本变化会重建全景，保持散射表的独立缓存。云层用透射率衰减发光层。按深度合成云时去掉背景发光，防止前景几何染上天空花纹。环境探针可通过 `sky.texture()` 取到带发光层的完整全景。
+- `Aurora` 在水平面生成随时间折叠的粒子通量，沿视线对 84 至 337 千米的同心壳层采样。弧带的形态、亮度与颜色均作过艺术调整。高度与通量分解参考 [Lawlor 与 Genetti 的实时体积极光研究](https://dspace.zcu.cz/items/0bd963cb-b034-4899-8f0c-515ccd7c92e0)，颜色参考 [NASA 对高层大气发光的说明](https://science.nasa.gov/sun/auroras/)。这里没有磁场模拟或空间天气预报。
+- `aurora.configure` 可调从正北顺时针起算的方位弧度、近弧中心距离 `offset`（12 至 380 千米）、动画速度 `speed`（0 至 16）和积分步数 `steps`（12 至 96）。位置单位和时间来自天空。只改变视点时重用通量贴图，单独改变亮度时重用整层。刷新通量时[同帧生成四级缩小图](textures.md#帧内更新)，依据各段在平面上的覆盖范围过滤采样。
+- `auroraSize(2048)` 包含 2048 × 512 的 HDR 图、四级 1536 × 960 通量图以及参数缓冲，共 16,222,240 字节显存和 64 字节参数数组。精确值按资源载荷统计，驱动对齐与编译开销另计。用 `sky.stats` 确认 `hasLayer`。`auroraOperations` 从 `@crystal/sky/agent` 引入，注册读状态和写设置两项，可传入刷新缓存的回调。修改后在下一次提交生效。
+
 ## 在主视图更新一次
 
 ```ts

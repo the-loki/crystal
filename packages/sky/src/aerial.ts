@@ -98,10 +98,18 @@ export class AerialClouds {
       const key = mode === "half" ? -depth.sampleCount : depth.sampleCount;
       let pipelines = this.pipelines.get(key);
       if (!pipelines) {
-        pipelines = programs(this.device, depth.sampleCount, mode === "half");
+        pipelines = programs(this.device, depth.sampleCount, mode === "half", !!weather.layer);
         this.pipelines.set(key, pipelines);
       }
-      this.groups = bindings(this.device, resource, pipelines, hdr, depth, weather.entries);
+      this.groups = bindings(
+        this.device,
+        resource,
+        pipelines,
+        hdr,
+        depth,
+        weather.entries,
+        weather.layer,
+      );
     }
     resource.values.set(relative);
     resource.values.set([weather.metersPerUnit * 0.001, preExposure, steps], 16);

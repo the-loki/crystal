@@ -10,7 +10,16 @@ import { environment, pack, parameterBytes, type SkyOptions } from "./settings.t
 export type { EclipseTransit } from "./eclipse.ts";
 export { type CloudOptions, daylight, night, type SkyOptions, sunset } from "./settings.ts";
 
+/** A linear HDR texture covering the upper hemisphere, sampled from zenith to horizon.
+ * The caller owns the view. A dynamic source returns a new revision after each write.
+ */
+export interface SkyLayer {
+  readonly view: GPUTextureView;
+  update?(encoder: GPUCommandEncoder, state: SkyOptions): number;
+}
+
 export interface AtmosphereOptions {
+  layer?: SkyLayer;
   width?: number;
   height?: number;
   noiseSize?: number;
@@ -43,6 +52,8 @@ export class Atmosphere implements Sky {
   private noiseBuilds = 0;
   private metersPerUnit = 1;
   private observer: readonly [number, number] = [0, 0];
+  private readonly layer: Optional<SkyLayer>;
+  private revision = 0;
   private readonly recorded = new WeakSet<GPUCommandEncoder>();
 
   constructor(device: GPUDevice, options: AtmosphereOptions = {}) {
@@ -53,7 +64,8 @@ export class Atmosphere implements Sky {
     this.noiseSize = noiseSize;
     this.device = device;
     this.memory = memory;
-    this.images = images(device, memory, width, height);
+    this.layer = options.layer;
+    this.images = images(device, memory, width, height, this.layer?.view);
     this.entries = this.images.entries;
     this.data = new Float32Array(parameterBytes / 4);
     this.staged = new Float32Array(parameterBytes / 4);
@@ -79,7 +91,7 @@ export class Atmosphere implements Sky {
     }
     try {
       if (clouds && !this.volume) {
-        this.weather ??= cloudPrograms(device);
+        this.weather ??= cloudPrograms(device, !!this.layer);
         this.volume = volume(device, memory, this.noiseSize, images, this.weather);
       }
     } catch (error) {
@@ -118,13 +130,22 @@ export class Atmosphere implements Sky {
     return false;
   }
 
+  get hasLayer() {
+    return !!this.layer;
+  }
+
   update(encoder: GPUCommandEncoder, options: SkyOptions = {}) {
     if (this.destroyed) throw Error("Atmosphere was destroyed");
     const scatter = pack(this.staged, options, this.valid ? this.data : undefined);
+    const enabled = this.staged[71] > 0;
+    if (enabled && !this.layer) throw RangeError("Missing upper-sky texture");
+    const revision = enabled ? (this.layer?.update?.(encoder, options) ?? 0) : 0;
+    if (!Number.isSafeInteger(revision)) throw RangeError("Invalid upper-sky revision");
     const observer = [options.position?.[0] ?? 0, options.position?.[2] ?? 0] as const;
     // Ground and clouds affect the probe independently from the scattering table.
     const panorama =
       scatter ||
+      this.revision !== revision ||
       this.changed(16, 19) ||
       this.changed(32, 44) ||
       this.changed(49, 52) ||
@@ -155,6 +176,7 @@ export class Atmosphere implements Sky {
       else this.images.clear(encoder);
       this.updates++;
     }
+    this.revision = revision;
     this.data.set(this.staged);
     this.valid = true;
   }
@@ -164,6 +186,7 @@ export class Atmosphere implements Sky {
     if (this.volume)
       return {
         entries: this.volume.entries,
+        layer: this.layer?.view,
         metersPerUnit: this.metersPerUnit,
         observer: this.observer,
         coverage: this.data[34],
@@ -194,6 +217,8 @@ export class Atmosphere implements Sky {
       updates: this.updates,
       atmosphereUpdates: this.atmosphereUpdates,
       noiseBuilds: this.noiseBuilds,
+      hasLayer: this.hasLayer,
+      ...(this.layer && { upper: this.data[71], layerRevision: this.revision }),
       multipleScattering: this.data[56],
       dustOpticalDepth: this.data[57],
       dustHeight: Math.round(this.data[58] * 1e6) / 1000,

@@ -12,7 +12,7 @@ import { Reflections } from "@crystal/reflections";
 import { reflectionOperations } from "@crystal/reflections/agent";
 import type { Batch, Irradiance, RendererOptions, Vec3 } from "@crystal/renderer";
 import { type Memory, ResourceScope } from "@crystal/resources";
-import { Atmosphere, type SkyOptions } from "@crystal/sky";
+import { Atmosphere, type SkyLayer, type SkyOptions } from "@crystal/sky";
 import { skyOperations } from "@crystal/sky/agent";
 import type { CloudShadows } from "@crystal/sky/shadows";
 import type { ViewFrame } from "@crystal/view";
@@ -26,6 +26,7 @@ interface StageOptions extends Pick<RendererOptions, "shadow" | "material" | "su
   motion?: MotionOptions;
   sky: SkyOptions;
   skyHz?: number;
+  layer?: SkyLayer;
   cloudShadows?: (sky: Atmosphere) => CloudShadows;
   irradiance?: Irradiance;
   grade?: FilmOptions;
@@ -70,7 +71,13 @@ export function createStage(
   const hz = options.skyHz ?? 12;
   if (!Number.isFinite(hz) || hz <= 0) throw RangeError("Invalid sky update frequency");
   return ResourceScope.build((scope) => {
-    const sky = scope.own(new Atmosphere(device, { width: options.panorama ?? 2048, memory }));
+    const sky = scope.own(
+      new Atmosphere(device, {
+        width: options.panorama ?? 2048,
+        memory,
+        ...(options.layer && { layer: options.layer }),
+      }),
+    );
     const probe = scope.own(new EnvironmentProbe(device, { memory, size: 128, samples: 96 }));
     probe.configure({ intensity: options.indirect ?? 1 });
     const local = options.local ? scope.own(options.local(probe)) : undefined;
@@ -104,6 +111,12 @@ export function createStage(
     let lamps: Optional<Light[]>;
     let skyStep = -1;
     let coverage = 0;
+    function invalidateSky() {
+      skyStep = -1;
+      probe.invalidate();
+      local?.invalidate();
+      view.reset();
+    }
     function operations() {
       return [
         ...viewOperations(view, "stage"),
@@ -111,10 +124,7 @@ export function createStage(
         ...(local ? localReflectionOperations(local, "stage.local") : []),
         ...skyOperations(sky, "stage.sky", (value) => {
           overrides = value;
-          skyStep = -1;
-          probe.invalidate();
-          local?.invalidate();
-          view.reset();
+          invalidateSky();
         }),
         ...reflectionOperations(reflections, "stage.reflections"),
         ...motionOperations(motion, "stage.motion"),
@@ -178,6 +188,7 @@ export function createStage(
     return {
       view,
       operations,
+      invalidateSky,
       render,
       cloudShadows,
       lights: grid,

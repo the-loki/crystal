@@ -58,6 +58,7 @@ test("A time lapse crosses midnight, and a manual interruption follows the short
   assert.ok(spatial().sky.sunDirection[1] < -0.4);
   assert.ok(spatial().sky.moonIntensity > 0 && spatial().sky.stars > 0);
   assert.ok(spatial().post.exposure > normal.post.exposure);
+  assert.ok(spatial().sky.upper > 0 && normal.sky.upper === 0);
   const transit = forecast(sky.sample(stand), 1, 0.5);
   assert.deepEqual(transit.sky.sunDirection, sun);
   assert.equal(transit.sky.moonIntensity, 0);

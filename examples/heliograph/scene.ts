@@ -88,6 +88,7 @@ export async function installScene(engine: Engine<SurveyInput>, screen: Screen) 
     bounce: query.get("bounce") !== "off",
     local: query.get("reflections") !== "sky",
     rain: query.get("rain") !== "off",
+    aurora: query.get("aurora") !== "off",
     lightning: query.has("lightning")
       ? query.get("lightning") !== "off"
       : !matchMedia("(prefers-reduced-motion: reduce)").matches,

@@ -19,7 +19,8 @@ import { VirtualShadows } from "@crystal/shadows";
 import { shadowOperations } from "@crystal/shadows/agent";
 import type { SkyOptions } from "@crystal/sky";
 import { AerialClouds } from "@crystal/sky/aerial";
-import { aerialOperations, cloudShadowOperations } from "@crystal/sky/agent";
+import { aerialOperations, auroraOperations, cloudShadowOperations } from "@crystal/sky/agent";
+import { Aurora } from "@crystal/sky/aurora";
 import { CloudShadows } from "@crystal/sky/shadows";
 import { virtualTextureOperations } from "@crystal/virtual-texture/agent";
 import { rainRipplesWGSL, waterWGSL } from "@crystal/water";
@@ -61,6 +62,7 @@ interface Options {
   bounce?: boolean;
   local?: boolean;
   lightning?: boolean;
+  aurora?: boolean;
   rain?: boolean;
   progress?: (fraction: number) => void;
 }
@@ -98,9 +100,12 @@ async function setup(
     options.bounce === false
       ? undefined
       : scope.own(await createLighting(device, memory, grid, indirect()));
+  const aurora =
+    options.aurora === false ? undefined : scope.own(new Aurora(device, { memory, width: 2048 }));
   const stage = scope.own(
     createStage(surface, memory, {
       sky: clear,
+      ...(aurora && { layer: aurora }),
       skyHz: 60,
       motion: { mode: options.blur === false ? "off" : "half" },
       ...(light && { irradiance: light.volume }),
@@ -147,7 +152,7 @@ async function setup(
   );
   scope.defer(clouds.attach(stage.view));
 
-  return { stage, shadow, relief, light, clouds, renderer };
+  return { stage, shadow, relief, light, clouds, renderer, aurora };
 }
 
 export function createBasin(
@@ -157,7 +162,7 @@ export function createBasin(
 ) {
   return ResourceScope.load(async (scope) => {
     const { device } = surface;
-    const { stage, shadow, relief, light, clouds, renderer } = await setup(
+    const { stage, shadow, relief, light, clouds, renderer, aurora } = await setup(
       surface,
       memory,
       scope,
@@ -200,6 +205,7 @@ export function createBasin(
     const operations = [
       ...stage.operations(),
       ...climate.operations,
+      ...(aurora ? auroraOperations(aurora, "stage.aurora", stage.invalidateSky) : []),
       ...(light?.operations ?? []),
       ...(stage.cloudShadows
         ? cloudShadowOperations(stage.cloudShadows, "stage.clouds.shadow")
@@ -254,6 +260,7 @@ export function createBasin(
         surfaceParams: surfaceWeather(region, bolts?.inspect().energy ?? 0, time),
         sky: {
           ...weather.sky,
+          ...(!aurora && { upper: 0 }),
           ...(flash && { clouds: { ...weather.sky.clouds, flash } }),
           ...shot.sky,
         },
@@ -281,8 +288,8 @@ export function createBasin(
     }
     function inspect() {
       return {
-        local: stage.local?.inspect(),
-        irradiance: light?.volume.inspect(),
+        ...(stage.local && { local: stage.local.inspect() }),
+        ...(light && { irradiance: light.volume.inspect() }),
         map: ground.map.stats(),
         partition: districts.partition.stats(),
         stones: rocks.counts(),
@@ -290,13 +297,14 @@ export function createBasin(
         wake: wake.inspect(),
         weather: {
           ...(bolts?.inspect() ?? { energy: 0, lights: 0, segments: 0 }),
-          rain: rain?.inspect(),
+          ...(rain && { rain: rain.inspect() }),
+          ...(aurora && { aurora: aurora.inspect() }),
         },
         scans: scans.inspect(),
         shadows: shadow.stats(),
         relief: relief.stats(),
         clouds: clouds.inspect(),
-        skyShadow: stage.cloudShadows?.inspect(),
+        ...(stage.cloudShadows && { skyShadow: stage.cloudShadows.inspect() }),
         lights: stage.lights.count,
       };
     }

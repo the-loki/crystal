@@ -297,7 +297,18 @@ fn background(uv:vec2f,y:f32)->vec3f{
 
 `;
 
-export function panorama(clouds: boolean) {
+export function upperSky(binding: number) {
+  return /* wgsl */ `
+ @group(0) @binding(${binding}) var skyLayer:texture_2d<f32>;
+ fn incomingGlow(uv:vec2f,y:f32)->vec3f{
+  if(weather.emission.w==0.||y<=0.){return vec3f(0.);}
+  let texel=textureSampleLevel(skyLayer,linear,uv*vec2f(1.,2.),0.).rgb;
+  return texel*(weather.emission.w*smoothstep(.002,.124,y));
+ }
+ `;
+}
+
+export function panorama(clouds: boolean, layer = false) {
   return (
     medium +
     /* wgsl */ `
@@ -307,6 +318,7 @@ export function panorama(clouds: boolean) {
 @group(0) @binding(3) var linear:sampler;
 ${clouds ? cloudy : ""}
 ${skyBackground}
+${layer ? upperSky(clouds ? 6 : 4) : ""}
 @compute @workgroup_size(8,8)
 fn build(@builtin(global_invocation_id) id:vec3u){
   let size=textureDimensions(output);
@@ -317,7 +329,8 @@ fn build(@builtin(global_invocation_id) id:vec3u){
   let f=fract(vec3f(id.xyx)*vec3f(.1031,.1030,.0973));
   let v=f+dot(f,f.yzx+33.33);
   let seed=fract((v.x+v.y)*v.z);
-  let value=${clouds ? "layered(d,bg,.37+.26*seed,weather.profile.y,u32(weather.cloudLight.w))" : "vec4f(bg,1.)"};
+  var value=${clouds ? "layered(d,bg,.37+.26*seed,weather.profile.y,u32(weather.cloudLight.w))" : "vec4f(bg,1.)"};
+  ${layer ? "value+=vec4f(incomingGlow(uv,d.y)*value.a,0.);" : ""}
   textureStore(output,id.xy,clamp(value,vec4f(0.),vec4f(65504.)));
 }
 `

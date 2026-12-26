@@ -20,6 +20,8 @@ export interface CloudOptions {
 }
 
 export interface SkyOptions {
+  /** Intensity of the optional upper hemisphere above the clouds. */
+  upper?: number;
   horizon?: "local" | "planet";
   eclipse?: boolean | EclipseTransit;
   sunDirection?: Vec3;
@@ -222,6 +224,7 @@ export function pack(data: Float32Array, options: SkyOptions, previous?: Float32
   if (changed) lighting(data);
   clouds(data, options, altitude, unit);
   emission(data, options, unit);
+  data[71] = bounded(options.upper ?? 0, 0, 256);
   if (
     (data[34] || data[51]) &&
     (changed || previous?.[32] !== data[32] || previous?.[33] !== data[33])

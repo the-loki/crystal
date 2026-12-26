@@ -128,6 +128,14 @@
 
 复查发现启用环境探针时使用的间接照明函数没有收到衰减参数。已移到材质调用前统一计算，增加带清漆材质的 GPU 回归测试，重拍了这轮所有机位。下面的图和第 39、40 轮的链接均指向修订后画面。
 
+41. [初版光帘](../../docs/images/heliograph-banding.webp)在斜视角处能看见等距横纹，紫色偏亮。把月光和云暂时关闭，隔离体积积分的误差。
+42. 叠加按射线路径长度计算的[多级过滤](../../docs/images/heliograph-filtered.webp)。横纹退去，弧线的细条也过软。按每段光线横穿的距离补采样。
+43. 调整[高度分色、褶皱与积分精度](../../docs/images/heliograph-curtain.webp)，复查 41 张画面，另对比 8 对湖畔机位。核对[透云](../../docs/images/heliograph-rays.webp)、[云海上空](../../docs/images/heliograph-magnetic.webp)和[观测站](../../docs/images/heliograph-nocturne.webp)的夜空。详见[夜航操作](weather/README.md#夜航)。
+
+| [只保留月光与星空](../../docs/images/heliograph-moon.webp) | [同机位增加光帘](../../docs/images/heliograph-aurora.webp)  |
+| ---------------------------------------------------------- | ----------------------------------------------------------- |
+| ![接收盘前的月光](../../docs/images/heliograph-moon.webp)  | ![盐湖的极光反射](../../docs/images/heliograph-aurora.webp) |
+
 | [正午](../../docs/images/heliograph-brine.webp)      | [日落](../../docs/images/heliograph-lakesunset.webp)  | [午夜](../../docs/images/heliograph-moonlake.webp)      |
 | ---------------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------- |
 | ![盐湖浅滩](../../docs/images/heliograph-brine.webp) | ![夕照](../../docs/images/heliograph-lakesunset.webp) | ![月光倒影](../../docs/images/heliograph-moonlake.webp) |

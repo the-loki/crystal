@@ -78,8 +78,11 @@ export function allocate(
   }
 }
 
-export function programs(device: GPUDevice, samples: number, half: boolean) {
-  const module = device.createShaderModule({ label: "Aerial clouds", code: aerialShader(samples) });
+export function programs(device: GPUDevice, samples: number, half: boolean, upper = false) {
+  const module = device.createShaderModule({
+    label: "Aerial clouds",
+    code: aerialShader(samples, upper),
+  });
   const compose: GPUBlendState = {
     color: { srcFactor: "one", dstFactor: "one-minus-src-alpha" },
     alpha: { srcFactor: "zero", dstFactor: "one" },
@@ -109,10 +112,12 @@ export function bindings(
   hdr: GPUTexture,
   depth: GPUTexture,
   weather: readonly GPUBindGroupEntry[],
+  upper?: GPUTextureView,
 ) {
   const layer = resources.layer?.createView();
   const entries = [
     ...weather,
+    ...(upper ? [{ binding: 9, resource: upper }] : []),
     { binding: 6, resource: depth.createView() },
     { binding: 7, resource: { buffer: resources.camera } },
   ];
