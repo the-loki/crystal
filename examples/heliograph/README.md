@@ -4,20 +4,23 @@
 
 ## 实景检查
 
-已合并[七号航站](port/README.md)、[风门峡](gorge/README.md)、地形、水体、矿区、镜阵、[风暴脊](ridge/README.md)和研究机。[六站任务](survey/README.md)已接入[飞行物理](flight/README.md)，界面正在整合。用 `node examples/heliograph/test/basin.browser.mjs` 在本地临时目录构建画面测试。也会随 `pnpm test:browser` 执行。测试统一用 2560 × 1440 的原生画幅，比较从南岸到矿坑和太阳冠的切镜，再在东北山地同一位置比较云内和晴空。每次重置相机历史都会更新环境探针，避免暂停时保留前一地带的天空光。
+已合并[七号航站](port/README.md)、[鸣沙海](erg/README.md)、[空运线](traffic/README.md)、[风门峡](gorge/README.md)、地形、水体、矿区、镜阵、[风暴脊](ridge/README.md)和研究机。[六站任务](survey/README.md)已接入[飞行物理](flight/README.md)，界面正在整合。用 `node examples/heliograph/test/basin.browser.mjs` 在本地临时目录构建画面测试。也会随 `pnpm test:browser` 执行。测试统一用 2560 × 1440 的原生画幅，比较从南岸到矿坑和太阳冠的切镜，再在东北山地同一位置比较云内和晴空。每次重置相机历史都会更新环境探针，避免暂停时保留前一地带的天空光。
 
-| 系统                                            | 运行方式                                                                                     | 复核位置                                            |
-| ----------------------------------------------- | -------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| [高程与地表](terrain/README.md)                 | 一份高程同时支持 CPU 查询、GPU 地形和固定的投影几何。九层同心网格合计 917504 个三角形。      | `terrain.stats`、`terrain.ring`                     |
-| [分区地表](terrain/README.md#分区落石)          | 大型岩壁保留碰撞位置，圆石和碎屑只在近景单元内生成。                                         | `partition.stats`、`partition.list`                 |
-| [生态群落](flora/README.md)                     | 河口、坡面和高台分布棕榈、金合欢、杜松、龙舌兰、芦苇与荒漠灌草。仅作景物，飞行碰撞不含树冠。 | `survey.stats` 中的 `flora`                         |
-| [虚拟几何](../../docs/virtual-geometry.md)      | 岩壁、圆石、碎石分别在 GPU 选页和间接绘制，视图和阴影使用不同的选簇结果。                    | `stage.geometry.stats`                              |
-| [地形阴影](../../docs/clipmap.md)               | 全域 64 个投影分块，矿区加 16 个 8 米间距的细块。只向阴影传递。                              | `terrain.shadows.stats`、`terrain.pit.stats`        |
-| [稀疏阴影](../../docs/shadows.md)               | 跟随相机移动，最多驻留 96 页，每帧最多重画 12 页。                                           | `stage.shadows.stats`、`stage.shadows.probe`        |
-| [地表遮蔽和沉积](../../docs/virtual-texture.md) | 根据像素足迹选择层级，缺页回退到父页，每帧最多上传四页。                                     | `terrain.relief.stats`、`terrain.relief.probe`      |
-| [间接光](../../docs/irradiance-volume.md)       | 两个 Worker 用投影立体角积分烘焙九块 12 × 9 × 12 探针体积，每个探针保留六个方向。            | `stage.irradiance.stats`、`stage.irradiance.sample` |
-| [局部反射](../../docs/environment.md)           | 以飞机为中心，在附近收集场站建筑的辐射亮度，六面各 128 × 128。水上只为反射绘制局部平面。     | `stage.local.stats`                                 |
-| [高空云层](../../docs/aerial-clouds.md)         | 全分辨率在场景深度前积分，允许穿云。日食同时改变直射光、雾和天空反射。                       | `stage.sky.stats`、`stage.clouds.stats`             |
+| 系统                                            | 运行方式                                                                                          | 复核位置                                            |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| [高程与地表](terrain/README.md)                 | 一份高程同时支持 CPU 查询、GPU 地形和固定的投影几何。九层同心网格合计 917504 个三角形。           | `terrain.stats`、`terrain.ring`                     |
+| [分区地表](terrain/README.md#分区落石)          | 大型岩壁保留碰撞位置，圆石和碎屑只在近景单元内生成。                                              | `partition.stats`、`partition.list`                 |
+| [生态群落](flora/README.md)                     | 河口、坡面和高台分布棕榈、金合欢、杜松、龙舌兰、芦苇与荒漠灌草。仅作景物，飞行碰撞不含树冠。      | `survey.stats` 中的 `flora`                         |
+| [采风站](erg/README.md)                         | E17 的浮台、塔基、输送廊和石门等使用 145 个静态碰撞盒。步行船、滑沙船、运输机和风帆作为动态景物。 | `ergColliders()`、`ergSite`                         |
+| [空运与系留](traffic/README.md)                 | 四个货运地标、七条航线、补给站和浮标。近距离更新绞盘、旋翼、货梯和航灯，远处切换到简化网格。      | `trafficSites`、`courierAt()`                       |
+| [尾流](wake/README.md)                          | 喷流、贴水飞行的浪花、下洗扬尘和接收信号的扫描波纹共享一批动态网格。                              | `survey.stats` 中的 `wake`                          |
+| [虚拟几何](../../docs/virtual-geometry.md)      | 岩壁、圆石、碎石分别在 GPU 选页和间接绘制，视图和阴影使用不同的选簇结果。                         | `stage.geometry.stats`                              |
+| [地形阴影](../../docs/clipmap.md)               | 全域 64 个投影分块，矿区加 16 个 8 米间距的细块。只向阴影传递。                                   | `terrain.shadows.stats`、`terrain.pit.stats`        |
+| [稀疏阴影](../../docs/shadows.md)               | 跟随相机移动，最多驻留 96 页，每帧最多重画 12 页。                                                | `stage.shadows.stats`、`stage.shadows.probe`        |
+| [地表遮蔽和沉积](../../docs/virtual-texture.md) | 根据像素足迹选择层级，缺页回退到父页，每帧最多上传四页。                                          | `terrain.relief.stats`、`terrain.relief.probe`      |
+| [间接光](../../docs/irradiance-volume.md)       | 两个 Worker 用投影立体角积分烘焙九块 12 × 9 × 12 探针体积，每个探针保留六个方向。                 | `stage.irradiance.stats`、`stage.irradiance.sample` |
+| [局部反射](../../docs/environment.md)           | 以飞机为中心，在附近收集场站建筑的辐射亮度，六面各 128 × 128。水上只为反射绘制局部平面。          | `stage.local.stats`                                 |
+| [高空云层](../../docs/aerial-clouds.md)         | 全分辨率在场景深度前积分，允许穿云。日食同时改变直射光、雾和天空反射。                            | `stage.sky.stats`、`stage.clouds.stats`             |
 
 参数和材料通过[场景入口](basin.ts)组装。各区的 WGSL 片段只参与这个示例的编译。游戏不需要在线地图服务或外部材质服务器。
 
@@ -47,6 +50,9 @@
 20. 在 27 个机位保留环境探针和屏幕空间反射，检查[机库侧墙](../../docs/images/heliograph-depot-before.webp)和[桥底峡谷](../../docs/images/heliograph-river-before.webp)的暗部。没有额外的静态反弹和局部立方体反射。
 21. 在相同机位加入间接光和局部反射。体积图集共 559,872 字节，保留一份可供 Agent 重新载入的 CPU 数据。每个区域的直接照度、反射率和几何均由场景近似指定。日冕站接收盘附近实测，近场采样结果原来对采样格数敏感，改用[面片投影积分](../../docs/lightmap.md#按投影立体角积分)。
 22. 反射采集排除整块水面网格和专用投影模型，河口从 430,294 个三角形减到 2 个。原湖面仍由主视图渲染。合并稳定的岩石投影后复查 27 处，包括[机库侧墙](../../docs/images/heliograph-depot-after.webp)和[桥底峡谷](../../docs/images/heliograph-river-after.webp)。
+23. 加入[系留飞艇](../../docs/images/heliograph-leviathan.webp)、[货梯](../../docs/images/heliograph-hoist.webp)、[南北风门](../../docs/images/heliograph-windgate.webp)和[东岸枢纽](../../docs/images/heliograph-harbor.webp)，实地复查 15 处机位。起飞区的货运物件由 162,320 个三角形降至 31,768 个，日冕站由 107,108 降至 6,336 个。物理 Worker 用 20,552 步走完原航线，无复位。
+24. 加入[采风站](../../docs/images/heliograph-aeolian.webp)、[步行船](../../docs/images/heliograph-walker.webp)和[滑沙船](../../docs/images/heliograph-skiffs.webp)，复核 16 个机位，含[石门净空](../../docs/images/heliograph-passage.webp)和 E17 近景。现在第二站在实体甲板上接收信号，实测 20,553 步完成六站，累计 82,178 米。主航线共 45 个中途航标，本次命中 44 个。
+25. 接入[尾流](wake/README.md)。固定机位在 2K 下轮换有机体和无机体的画面，检查停止发射后无残留，所有样本中溢出均为零。飞行物理测试与画面测试分别执行，`node examples/heliograph/flight/test/flight.browser.mjs` 可复跑六站轨迹。
 
 | 第二轮                                                               | 第三轮                                                       |
 | -------------------------------------------------------------------- | ------------------------------------------------------------ |
