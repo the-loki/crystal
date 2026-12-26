@@ -8,6 +8,7 @@ import { foeSpecs } from "./foes/index.ts";
 import { state } from "./foes/motion.ts";
 import { skyFlash } from "./rain/index.ts";
 import { ease } from "./seals/gold.ts";
+import { lanternPosts } from "./temple/lights.ts";
 
 export const weather = {
   ...daylight,
@@ -80,15 +81,17 @@ export function conditions(s: Encounter, { hero, foes }: Cast) {
 function bulb(position: Vec3, color: Vec3, intensity: number, radius: number): Light {
   return { type: "point", position, color, intensity, radius };
 }
-const lamps: Light[] = [];
-for (const x of [-5.74, 5.74])
-  for (const z of [-26.851, -21.033, 22.194, 27.853])
-    lamps.push(bulb([x, 1.9, z], [1, 0.433, 0.083], 5.16, 5.53));
 const teal: Vec3 = [0.028, 0.76, 0.93];
 const gold: Vec3 = [1, 0.41, 0.087];
 export function lanterns(s: Encounter, { hero, foes }: Cast, tip: Vec3) {
   const [x, y, z] = hero.position;
-  const lights = lamps.slice();
+  const lights: Light[] = [];
+  for (const { glass } of lanternPosts) {
+    // Match the emission phase at the center of the lamp glass.
+    const phase = (glass[0] + glass[1] * 0.73) * 1.09;
+    const power = 0.921 + 0.083 * Math.sin(hero.time * 4.41 + phase);
+    lights.push(bulb(glass, gold, power * 18.4, 7.14));
+  }
   const burst = hero.action === "burst";
   const blade = hero.action?.startsWith("attack") ?? false;
   lights.push(bulb(tip, teal, burst ? 8 : blade ? 2.46 : 0.39, burst ? 6 : 2.76));

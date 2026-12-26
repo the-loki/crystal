@@ -70,3 +70,26 @@ test("the shrine darkens with the unfolding wings and clears after the final blo
   s.tick = 180;
   assert.deepEqual(sky().environment.sunColor, bright.environment.sunColor);
 });
+
+test("the court and shrine post lights sit at the glass, flicker in place and rewind", async () => {
+  const { game, s } = await trial();
+  const sample = (time: number) => {
+    const actors = cast(game.world, time, 1);
+    const lights = lanterns(s, actors, [0, 0, 0]);
+    return lights.filter(
+      (l) => Math.abs(l.position[0]) > 6 && l.position[1] < 2.4 && l.position[1] > 1.58,
+    );
+  };
+  const start = sample(1.2),
+    later = sample(1.52);
+  assert.equal(start.length, 24);
+  assert.deepEqual(start, sample(1.2));
+  for (const [i, lamp] of start.entries()) {
+    const [x, y, z] = lamp.position;
+    const height = Math.abs(x) < 7 ? (z < 0 ? 1.128 : 0.974) : 0.906;
+    assert.ok(Math.abs(y - 1.817 * height) < 0.01);
+    assert.deepEqual(lamp.position, later[i].position);
+    assert.notEqual(lamp.intensity, later[i].intensity);
+    assert.ok(lamp.intensity > 5 && lamp.radius > y * 2);
+  }
+});
