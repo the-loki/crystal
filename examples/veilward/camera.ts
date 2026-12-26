@@ -6,6 +6,7 @@ import type { Encounter } from "./combat/world.ts";
 import type { FoeInput } from "./foes/index.ts";
 import type { HeroInput } from "./hero/index.ts";
 import { ease } from "./seals/gold.ts";
+import { dialCenter } from "./temple/clock.ts";
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
@@ -60,8 +61,13 @@ export function frameCamera(
   if (s.phase === "title") return title(aspect, hero.time);
   if (s.phase !== "play" && !finishing(s)) return conclusion(s, hero, aspect, now);
   const [x, h, z] = hero.position;
-  const yaw = s.previousYaw + deltaYaw(s.previousYaw, s.yaw) * t;
-  const pitch = mix(s.previousPitch, s.pitch, t);
+  let yaw = s.previousYaw + deltaYaw(s.previousYaw, s.yaw) * t;
+  const restore = s.phase === "victory" ? ease(3, 76, now - s.ended) : 0;
+  if (restore) {
+    const turn = deltaYaw(yaw, Math.atan2(dialCenter[0] - x, dialCenter[2] - z));
+    yaw += turn * ease(1.14, 0.397, Math.abs(turn)) * 0.614 * restore;
+  }
+  const pitch = mix(s.previousPitch, s.pitch, t) * (1 - restore);
   const boss = s.stage === "warden" ? ease(0, 82, now - s.entered) : 0;
   const tall = clamp((1.32 - aspect) / 0.69);
   const pulse = hero.action === "burst" ? Math.sin((hero.phase ?? 0) * Math.PI) : 0;
@@ -76,15 +82,19 @@ export function frameCamera(
   // Return before impact so a successful parry can cancel the swing without a cut.
   const strike = warden?.action === "slam" ? (warden.phase ?? 0) : 0;
   const lift = boss * ease(0.02, 0.27, strike) * ease(0.62, 0.48, strike);
-  const away = 4.31 + 2.91 * boss + 0.72 * tall + 0.68 * pulse - 0.94 * duel + 1.02 * lift;
-  const offset = -0.74 - (0.4 + 1.38 * duel + 2.16 * boss) * (1 - tall);
+  const away =
+    4.31 + 2.91 * boss + 0.72 * tall + 0.68 * pulse - 0.94 * duel + 1.02 * lift - 2.21 * restore;
+  const offset = -0.74 - (0.4 + 1.38 * duel + 2.16 * boss - 0.79 * restore) * (1 - tall);
   const focus = 5.13 - 2.52 * duel - 2.18 * boss;
   const dx = Math.sin(yaw),
     dz = Math.cos(yaw);
   const climb = Math.sin(pitch) * away;
   const eye: Vec3 = [
     x - dx * away + dz * offset,
-    Math.max(0.87, 2.491 + 1.42 * boss + 0.48 * lift + 0.38 * h + 0.32 * pulse + climb),
+    Math.max(
+      0.87,
+      2.491 + 1.42 * boss + 0.48 * lift + 0.38 * h + 0.32 * pulse + climb - 1.96 * restore,
+    ),
     z - dz * away - dx * offset,
   ];
   const target: Vec3 = [
@@ -95,10 +105,11 @@ export function frameCamera(
       1.111 * lift +
       0.35 * h -
       0.18 * climb -
+      0.168 * restore -
       1.9 * Math.max(0, pitch - 0.4),
     z + dz * focus,
   ];
-  const fov = 0.925 + 0.166 * boss + 0.094 * lift + 0.36 * tall + 0.047 * pulse;
+  const fov = 0.925 + 0.166 * boss + 0.094 * lift + 0.36 * tall + 0.047 * pulse - 0.061 * restore;
   const reach = armScale(s, now, hero.position, eye, warden);
   if (reach >= 1) return lens(eye, target, aspect, fov);
   const shot = reframe(hero.position, eye, target, fov, boss, reach, warden);

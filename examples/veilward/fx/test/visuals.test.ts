@@ -569,3 +569,39 @@ test("a lightning channel cools without jumping sideways between adjacent frames
   }
   fx.destroy();
 });
+
+test("the released light rises from the fallen Warden and returns to the dial", () => {
+  const rig = stage(),
+    fx = createCombatFX(rig.renderer);
+  fx.step({ ...scene(2), hits: [{ kind: "victory", position: [1.12, 1.6, 69.8] }] });
+  const from = fx.update(eye, 2.43);
+  const at = fx.update(eye, 3.21);
+  assert.ok(from.length >= 2 && at.length >= 2);
+  const peak = (lights: typeof at) => Math.max(...lights.map((l) => l.position[1]));
+  assert.ok(peak(at) > peak(from) + 3);
+  assert.ok(Math.abs(peak(at) - 10.82) < 1e-5);
+  const data = vertices(fx, rig);
+  assert.ok(data.filter((_, i) => i % 12 === 1).some((y) => y > 11));
+  assert.equal(fx.stats.discarded, 0);
+  assert.deepEqual(fx.update(eye, 3.21), at);
+  assert.deepEqual(vertices(fx, rig), data);
+  assert.deepEqual(fx.update(eye, 4.22), []);
+  fx.destroy();
+});
+
+test("the victory pulse cools all active storm fractures before the results cut", () => {
+  const rig = stage(),
+    fx = createCombatFX(rig.renderer);
+  fx.step({
+    ...scene(1),
+    hits: [
+      { kind: "slam", position: zero },
+      { kind: "lightning", position: zero },
+    ],
+  });
+  fx.step({ ...scene(2), hits: [{ kind: "victory", position: [1, 1.6, 70] }] });
+  assert.equal(fx.stats.impacts, 3);
+  fx.step(scene(3.26));
+  assert.equal(fx.stats.impacts, 1);
+  fx.destroy();
+});

@@ -10,6 +10,7 @@ import { eventSample, type Impact, impact } from "./impact.ts";
 import { clamp, jade } from "./light.ts";
 import { type Factory, GlowMesh } from "./mesh.ts";
 import { comet } from "./projectiles.ts";
+import { restoreDial } from "./relic.ts";
 import { Ribbon } from "./ribbon.ts";
 import { prime } from "./sigil.ts";
 import type { CombatProjectile, CombatStep, CombatWarning } from "./types.ts";
@@ -58,6 +59,11 @@ export function createCombatFX(
       for (let i = Math.max(0, input.hits.length - 40); i < input.hits.length; i++)
         hits.push(eventSample(input.hits[i], last, i));
       if (hits.length > 40) hits.splice(0, hits.length - 40);
+      if (input.hits.some((h) => h.kind === "victory")) {
+        for (const h of hits)
+          if (h.kind === "slam" || h.kind === "lightning")
+            h.life = Math.min(h.life, last - h.started + 1.19);
+      }
     }
     stats.impacts = hits.length;
     shots.length = warnings.length = 0;
@@ -94,6 +100,7 @@ export function createCombatFX(
       const hit = hits[i];
       impact(mesh, hit, time, groundY);
       const age = time - hit.started;
+      if (hit.kind === "victory") restoreDial(mesh, hit, age, lights);
       if (hit.kind === "lightning" && age < 0.44) {
         const [x, , z] = hit.position;
         lights.push({
