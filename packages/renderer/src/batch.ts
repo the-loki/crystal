@@ -1,7 +1,7 @@
 import type { Optional } from "@crystal/core";
 import type { Memory, Reservation } from "@crystal/resources";
 import { Allocation } from "./allocation.ts";
-import type { Geometry } from "./mesh.ts";
+import { type Drawable, type IndirectDraw, indirect } from "./indirect.ts";
 import type { Pipelines } from "./pipeline.ts";
 import { type Batch, type Instance, surfaceIds } from "./types.ts";
 
@@ -10,10 +10,12 @@ const instanceSize = instanceFloats * Float32Array.BYTES_PER_ELEMENT;
 // Two indexed draw records share one storage binding.
 export const drawStride = 5 * Uint32Array.BYTES_PER_ELEMENT;
 
-function bind(device: GPUDevice, layout: GPUBindGroupLayout, buffers: GPUBuffer[]) {
+function bind(device: GPUDevice, layout: GPUBindGroupLayout, buffers: Optional<GPUBuffer>[]) {
   return device.createBindGroup({
     layout,
-    entries: buffers.map((buffer, binding) => ({ binding, resource: { buffer } })),
+    entries: buffers.flatMap((buffer, binding) =>
+      buffer ? [{ binding, resource: { buffer } }] : [],
+    ),
   });
 }
 
@@ -36,6 +38,8 @@ export class DrawBatch {
   readonly draw: GPUBuffer;
   readonly compute: GPUBindGroup;
   readonly render: GPUBindGroup;
+  readonly stream: Optional<IndirectDraw>;
+  readonly surfaces: ReturnType<Pipelines["surfaces"]>;
   readonly data: GPUBuffer;
   readonly bounds: GPUBuffer;
   readonly visible: GPUBuffer;
@@ -47,7 +51,7 @@ export class DrawBatch {
   private staging: Optional<Float32Array<ArrayBuffer>>;
   private scratch: Optional<Reservation>;
   private quiet = 0;
-  mesh: Geometry;
+  mesh: Drawable;
   count = 0;
   index = 0;
   private source: Optional<WeakRef<Batch>>;
@@ -59,7 +63,7 @@ export class DrawBatch {
     device: GPUDevice,
     pipelines: Pipelines,
     frame: GPUBuffer,
-    mesh: Geometry,
+    mesh: Drawable,
     count: number,
     memory?: Memory,
   ) {
@@ -97,10 +101,30 @@ export class DrawBatch {
       ]);
       if (pipelines.motion) {
         this.previous = make("Previous transforms", this.capacity * 64, STORAGE | COPY_DST);
-        shared.push(this.previous);
       }
-      this.render = bind(device, pipelines.batch, shared);
+      this.surfaces = pipelines.surfaces(indirect(mesh) ? mesh.pull : undefined);
+      if (indirect(mesh)) {
+        this.stream = mesh.bind({
+          device,
+          ...(memory ? { memory } : {}),
+          capacity: this.capacity,
+          frame,
+          instances: this.data,
+          visible: this.visible,
+          draw: this.draw,
+        });
+        this.render = bind(device, this.surfaces.batch, [
+          frame,
+          this.data,
+          this.stream.records,
+          this.previous,
+          this.stream.heap,
+        ]);
+      } else {
+        this.render = bind(device, this.surfaces.batch, [...shared, this.previous]);
+      }
     } catch (error) {
+      this.stream?.destroy();
       this.allocation.destroy();
       throw error;
     }
@@ -138,7 +162,7 @@ export class DrawBatch {
       if (batch.revision !== undefined) this.releaseStaging();
     }
   }
-  update(queue: GPUQueue, mesh: Geometry, batch: Batch) {
+  update(queue: GPUQueue, mesh: Drawable, batch: Batch) {
     const surface = surfaceIds[batch.surface ?? "solid"];
     if (!Number.isInteger(surface)) throw Error("Unknown surface");
     const count = batch.instances.length;
@@ -162,11 +186,8 @@ export class DrawBatch {
     }
     if (reuse) return 0;
     if (resized) {
-      queue.writeBuffer(
-        this.draw,
-        0,
-        new Uint32Array([mesh.count, 0, 0, 0, 0, mesh.count, 0, 0, 0, 0]),
-      );
+      const indices = indirect(mesh) ? 0 : mesh.count;
+      queue.writeBuffer(this.draw, 0, new Uint32Array([indices, 0, 0, 0, 0, indices, 0, 0, 0, 0]));
     }
     this.count = count;
     this.mesh = mesh;
@@ -176,6 +197,12 @@ export class DrawBatch {
     return count * instanceSize;
   }
   encode(pass: GPURenderPassEncoder, shadow = false) {
+    if (indirect(this.mesh)) {
+      if (!this.stream) throw Error("Missing indirect draw");
+      pass.setBindGroup(0, this.render);
+      pass.drawIndirect(this.stream.args, shadow ? 16 : 0);
+      return;
+    }
     pass.setVertexBuffer(0, this.mesh.vertex);
     if (this.mesh.extra) pass.setVertexBuffer(1, this.mesh.extra);
     pass.setIndexBuffer(this.mesh.index, "uint32");
@@ -183,6 +210,7 @@ export class DrawBatch {
     pass.drawIndexedIndirect(this.draw, shadow ? drawStride : 0);
   }
   destroy() {
+    this.stream?.destroy();
     this.releaseStaging();
     this.allocation.destroy();
   }

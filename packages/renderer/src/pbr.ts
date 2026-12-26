@@ -8,7 +8,7 @@ export function mappedVertex(attributes: boolean) {
     : "";
 }
 
-export function mappedSurface(attributes: boolean) {
+export function mappedSurface(attributes: boolean, pull = false) {
   return /* wgsl */ `
 struct MapFactors {
   emissionCutoff:vec4f,
@@ -34,7 +34,8 @@ struct MaskVertex {
   @location(0) uv:vec2f,
   @location(1) opacity:f32,
 }
-@vertex fn maskedCaster(v:Vertex,@builtin(instance_index) i:u32)->MaskVertex {
+@vertex fn maskedCaster(${pull ? "@builtin(vertex_index) j:u32" : "v:Vertex"},@builtin(instance_index) i:u32)->MaskVertex {
+  ${pull ? "let v=pullVertex(i*2u+1u,j);" : ""}
   return MaskVertex(casterPosition(v,i),v.uv,${attributes ? "v.opacity" : "1.0"});
 }
 @fragment fn coverage(f:MaskVertex){

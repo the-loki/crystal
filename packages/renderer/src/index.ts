@@ -5,6 +5,7 @@ import { BudgetError, type Memory, textureBytes } from "@crystal/resources";
 import { Allocation } from "./allocation.ts";
 import { DrawBatch, drawStride, visibility } from "./batch.ts";
 import { writeFrame } from "./frame.ts";
+import { type Drawable, indirect } from "./indirect.ts";
 import { MappedMaterial } from "./material.ts";
 import { Geometry } from "./mesh.ts";
 import { project, Snapshot } from "./motion.ts";
@@ -26,6 +27,8 @@ import type {
   TemporalInputs,
 } from "./types.ts";
 
+export type { IndirectBindings, IndirectDraw, IndirectMesh } from "./indirect.ts";
+export { shared as instanceWGSL } from "./shaders.ts";
 export type {
   Batch,
   DynamicMesh,
@@ -116,7 +119,7 @@ function shadows({ encoder, batches, programs, frame, uniforms }: Context) {
     camera: frame.camera.position,
     batches: casters,
     bounds(mesh) {
-      if (!(mesh instanceof Geometry)) throw Error("Unknown shadow mesh");
+      if (!(mesh instanceof Geometry) && !indirect(mesh)) throw Error("Unknown shadow mesh");
       return mesh.bounds;
     },
     draw(view, project, offset) {
@@ -136,9 +139,9 @@ function shadows({ encoder, batches, programs, frame, uniforms }: Context) {
         for (const batch of batches) {
           const { castShadow, pbr, lightmap, albedoMap, transparent } = frame.batches[batch.index];
           if (castShadow === false || transparent) continue;
-          const pipeline = pbr?.masked
-            ? programs.mapped(Boolean(batch.mesh.extra)).caster()
-            : programs.caster;
+          const pipeline = batch.surfaces
+            .variant(Boolean(pbr?.masked), Boolean(batch.mesh.extra))
+            .caster();
           if (previous !== pipeline) pass.setPipeline(pipeline);
           previous = pipeline;
           if (pbr?.masked) pass.setBindGroup(2, programs.maps.get(lightmap, albedoMap, pbr));
@@ -163,7 +166,7 @@ function forwardMeshes(
     const source = frame.batches[batch.index];
     if (Boolean(source.transparent) !== transparent) continue;
     const { lightmap, albedoMap, materialGroup, pbr } = source;
-    const variant = pbr ? programs.mapped(Boolean(batch.mesh.extra)) : programs.plain;
+    const variant = batch.surfaces.variant(!!pbr, Boolean(batch.mesh.extra));
     const pipeline = variant.forward(count, transparent);
     if (previous !== pipeline) pass.setPipeline(pipeline);
     previous = pipeline;
@@ -199,15 +202,23 @@ function compile(
   outputs: readonly string[],
   occlusion?: Occlusion,
 ) {
-  const reads = ["visible"];
+  const reads = ["draws"];
   // Reserve the light lists before committing shadow cache changes.
   if (local) reads.push("tiles");
   if (shadow) reads.push("sunDepth");
   return compileGraph<Context>(
     [
       ...culling(occlusion),
+      {
+        name: "Prepare draws",
+        reads: ["visible"],
+        writes: ["draws"],
+        run({ encoder, frame, batches }: Context) {
+          for (const batch of batches) batch.stream?.record(encoder, frame, batch.index);
+        },
+      },
       ...(local ? [{ name: "Light tiles", writes: ["tiles"], run: lightTiles }] : []),
-      { name: "Shadow", reads: ["visible"], writes: ["sunDepth"], run: shadows },
+      { name: "Shadow", reads: ["draws"], writes: ["sunDepth"], run: shadows },
       {
         name: "Forward",
         reads,
@@ -323,11 +334,13 @@ export class Renderer {
     return new Geometry(this.device, data, this.meshes, this.memory, mode);
   }
 
-  private updateBatch(index: number, mesh: Geometry, batch: Batch) {
+  private updateBatch(index: number, mesh: Drawable, batch: Batch) {
     const previous = this.batches[index];
     const count = batch.instances.length;
     const shrink = previous?.shrink(count);
-    if (previous && previous.capacity >= count && !shrink)
+    const compatible =
+      previous && (previous.mesh === mesh || (!previous.stream && !indirect(mesh)));
+    if (compatible && previous.capacity >= count && !shrink)
       return previous.update(this.device.queue, mesh, batch);
     let next: Optional<DrawBatch>;
     try {
@@ -338,7 +351,7 @@ export class Renderer {
       return bytes;
     } catch (error) {
       next?.destroy();
-      if (shrink && error instanceof BudgetError)
+      if (compatible && shrink && error instanceof BudgetError)
         return previous.update(this.device.queue, mesh, batch);
       throw error;
     }
@@ -350,7 +363,7 @@ export class Renderer {
     this.total = batches.length;
     for (const [source, batch] of batches.entries()) {
       const { mesh, instances } = batch;
-      if (!(mesh instanceof Geometry) || !mesh.usableOn(this.device))
+      if ((!(mesh instanceof Geometry) && !indirect(mesh)) || !mesh.usableOn(this.device))
         throw Error("Unknown or destroyed mesh");
       if (batch.pbr && (!(batch.pbr instanceof MappedMaterial) || !batch.pbr.usableOn(this.device)))
         throw Error("Unknown or destroyed material");
@@ -359,6 +372,7 @@ export class Renderer {
       this.batches[index].index = source;
       this.batches[index].occluder =
         batch.occluder === true &&
+        !indirect(mesh) &&
         !batch.transparent &&
         batch.surface !== "custom" &&
         !batch.pbr?.masked;
