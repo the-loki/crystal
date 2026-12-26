@@ -1,0 +1,119 @@
+import { type Engine, operation, replayOperations, schema as s } from "@crystal/engine";
+import type { Basin } from "./basin.ts";
+import type { Warp } from "./flight/index.ts";
+import { ceiling, limit } from "./flight/terrain.ts";
+import { progress, type SurveyInput } from "./survey/index.ts";
+import { itinerary } from "./survey/route.ts";
+
+const actions = [
+  "launch",
+  "guide",
+  "recover",
+  "restart",
+  "assist",
+  "map",
+  "hud",
+  "camera",
+  "skip",
+  "roam",
+] as const;
+const axis = s.number({ minimum: -1, maximum: 1 });
+const coordinate = s.number({ minimum: -limit, maximum: limit });
+const angle = s.number({ minimum: -Math.PI, maximum: Math.PI });
+export const surveyCommand = s.anyOf([
+  s.object({ type: s.enum(actions) }),
+  s.object({
+    type: s.enum(["axes"]),
+    thrust: s.number({ minimum: 0, maximum: 1 }),
+    brake: s.boolean(),
+    turn: axis,
+    lift: axis,
+    pitch: axis,
+    boost: s.boolean(),
+  }),
+  s.object({
+    type: s.enum(["look"]),
+    yaw: angle,
+    pitch: s.number({ minimum: -0.98, maximum: 0.98 }),
+  }),
+  s.object({ type: s.enum(["scan"]), down: s.boolean() }),
+]);
+
+export function surveyOperations(
+  engine: Engine<SurveyInput>,
+  basin: Pick<Basin, "inspect" | "heightAt">,
+  canWarp: (warp: Warp) => boolean,
+) {
+  return [
+    ...replayOperations(engine, { scene: "heliograph/v1", input: surveyCommand, maxTicks: 36000 }),
+    operation({
+      id: "survey.state",
+      permission: "read",
+      summary:
+        "Read mission, controls, altitude, speed, contact progress and next fix. X east, Y up, -Z north. Metres, seconds and clockwise radians.",
+      input: s.object({}),
+      run: () => progress(engine.world),
+    }),
+    operation({
+      id: "survey.chart",
+      permission: "read",
+      summary:
+        "List survey stations or read a leg's approach points, limits and scan duration in ticks.",
+      input: s.object({
+        leg: s.optional(s.integer({ minimum: 0, maximum: itinerary.length - 1 })),
+      }),
+      run: ({ leg }) =>
+        leg === undefined
+          ? itinerary.map(({ title, key, target, code }, leg) => ({
+              leg,
+              title,
+              key,
+              target,
+              code,
+            }))
+          : itinerary[leg],
+    }),
+    operation({
+      id: "survey.input",
+      permission: "write",
+      summary:
+        "Queue launch for guidance. Manual axes take over. Positive turn steers right. Hold scan only when locked. Toggle guide to rejoin or recover to a checkpoint.",
+      input: s.object({ action: surveyCommand }),
+      run: ({ action }) => engine.send(action),
+    }),
+    operation({
+      id: "survey.ground",
+      permission: "read",
+      summary: "Sample terrain and water height in metres before planning a route.",
+      input: s.object({ x: coordinate, z: coordinate }),
+      run: ({ x, z }) => {
+        const elevation = basin.heightAt(x, z);
+        return { elevation, surface: Math.max(0, elevation) };
+      },
+    }),
+    operation({
+      id: "survey.jump",
+      permission: "debug",
+      summary:
+        "Place the pilot in clear air. Ends the scored mission and enters free flight. Excluded from player tapes.",
+      input: s.object({
+        x: coordinate,
+        y: s.number({ minimum: 0, maximum: ceiling }),
+        z: coordinate,
+        heading: angle,
+      }),
+      run: ({ x, y, z, heading }) => {
+        const warp: Warp = { position: [x, y, z], heading };
+        if (!canWarp(warp)) throw RangeError("Position obstructed or below terrain");
+        return engine.send({ type: "jump", warp });
+      },
+    }),
+    operation({
+      id: "survey.stats",
+      permission: "debug",
+      summary: "Inspect terrain, resident detail, shadow pages, sky and streaming budgets.",
+      input: s.object({}),
+      run: basin.inspect,
+    }),
+  ];
+}

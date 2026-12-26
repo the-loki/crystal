@@ -5,6 +5,7 @@
   "exports": {
     ".": "./index.ts",
     "./stage": "./stage.ts",
+    "./controls": "./controls.ts",
     "./mount": "./mount.ts",
     "./scans": "./scans.ts",
     "./lighting": "./lighting.ts"
@@ -16,6 +17,7 @@
     "@crystal/environment": "workspace:*",
     "@crystal/gltf": "workspace:*",
     "@crystal/gpu": "workspace:*",
+    "@crystal/input": "workspace:*",
     "@crystal/jobs": "workspace:*",
     "@crystal/lightmap": "workspace:*",
     "@crystal/lights": "workspace:*",
