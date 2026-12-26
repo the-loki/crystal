@@ -1,0 +1,65 @@
+export type Vec3 = readonly [number, number, number];
+export interface MeshData {
+  vertices: Float32Array;
+  indices: Uint32Array;
+}
+
+export interface Mesh {
+  destroy(): void;
+}
+
+export interface Instance {
+  model: Float32Array;
+  tint?: Vec3;
+  roughness?: number;
+  metallic?: number;
+  emissive?: number;
+}
+
+export const surfaceIds = {
+  solid: 0,
+  water: 1,
+  wood: 2,
+  stone: 3,
+  foliage: 4,
+  metal: 5,
+  tile: 6,
+  custom: 7,
+};
+export type SurfaceKind = keyof typeof surfaceIds;
+export interface Batch {
+  surface?: SurfaceKind;
+  mesh: Mesh;
+  lightmap?: GPUTextureView;
+  instances: readonly Instance[];
+  revision?: number;
+}
+
+export interface Environment {
+  sunDirection: Vec3;
+  sunColor: Vec3;
+  skyTop: Vec3;
+  skyHorizon: Vec3;
+  ambient: Vec3;
+  fogColor: Vec3;
+  fogDensity: number;
+  exposure: number;
+  shadowCenter: Vec3;
+  shadowRadius: number;
+  shadowBias: number;
+}
+export interface Frame {
+  time?: number;
+  environment?: Partial<Environment>;
+  width: number;
+  height: number;
+  camera: { viewProjection: Float32Array; position: Vec3 };
+  batches: readonly Batch[];
+  msaa?: boolean;
+  shadows?: boolean;
+}
+
+export interface RendererOptions {
+  shadowSize?: number;
+  surfaceWGSL?: string;
+}

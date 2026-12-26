@@ -206,6 +206,15 @@ importers:
 
   packages/graph: {}
 
+  packages/renderer:
+    dependencies:
+      '@crystal/core':
+        specifier: workspace:*
+        version: link:../core
+      '@crystal/graph':
+        specifier: workspace:*
+        version: link:../graph
+
 packages:
 
   '@biomejs/biome@2.6.12':

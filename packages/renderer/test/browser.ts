@@ -1,0 +1,344 @@
+import { type Batch, type Frame, type Mesh, Renderer } from "@crystal/renderer";
+
+function matrix(x = 0, y = 0, z = 0) {
+  return new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]);
+}
+function check(condition: boolean, message: string) {
+  if (!condition) throw Error(message);
+}
+async function pixels(device: GPUDevice, target: GPUTexture) {
+  const buffer = device.createBuffer({
+    size: 64 * 64 * 4,
+    usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
+  });
+  try {
+    const encoder = device.createCommandEncoder();
+    encoder.copyTextureToBuffer({ texture: target }, { buffer, bytesPerRow: 256 }, [64, 64]);
+    device.queue.submit([encoder.finish()]);
+    await buffer.mapAsync(GPUMapMode.READ);
+    return new Uint8Array(buffer.getMappedRange().slice(0));
+  } finally {
+    buffer.destroy();
+  }
+}
+const quad = {
+  vertices: new Float32Array(
+    [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ].flatMap(([x, y]) => [
+      x * 0.5,
+      y * 0.5,
+      0,
+      0,
+      0,
+      -1,
+      x * 0.5 + 0.5,
+      y * 0.5 + 0.5,
+      1,
+      1,
+      1,
+      1,
+    ]),
+  ),
+  indices: new Uint32Array([0, 1, 2, 0, 2, 3]),
+};
+const base: Frame = {
+  width: 64,
+  height: 64,
+  camera: { position: [0, 0, -1], viewProjection: matrix() },
+  batches: [],
+  shadows: false,
+  msaa: false,
+};
+function fixture(device: GPUDevice) {
+  const format = "rgba8unorm";
+  const renderer = new Renderer(device, format, {
+    shadowSize: 512,
+    surfaceWGSL: "s.albedo=vec3f(0); s.emission=vec3f(f.uv.x,0,time);",
+  });
+  const mesh = renderer.createMesh(quad);
+  const target = device.createTexture({
+    format,
+    size: [64, 64],
+    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+  });
+  return {
+    mesh,
+    renderer,
+    async paint(overrides: Partial<Frame>) {
+      const encoder = device.createCommandEncoder();
+      renderer.render(encoder, target.createView(), { ...base, ...overrides });
+      device.queue.submit([encoder.finish()]);
+      return pixels(device, target);
+    },
+    destroy() {
+      renderer.destroy();
+      target.destroy();
+    },
+  };
+}
+type Scene = ReturnType<typeof fixture>;
+
+async function visibility({ mesh, paint, renderer }: Scene) {
+  const batch: Batch = {
+    mesh,
+    revision: 1,
+    instances: [
+      { model: matrix(4, 0, 0.5) },
+      { model: matrix(0, 0, 0.5), tint: [1, 0, 0], emissive: 1 },
+      { model: matrix(0, 0, -0.5) },
+      { model: matrix(0, 0, 1.1) },
+      { model: matrix(1.25, 0, 0.5) },
+    ],
+  };
+  const rgba = await paint({ batches: [batch] });
+  const stats = await renderer.readStats();
+  const center = rgba.slice(32 * 260, 32 * 260 + 4);
+  check(stats.visible === 2 && stats.instances === 5, JSON.stringify(stats));
+  check(center[0] >= 128 && center[1] < 60 && center[2] < 60 && center[3] === 255, String(center));
+  await paint({ batches: [batch] });
+  check((await renderer.readStats()).uploadedBytes === 0, "Unchanged batch uploaded");
+  batch.instances[1].model[12] = 4;
+  batch.revision = 2;
+  await paint({ batches: [batch] });
+  const changed = await renderer.readStats();
+  check(changed.uploadedBytes > 0 && changed.visible === 1, "Revision did not refresh instances");
+  return { stats, center: [...center] };
+}
+
+function plain(mesh: Mesh): Batch {
+  return { mesh, instances: [{ model: matrix(0.0078125, 0, 0.5), tint: [1, 0, 0], emissive: 1 }] };
+}
+
+async function antialias({ paint, mesh }: Scene) {
+  const batches = [plain(mesh)];
+  const standard = await paint({ batches, msaa: false });
+  const smooth = await paint({ batches, msaa: true });
+  const edge = (32 * 64 + 16) * 4;
+  check(
+    smooth[edge] !== standard[edge] && smooth[edge] > 20,
+    "MSAA did not resolve the subpixel edge",
+  );
+  const empty = await paint({ batches: [], msaa: false });
+  check(empty[3] === 255 && empty[2] > 20, "Missing sky");
+}
+async function workload({ mesh, paint, renderer }: Scene) {
+  const models = Array.from({ length: 8193 }, (_, id) => ({
+    model: matrix(id % 4 === 0 ? 0 : 4, 0, 0.5),
+  }));
+  const batch: Batch = { mesh, instances: models, revision: 0 };
+  const batches = [plain(mesh), { mesh, instances: [] }, batch];
+  await paint({ batches });
+  const counts = await renderer.readStats();
+  check(
+    counts.visible === 2050 && counts.visibleByBatch.join(",") === "1,0,2049",
+    "Wrong per-batch counts",
+  );
+  const blank = await paint({
+    batches,
+    camera: { position: [8, 0, -1], viewProjection: matrix(-8) },
+  });
+  const culled = await renderer.readStats();
+  check(
+    culled.visibleByBatch.every((n) => n === 0) && culled.visible === 0,
+    "Stale counters after camera move",
+  );
+  const empty = await paint({ batches: [] });
+  check((await renderer.readStats()).visibleByBatch.length === 0, "Stale batches");
+  check(
+    empty.every((c, i) => c === blank[i]),
+    "Invisible instances changed color",
+  );
+  return counts;
+}
+
+async function lighting({ mesh, paint }: Scene) {
+  const batches: Batch[] = [{ mesh, instances: [{ model: matrix(0, 0, 0.5) }] }];
+  const environment = {
+    sunDirection: [0, 0, -1],
+    sunColor: [0, 0, 0],
+    ambient: [0, 0, 0],
+    skyTop: [0, 0, 0],
+    skyHorizon: [0, 0, 0],
+    fogColor: [0, 0, 1],
+    fogDensity: 0,
+  } as const;
+  const dark = await paint({ batches, environment });
+  const lit = await paint({ batches, environment: { ...environment, sunColor: [2, 0, 0] } });
+  const fog = await paint({ batches, environment: { ...environment, fogDensity: 5 } });
+  const center = 32 * 260;
+  check(
+    dark[center] < 5 && lit[center] > 128 && lit[center + 1] < 5,
+    "Direct light did not follow sun radiance",
+  );
+  check(fog[center + 2] > 150 && fog[center] < 5, "Distance fog did not saturate");
+}
+
+async function shadow({ mesh, paint, renderer }: Scene) {
+  const batches: Batch[] = [
+    { mesh, instances: [{ model: matrix(0, 0, 0.85) }, { model: matrix(1.6, 0, 0.05) }] },
+  ];
+  const environment = {
+    sunDirection: [2, 0, -1],
+    sunColor: [3, 3, 3],
+    ambient: [0, 0, 0],
+    skyTop: [0, 0, 0],
+    skyHorizon: [0, 0, 0],
+    fogDensity: 0,
+    shadowCenter: [0, 0, 0.4],
+    shadowRadius: 2,
+  } as const;
+  const lit = await paint({ batches, environment, shadows: false });
+  const occluded = await paint({ batches, environment, shadows: true });
+  const center = 32 * 260;
+  check((await renderer.readStats()).visible === 1, "Off-camera caster visible");
+  check(lit[center] > occluded[center] + 80, "Off-camera object did not cast a shadow");
+  const restored = await paint({ batches, environment, shadows: false });
+  check(restored[center] === lit[center], "Stale shadow depth");
+  return [lit[center], occluded[center], restored[center]];
+}
+
+async function bakedLight(device: GPUDevice, { mesh, paint }: Scene) {
+  const texture = device.createTexture({
+    format: "rgba8unorm",
+    size: [1, 1],
+    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+  });
+  try {
+    device.queue.writeTexture({ texture }, new Uint8Array([0, 255, 0, 255]), {}, [1, 1]);
+    const batch: Batch = { mesh, instances: [{ model: matrix(0, 0, 0.5) }] };
+    const environment = {
+      sunColor: [0, 0, 0],
+      skyTop: [0, 0, 0],
+      skyHorizon: [0, 0, 0],
+      ambient: [0, 0, 0],
+      fogDensity: 0,
+    } as const;
+    const lit = await paint({
+      batches: [{ ...batch, lightmap: texture.createView() }],
+      environment,
+    });
+    const dark = await paint({ batches: [batch], environment });
+    const center = 32 * 260;
+    check(
+      lit[center + 1] > 100 && lit[center] === 0 && dark[center + 1] === 0,
+      "Light map missing or leaked to another batch",
+    );
+  } finally {
+    texture.destroy();
+  }
+}
+
+async function materials({ mesh, paint }: Scene) {
+  const batch: Batch = { mesh, instances: [{ model: matrix(0, 0, 0.5), tint: [0.3, 0.2, 0.1] }] };
+  const custom = await paint({ batches: [{ ...batch, surface: "custom" }], time: 1 });
+  const center = 32 * 260;
+  check(
+    custom[center + 2] > 200 && custom[center + 1] < 70,
+    "Surface shader did not supply blue emission",
+  );
+  const solid = await paint({ batches: [batch] });
+  for (const surface of ["wood", "stone", "tile", "metal", "foliage", "water"] as const) {
+    const changed = await paint({ batches: [{ ...batch, surface }] });
+    check(
+      changed.some((c, i) => Math.abs(c - solid[i]) > 1),
+      `No pixel change for ${surface}`,
+    );
+  }
+  const water: Batch = { ...batch, surface: "water" };
+  const first = await paint({ batches: [water] });
+  const second = await paint({ batches: [water], time: 1 });
+  check(
+    first.some((c, i) => Math.abs(c - second[i]) > 1),
+    "Water did not animate",
+  );
+}
+
+async function rejects(action: () => unknown, message: string) {
+  try {
+    await action();
+  } catch (error) {
+    check(error instanceof Error && error.message.includes(message), String(error));
+    return;
+  }
+  throw Error(`Expected failure for ${message}`);
+}
+
+async function lifecycle({ mesh, renderer, paint }: Scene) {
+  await rejects(
+    () => renderer.createMesh({ ...quad, indices: new Uint32Array([0, 1, 4]) }),
+    "index",
+  );
+  await rejects(() => paint({ width: 0 }), "size");
+  await rejects(() => paint({ environment: { sunDirection: [0, 0, 0] } }), "direction");
+  await rejects(
+    () => paint({ batches: [{ mesh, instances: [{ model: matrix(Number.NaN) }] }] }),
+    "finite",
+  );
+  mesh.destroy();
+  mesh.destroy();
+  await rejects(() => paint({ batches: [plain(mesh)] }), "destroyed");
+  renderer.destroy();
+  await rejects(() => renderer.readStats(), "destroyed");
+}
+
+async function outputFormats(device: GPUDevice) {
+  const values = [];
+  for (const format of ["rgba8unorm", "rgba8unorm-srgb", "bgra8unorm"] as const) {
+    const renderer = new Renderer(device, format, { shadowSize: 64 });
+    const target = device.createTexture({
+      format,
+      size: [64, 64],
+      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+    });
+    try {
+      const mesh = renderer.createMesh(quad);
+      const encoder = device.createCommandEncoder();
+      renderer.render(encoder, target.createView(), {
+        ...base,
+        batches: [plain(mesh)],
+        shadows: true,
+        msaa: true,
+      });
+      device.queue.submit([encoder.finish()]);
+      const rgba = await pixels(device, target);
+      values.push(rgba[32 * 260 + (format === "bgra8unorm" ? 2 : 0)]);
+    } finally {
+      target.destroy();
+      renderer.destroy();
+    }
+  }
+  check(
+    values[0] > 120 && Math.max(...values) - Math.min(...values) <= 2,
+    "Output color changed with the canvas format",
+  );
+}
+
+async function exercise(device: GPUDevice) {
+  const scene = fixture(device);
+  try {
+    const trace = await visibility(scene);
+    await antialias(scene);
+    await outputFormats(device);
+    await lighting(scene);
+    await materials(scene);
+    await bakedLight(device, scene);
+    const report = { ...trace, workload: await workload(scene), shadow: await shadow(scene) };
+    await lifecycle(scene);
+    return report;
+  } finally {
+    scene.destroy();
+  }
+}
+
+export async function checkRenderer(device: GPUDevice) {
+  device.pushErrorScope("validation");
+  const [result] = await Promise.allSettled([exercise(device)]);
+  const validation = await device.popErrorScope();
+  if (validation) throw Error(validation.message);
+  if (result.status === "rejected") throw result.reason;
+  return result.value;
+}

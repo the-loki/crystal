@@ -1,0 +1,237 @@
+import { surfaces } from "./surfaces.ts";
+
+const shared = /* wgsl */ `
+struct Frame {
+  camera: mat4x4f,
+  eye: vec4f,
+  sun: vec4f,
+  radiance: vec4f,
+  ambient: vec4f,
+  zenith: vec4f,
+  horizon: vec4f,
+  fog: vec4f,
+  light: mat4x4f,
+}
+struct Instance {
+  model: mat4x4f,
+  tint: vec4f,
+  material: vec4f,
+}
+@group(0) @binding(0) var<uniform> frame: Frame;
+@group(0) @binding(1) var<storage, read> instances: array<Instance>;
+`;
+
+export const cullSource =
+  shared +
+  /* wgsl */ `
+struct Draw {
+  indexCount: u32,
+  count: atomic<u32>,
+  firstIndex: u32,
+  baseVertex: i32,
+  firstInstance: u32,
+}
+struct Bounds {
+  center: vec4f, // .w stores the number of active instances.
+  extent: vec4f,
+}
+@group(0) @binding(2) var<storage, read_write> visible: array<u32>;
+@group(0) @binding(3) var<storage, read_write> draw: array<Draw,2>;
+@group(0) @binding(4) var<uniform> bounds: Bounds;
+
+fn intersects(plane: vec4f) -> bool {
+  let centerDistance = dot(plane.xyz, bounds.center.xyz) + plane.w;
+  return centerDistance + dot(abs(plane.xyz), bounds.extent.xyz) >= 0.0;
+}
+
+fn inside(clip: mat4x4f) -> bool {
+  let m = transpose(clip);
+  return intersects(m[3]+m[0]) && intersects(m[3]-m[0])
+    && intersects(m[3]+m[1]) && intersects(m[3]-m[1])
+    && intersects(m[2]) && intersects(m[3]-m[2]);
+}
+
+@compute @workgroup_size(64)
+fn cull(@builtin(global_invocation_id) id: vec3u) {
+  if (id.x >= u32(bounds.center.w)) { return; }
+  // Even slots feed the camera. Odd slots keep off-camera shadow casters.
+  if (inside(frame.camera * instances[id.x].model)) {
+    visible[2u*atomicAdd(&draw[0].count,1u)] = id.x;
+  }
+  if (frame.sun.w>0.0 && inside(frame.light*instances[id.x].model)) {
+    visible[2u*atomicAdd(&draw[1].count,1u)+1u] = id.x;
+  }
+}
+`;
+
+const lighting =
+  shared +
+  /* wgsl */ `
+override srgb:bool;
+fn display(rgb:vec3f)->vec3f {
+  let x = max(rgb * frame.radiance.a, vec3f(0));
+  let mapped = saturate((x * (2.51*x+0.03))/(x * (2.43*x+0.59)+0.14));
+  if(srgb) {return mapped;}
+  return select(1.055*pow(mapped,vec3f(1.0/2.4))-0.055,12.92*mapped,mapped<=vec3f(0.0031308));
+}
+
+fn skyColor(direction:vec3f) -> vec3f {
+  let height = sqrt(saturate(direction.y));
+  let sky = mix(frame.horizon.rgb, frame.zenith.rgb, height);
+  let cosine = saturate(dot(direction,normalize(frame.sun.xyz)));
+  let disk = smoothstep(0.99977,0.99987,cosine);
+  let halo = 0.1*pow(cosine,12.0)+0.3*pow(cosine,160.0);
+  return sky + frame.radiance.rgb * (disk*4.0 + halo);
+}
+
+`;
+
+export const skySource =
+  lighting +
+  /* wgsl */ `
+struct Sky {
+  @builtin(position) position:vec4f,
+  @location(0) clip:vec2f,
+}
+@vertex fn skyVertex(@builtin(vertex_index) id:u32)->Sky{
+  let corner = vec2f(f32((id << 1u)&2u),f32(id&2u))*2.0-1.0;
+  return Sky(vec4f(corner,1,1),corner);
+}
+@fragment fn skyFragment(s: Sky)->@location(0) vec4f{
+  let rows=transpose(frame.camera);
+  let axisX=rows[0].xyz-s.clip.x*rows[3].xyz;
+  let axisY=rows[1].xyz-s.clip.y*rows[3].xyz;
+  let d=normalize(cross(axisX,axisY));
+  let forward=select(rows[3].xyz,rows[2].xyz,dot(rows[3].xyz,rows[3].xyz)<0.000001);
+  return vec4f(display(skyColor(select(-d,d,dot(d,forward)>0.0))),1);
+}
+`;
+
+const vertexSource = /* wgsl */ `
+@group(0) @binding(2) var<storage, read> visible: array<u32>;
+@group(1) @binding(0) var shadowMap:texture_depth_2d;
+@group(1) @binding(1) var shadowSampler:sampler_comparison;
+
+@group(2) @binding(0) var lightmap:texture_2d<f32>;
+@group(2) @binding(1) var mapSampler:sampler;
+
+struct Vertex {
+  @location(0) position: vec3f,
+  @location(1) normal: vec3f,
+  @location(2) uv: vec2f,
+  @location(3) color: vec4f,
+}
+struct Fragment {
+  @builtin(position) position: vec4f,
+  @location(0) world: vec3f,
+  @location(1) normal: vec3f,
+  @location(2) uv: vec2f,
+  @location(3) color: vec4f,
+  @location(4) @interpolate(flat) material: vec4f,
+}
+
+fn unit(v:vec3f)->vec3f {
+  return v*inverseSqrt(max(dot(v,v),1e-16));
+}
+fn normalWorld(model:mat4x4f,n:vec3f)->vec3f {
+  let x=model[0].xyz;
+  let y=model[1].xyz;
+  let z=model[2].xyz;
+  // Normalize the cofactor result to handle non-uniform scale and reflections.
+  let adj=mat3x3f(cross(y,z),cross(z,x),cross(x,y));
+  return unit(adj*n)*select(1.0,-1.0,dot(x,adj[0])<0.0);
+}
+
+@vertex fn caster(v:Vertex,@builtin(instance_index) i:u32)->@builtin(position) vec4f {
+  return frame.light*instances[visible[i*2u+1u]].model*vec4f(v.position,1.0);
+}
+
+@vertex fn forward(v:Vertex,@builtin(instance_index) i:u32) -> Fragment {
+  let instance=instances[visible[i*2u]];
+  let world=instance.model*vec4f(v.position,1);
+  let color=vec4f(v.color.rgb*instance.tint.rgb,v.color.a);
+  let material=vec4f(instance.material.xy,instance.tint.a,instance.material.z);
+  return Fragment(frame.camera*world,world.xyz,normalWorld(instance.model,v.normal),v.uv,color,material);
+}
+
+struct Surface {
+  albedo: vec3f,
+  normal: vec3f,
+  roughness: f32,
+  metallic: f32,
+  emission: vec3f,
+  occlusion: f32,
+}
+`;
+
+const brdf = /* wgsl */ `
+const INV_PI=0.318309886;
+fn fresnel(f0:vec3f,cosine:f32)->vec3f{
+  let x=1.0-cosine;
+  return f0+(1.0-f0)*(x*x*x*x*x);
+}
+fn sunLight(s:Surface,v:vec3f,f0:vec3f,nv:f32) -> vec3f {
+  let l=normalize(frame.sun.xyz);
+  let h=unit(l+v);
+  let nl=saturate(dot(s.normal,l));
+  let nh=saturate(dot(s.normal,h));
+  let a=s.roughness*s.roughness;
+  let a2=a*a;
+  let denom=nh*nh*(a2-1.0)+1.0;
+  let distribution=INV_PI*a2/(denom*denom);
+  let smithV=nl*sqrt(nv*nv*(1.0-a2)+a2);
+  let smithL=nv*sqrt(nl*nl*(1.0-a2)+a2);
+  let visibility=0.5/max(smithV+smithL,0.00001);
+  let F=fresnel(f0,saturate(dot(v,h)));
+  let diffuse=(1.0-F)*(1.0-s.metallic)*s.albedo*INV_PI;
+  return (diffuse+F*distribution*visibility)*frame.radiance.rgb*nl;
+}
+fn bounce(s:Surface,v:vec3f,f0:vec3f,nv:f32,baked:vec3f)->vec3f {
+  let hemisphere=mix(0.48,1.0,s.normal.y*0.5+0.5);
+  let diffuse=(frame.ambient.rgb*hemisphere+baked*INV_PI)*s.albedo*(1.0-s.metallic);
+  let reflected=reflect(-v,s.normal);
+  let sky=mix(frame.horizon.rgb,frame.zenith.rgb,sqrt(saturate(reflected.y)));
+  let radiance=mix(frame.ambient.rgb*0.5,sky,smoothstep(-0.25,0.16,reflected.y));
+  let specular=mix(radiance,frame.ambient.rgb,s.roughness)*fresnel(f0,nv);
+  return (diffuse+specular)*s.occlusion;
+}
+`;
+
+const shadeSource = /* wgsl */ `
+fn shadow(world:vec3f,n:vec3f)->f32 {
+  if(frame.sun.w==0.0){return 1.0;}
+  let pos=frame.light * vec4f(world,1.0);
+  let uv=pos.xy*vec2f(0.5,-0.5)+0.5;
+  let edge=max(max(abs(pos.x),abs(pos.y)),abs(2.0*pos.z-1.0));
+  if(edge>=1.0){return 1.0;}
+  let texel=1.0/vec2f(textureDimensions(shadowMap));
+  let slope=1.0-saturate(dot(n,normalize(frame.sun.xyz)));
+  let depth=pos.z-frame.ambient.w*(1.0+3.0*slope);
+  var light=0.0;
+  for(var y=-1; y<=1; y++) {
+    for(var x=-1; x<=1; x++) {
+      let offset=texel*vec2f(f32(x),f32(y));
+      light+=textureSampleCompareLevel(shadowMap,shadowSampler,uv+offset,depth);
+    }
+  }
+  return mix(light/9.0,1.0,smoothstep(0.92,1.0,edge));
+}
+@fragment fn shade(f:Fragment) -> @location(0) vec4f {
+  var s=material(f);
+  s.roughness=clamp(s.roughness,0.065,1.0);
+  s.metallic=saturate(s.metallic);
+  let toCamera=frame.eye.xyz-f.world;
+  let v=unit(toCamera);
+  let nv=clamp(dot(v,s.normal),0.001,1.0);
+  let f0=mix(vec3f(0.04),s.albedo,s.metallic);
+  let baked=textureSample(lightmap,mapSampler,f.uv).rgb;
+  let light=sunLight(s,v,f0,nv)*shadow(f.world,s.normal)+bounce(s,v,f0,nv,baked)+s.emission;
+  let density=length(toCamera)*frame.fog.a;
+  let fogged=mix(light,frame.fog.rgb,1.0-exp(-density*density));
+  return vec4f(display(fogged),1.0);
+}
+`;
+
+export function meshSource(custom: string) {
+  return lighting + vertexSource + surfaces(custom) + brdf + shadeSource;
+}

@@ -1,0 +1,50 @@
+import type { Environment, Frame } from "./types.ts";
+
+const defaults: Environment = {
+  sunDirection: [0.45, 0.66, -0.6],
+  sunColor: [3.8, 3.22, 2.55],
+  skyTop: [0.065, 0.22, 0.49],
+  skyHorizon: [0.82, 0.92, 1.08],
+  ambient: [0.36, 0.43, 0.5],
+  fogColor: [0.62, 0.73, 0.85],
+  fogDensity: 0.014,
+  exposure: 1,
+  shadowCenter: [0, 0, 0],
+  shadowRadius: 30,
+  shadowBias: 0.00035,
+};
+
+export function writeFrame(out: Float32Array, frame: Frame) {
+  const env = { ...defaults, ...frame.environment };
+  const { viewProjection, position } = frame.camera;
+  if (viewProjection.length !== 16) throw RangeError("Expected a 4x4 view projection matrix");
+  if (Math.hypot(...env.sunDirection) < 1e-6) throw RangeError("The sun needs a direction");
+  out.set(viewProjection, 0);
+  out.set([...position, frame.time ?? 0], 16);
+  out.set([...env.sunDirection, Number(frame.shadows ?? true)], 20);
+  out.set([...env.sunColor, env.exposure], 24);
+  out.set([...env.ambient, env.shadowBias], 28);
+  out.set(env.skyTop, 32);
+  out.set(env.skyHorizon, 36);
+  out.set([...env.fogColor, env.fogDensity], 40);
+  lightProjection(out, env);
+  if (!out.every(Number.isFinite)) throw RangeError("Invalid camera or environment");
+}
+
+function lightProjection(out: Float32Array, env: Environment) {
+  const r = env.shadowRadius;
+  if (!Number.isFinite(r) || r <= 0) throw RangeError("Invalid shadow radius");
+  const length = Math.hypot(...env.sunDirection);
+  const [x, y, z] = env.sunDirection.map((v) => v / length);
+  const horizontal = Math.hypot(x, z);
+  const right = horizontal > 0.000001 ? [z / horizontal, 0, -x / horizontal] : [1, 0, 0];
+  const up = [y * right[2], z * right[0] - x * right[2], -y * right[0]];
+  // Cover two radii on each side of the light center with depth in [0, 1].
+  const depth = [-x / 4, -y / 4, -z / 4];
+  out.set([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.5, 1], 44);
+  for (let i = 0; i < 3; i++) {
+    const offset = 44 + i * 4;
+    out.set([right[i] / r, up[i] / r, depth[i] / r], offset);
+    for (let row = 0; row < 3; row++) out[56 + row] -= out[offset + row] * env.shadowCenter[i];
+  }
+}
