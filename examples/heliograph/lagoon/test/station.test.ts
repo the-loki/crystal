@@ -351,3 +351,65 @@ test("the patrol hulls cover the angled hoist and spar on every pass", async () 
     lagoon.destroy();
   }
 });
+
+test("pelican draw calls reuse five moving sections and vanish away from the lake", () => {
+  const port = recorder(),
+    lagoon = createLagoon(port, water);
+  const craft = [0, 6000, 0] as const;
+  const tick = (where: readonly [number, number, number], time: number) =>
+    lagoon
+      .update(where, time, 0, craft)
+      .filter((b) => String(b.instances[0].motionId).includes("/pelican/"));
+  const close = [4282, 9, 3128] as const;
+  try {
+    const near = tick(close, 18);
+    assert.equal(near.length, 5);
+    assert.ok(near.every((b) => b.instances.length === 11 && !b.castShadow));
+    const uploads = port.meshes.size;
+    const ids = near.flatMap((b) => b.instances.map((item) => item.motionId));
+    assert.equal(new Set(ids).size, ids.length);
+    const pose = near.map((b) => b.instances[2].model.slice());
+    const next = tick(close, 18.17);
+    assert.deepEqual(
+      next.flatMap((b) => b.instances.map((i) => i.motionId)),
+      ids,
+    );
+    for (const [i, batch] of next.entries()) assert.notDeepEqual(batch.instances[2].model, pose[i]);
+    assert.equal(tick([0, 5500, 0], 90).length, 0);
+    const distant = tick([4282, 301, 3128], 18);
+    assert.equal(distant.length, 5);
+    assert.notEqual(near[0].mesh, distant[0].mesh);
+    assert.deepEqual(
+      tick(close, 18).map((b) => b.instances[2].model),
+      pose,
+    );
+    assert.equal(port.meshes.size, uploads);
+  } finally {
+    lagoon.destroy();
+    assert.equal(port.live(), 0);
+  }
+});
+
+test("low flyers project wing tips onto the water without invalidating shadow pages", async () => {
+  const { sun } = await import("../../atmosphere.ts");
+  const port = recorder(),
+    lagoon = createLagoon(port, water);
+  try {
+    const rows = lagoon.update([4282, 9, 3128], 18, 0, [0, 6000, 0]);
+    const shadows = rows.find((row) => String(row.instances[0].motionId).includes("/silhouette/"));
+    assert.ok(shadows?.transparent && !shadows.castShadow);
+    const bodies = rows.find((row) => String(row.instances[0].motionId).includes("/pelican/"));
+    assert.ok(bodies);
+    const location = bodies.instances[0].model;
+    const shade = shadows.instances[0].model;
+    assert.ok(shade[13] > 0 && shade[13] < 0.03);
+    for (const j of [0, 2])
+      assert.ok(
+        Math.abs(shade[12 + j] - location[12 + j] + (location[13] * sun[j]) / sun[1]) < 0.002,
+      );
+    const sky = lagoon.update([4282, 9, 3128], 18, 0, [4282, 3, 3128]);
+    assert.ok(!sky.some((row) => String(row.instances[0].motionId).includes("/silhouette/")));
+  } finally {
+    lagoon.destroy();
+  }
+});

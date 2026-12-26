@@ -3,6 +3,7 @@ import { Renderer, type Vec3, worldNoiseWGSL } from "@crystal/renderer";
 import { Memory, ResourceScope } from "@crystal/resources";
 import { proceduralTiles, VirtualTexture } from "@crystal/virtual-texture";
 import { waterWGSL } from "@crystal/water";
+import { flight, formations } from "../flock.ts";
 import { createLagoon, lagoonSurfaceWGSL } from "../index.ts";
 
 const size = 512;
@@ -183,6 +184,25 @@ async function checkSampler({ frame }: ReturnType<typeof lab>) {
     throw Error(`The launch did not leave an aft wake: ${behind} / ${ahead}`);
 }
 
+async function checkFlock({ frame }: ReturnType<typeof lab>) {
+  const clear: Vec3 = [0, 5000, 0];
+  const time = 24;
+  const {
+    position: [x, , z],
+  } = flight(formations[0], 0, time, clear);
+  const eye: Vec3 = [x, 8, z];
+  const flightFrame = await frame(eye, clear, time);
+  const startled = await frame(eye, [x, 3, z], time);
+  const repeated = await frame(eye, clear, time);
+  let feathers = 0;
+  for (let i = 0; i < flightFrame.length; i += 4) {
+    if (flightFrame[i] !== repeated[i])
+      throw Error("Replaying the flyby left stale wing positions");
+    if (flightFrame[i] > startled[i] + 54) feathers++;
+  }
+  if (feathers < 410) throw Error(`Missing low pelican against the water: ${feathers}`);
+}
+
 export async function verify() {
   const request = () => navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
   let adapter = await request();
@@ -203,6 +223,7 @@ export async function verify() {
       await checkRegions(test);
       await checkSwash(test);
       await checkSampler(test);
+      await checkFlock(test);
     } finally {
       test.destroy();
     }
