@@ -1,3 +1,4 @@
+import { harbor } from "./routes.ts";
 export const trafficSurfaceWGSL = /* wgsl */ `
 if(materialVariant()==2000u){
  let u=uv.x;
@@ -104,7 +105,7 @@ if(materialVariant()==2004u){
  s.roughness=.54-.125*flake;
  return s;
 }
-if(materialVariant()==2001u||materialVariant()==2003u||materialVariant()==2005u||materialVariant()==2006u||materialVariant()==2007u||materialVariant()==2008u){
+if(materialVariant()==2001u||materialVariant()==2003u||materialVariant()==2005u||materialVariant()==2006u||materialVariant()==2007u||materialVariant()==2008u||materialVariant()==2009u){
  let code=round(f.color.a*10.);
  let fleck=noise(p*2.37);
  let fade=noise(p*.211);
@@ -112,6 +113,24 @@ if(materialVariant()==2001u||materialVariant()==2003u||materialVariant()==2005u|
  s.metallic=select(.21,.77,code==8.);
  s.roughness=.281+.193*fade;
  s.occlusion=.977;
+ if(materialVariant()==2009u&&code==8.&&abs(f.world.y-102.)<.22){
+  let plane=f.world.xz-vec2f(${harbor[0]}.,${harbor[2]}.);
+  let az=atan2(plane.x,plane.y);
+  let r=length(plane);
+  let aa=clamp(max(length(worldDx),length(worldDy))*.54,.06,3.);
+  let d=abs(plane);
+  let posts=max(abs(d.x-11.)-2.92,d.y-16.);
+  let bar=max(d.x-11.,d.y-2.22);
+  let stroke=min(abs(r-32.)-1.44,min(posts,bar));
+  let warning=max(abs(r-46.)-2.59,cos(az*36.)*3.);
+  let slab=abs(fract(plane*.11)-.5);
+  let cell=1.-smoothstep(.45,.493,max(slab.x,slab.y));
+  let tarmac=vec3f(.073,.103,.122)*(.81+.15*fleck+.22*cell);
+  s.albedo=mix(tarmac,vec3f(.936,.895,.747),1.-smoothstep(-aa,aa,stroke));
+  s.albedo=mix(s.albedo,vec3f(.959,.342,.019),1.-smoothstep(-aa,aa,warning));
+  s.emission=vec3f(.316,.752,.884)*2.54*(1.-smoothstep(.45,.45+aa,abs(r-38.)));
+  s.roughness=.723;s.metallic=.128;
+ }
  if(code==3.){
   let groove=abs(fract(uv.x*16.)-.5);
   let depth=smoothstep(.15,.35,groove)*(1.-smoothstep(.014,.053,uvWidth.x));

@@ -95,3 +95,28 @@ test("Windgate's turbine pairs spin in opposite directions and stay outside the 
   assert.ok((b[0] - a[0]) * (b[1] - a[1]) < 0);
   station.destroy();
 });
+
+test("Eastport has a raised circular deck and leaves a clear 100 m descent column", () => {
+  const { build, points } = inspect();
+  const traffic = build();
+  const port = [8224, 158, -2016] as const;
+  let pad = -Infinity,
+    highest = 0,
+    samples = 0;
+  const quadrants = new Set<number>();
+  points(traffic.update(port, 5, 1, port, 0), ([x, y, z]) => {
+    const u = x - port[0],
+      v = z - port[2];
+    const r = Math.hypot(u, v);
+    if (r > 206) return;
+    highest = Math.max(highest, y);
+    if (r < 50) pad = Math.max(pad, y);
+    if (y >= 96 && y <= 107 && r > 52 && r < 55) {
+      samples++;
+      quadrants.add(Math.sign(u) + 2 * Math.sign(v));
+    }
+  });
+  assert.ok(pad > 95 && pad < 108 && highest > 163);
+  assert.ok(samples > 104 && quadrants.size >= 4);
+  traffic.destroy();
+});

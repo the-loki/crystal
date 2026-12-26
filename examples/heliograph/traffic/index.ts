@@ -10,6 +10,7 @@ import { engines } from "./engines.ts";
 import { windgate } from "./gate.ts";
 import { gondola } from "./keel.ts";
 import { aerostat } from "./lift.ts";
+import { eastport } from "./port.ts";
 import { type Allows, type Landing, moored } from "./routes.ts";
 import { fins } from "./tail.ts";
 
@@ -60,6 +61,7 @@ export function createTraffic(
     const unload = dock(yard);
     marina(yard);
     const cross = windgate(yard);
+    eastport(yard);
     function update(
       eye: Vec3,
       time: number,
