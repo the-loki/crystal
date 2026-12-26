@@ -3,7 +3,7 @@ import { onFrameAbort } from "@crystal/gpu";
 import type { Sky } from "@crystal/renderer";
 import type { Memory } from "@crystal/resources";
 import { skyShader } from "./air.ts";
-import { cloudPrograms, images, volume } from "./gpu.ts";
+import { cloudPrograms, diffusePrograms, diffuseTable, images, volume } from "./gpu.ts";
 import { sample } from "./readback.ts";
 import { environment, pack, parameterBytes, type SkyOptions } from "./settings.ts";
 
@@ -30,6 +30,9 @@ export class Atmosphere implements Sky {
   private readonly staged: Float32Array<ArrayBuffer>;
   private readonly images: ReturnType<typeof images>;
   private readonly noiseSize: number;
+  private diffusion: Optional<ReturnType<typeof diffusePrograms>>;
+  private diffuse: Optional<ReturnType<typeof diffuseTable>>;
+  private diffuseUpdates = 0;
   private weather: Optional<ReturnType<typeof cloudPrograms>>;
   private volume: Optional<ReturnType<typeof volume>>;
   private lighting: Optional<ReturnType<typeof environment>>;
@@ -65,15 +68,45 @@ export class Atmosphere implements Sky {
     if (this.volume) this.volume.ready = false;
   };
 
-  private refreshClouds(encoder: GPUCommandEncoder) {
-    if (this.staged[34] === 0 && this.staged[51] === 0) {
+  private prepare(encoder: GPUCommandEncoder) {
+    const clouds = this.staged[34] > 0 || this.staged[51] > 0;
+    const diffuse = this.staged[56] > 0;
+    const { device, memory, images } = this;
+    let table = this.diffuse;
+    if (diffuse && !table) {
+      this.diffusion ??= diffusePrograms(device);
+      table = diffuseTable(device, memory, images, this.diffusion);
+    }
+    try {
+      if (clouds && !this.volume) {
+        this.weather ??= cloudPrograms(device);
+        this.volume = volume(device, memory, this.noiseSize, images, this.weather);
+      }
+    } catch (error) {
+      if (table !== this.diffuse) table?.destroy();
+      throw error;
+    }
+    if (!clouds) {
       this.volume?.destroy();
       this.volume = undefined;
-      return;
     }
-    this.weather ??= cloudPrograms(this.device);
-    this.volume ??= volume(this.device, this.memory, this.noiseSize, this.images, this.weather);
-    if (!this.volume.ready) {
+    if (!diffuse) {
+      table?.destroy();
+      table = undefined;
+    }
+    if (
+      table &&
+      (!this.valid ||
+        !this.diffuse ||
+        this.changed(8, 11) ||
+        this.changed(16, 19) ||
+        this.changed(57, 59))
+    ) {
+      table.generate(encoder);
+      this.diffuseUpdates++;
+    }
+    this.diffuse = table;
+    if (this.volume && !this.volume.ready) {
       this.volume.generate(encoder);
       this.volume.ready = true;
       this.noiseBuilds++;
@@ -89,7 +122,7 @@ export class Atmosphere implements Sky {
     if (this.destroyed) throw Error("Atmosphere was destroyed");
     const scatter = pack(this.staged, options, this.valid ? this.data : undefined);
     const observer = [options.position?.[0] ?? 0, options.position?.[2] ?? 0] as const;
-    // Ground and clouds affect the probe. Apparent radii and stars only affect the display.
+    // Ground and clouds affect the probe independently from the scattering table.
     const panorama =
       scatter || this.changed(16, 19) || this.changed(32, 44) || this.changed(49, 52);
     if (!panorama && !this.changed(23, 32)) {
@@ -100,14 +133,15 @@ export class Atmosphere implements Sky {
     }
     if (this.recorded.has(encoder))
       throw Error("A shared panorama must use one atmosphere per submission");
-    this.refreshClouds(encoder);
+    this.prepare(encoder);
     this.observer = observer;
     this.metersPerUnit = options.metersPerUnit ?? 1;
     this.recorded.add(encoder);
     onFrameAbort(encoder, this.invalidate);
     this.device.queue.writeBuffer(this.images.params, 0, this.staged);
     if (scatter) {
-      this.images.scatter(encoder);
+      if (this.diffuse) this.diffuse.scatter(encoder);
+      else this.images.scatter(encoder, this.staged[57] > 0);
       this.atmosphereUpdates++;
       this.lighting = undefined;
     }
@@ -154,6 +188,11 @@ export class Atmosphere implements Sky {
       updates: this.updates,
       atmosphereUpdates: this.atmosphereUpdates,
       noiseBuilds: this.noiseBuilds,
+      multipleScattering: this.data[56],
+      dustOpticalDepth: this.data[57],
+      dustHeight: Math.round(this.data[58] * 1e6) / 1000,
+      diffuseBytes: this.diffuse?.bytes ?? 0,
+      diffuseUpdates: this.diffuseUpdates,
       cloudBytes: this.volume?.bytes ?? 0,
       airBytes: this.destroyed ? 0 : this.images.airBytes,
       panoramaBytes: this.destroyed ? 0 : this.images.panoramaBytes,
@@ -185,6 +224,8 @@ export class Atmosphere implements Sky {
     this.valid = false;
     this.volume?.destroy();
     this.volume = undefined;
+    this.diffuse?.destroy();
+    this.diffuse = undefined;
     this.images.destroy();
   }
 }
