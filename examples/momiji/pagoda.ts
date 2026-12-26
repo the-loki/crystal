@@ -1,5 +1,5 @@
 import { lathe, type MeshPart, merge, surface, torus, tube } from "@crystal/geometry";
-import { ball, type Model, pole, tau, type Vec3, white, zero } from "./model.ts";
+import { ball, brick, type Model, occluder, pole, tau, type Vec3, white, zero } from "./model.ts";
 
 export const lacquer: Vec3 = [0.62, 0.043, 0.014];
 export const umber: Vec3 = [0.125, 0.031, 0.019];
@@ -50,14 +50,12 @@ function roofPanel() {
       x = (u * 2 - 1) * z;
     return [x, rise(x, z), z];
   };
-  parts.push({
-    mesh: surface(ribs, 12, point, (u, v) => [
-      0.034 + 0.03 * v,
-      0.087 + 0.05 * v,
-      0.103 + 0.035 * v,
-      0.84 + 0.16 * u,
-    ]),
-  });
+  const roof = surface(ribs, 12, point, (u, v) => [
+    0.034 + 0.03 * v,
+    0.087 + 0.05 * v,
+    0.103 + 0.035 * v,
+    0.84 + 0.16 * u,
+  ]);
   const path = (x: number, y: number) =>
     Array.from({ length: 37 }, (_, i): Vec3 => {
       const s = i / 18 - 1;
@@ -89,12 +87,14 @@ function roofPanel() {
     [1.064, 0.237, 1.064],
   ];
   parts.push({ mesh: tube(horn, (t) => 0.031 - 0.026 * t, 10, gilt) });
-  return merge(parts);
+  return { roof: occluder(roof), trim: merge(parts) };
 }
 const panel = roofPanel();
+const shell = occluder(brick);
 
 function eave(m: Model, r: number, y: number) {
-  m.place(panel, [0, y, 0], r, white, "tile");
+  m.place(panel.roof, [0, y, 0], r, white, "tile");
+  m.place(panel.trim, [0, y, 0], r, white, "tile");
   for (let i = 0; i < ribs; i++) {
     const f = (2 * i) / ribs - 1;
     const h = y + r * rise(f, 1);
@@ -130,7 +130,7 @@ function eave(m: Model, r: number, y: number) {
 function lattice(m: Model, r: number) {
   const w = r * 0.472;
   const z = w + 0.014;
-  m.block([0, 0.8, w], [2 * w, 1.33, 0.04], umber);
+  m.place(shell, [0, 0.8, w], [2 * w, 1.33, 0.04], umber, "wood");
   for (let i = -2; i <= 2; i++) {
     const mid = i * w * 0.398;
     m.block(
@@ -190,8 +190,8 @@ export function pagoda(m: Model) {
     const scale = 1 - 0.056 * i;
     const level = m.group([0, height, 0], 0, scale);
     const span = r / scale;
-    level.block([0, 0.014, 0], [1.32 * span, 0.22, 1.32 * span], umber);
-    level.block([0, -0.133, 0], [1.17 * span, 0.09, 1.17 * span], teal);
+    level.place(shell, [0, 0.014, 0], [1.32 * span, 0.22, 1.32 * span], umber, "wood");
+    level.place(shell, [0, -0.133, 0], [1.17 * span, 0.09, 1.17 * span], teal, "wood");
     for (let face = 0; face < 4; face++) {
       const side = level.group(zero, (face * tau) / 4);
       eave(side, span, 1.6);

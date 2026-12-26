@@ -50,3 +50,22 @@ test("Decorative motion repeats for a frozen frame without changing collision or
   assert.ok(a.length > 96 && a.every((item) => item.model.every(Number.isFinite)));
   assert.ok(riverLights().length >= 16);
 });
+
+test("Broad opaque surfaces block details without duplicating decorative triangles", () => {
+  const model = new Model();
+  landmarks(model);
+  garden(model);
+  const groups = model.batches();
+  const blockers = groups.filter((g) => g.mesh.occluder);
+  const triangles = (g: (typeof groups)[number]) =>
+    (g.mesh.indices.length / 3) * g.instances.length;
+  assert.equal(
+    groups.reduce((n, g) => n + triangles(g), 0),
+    1099146,
+  );
+  assert.ok(blockers.some((g) => g.surface === "wood"));
+  assert.ok(blockers.some((g) => g.surface === "stone"));
+  assert.ok(blockers.some((g) => g.surface === "tile"));
+  assert.ok(blockers.every((g) => g.surface !== "foliage" && g.surface !== "custom"));
+  assert.ok(blockers.reduce((n, g) => n + triangles(g), 0) < 50000);
+});

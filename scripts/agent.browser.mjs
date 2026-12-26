@@ -149,6 +149,9 @@ for (const [scene, action, args, state] of [
         call("begin", "invoke", { id: "replay.start" }),
         call("advance", "invoke", { id: "game.step", args: { count: 2 } }),
         call("act", "invoke", { id: action, args }),
+        ...(scene === "momiji"
+          ? [call("occlude", "invoke", { id: "garden.occlusion", args: { enabled: true } })]
+          : []),
         call("advance2", "invoke", { id: "game.step", args: { count: 14 } }),
         call("end", "invoke", { id: "replay.finish" }),
         call("state", "invoke", { id: state }),

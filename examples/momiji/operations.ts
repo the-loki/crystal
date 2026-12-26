@@ -25,9 +25,10 @@ export function operations(
   const lanterns = { strength: s.number({ minimum: 0, maximum: 3 }) };
   return [
     ...replayOperations(engine, {
-      scene: "momiji/v1",
+      scene: round.status().occlusion ? "momiji/v1-occlusion" : "momiji/v1",
       input: s.anyOf([
         s.object({ type: s.enum(["focus"]), ...focus }),
+        s.object({ type: s.enum(["occlusion"]), enabled: s.boolean() }),
         s.object({ type: s.enum(["hold"]), ...hold }),
         s.object({ type: s.enum(["orbit"]), ...orbit }),
         s.object({ type: s.enum(["lanterns"]), ...lanterns }),
@@ -40,6 +41,13 @@ export function operations(
       permission: "debug",
       input: empty,
       run: scene.stats,
+    }),
+    operation({
+      id: "garden.occlusion",
+      summary: "Enable or disable current-frame hierarchical occlusion on the next simulation step",
+      permission: "write",
+      input: s.object({ enabled: s.boolean() }),
+      run: ({ enabled }) => engine.send({ type: "occlusion", enabled }),
     }),
     operation({
       id: "garden.pages",

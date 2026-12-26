@@ -15,7 +15,8 @@ async function start() {
     innerHeight,
     Math.min(1.6, devicePixelRatio, 2160 / Math.max(innerHeight, innerWidth)),
   );
-  const round = pilgrimage(engine.world);
+  const options = new URLSearchParams(location.search);
+  const round = pilgrimage(engine.world, options.get("occlusion") === "1");
   const fx = createParticles<Input>(2048, 818, engine.resources);
   const garden = scenery(engine, round.status, fx.pool);
   const hud = interfaceLayer(engine);
@@ -40,7 +41,7 @@ async function start() {
   Object.assign(window, { crystal: engine.connect(["read", "debug", "write"]) });
   await garden.warmup(canvas.width, canvas.height);
   await engine.render();
-  if (!new URLSearchParams(location.search).has("paused")) engine.start();
+  if (!options.has("paused")) engine.start();
   document.documentElement.dataset.ready = "true";
 }
 start().catch((error) => {

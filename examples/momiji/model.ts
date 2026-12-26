@@ -18,8 +18,13 @@ export const ball = sphere(1, 10, 7);
 export const pole = cylinder(1, 1, 1, 10);
 export const tau = 2 * Math.PI;
 
+type Shape = MeshData & { occluder?: boolean };
+export function occluder(mesh: MeshData): Shape {
+  return { ...mesh, occluder: true };
+}
+
 interface Group {
-  mesh: MeshData;
+  mesh: Shape;
   surface: SurfaceKind;
   instances: Instance[];
 }
@@ -36,7 +41,7 @@ export class Model {
     return new Model(this.#slots, multiply(this.#matrix, transform(at, [0, yaw, 0], scale)));
   }
   place(
-    mesh: MeshData,
+    mesh: Shape,
     at: Vec3,
     size: number | Vec3 = 1,
     tint: Vec3 = white,
@@ -88,6 +93,7 @@ export class Model {
   }
   upload(renderer: Renderer): Batch[] {
     return this.batches().map(({ mesh, instances, surface }) => ({
+      occluder: mesh.occluder ?? false,
       mesh: renderer.createMesh(mesh),
       instances,
       surface,
