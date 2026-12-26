@@ -1,0 +1,77 @@
+import { existsSync, globSync } from "node:fs";
+import { cp, mkdir, readFile } from "node:fs/promises";
+import { basename, dirname, join, resolve } from "node:path";
+import { gzipSync } from "node:zlib";
+import { build } from "esbuild";
+
+export function scenes(root = process.cwd()) {
+  return globSync("examples/*/main.ts", { cwd: root })
+    .map((path) => basename(dirname(path)))
+    .sort();
+}
+
+async function staticFiles(source, out, files) {
+  await mkdir(out, { recursive: true });
+  for (const file of files) {
+    const path = join(source, file);
+    if (existsSync(path)) await cp(path, join(out, file), { recursive: true });
+  }
+}
+
+async function bundle(root, source, out) {
+  const name = basename(source);
+  const { dependencies } = JSON.parse(await readFile(join(source, "package.json"), "utf8"));
+  const physics = dependencies?.["@crystal/physics"];
+  const entryPoints = { main: join(source, "main.ts") };
+  if (physics) entryPoints["physics-worker"] = join(root, "packages/physics/src/worker.ts");
+  const result = await build({
+    entryPoints,
+    outdir: out,
+    format: "esm",
+    platform: "browser",
+    target: "es2023",
+    bundle: true,
+    conditions: ["crystal"],
+    minify: true,
+    metafile: true,
+    legalComments: "eof",
+  });
+  await staticFiles(source, out, ["index.html", "assets", "style.css"]);
+  if (physics) {
+    const jolt = join(root, "packages/physics/node_modules/jolt-physics");
+    await cp(
+      join(jolt, "dist/jolt-physics.wasm-compat.js"),
+      join(out, "jolt-physics.wasm-compat.js"),
+    );
+    await cp(join(jolt, "LICENSE"), join(out, "JOLT-LICENSE.txt"));
+  }
+  const code = await readFile(join(out, "main.js"));
+  return {
+    name,
+    bytes: code.length,
+    gzip: gzipSync(code).length,
+    inputs: Object.keys(result.metafile.inputs),
+  };
+}
+
+export async function buildExamples(
+  directory,
+  { root = process.cwd(), names = scenes(root) } = {},
+) {
+  const out = resolve(directory);
+  const examples = join(root, "examples");
+  const available = scenes(root);
+  await staticFiles(examples, out, ["index.html", "previews", "style.css", "gallery.js"]);
+  return Promise.all(
+    names.map((name) => {
+      if (!available.includes(name)) throw Error(`Unknown scene ${name}`);
+      return bundle(root, join(examples, name), join(out, name));
+    }),
+  );
+}
+
+if (import.meta.main) {
+  const rows = await buildExamples("dist");
+  if (!rows.length) throw Error("No examples found");
+  console.table(rows.map(({ name, bytes, gzip }) => ({ name, bytes, gzip })));
+}
