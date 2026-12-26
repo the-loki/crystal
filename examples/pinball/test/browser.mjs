@@ -52,6 +52,8 @@ export async function verify(page) {
   await page.keyboard.press("r");
   await step(3);
   assert.equal((await read()).phase, "ready");
+  await verifyTextEntry(page, step, read);
+  await verifyDevices(page, step, read);
   await call("gpu.sample", { x: 0, y: 0 });
   const settled = await call("resources.status");
   assert.equal(settled.vram.pending, 0);
@@ -84,12 +86,108 @@ async function verifyTouch(page, step, read) {
     await touch("touchStart", [60, 328]);
     await step(15);
     assert.deepEqual((await read()).bats, { left: 1, right: 1 });
-    await touch("touchEnd");
+    await touch("touchCancel");
     await step(20);
     assert.deepEqual((await read()).bats, { left: 0, right: 0 });
   } finally {
     await client.send("Emulation.setTouchEmulationEnabled", { enabled: false });
     await client.detach();
     if (original) await page.setViewportSize(original);
+  }
+}
+
+async function verifyTextEntry(page, step, read) {
+  await page.evaluate(() => {
+    const field = document.createElement("input");
+    field.id = "name";
+    document.body.append(field);
+    field.focus({ preventScroll: true });
+  });
+  try {
+    await page.keyboard.type("a d");
+    assert.equal(await page.locator("#name").inputValue(), "a d");
+  } finally {
+    await page.evaluate(() => document.getElementById("name").remove());
+  }
+  await page.keyboard.press("Control+a");
+  await step(6);
+  const state = await read();
+  assert.equal(state.phase, "ready");
+  assert.deepEqual(state.bats, { left: 0, right: 0 });
+}
+
+async function verifyDevices(page, step, read) {
+  await page.keyboard.down("a");
+  await page.keyboard.down("ArrowLeft");
+  await page.keyboard.up("a");
+  await step(18);
+  assert.equal((await read()).bats.left, 1);
+  await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+  await step(21);
+  assert.equal((await read()).bats.left, 0);
+  await page.keyboard.up("ArrowLeft");
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await page.mouse.move(720, 400);
+  await page.mouse.down();
+  await step(20);
+  assert.ok((await read()).power > 0.15);
+  await page.mouse.up();
+  await step(4);
+  assert.equal((await read()).phase, "playing");
+  await verifyPad(page, step, read);
+}
+
+async function verifyPad(page, step, read) {
+  const pad = (axis, pressed = []) =>
+    page.evaluate(
+      ([axis, pressed]) => {
+        const buttons = Array.from({ length: 10 }, (_, i) => ({ pressed: pressed.includes(i) }));
+        Object.defineProperty(navigator, "getGamepads", {
+          configurable: true,
+          value: () => [
+            null,
+            axis === null ? null : { connected: true, index: 1, axes: [axis], buttons },
+          ],
+        });
+      },
+      [axis, pressed],
+    );
+  try {
+    await pad(0.1);
+    await step(15);
+    assert.deepEqual((await read()).bats, { left: 0, right: 0 });
+    await pad(0.9, [4]);
+    await step(18);
+    assert.deepEqual((await read()).bats, { left: 1, right: 1 });
+    await pad(null);
+    await step(20);
+    assert.deepEqual((await read()).bats, { left: 0, right: 0 });
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "getGamepads", {
+        configurable: true,
+        value: () => {
+          throw new DOMException("Gamepads unavailable", "SecurityError");
+        },
+      });
+    });
+    await page.keyboard.down("d");
+    await step(15);
+    assert.equal((await read()).bats.right, 1);
+    await page.keyboard.up("d");
+    await pad(0, [9]);
+    await step(18);
+    assert.equal((await read()).phase, "playing");
+    await step(24);
+    assert.equal((await read()).phase, "ready");
+    await pad(0, [0]);
+    await step(18);
+    assert.ok((await read()).power > 0.15);
+    await pad(0);
+    await step(3);
+    assert.equal((await read()).phase, "playing");
+  } finally {
+    await page.evaluate(() => {
+      delete navigator.getGamepads;
+    });
   }
 }

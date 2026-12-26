@@ -1,15 +1,8 @@
 import type { Engine, Optional, Plugin, Step } from "@crystal/engine";
+import { bindInput, type Control, InputMap } from "@crystal/input";
 import { type Input, round, sound } from "./game.ts";
 
 type Key = Input["key"];
-const codes: Record<string, Key> = {
-  ArrowLeft: "left",
-  KeyA: "left",
-  ArrowRight: "right",
-  KeyD: "right",
-  Space: "launch",
-  KeyR: "restart",
-};
 const noises = {
   launch: [165, 37, 0.155],
   flipper: [275, 32, 0.064],
@@ -36,83 +29,77 @@ function play(audio: AudioContext, [from, to, duration]: number[]) {
   oscillator.stop(t + duration);
 }
 
+function mapping(engine: Engine<Input>) {
+  const map = new InputMap<Key>(({ action, down }) => engine.send({ key: action, down }));
+  map.add({
+    name: "table",
+    bindings: [
+      { control: "key:ArrowLeft", action: "left" },
+      { control: "key:KeyA", action: "left" },
+      { control: "key:ArrowRight", action: "right" },
+      { control: "key:KeyD", action: "right" },
+      { control: "key:Space", action: "launch" },
+      { control: "key:KeyR", action: "restart" },
+      { control: "zone:left", action: "left" },
+      { control: "zone:right", action: "right" },
+      { control: "zone:launch", action: "launch" },
+      { control: "zone:restart", action: "restart" },
+      { control: "button:0", action: "launch" },
+      { control: "button:4", action: "left" },
+      { control: "button:5", action: "right" },
+      { control: "button:9", action: "restart", holdTicks: 36 },
+      { control: "axis:0-", action: "left", threshold: 0.5 },
+      { control: "axis:0+", action: "right", threshold: 0.5 },
+    ],
+  });
+  return map.add({
+    name: "result",
+    priority: 1,
+    enabled: false,
+    exclusive: true,
+    bindings: [
+      { control: "key:Space", action: "restart" },
+      { control: "key:KeyR", action: "restart" },
+      { control: "zone:restart", action: "restart" },
+      { control: "button:0", action: "restart" },
+      { control: "button:9", action: "restart" },
+    ],
+  });
+}
+
 export function controls(
   engine: Engine<Input>,
   canvas: HTMLCanvasElement,
   hit: (x: number, y: number) => Optional<Key>,
 ): Plugin<Input> {
-  const active = new Map<number | string, Key>();
-  const binding = new AbortController();
-  const { signal } = binding;
+  const map = mapping(engine);
   let audio: Optional<AudioContext>;
-  function hold(source: number | string, key: Key) {
-    if (active.has(source)) return;
+  function gesture() {
     if (window.AudioContext) {
       audio ??= new AudioContext();
       if (audio.state === "suspended") void audio.resume();
     }
-    if (![...active.values()].includes(key)) engine.send({ key, down: true });
-    active.set(source, key);
   }
-  function release(source: number | string) {
-    const key = active.get(source);
-    active.delete(source);
-    if (key && ![...active.values()].includes(key)) engine.send({ key, down: false });
+  function pointer({ clientX: x, clientY: y, button }: PointerEvent): Optional<Control> {
+    if (button !== 0) return;
+    const phase = engine.world.singleton(round).phase;
+    if (phase === "won" || phase === "lost") return "zone:restart";
+    const fallback = phase === "ready" ? "launch" : x < innerWidth / 2 ? "left" : "right";
+    return `zone:${hit(x, y) ?? fallback}`;
   }
-  bind(engine, canvas, hit, signal, hold, release);
-  window.addEventListener(
-    "blur",
-    () => {
-      for (const source of active.keys()) release(source);
-    },
-    { signal },
-  );
-  function effects({ events }: Step<Input>) {
-    if (!audio) return;
-    for (const { value } of events.read(sound)) play(audio, noises[value]);
+  const devices = bindInput(canvas, map, { pointer, gesture });
+  function effects({ events, world, tick }: Step<Input>) {
+    const phase = world.singleton(round).phase;
+    map.enable("result", phase === "won" || phase === "lost");
+    devices.sample(tick);
+    if (audio) for (const { value } of events.read(sound)) play(audio, noises[value]);
   }
   return {
     name: "controls",
     systems: [{ phase: "late", run: effects }],
     dispose() {
-      binding.abort();
+      devices.dispose(false);
       return audio?.close();
     },
   };
-}
-
-function bind(
-  engine: Engine<Input>,
-  canvas: HTMLCanvasElement,
-  hit: (x: number, y: number) => Optional<Key>,
-  signal: AbortSignal,
-  hold: (source: number | string, key: Key) => void,
-  release: (source: number | string) => void,
-) {
-  window.addEventListener(
-    "keydown",
-    (e) => {
-      if (e.ctrlKey || e.altKey || e.metaKey || !codes[e.code]) return;
-      e.preventDefault();
-      if (!e.repeat) hold(e.code, codes[e.code]);
-    },
-    { signal },
-  );
-  window.addEventListener("keyup", (e) => release(e.code), { signal });
-  canvas.addEventListener(
-    "pointerdown",
-    (e) => {
-      const phase = engine.world.singleton(round).phase;
-      const side = e.clientX < innerWidth / 2 ? "left" : "right";
-      const key =
-        phase === "won" || phase === "lost"
-          ? "restart"
-          : (hit(e.clientX, e.clientY) ?? (phase === "ready" ? "launch" : side));
-      canvas.setPointerCapture(e.pointerId);
-      hold(e.pointerId, key);
-    },
-    { signal },
-  );
-  for (const type of ["pointerup", "lostpointercapture", "pointercancel"] as const)
-    canvas.addEventListener(type, (e) => release(e.pointerId), { signal });
 }
