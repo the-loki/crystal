@@ -3,13 +3,13 @@ import type Jolt from "jolt-physics";
 import { applyCommands } from "./commands.ts";
 import { pollContacts, watch } from "./contacts.ts";
 import { addBody, createEngine, loadJolt, snapshot } from "./jolt.ts";
+import { type PhysicsBudget, reservePhysics } from "./memory.ts";
 import { castRay } from "./ray.ts";
-import type { Contact, PhysicsOptions, PhysicsWorld } from "./types.ts";
+import type { Contact, PhysicsCommand, PhysicsOptions, PhysicsWorld } from "./types.ts";
 import { validateCount, validateOptions } from "./validate.ts";
 
-async function start(options: PhysicsOptions, threads: number) {
-  validateOptions(options);
-  const J = await loadJolt(threads, options.moduleUrl);
+async function start(options: PhysicsOptions, threads: number, signal?: AbortSignal) {
+  const J = await loadJolt(threads, options.moduleUrl, signal);
   const engine = createEngine(J, threads);
   const system = engine.GetPhysicsSystem();
   const api = system.GetBodyInterface();
@@ -53,7 +53,42 @@ export function createPhysics(options: PhysicsOptions) {
 }
 
 export async function createWorld(options: PhysicsOptions, threads: number): Promise<PhysicsWorld> {
-  let state: Optional<State> = await start(structuredClone(options), threads);
+  const { memory, signal, ...scene } = options;
+  signal?.throwIfAborted();
+  validateOptions(scene);
+  const budget = reservePhysics(scene, threads, memory);
+  try {
+    const state = await start(structuredClone(scene), threads, signal);
+    return handle(state, threads, budget, signal);
+  } catch (error) {
+    budget.release();
+    throw error;
+  }
+}
+
+function handle(
+  state: Optional<State>,
+  threads: number,
+  budget: PhysicsBudget,
+  signal?: AbortSignal,
+): PhysicsWorld {
+  function dispose() {
+    if (!state) return;
+    signal?.removeEventListener("abort", dispose);
+    const previous = state;
+    state = undefined;
+    try {
+      stop(previous);
+    } finally {
+      budget.release();
+    }
+  }
+  if (signal?.aborted) {
+    dispose();
+    signal.throwIfAborted();
+  }
+  signal?.addEventListener("abort", dispose, { once: true });
+
   function current() {
     if (!state) throw new Error("Physics world has been disposed");
     return state;
@@ -62,37 +97,44 @@ export async function createWorld(options: PhysicsOptions, threads: number): Pro
     step(count = 1, commands = []) {
       const world = current();
       validateCount(count);
-      const finish = applyCommands(world, commands, count);
-      const contacts: Contact[] = [];
-      for (let i = 0; i < count; i++) {
-        world.engine.Step(world.timeStep, 1);
-        world.tick++;
-        pollContacts(world, contacts);
+      const lease = budget.snapshot();
+      try {
+        return advance(world, count, commands);
+      } finally {
+        lease?.release();
       }
-      finish?.();
-      return snapshot(world.bodies, world.tick, contacts);
     },
+    dispose,
     raycast(origin, direction) {
       return castRay(current(), origin, direction);
     },
     inspect() {
-      const { J, system, tick, timeStep } = current();
-      const memory = J.JoltInterface.prototype;
-      return {
-        tick,
-        timeStep,
-        threads,
-        bodyCount: system.GetNumBodies(),
-        activeBodies: system.GetNumActiveBodies(J.EBodyType_RigidBody),
-        memoryBytes: memory.sGetTotalMemory(),
-        freeBytes: memory.sGetFreeMemory(),
-      };
+      return inspect(current(), threads, budget);
     },
-    dispose() {
-      if (!state) return;
-      const previous = state;
-      state = undefined;
-      stop(previous);
-    },
+  };
+}
+
+function advance(world: State, count: number, commands: readonly PhysicsCommand[]) {
+  const finish = applyCommands(world, commands, count);
+  const contacts: Contact[] = [];
+  for (let i = 0; i < count; i++) {
+    world.engine.Step(world.timeStep, 1);
+    world.tick++;
+    pollContacts(world, contacts);
+  }
+  finish?.();
+  return snapshot(world.bodies, world.tick, contacts);
+}
+
+function inspect({ J, system, tick, timeStep }: State, threads: number, budget: PhysicsBudget) {
+  return {
+    ...budget.info,
+    tick,
+    timeStep,
+    threads,
+    bodyCount: system.GetNumBodies(),
+    activeBodies: system.GetNumActiveBodies(J.EBodyType_RigidBody),
+    memoryBytes: J.HEAPU8.byteLength,
+    freeBytes: J.JoltInterface.prototype.sGetFreeMemory(),
   };
 }

@@ -1,4 +1,6 @@
 import type { Nullable } from "@crystal/core";
+import type { Memory } from "@crystal/resources";
+
 export type Vec3 = readonly [number, number, number];
 export type Quat = readonly [number, number, number, number];
 
@@ -24,6 +26,8 @@ export interface BodyOptions {
 }
 
 export interface PhysicsOptions {
+  memory?: Memory;
+  signal?: AbortSignal;
   moduleUrl?: string;
   bodies: readonly BodyOptions[];
   gravity?: Vec3;
@@ -70,6 +74,9 @@ export interface PhysicsInfo {
   activeBodies: number;
   timeStep: number;
   threads: number;
+  initialMemoryBytes: number;
+  estimatedJsBytes: number;
+  snapshotBytes: number;
   memoryBytes: number;
   freeBytes: number;
 }

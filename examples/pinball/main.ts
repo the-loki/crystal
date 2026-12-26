@@ -56,10 +56,10 @@ function presentation(engine: Engine<Input>) {
 }
 
 async function install(engine: Engine<Input>, canvas: HTMLCanvasElement) {
-  const solver = await createPhysicsWorker(
-    new URL("./physics-worker.js", import.meta.url),
-    buildTable(engine.world),
-  );
+  const solver = await createPhysicsWorker(new URL("./physics-worker.js", import.meta.url), {
+    ...buildTable(engine.world),
+    memory: engine.resources,
+  });
   engine.use(physicsSystem(solver)).use(gameRules(engine.world));
   const hud = presentation(engine);
   engine.use(controls(engine, canvas, hud.hit));

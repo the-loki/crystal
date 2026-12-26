@@ -11,7 +11,11 @@ async function assets() {
   const built = await build({
     absWorkingDir: prefix,
     conditions: ["crystal"],
-    entryPoints: { physics: "@crystal/physics", "physics-worker": "@crystal/physics/worker" },
+    entryPoints: {
+      resources: "@crystal/resources",
+      physics: "@crystal/physics",
+      "physics-worker": "@crystal/physics/worker",
+    },
     bundle: true,
     format: "esm",
     platform: "browser",
@@ -56,7 +60,10 @@ async function serve() {
 async function simulate(page, threads) {
   const result = await page.evaluate(async (threads) => {
     const { createPhysicsWorker } = await import("/physics.js");
+    const { Memory } = await import("/resources.js");
+    const memory = new Memory();
     const world = await createPhysicsWorker("/physics-worker.js", {
+      memory,
       threads,
       bodies: [
         {
@@ -75,12 +82,20 @@ async function simulate(page, threads) {
       ],
       watchContacts: [[10, 25]],
     });
-    const frame = await world.step(120);
+    const base = memory.status().ram.pinned;
+    const loading = world.step(120);
+    const flight = memory.status().ram.pinned;
+    const frame = await loading;
+    const delivered = memory.status().ram.pinned;
     const hit = await world.raycast([0, 3, 0], [0, -4, 0]);
     const info = await world.inspect();
     await Promise.all([world.dispose(), world.dispose()]);
     await world.dispose();
     return {
+      base,
+      flight,
+      delivered,
+      remaining: memory.status().count,
       ids: [...frame.ids],
       y: frame.transforms[8],
       zRotation: frame.transforms[12],
@@ -93,6 +108,13 @@ async function simulate(page, threads) {
       ),
     };
   }, threads);
+  assert.equal(result.info.initialMemoryBytes, 128 * 1024 ** 2);
+  assert.equal(result.info.memoryBytes, result.info.initialMemoryBytes);
+  assert.equal(result.info.snapshotBytes, 64);
+  assert.equal(result.base, result.info.memoryBytes + result.info.estimatedJsBytes);
+  assert.equal(result.flight, result.base + 64);
+  assert.equal(result.delivered, result.base);
+  assert.equal(result.remaining, 0);
   assert.equal(result.info.tick, 120);
   assert.equal(result.info.threads, threads);
   assert.deepEqual(result.ids, [10, 25]);
@@ -106,8 +128,10 @@ async function simulate(page, threads) {
 async function failurePaths(page) {
   const errors = await page.evaluate(async () => {
     const { createPhysicsWorker } = await import("/physics.js");
+    const { Memory } = await import("/resources.js");
+    const memory = new Memory();
     const failed = async (url, opts = {}) => {
-      const worker = createPhysicsWorker(url, { bodies: [], ...opts });
+      const worker = createPhysicsWorker(url, { bodies: [], memory, ...opts });
       const guard = new Promise((resolve) => setTimeout(() => resolve("test guard"), 1500));
       return Promise.race([
         guard,
@@ -117,23 +141,60 @@ async function failurePaths(page) {
         ),
       ]);
     };
+    const abort = new AbortController();
+    const pending = failed("/silent.js", { signal: abort.signal });
+    abort.abort();
     return [
       await failed("/silent.js", { timeoutMs: 100 }),
       await failed("/failed.js"),
       await failed("/physics-worker.js", { threads: 1 }),
       await failed("/physics-worker.js", { moduleUrl: "./missing.js" }),
+      await pending,
+      await failed("/missing.js", { memory: new Memory({ ram: 1 }) }),
+      memory.status().count,
     ];
   });
   assert.match(errors[0], /timed out/i);
   assert.match(errors[1], /failed/i);
   assert.match(errors[2], /isolat/i);
   assert.match(errors[3], /module/i);
+  assert.match(errors[4], /abort/i);
+  assert.match(errors[5], /needs.*ram/i);
+  assert.equal(errors[6], 0);
+}
+
+async function abortStep(page) {
+  const result = await page.evaluate(async () => {
+    const { createPhysicsWorker } = await import("/physics.js");
+    const { Memory } = await import("/resources.js");
+    const memory = new Memory();
+    const controller = new AbortController();
+    const world = await createPhysicsWorker("/physics-worker.js", {
+      memory,
+      signal: controller.signal,
+      bodies: [
+        { id: 1, motion: "dynamic", position: [0, 1, 0], shape: { type: "sphere", radius: 1 } },
+      ],
+    });
+    const step = world.step(600).then(
+      () => "unexpected success",
+      (error) => error.name,
+    );
+    controller.abort();
+    const error = await step;
+    await world.dispose();
+    return [error, memory.status().count];
+  });
+  assert.deepEqual(result, ["AbortError", 0]);
 }
 
 async function lifecycle(page) {
   const result = await page.evaluate(async () => {
     const { createPhysicsWorker } = await import("/physics.js");
+    const { Memory } = await import("/resources.js");
+    const memory = new Memory();
     const world = await createPhysicsWorker("/physics-worker.js", {
+      memory,
       moduleUrl: "./jolt-physics.wasm-compat.js",
       gravity: [0, 0, 0],
       bodies: [
@@ -151,6 +212,11 @@ async function lifecycle(page) {
         () => "unexpected success",
         (error) => error.message,
       );
+    const pin = memory.reserve("Pressure", {
+      ram: memory.status().ram.limit - memory.status().ram.used,
+    });
+    const rejected = await failed(world.step());
+    pin.release();
     const invalid = await failed(world.step(1, [{ type: "velocity", id: 7, velocity: [1, 2, 3] }]));
     const flight = world.step(10, [{ type: "impulse", id: 1, impulse: [8, 0, 0] }]);
     const busy = await failed(world.inspect());
@@ -163,12 +229,16 @@ async function lifecycle(page) {
       invalid,
       busy,
       pending: await inFlight,
+      remaining: memory.status().count,
+      rejected,
       tick: second.tick,
       aligned: second.transforms[0] === moved.transforms[0],
       moved: moved.transforms[0],
       empty: frame.ids.byteLength + frame.transforms.byteLength === 0,
     };
   });
+  assert.equal(result.remaining, 0);
+  assert.match(result.rejected, /needs.*ram/);
   assert.match(result.invalid, /7/);
   assert.match(result.busy, /busy/);
   assert.match(result.pending, /disposed/);
@@ -185,6 +255,7 @@ export async function verifyPhysicsWorker(context) {
     await simulate(page, 0);
     await failurePaths(page);
     await lifecycle(page);
+    await abortStep(page);
     await page.goto(`${root}/isolated`);
     await simulate(page, 2);
   } finally {

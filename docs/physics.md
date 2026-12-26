@@ -63,6 +63,24 @@ try {
 
 一个 Worker 同时处理一个请求，等待上一批完成后再发送下一批。使用最近已完成的快照渲染。初始化与后续请求均受 `timeoutMs` 限制，默认 10 秒。超时或线程错误会终止 Worker，需要重新创建。参数错误仅拒绝当次请求。`dispose()` 可重复调用，空闲时释放 Jolt 资源后退出，有在途请求时立即终止并拒绝该请求。
 
+## RAM 预算和取消
+
+在 `createPhysics` 或 `createPhysicsWorker` 选项中传 `memory: engine.resources`，即可与其他模块共享 [RAM 预算](resources.md)。也可以直接传入独立的 `Memory`。预算对象和可选的 `signal: controller.signal` 只保留在调用端。弹珠台已在[创建 Worker 时接入](../examples/pinball/main.ts)。
+
+引擎在导入 Jolt 或创建 Worker 前一次预留线性堆与 JS 估算值。额度不足会抛出 `BudgetError`，也会保留无法帮助本次分配的空闲缓存。每个求解器有独立预留。调用 `inspect()` 查看以下字节数。
+
+| 字段                 | 含义                                                                                                                       |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `initialMemoryBytes` | 支持的 Jolt 1.1.2 构建在启动前按 128 MiB 计费，单线程和多线程各有一块堆，多线程的作业线程共享同一块。                      |
+| `memoryBytes`        | 实测的 WASM 线性内存视图长度。模块加载时核对容量，当前只支持同样大小的固定堆构建。                                         |
+| `freeBytes`          | Jolt 通过 `sGetFreeMemory()` 报告的堆内可用量。它已包含在预留的线性内存里，不能抵扣应用 RAM 用量。                         |
+| `estimatedJsBytes`   | 每个运行环境估算 8 MiB，另加每个初始刚体 512 字节、每对监测接触 128 字节。多线程版计入主求解器和上游预建的 16 个线程环境。 |
+| `snapshotBytes`      | 每次 `step` 的两块快照缓冲合计大小，每个初始刚体 32 字节，包含一个 ID 和七个单精度分量。                                   |
+
+`resources.list` 中常驻预留的标签为 `Jolt WASM heap + JS estimate`。每次推进前另申请 `Jolt snapshot`，失败时模拟时钟不会前进。快照从 Worker 转移后归调用方所有，返回或报错时在途预算即归还。保留多帧快照时由宿主另行登记。接触事件、命令副本、编译缓存及浏览器线程开销随宿主变化，JS 估算仅供规划，不能据此推算进程物理驻留量。
+
+可用 `AbortController.abort()` 中止启动或结束整个求解器。Worker 会终止，未完成请求会被拒绝。当前线程的模块导入和 WASM 初始化无法强制中断，完成当前异步阶段后再清理。初始化失败、超时、线程错误和 `dispose()` 都会归还常驻预算。实际内存回收时机仍取决于运行环境。
+
 ## 打包与部署
 
 把 `@crystal/physics/worker` 作为独立 ESM 入口输出为 `physics-worker.js`，开发时也可直接将 `packages/physics/src/worker.ts` 作为入口。主程序使用 `@crystal/physics`。将下表需要的文件从 `packages/physics/node_modules/jolt-physics/dist/` 复制到 Worker 脚本旁，保留原名，另随附上层目录的 `LICENSE`。这两种构建已内嵌 WASM。
