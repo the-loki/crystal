@@ -251,6 +251,13 @@ export {
   checkRingTraversal,
 } from "./clipmap.ts";
 export {
+  checkShadowTerrainAgent,
+  checkShadowTerrainBudget,
+  checkShadowTerrainLayout,
+  checkShadowTerrainMotion,
+  checkShadowTerrainOffset,
+} from "./terrain-shadows.ts";
+export {
   checkAbortedClusterRead,
   checkClusterFallback,
   checkClusterInspection,

@@ -29,6 +29,11 @@
       "crystal": "./src/virtual.ts",
       "types": "./dist/virtual.d.ts",
       "default": "./dist/virtual.js"
+    },
+    "./terrain-shadows": {
+      "crystal": "./src/terrain-shadows.ts",
+      "types": "./dist/terrain-shadows.d.ts",
+      "default": "./dist/terrain-shadows.js"
     }
   },
   "files": [
@@ -42,7 +47,8 @@
   },
   "devDependencies": {
     "@crystal/agent": "workspace:*",
-    "@crystal/geometry": "workspace:*"
+    "@crystal/geometry": "workspace:*",
+    "@crystal/shadows": "workspace:*"
   },
   "peerDependencies": {
     "@crystal/agent": "workspace:*"
