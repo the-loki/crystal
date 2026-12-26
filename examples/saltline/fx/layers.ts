@@ -25,7 +25,8 @@ function layer(
     pbr,
     instances,
     surface: "custom",
-    transparent: true,
+    // Paper is solid. Its depth must win independently of GPU compaction order.
+    transparent: variant !== 37,
     castShadow: false,
     revision: 0,
   };

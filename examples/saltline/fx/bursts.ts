@@ -167,8 +167,8 @@ export function papers(fx: Layers) {
     const t = p.age / p.life;
     const yaw = p.age * 12.83 + p.startSize * 293;
     const pitch = p.age * 7.85 + p.life * 83;
-    const w = p.startSize;
-    const model = fx.paper.draw(p.color, 1 - t ** 4);
+    const w = p.startSize * Math.sqrt(Math.max(0.00001, 1 - t ** 4));
+    const model = fx.paper.draw(p.color, 1);
     model.set(
       transform(
         [p.x + Math.sin(pitch) * 0.27, p.y, p.z + Math.cos(yaw) * 0.14],
