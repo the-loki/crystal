@@ -1,0 +1,58 @@
+import type { Vec3 } from "@crystal/geometry";
+import type { Material, Renderer } from "@crystal/renderer";
+import { ResourceScope } from "@crystal/resources";
+import type { Row } from "../solar/frame.ts";
+import { model, world, type Yard } from "./alignment.ts";
+import { crossing } from "./deck.ts";
+import { towers } from "./support.ts";
+
+export { gorgeSurfaceWGSL } from "./finish.ts";
+export function createGorge(
+  renderer: Pick<Renderer, "createMesh" | "createMaterial">,
+  heightAt: (x: number, z: number) => number,
+) {
+  return ResourceScope.build((scope) => {
+    const groups: { row: Row; range: number }[] = [],
+      visible: Row[] = [];
+    const materials = new Map<number, Material>();
+    let closed = false;
+    scope.defer(() => {
+      closed = true;
+      for (const { row } of groups) row.instances.length = 0;
+      groups.length = visible.length = 0;
+      materials.clear();
+    });
+    const yard: Yard = {
+      ground(u, v) {
+        const [x, , z] = world(u, 0, v);
+        return heightAt(x, z);
+      },
+      add(data, models = [model()], variant = 1700, range = 15500) {
+        let pbr = materials.get(variant);
+        if (!pbr) {
+          pbr = scope.own(renderer.createMaterial({ variant }));
+          materials.set(variant, pbr);
+        }
+        const row: Row = {
+          mesh: scope.own(renderer.createMesh(data)),
+          pbr,
+          instances: models.map((model) => ({ model })),
+          surface: "custom",
+          revision: 0,
+        };
+        groups.push({ row, range });
+        return row;
+      },
+    };
+    towers(yard);
+    crossing(yard);
+    function update(eye: Vec3, _time: number, _active: number, _craft: Vec3): readonly Row[] {
+      if (closed) throw Error("Gorge released");
+      const d = Math.hypot(eye[0] + 7768, eye[1] - 465, eye[2] - 6392);
+      visible.length = 0;
+      for (const { row, range } of groups) if (d < range) visible.push(row);
+      return visible;
+    }
+    return { update };
+  });
+}
