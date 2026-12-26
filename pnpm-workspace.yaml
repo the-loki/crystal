@@ -1,0 +1,12 @@
+packages:
+  - packages/*
+  - examples/*
+
+registry: https://registry.npmjs.org/
+minimumReleaseAge: 2880
+trustPolicy: no-downgrade
+blockExoticSubdeps: true
+strictDepBuilds: true
+allowBuilds:
+  esbuild: false
+saveExact: true
