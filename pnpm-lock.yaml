@@ -218,6 +218,9 @@ importers:
       '@crystal/geometry':
         specifier: workspace:*
         version: link:../../packages/geometry
+      '@crystal/pages':
+        specifier: workspace:*
+        version: link:../../packages/pages
       '@crystal/renderer':
         specifier: workspace:*
         version: link:../../packages/renderer
@@ -230,6 +233,9 @@ importers:
       '@crystal/view':
         specifier: workspace:*
         version: link:../../packages/view
+      '@crystal/virtual-texture':
+        specifier: workspace:*
+        version: link:../../packages/virtual-texture
 
   examples/momiji:
     dependencies:
