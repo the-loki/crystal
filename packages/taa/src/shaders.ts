@@ -11,19 +11,12 @@ export const copy = /* wgsl */ `
 }
 `;
 
-export const resolve = /* wgsl */ `
+export const temporal = /* wgsl */ `
 @group(0) @binding(0) var scene:texture_2d<f32>;
 @group(0) @binding(1) var depth:texture_depth_2d;
 @group(0) @binding(2) var velocity:texture_2d<f32>;
 @group(0) @binding(3) var history:texture_2d<f32>;
 @group(0) @binding(4) var historyDepth:texture_2d<f32>;
-@group(0) @binding(5) var<uniform> exposureRatio:f32;
-
-struct Result {
-  @location(0) color:vec4f,
-  @location(1) depth:f32,
-}
-
 fn compatible(z:f32,previous:f32)->bool {
   return abs(z-previous)<=max(0.000002,0.02*(1.0-z));
 }
@@ -47,6 +40,18 @@ fn lookup(at:vec2f,z:f32,limit:vec2i)->vec4f {
   }
   if(weight<0.5){return vec4f(0);}
   return value/weight;
+}
+
+`;
+
+export const resolve =
+  temporal +
+  /* wgsl */ `
+@group(0) @binding(5) var<uniform> exposureRatio:f32;
+
+struct Result {
+  @location(0) color:vec4f,
+  @location(1) depth:f32,
 }
 
 @fragment fn accumulate(@builtin(position) position:vec4f)->Result {

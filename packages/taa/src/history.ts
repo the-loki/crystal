@@ -2,14 +2,14 @@ import type { Optional } from "@crystal/core";
 import { timedPass } from "@crystal/graph";
 import type { TemporalInputs } from "@crystal/renderer";
 import { type Memory, textureBytes } from "@crystal/resources";
-import { copy, resolve, vertex } from "./shaders.ts";
+import { copy, vertex } from "./shaders.ts";
 
 const hdr = "rgba16float";
 const depth = "r32float";
 type Programs = ReturnType<typeof programs>;
 type Slot = ReturnType<typeof slot>;
 
-export function programs(device: GPUDevice) {
+export function programs(device: GPUDevice, label: "TAA" | "TSR", shader: string, bytes: number) {
   const triangle = { module: device.createShaderModule({ code: vertex }) };
   function pipeline(label: string, code: string, formats: GPUTextureFormat[]) {
     return device.createRenderPipeline({
@@ -22,14 +22,16 @@ export function programs(device: GPUDevice) {
       },
     });
   }
-  const accumulate = pipeline("TAA accumulate", resolve, [hdr, depth]);
-  const restore = pipeline("TAA restore", copy, [hdr]);
-  const ratio = device.createBuffer({
-    label: "TAA exposure ratio",
-    size: 4,
+  const restore = label === "TAA" ? pipeline("TAA restore", copy, [hdr]) : undefined;
+  const accumulate = restore
+    ? pipeline("TAA accumulate", shader, [hdr, depth])
+    : pipeline("TSR reconstruct", shader, [hdr, depth, hdr]);
+  const parameters = device.createBuffer({
+    label: label === "TAA" ? "TAA exposure ratio" : "TSR parameters",
+    size: bytes,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
-  return { accumulate, restore, ratio };
+  return { label, accumulate, restore, parameters };
 }
 
 function attachment(view: GPUTextureView): GPURenderPassColorAttachment {
@@ -72,15 +74,25 @@ function bindings(
   slots: Slot[],
   color: GPUTexture,
   { depth, motion }: TemporalInputs,
+  target: GPUTexture,
+  reactive?: GPUTexture,
 ) {
   const scene = color.createView();
   const inputs = [scene, depth.createView(), motion.createView()];
-  const output = [attachment(scene)];
-  const groups = slots.map(({ view, zView }) => ({
-    sample: bind(device, gpu.accumulate, [...inputs, view, zView, { buffer: gpu.ratio }]),
-    restore: bind(device, gpu.restore, [view]),
+  const output = [attachment(target === color ? scene : target.createView())];
+  const extra = gpu.restore ? [] : [reactive?.createView() ?? scene];
+  const groups = slots.map(({ view, zView, outputs }) => ({
+    sample: bind(device, gpu.accumulate, [
+      ...inputs,
+      view,
+      zView,
+      { buffer: gpu.parameters },
+      ...extra,
+    ]),
+    restore: gpu.restore ? bind(device, gpu.restore, [view]) : undefined,
+    attachments: gpu.restore ? outputs : [...outputs, ...output],
   }));
-  return { color, depth, motion, output, groups };
+  return { color, depth, motion, target, reactive, output, groups };
 }
 
 export function history(
@@ -92,7 +104,7 @@ export function history(
   const bytes =
     2 *
     (textureBytes({ width, height, format: hdr }) + textureBytes({ width, height, format: depth }));
-  const reservation = memory?.reserve("TAA history", { vram: bytes });
+  const reservation = memory?.reserve(`${gpu.label} history`, { vram: bytes });
   const textures: GPUTexture[] = [];
   function destroy() {
     for (const texture of textures) texture.destroy();
@@ -101,7 +113,7 @@ export function history(
   }
   function make(format: GPUTextureFormat) {
     const texture = device.createTexture({
-      label: `TAA ${format} history`,
+      label: `${gpu.label} ${format} history`,
       format,
       size: [width, height],
       usage:
@@ -116,16 +128,25 @@ export function history(
     const slots = [slot(make), slot(make)];
     let current = 0;
     let cached: Optional<ReturnType<typeof bindings>>;
-    function record(encoder: GPUCommandEncoder, color: GPUTexture, inputs: TemporalInputs) {
+    function record(
+      encoder: GPUCommandEncoder,
+      color: GPUTexture,
+      inputs: TemporalInputs,
+      target: GPUTexture,
+      reactive?: GPUTexture,
+    ) {
       if (
         cached?.color !== color ||
         cached.depth !== inputs.depth ||
-        cached.motion !== inputs.motion
+        cached.motion !== inputs.motion ||
+        cached.target !== target ||
+        cached.reactive !== reactive
       )
-        cached = bindings(device, gpu, slots, color, inputs);
+        cached = bindings(device, gpu, slots, color, inputs, target, reactive);
       const next = 1 - current;
-      draw(encoder, gpu.accumulate, cached.groups[current].sample, slots[next].outputs);
-      draw(encoder, gpu.restore, cached.groups[next].restore, cached.output);
+      const { attachments, restore } = cached.groups[next];
+      draw(encoder, gpu.accumulate, cached.groups[current].sample, attachments);
+      if (gpu.restore && restore) draw(encoder, gpu.restore, restore, cached.output);
       current = next;
     }
     return { width, height, bytes, destroy, record, latest: () => slots[current] };

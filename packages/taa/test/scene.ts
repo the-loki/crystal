@@ -69,10 +69,14 @@ export function scene(device: GPUDevice, budget?: Memory) {
     size: 64 * 64 * 20,
     usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
   });
-  function record(encoder: GPUCommandEncoder, frame: Partial<Frame> = {}) {
+  function record(
+    encoder: GPUCommandEncoder,
+    frame: Partial<Frame> = {},
+    external?: { view: GPUTextureView; color: GPUTexture },
+  ) {
     const width = frame.width ?? 64;
     const height = frame.height ?? 64;
-    renderer.render(encoder, post.source(width, height), {
+    renderer.render(encoder, external?.view ?? post.source(width, height), {
       width,
       height,
       shadows: false,
@@ -89,7 +93,7 @@ export function scene(device: GPUDevice, budget?: Memory) {
       ...frame,
       environment: { ...dark, ...frame.environment },
     });
-    return { color: post.sourceTexture(), inputs: renderer.temporalInputs() };
+    return { color: external?.color ?? post.sourceTexture(), inputs: renderer.temporalInputs() };
   }
   async function paint(frame: Partial<Frame> = {}) {
     const encoder = device.createCommandEncoder();
@@ -126,5 +130,5 @@ export function scene(device: GPUDevice, budget?: Memory) {
     check(memory.status().count === 0, "Leaked render resources");
     check((budget?.status().count ?? 0) === 0, "Leaked temporal resources");
   }
-  return { taa, renderer, post, square, record, paint, destroy };
+  return { taa, renderer, post, square, record, paint, destroy, target };
 }

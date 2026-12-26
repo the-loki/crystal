@@ -1,0 +1,120 @@
+import { temporal } from "./shaders.ts";
+
+export const reconstruct =
+  temporal +
+  /* wgsl */ `
+@group(0) @binding(5) var<uniform> controls:vec4f;
+@group(0) @binding(6) var reactive:texture_2d<f32>;
+
+struct Result {
+  @location(0) accumulated:vec4f,
+  @location(1) depth:f32,
+  @location(2) display:vec4f,
+}
+
+fn result(color:vec3f,age:f32,z:f32)->Result{
+  return Result(vec4f(color,age),z,vec4f(color,1));
+}
+
+struct Neighborhood {
+  spatial: vec3f,
+  low: vec3f,
+  high: vec3f,
+  nearest: vec2i,
+  z: f32,
+  thin:vec2<bool>,
+}
+
+fn neighborhood(p:vec2i,at:vec2f,limit:vec2i)->Neighborhood{
+  let center=textureLoad(depth,p,0);
+  var z=center;
+  var sides=vec2f(1.);
+  var ends=vec2f(0.);
+  var nearest=p;
+  var lo=vec3f(65504.);
+  var hi=vec3f(0.);
+  var spatial=vec3f(0.);
+  var sum=0.;
+  for(var y=-1;y<=1;y++){
+    for(var x=-1;x<=1;x++){
+      let tap=p+vec2i(x,y);
+      let q=clamp(tap,vec2i(0),limit);
+      let sample=textureLoad(scene,q,0).rgb;
+      lo=min(lo,sample);
+      hi=max(hi,sample);
+      let d=textureLoad(depth,q,0);
+      if(d<z){nearest=q;z=d;}
+      if(x!=0&&y==0){sides.x=min(sides.x,d);ends.x=max(ends.x,d);}
+      if(x==0&&y!=0){sides.y=min(sides.y,d);ends.y=max(ends.y,d);}
+      let k=1.-smoothstep(vec2f(0.),vec2f(1.),abs(vec2f(tap)-at));
+      spatial+=sample*k.x*k.y;
+      sum+=k.x*k.y;
+    }
+  }
+  let threshold=vec2f(center+max(.000002,.02*(1.-center)));
+  let thin=(sides>threshold)&(ends.yx<=threshold);
+  return Neighborhood(clamp(spatial/max(sum,.00001),lo,hi),lo,hi,nearest,z,thin);
+}
+
+@fragment fn reconstruct(@builtin(position) position:vec4f)->Result{
+  let size=textureDimensions(scene);
+  let output=textureDimensions(history);
+  let scale=vec2f(output)/vec2f(size);
+  let limit=vec2i(size)-1;
+  // The projected scene is shifted by +jitter. History is unjittered.
+  let at=position.xy/scale+controls.yz-.5;
+  let p=clamp(vec2i(floor(at+.5)),vec2i(0),limit);
+  let n=neighborhood(p,at,limit);
+  let fresh=result(n.spatial,1.,n.z);
+  if(controls.x==0.){return fresh;}
+  let motion=textureLoad(velocity,p,0).xy*scale;
+  if(any(n.nearest!=p)){
+    let other=textureLoad(velocity,n.nearest,0).xy*scale;
+    if(length(motion-other)>.25){return fresh;}
+  }
+  var response=0.;
+  if(controls.w>0.){response=textureLoad(reactive,p,0).x;}
+  if(response>=1.){return fresh;}
+  let distance=abs((at-vec2f(p))*scale);
+  let stationary=length(motion)<.01&&response==0.;
+  let thin=stationary && any(n.thin) && all(n.nearest==p);
+  let outside=select(vec2<bool>(false),distance>vec2f(.5),n.thin);
+  if(thin && !any(outside)){
+    // Mark isolated, stationary foreground only when this texel sampled the output footprint.
+    return result(textureLoad(scene,p,0).rgb,1.,-n.z);
+  }
+  var last=lookup(position.xy-.5+motion,n.z,vec2i(output)-1);
+  // Jitter can move an adjacent foreground texel into the depth footprint.
+  if(last.a<.5&&any(n.nearest!=p)){
+    last=lookup(position.xy-.5+motion,textureLoad(depth,p,0),vec2i(output)-1);
+  }
+  if(stationary && (last.a<.5||thin)){
+    let pixel=vec2i(position.xy);
+    let z=textureLoad(historyDepth,pixel,0).x;
+    // Consume a previous thin sample once. The positive depth cannot trigger another hold.
+    if(z<0. && n.z>=-z){
+      let supported=min(textureLoad(history,pixel,0).rgb*controls.x,vec3f(65504));
+      return result(supported,1.,-z);
+    }
+    if(thin){
+      let side=select(vec2i(-1),vec2i(1),at>vec2f(p));
+      let q=clamp(p+select(vec2i(0),side,outside),vec2i(0),limit);
+      return result(textureLoad(scene,q,0).rgb,1.,textureLoad(depth,q,0));
+    }
+  }
+  if(last.a<.5){return fresh;}
+
+  // Accumulate actual subpixel samples. The spatial estimate only fills holes.
+  let kernel=1.-smoothstep(vec2f(.43),vec2f(.53),distance);
+  let movement=smoothstep(.1,3.,length(motion));
+  let fallback=max(response,movement);
+  let weight=mix(kernel.x*kernel.y,1.,fallback);
+  let current=mix(textureLoad(scene,p,0).rgb,n.spatial,fallback);
+  let prior=clamp(last.rgb*controls.x,n.low,n.high);
+  let confidence=min(max(0.,last.a-1.),mix(7.,1.,movement))*(1.-response);
+  let total=confidence+weight;
+  let value=mix(prior,current,weight/max(total,.0001));
+  let color=select(prior,value,total>.01);
+  return result(color,1.+min(total,7.),n.z);
+}
+`;

@@ -345,3 +345,5 @@ export async function checkTemporalAbort(device: GPUDevice) {
     await destroy();
   }
 }
+
+export * from "./upscale.ts";
