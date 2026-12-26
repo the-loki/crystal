@@ -23,7 +23,7 @@ view.render(encoder, target, { ...scene, batches });
 
 - 必填 `position` 为脚底中心或飞翼在地面的投影，`yaw` 为朝向弧度，`time` 为游戏秒数。世界 +Y 向上，零角面朝 +Z，+X 为角色左侧。
 - 传入 `speed` 和累计路程 `distance` 驱动步态。省略路程时按当前速度匀速估算。`idle`、`walk`、`hit`、`down` 为通用动作。`phase` 是当前动作从 0 到 1 的进度，`weight` 为混合权重，默认 1。
-- `hit` 为 0 到 1 的单体受击高亮，可叠加于攻击动作。`dead: true` 强制倒地，省略 `phase` 时直接显示最终姿态。移出场景传 `visible: false`，保留挂点并移除该槽的所有绘制实例。
+- `hit` 为 0 到 1 的单体受击高亮，可叠加于攻击动作。光沿甲片边缘与磨损处传播，持盾卫的盾面、飞翼的机身与守时者的小腿最亮。交锋时正对剑士的一侧会短暂照亮周围地面和角色。`dead: true` 强制倒地，省略 `phase` 时直接显示最终姿态。移出场景传 `visible: false`，保留挂点并移除该槽的所有绘制实例。
 - `head`、`core`、`tip`、`origin`、`left`、`right` 均为世界坐标。左右挂点对应手腕或翼端。刀尖与发射源可在固定步直接调用 `foeSockets(slot, input)` 取得，无需 WebGPU 设备或前帧数据。
 
 | 槽位 | 动作     | 预警和建议取样点                                                     |

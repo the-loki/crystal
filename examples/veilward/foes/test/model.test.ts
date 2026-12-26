@@ -171,3 +171,23 @@ test("Warden transformation stays continuous late in a session", () => {
   assert.ok(largest < 0.12, String(largest));
   foes.destroy();
 });
+
+test("contact light stays concentrated on the struck parts of each rig", () => {
+  const { renderer } = scene();
+  const foes = createFoes(renderer);
+  const states = input();
+  for (const slot of [0, 3, 5]) {
+    for (const [i, s] of states.entries()) s.visible = i === slot;
+    const target = states[slot];
+    target.position = [37, 1.6, -14];
+    target.hit = 0.8;
+    foes.update(states);
+    const flash = foes.batches.flatMap((b) => b.instances.map((i) => i.emissive ?? 0));
+    assert.equal(Math.max(...flash), target.hit);
+    assert.ok(Math.min(...flash) < 0.25, String(slot));
+    target.hit = 0;
+    foes.update(states);
+    assert.ok(foes.batches.every((b) => b.instances.every((i) => !i.emissive)));
+  }
+  foes.destroy();
+});
