@@ -94,8 +94,7 @@ export class Engine<Input = never> {
 
   use(module: Module<Input>) {
     this.#active();
-    const unload = this.#catalog.install(module.operations ?? []);
-    try {
+    const unload = this.#catalog.install(module.operations ?? [], () => {
       this.#game.use({
         name: module.name,
         systems: module.systems,
@@ -106,10 +105,7 @@ export class Engine<Input = never> {
           return module.dispose?.();
         },
       });
-    } catch (error) {
-      unload();
-      throw error;
-    }
+    });
     if (module.draw) this.#draws.set(module.name, module.draw.bind(module));
     return this;
   }

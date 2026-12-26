@@ -460,3 +460,52 @@ export async function checkTraceBounds() {
     await engine.dispose();
   }
 }
+
+export async function checkAtomicInstall() {
+  const engine = await createEngine(new OffscreenCanvas(4, 4));
+  const agent = engine.connect(["read"]);
+  const detail = agent.describe("game.status");
+  expect(detail.ok, "Missing baseline operation");
+  const page = agent.search({ limit: 1 });
+  expect(page.ok && page.value.nextCursor, "No continuation to test");
+  const badge = inspectComponent(engine.world, component<number>("badge"), {
+    id: "player.badge",
+    summary: "Read badge score",
+    project: (value) => value,
+  });
+  try {
+    let refused = 0;
+    for (const module of [
+      { name: "invalid", systems: [], requires: ["missing"], operations: [badge] },
+      { name: "duplicate", systems: [], operations: [badge, badge] },
+    ]) {
+      try {
+        engine.use(module);
+      } catch {
+        refused++;
+      }
+    }
+    expect(
+      refused === 2 && !engine.inspect().plugins.length && !agent.describe("player.badge").ok,
+      "Half-installed plugin",
+    );
+    expect(
+      (await agent.invoke("game.status", {}, detail.value.revision)).ok,
+      "Failed install invalidated a contract",
+    );
+    engine.use({ name: "silent", systems: [] });
+    expect(
+      agent.search({ limit: 1, cursor: page.value.nextCursor }).ok,
+      "Empty install invalidated pagination",
+    );
+    engine.use({ name: "badge", systems: [], operations: [badge] });
+    expect(
+      !(await agent.invoke("game.status", {}, detail.value.revision)).ok,
+      "Real changes did not invalidate contracts",
+    );
+    await engine.unuse("badge");
+    expect(!agent.describe("player.badge").ok, "Leaked contract");
+  } finally {
+    await engine.dispose();
+  }
+}

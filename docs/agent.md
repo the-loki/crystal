@@ -37,6 +37,10 @@ unload();
 - `search({ query, limit, cursor })` 对 ID 和摘要进行不区分大小写的子串匹配，按 ID 排序。无参数即可遍历，默认每页 10 项，上限 50。后续请求重复查询，将 `value.nextCursor` 原样传入 `cursor`。遇到 `STALE_CURSOR` 从首页重查。
 - `describe(id)` 返回摘要、权限、输入结构和目录版本。建议传入该版本执行 `invoke(id, args, revision)`，避免热替换后调用同名处理器。遇到 `STALE_REVISION` 先重新查看契约。目录版本只反映模块注册变化，场景的并发编辑条件由操作自身校验。
 
+引擎会先校验操作与插件依赖，再一起安装。失败和没有公开操作的模块不会让已有的版本号或分页游标失效。独立宿主可用 `catalog.install(entries, beforePublish)` 在操作校验后、目录发布前执行同步安装。回调抛错即取消本次发布。回调中不要再次修改操作目录。
+
+热替换玩法模块时请复用原有的组件定义。名字相同的两个 `component()` 调用产生不同的组件标识，重建实体不会移除已注册的组件表。更换不兼容的组件结构时请创建新世界。
+
 ## 选择可查看的组件和可提交的输入
 
 在引擎模块的 `operations` 中注册 `inspectComponent` 和 `inputCommand`。前者由游戏作者指定组件和公开字段，后者将已校验的参数转成游戏输入。二者也可以从 `@crystal/agent` 导入，配合独立的 `World`、`Game` 和 `Catalog` 使用。
