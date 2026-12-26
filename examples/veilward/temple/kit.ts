@@ -12,7 +12,8 @@ export type Kind =
   | "halo"
   | "slate"
   | "timber"
-  | "leaves";
+  | "leaves"
+  | "paper";
 export const types = {
   floor: 700,
   moss: 701,
@@ -25,6 +26,7 @@ export const types = {
   slate: 708,
   timber: 709,
   leaves: 710,
+  paper: 711,
 };
 export interface Site {
   plants: Plant[];
@@ -34,7 +36,7 @@ export interface Site {
     matrices?: Float32Array[],
   ): Batch & { instances: Instance[]; revision: number };
 }
-export type Update = (eye: Vec3, time: number, storm?: number) => void;
+export type Update = (eye: Vec3, time: number, storm?: number, release?: Vec3) => void;
 export function mapStone(data: MeshData, meters: number) {
   const v = data.vertices;
   for (let i = 0; i < v.length; i += 12) {

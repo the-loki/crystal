@@ -664,3 +664,51 @@ test("the lip splits into narrow streams which fan out under gravity within the 
   assert.ok(top < 0.5 && base > top + 0.11);
   scene.destroy();
 });
+
+test("the two seal breaks and the last blow release separate groups of votives outside the camera path", () => {
+  const { art, renderer, data, surfaces } = stage();
+  const scene = createTemple(renderer, art);
+  const lights = scene.batches.find((row) => row.pbr && surfaces.get(row.pbr) === 711);
+  assert.ok(lights);
+  const mesh = data.get(lights.mesh);
+  assert.ok(mesh);
+  assert.ok(mesh.indices.length / 3 < 960);
+  const snapshot = (ages: Vec3) => {
+    scene.update([1, 3, 21], 7.23, 0, ages);
+    const groups: number[][] = [[], [], []];
+    for (const { model } of lights.instances) {
+      const [x, y, z] = model.subarray(12, 15);
+      groups[z < 33 ? 0 : z < 54 ? 1 : 2].push(y);
+      if (y < 6) assert.ok(Math.abs(x) > 6.17 && Math.hypot(x, z - 54) > 20.19);
+    }
+    return groups;
+  };
+  const closed = snapshot([0, 0, 0]);
+  const sleepingRevision = lights.revision;
+  scene.update([1, 3, 21], 8.13, 0, [0, 0, 0]);
+  assert.equal(lights.revision, sleepingRevision);
+  assert.ok(closed.every((group) => group.length >= 12 && Math.max(...group) < 2.4));
+  const a = snapshot([5, 0, 0]);
+  assert.deepEqual(a.slice(1), closed.slice(1));
+  const b = snapshot([5, 5, 0]);
+  assert.deepEqual(b[2], closed[2]);
+  const c = snapshot([5, 5, 5]);
+  assert.ok(c.every((group) => Math.min(...group) > 3.6));
+  for (let i = 0; i < 90; i++) {
+    const t = i / 12;
+    scene.update([0, 1.4, 28], t, 0, [t, t, t]);
+    for (const { model } of lights.instances) {
+      const [x, y, z] = model.subarray(12, 15);
+      if (y > 6.73) continue;
+      const radius = 0.34 * model[10];
+      assert.ok(Math.abs(x) - radius > 5.88);
+      assert.ok(Math.hypot(x, z - 54) - radius > 19.88);
+    }
+  }
+  assert.deepEqual(snapshot([5, 5, 5]), c);
+  const revision = lights.revision;
+  assert.deepEqual(snapshot([5, 5, 5]), c);
+  assert.equal(lights.revision, revision);
+  assert.deepEqual(snapshot([0, 0, 0]), closed);
+  scene.destroy();
+});

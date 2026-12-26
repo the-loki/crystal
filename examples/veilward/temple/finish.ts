@@ -116,6 +116,37 @@ if(materialVariant()>=700u && materialVariant()<750u){
   s.albedo*=.62+grain*.661+fiber*near;
   s.emission=s.albedo*.128;
   s.metallic=.05+.31*trim;s.roughness=.616;
+ }else if(kind==711u){
+  let code=round(f.color.a*10.);
+  let lit=f.material.z;
+  let dye=smoothstep(.18,.87,f.material.x);
+  let spark=mix(vec3f(.971,.038,.016),vec3f(1.,.509,.089),dye);
+  if(code==2.){
+    let petal=fract(uv.x*8.+.5)-.5;
+    let seam=1.-smoothstep(.028,.083,.5-abs(petal));
+    let line=abs(uv.y-.49)+.143*abs(petal);
+    let face=vec2f(fract(uv.x*4.)-.5,uv.y-.5);
+    let d=length(face*vec2f(.691,1.));
+    let ring=min(abs(d-.221),abs(d-.185));
+    let wing=abs(face.y)*.72+abs(face.x)*.51;
+    let ray=abs(wing-.123);
+    let emblem=min(min(ring,ray),wing-.05);
+    let signet=(1.-smoothstep(.007,.021,emblem))*near;
+    let trim=1.-smoothstep(.018,.036,abs(abs(uv.y-.5)-.348));
+    let wick=(1.-smoothstep(.014,.519,line))*(.93+.148*grain);
+    let skin=1.-.957*max(max(trim,seam),signet);
+    s.albedo=spark*skin*.233;
+    let light=mix(vec3f(1.,.145,.046),vec3f(1.,.761,.266),dye);
+    let fleck=noise(uv*vec2f(38.,72.)+f.material.x);
+    let fiber=.64+.38*fleck+.11*grain;
+    s.emission=skin*fiber*(spark*(.054+lit*1.66)+light*lit*2.849*wick);
+    s.metallic=.04;
+    s.roughness=.392;
+  }else{
+    s.metallic=select(.88,.06,code==3.);
+    s.roughness=.34;
+    s.emission=lit*f.color.rgb*.32;
+  }
  }else if(kind==706u){
   let strand=f.color.r<.5;
   let span=select(1.,f.color.r,strand);

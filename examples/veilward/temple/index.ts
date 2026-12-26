@@ -21,6 +21,7 @@ import { pennants } from "./pennants.ts";
 import { sentinels } from "./sentinel.ts";
 import { shrines } from "./shrines.ts";
 import { gates, thresholds } from "./thresholds.ts";
+import { votives } from "./votives.ts";
 import { waterwheel } from "./wheel.ts";
 
 export { templeSurfaceWGSL } from "./finish.ts";
@@ -81,9 +82,9 @@ export function createTemple(
     batches.length = plants.length = animated.length = 0;
   }
   const animated: Update[] = [];
-  function update(eye: Vec3, time: number, storm = 0) {
+  function update(eye: Vec3, time: number, storm = 0, release?: Vec3) {
     if (closed) throw Error("Temple has been disposed");
-    for (const run of animated) run(eye, time, storm);
+    for (const run of animated) run(eye, time, storm, release);
   }
   try {
     platform(site);
@@ -99,7 +100,7 @@ export function createTemple(
     animated.push(waterwheel(site));
     growth(site);
     drift(site);
-    animated.push(lamps(site));
+    animated.push(lamps(site), votives(site));
     // Let the gates and arcades establish depth before filling the skyline.
     // Preserve planting order because the grove seeds each instance in sequence.
     animated.push(clock(site));
