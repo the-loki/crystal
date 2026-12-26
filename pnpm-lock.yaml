@@ -374,6 +374,19 @@ importers:
       '@crystal/resources':
         specifier: workspace:*
         version: link:../resources
+      '@crystal/volumes':
+        specifier: workspace:*
+        version: link:../volumes
+    devDependencies:
+      '@crystal/agent':
+        specifier: workspace:*
+        version: link:../agent
+      '@crystal/lights':
+        specifier: workspace:*
+        version: link:../lights
+      '@crystal/shadows':
+        specifier: workspace:*
+        version: link:../shadows
 
   packages/geometry: {}
 

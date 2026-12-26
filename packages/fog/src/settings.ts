@@ -1,5 +1,12 @@
 import { invert, type Vec3 } from "@crystal/geometry";
 import type { ScreenInputs } from "@crystal/renderer";
+import type { Volume } from "@crystal/volumes";
+
+export interface FogVolume extends Pick<Volume, "shape" | "weight" | "blendRadius" | "enabled"> {
+  density: number;
+  albedo?: Vec3;
+  emission?: Vec3;
+}
 
 export interface HeightLayer {
   density: number;
@@ -8,7 +15,13 @@ export interface HeightLayer {
 }
 
 export interface FogOptions {
-  mode?: "height" | "off";
+  mode?: "height" | "off" | "volume";
+  volumes?: readonly FogVolume[];
+  tileSize?: number;
+  slices?: number;
+  lights?: number;
+  lightRadius?: number;
+  shadows?: boolean;
   layers?: readonly HeightLayer[];
   color?: Vec3;
   sun?: number;
@@ -20,7 +33,7 @@ export interface FogOptions {
 
 export const frameBytes = 64 * 4;
 
-function bounded(value: number, lower: number, upper: number, label: string) {
+export function bounded(value: number, lower: number, upper: number, label: string) {
   if (!Number.isFinite(value) || value < lower || value > upper)
     throw RangeError(`Invalid fog ${label}`);
 }

@@ -20,6 +20,7 @@ export {
   type Volume,
   type VolumePost,
   type VolumeShape,
+  validate as validateShape,
   volumeDistance,
   volumeWeight,
 } from "./shapes.ts";

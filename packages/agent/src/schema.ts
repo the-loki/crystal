@@ -40,7 +40,15 @@ type Input<F extends Fields> = {
   [K in Exclude<keyof F, OptionalKeys<F>>]: Infer<F[K]>;
 } & { [K in OptionalKeys<F>]?: Infer<F[K]> };
 
+type Vectors = {
+  2: readonly [number, number];
+  3: readonly [number, number, number];
+  4: readonly [number, number, number, number];
+};
 export const schema = {
+  vector<N extends keyof Vectors>(size: N, bounds: Bounds = {}): Schema<Vectors[N]> {
+    return { type: "array", items: { ...bounds, type: "number" }, minItems: size, maxItems: size };
+  },
   number(bounds: Bounds = {}): Schema<number> {
     return { ...bounds, type: "number" };
   },

@@ -1,8 +1,14 @@
 /// <reference lib="es2025.float16" />
+
+import { Catalog } from "@crystal/agent";
 import { Fog, type FogOptions } from "@crystal/fog";
+import { fogOperations } from "@crystal/fog/agent";
 import { camera, plane, transform, type Vec3 } from "@crystal/geometry";
+import { submitCommands } from "@crystal/gpu";
+import { ForwardPlus } from "@crystal/lights";
 import { type Frame, Renderer, type RendererOptions } from "@crystal/renderer";
 import { Memory } from "@crystal/resources";
+import { VirtualShadows } from "@crystal/shadows";
 
 function close(value: number, expected: number, tolerance = 0.003) {
   if (!(Math.abs(value - expected) < tolerance)) throw Error(`Expected ${expected}, got ${value}`);
@@ -66,7 +72,7 @@ function fixture(device: GPUDevice, extra: RendererOptions = {}) {
     await device.queue.onSubmittedWorkDone();
     if (memory.status().count) throw Error("Retained fog resources");
   }
-  return { fog, paint, scene, destroy };
+  return { fog, paint, scene, destroy, color, renderer, memory };
 }
 
 export async function checkHeightFog(device: GPUDevice) {
@@ -142,6 +148,255 @@ export async function checkHeightValidation(device: GPUDevice) {
     await paint({ mode: "off" });
     if (fog.inspect().mode !== "off") throw Error("Stale fog activation");
   } finally {
+    await destroy();
+  }
+}
+
+export async function checkVolumeGrid(device: GPUDevice) {
+  const { fog, paint, scene, destroy } = fixture(device);
+  try {
+    const settings: FogOptions = {
+      mode: "volume",
+      distance: 4,
+      slices: 32,
+      tileSize: 8,
+      layers: [{ density: 0.25 }],
+      color: [0, 0, 1],
+      sun: 0,
+    };
+    for (const msaa of [false, true]) {
+      const rgba = await paint(settings, { ...scene(), msaa });
+      close(rgba[0], Math.exp(-1));
+      close(rgba[2], 1);
+      close(rgba[3], 1);
+      const stats = fog.inspect();
+      if (stats.mode !== "volume" || stats.gridBytes !== 9 * 9 * 33 * 8)
+        throw Error("Unexpected froxel allocation");
+      const near = await fog.readCell(4, 4, 0);
+      close(near.transmittance, 1);
+      close(near.scattering[2], 0);
+      const middle = await fog.readCell(4, 4, 16);
+      close(middle.transmittance, Math.exp(-0.25));
+      close(middle.scattering[2], 1 - Math.exp(-0.25));
+      const far = await fog.readCell(4, 4, 32);
+      close(far.transmittance, Math.exp(-1));
+    }
+    const partial = await paint({ ...settings, distance: 16 });
+    close(partial[0], Math.exp(-1));
+    const clear = await paint({ ...settings, layers: [] });
+    close(clear[0], 1);
+    await paint({ mode: "height" });
+    if (fog.inspect().gridBytes !== 0) throw Error("3D texture outlived the volume mode");
+    if (
+      !(await fog.readCell(0, 0, 0).then(
+        () => false,
+        () => true,
+      ))
+    )
+      throw Error("Discarded grid allowed a readback");
+  } finally {
+    await destroy();
+  }
+}
+
+export async function checkVolumeShapes(device: GPUDevice) {
+  const { paint, destroy } = fixture(device);
+  const center = [0, 0, 2] as const;
+  const sphere = { shape: { type: "sphere", center, radius: 1 }, density: 0.5 } as const;
+  const options: FogOptions = {
+    mode: "volume",
+    layers: [],
+    distance: 4,
+    slices: 128,
+    tileSize: 8,
+    color: [0, 0, 0],
+  };
+  try {
+    const quat = Math.sin(Math.PI / 4);
+    for (const shape of [
+      sphere.shape,
+      { type: "box", center, halfExtents: [1, 1, 0.25], rotation: [0, quat, 0, quat] },
+      { type: "capsule", a: [0, 0, 1.5], b: [0, 0, 2.5], radius: 0.5 },
+    ] as const) {
+      const c = await paint({ ...options, volumes: [{ shape, density: 0.5 }] });
+      close(c[0], Math.exp(-1), 0.014);
+    }
+    const bright = { ...sphere, emission: [0, 0, 2] as const };
+    const front = await paint({ ...options, volumes: [bright, sphere] });
+    const back = await paint({ ...options, volumes: [sphere, bright] });
+    close(front[0], Math.exp(-2), 0.012);
+    close(front[2], Math.exp(-2) + 2 * (1 - Math.exp(-2)), 0.015);
+    close(front[2], back[2]);
+    const beyond = await paint({
+      ...options,
+      distance: 16,
+      volumes: [{ ...sphere, shape: { type: "sphere", center: [0, 0, -2], radius: 1 } }],
+    });
+    close(beyond[0], 1);
+    const smaller = await paint({ ...options, volumes: [{ ...sphere, weight: 0.5 }] });
+    close(smaller[0], Math.exp(-0.5), 0.014);
+    const outside = await paint({ ...options, volumes: [{ ...sphere, enabled: false }] });
+    close(outside[0], 1);
+  } finally {
+    await destroy();
+  }
+}
+
+const medium: FogOptions = {
+  mode: "volume",
+  layers: [{ density: 0.25 }],
+  color: [0, 0, 0],
+  distance: 4,
+  tileSize: 8,
+  slices: 32,
+  anisotropy: 0,
+};
+
+export async function checkVolumeLighting(device: GPUDevice) {
+  for (const projected of [false, true]) {
+    const lights = new ForwardPlus({ maxLights: 4 });
+    const { paint, scene, destroy } = fixture(device, {
+      lights,
+      ...(projected ? { shadow: new VirtualShadows({ pageSize: 32, capacity: 4 }) } : {}),
+    });
+    try {
+      const wall = scene();
+      const sky = { ...wall, batches: [] };
+      const beam = {
+        ...wall,
+        shadows: true,
+        environment: {
+          ...wall.environment,
+          sunDirection: [0, 0, -1] as const,
+          sunColor: [4 * Math.PI, 0, 0] as const,
+          shadowRadius: 4,
+        },
+      };
+      const blocked = await paint(medium, beam);
+      const clear = await paint({ ...medium, shadows: false }, beam);
+      close(clear[0] - blocked[0], 1 - Math.exp(-1), 0.03);
+      const point = {
+        type: "point",
+        position: [0, 0, 2],
+        color: [1, 0, 0],
+        intensity: 2,
+        radius: 1.5,
+      } as const;
+      lights.setLights([point]);
+      const lit = await paint(medium, sky);
+      if (lit[0] < 0.1 || lit[1] > 0.001) throw Error("Point did not illuminate the fog");
+      close((await paint({ ...medium, lights: 0 }, sky))[0], 0);
+      lights.setLights([
+        { ...point, type: "spot", direction: [1, 0, 0], innerAngle: 0.15, outerAngle: 0.45 },
+      ]);
+      close((await paint(medium, sky))[0], 0);
+      lights.setLights([]);
+      close((await paint(medium, sky))[0], 0);
+      const lamp = { shape: { type: "global" }, density: 0, emission: [1, 0, 0] } as const;
+      close((await paint({ ...medium, layers: [], volumes: [lamp] }, sky))[0], 4);
+    } finally {
+      await destroy();
+    }
+  }
+}
+export async function checkVolumeBudget(device: GPUDevice) {
+  const { renderer, fog, paint, scene, destroy, memory, color } = fixture(device);
+  try {
+    await paint({ ...medium, volumes: [{ shape: { type: "global" }, density: 1 }] });
+    const previous = fog.inspect();
+    const { used, limit } = memory.status().vram;
+    const pressure = memory.reserve("Test pressure", { vram: limit - used - 1000 });
+    let failed = false;
+    try {
+      await paint({ ...medium, slices: 128 });
+    } catch (e) {
+      failed = e instanceof RangeError;
+    } finally {
+      pressure.release();
+    }
+    if (
+      !failed ||
+      previous.gridBytes !== fog.inspect().gridBytes ||
+      previous.volumes !== fog.inspect().volumes
+    )
+      throw Error("Budget failure corrupted the previous fog field");
+    const before = await fog.readCell(1, 1, 32);
+    close(before.transmittance, Math.exp(-5));
+    try {
+      submitCommands(device, (encoder) => {
+        renderer.render(encoder, color.createView(), scene());
+        fog.render(encoder, color, renderer.screenInputs(), medium);
+        throw Error("Cancel fog");
+      });
+    } catch (error) {
+      if (!(error instanceof Error) || error.message !== "Cancel fog") throw error;
+    }
+    if (
+      !(await fog.readCell(1, 1, 4).then(
+        () => false,
+        () => true,
+      ))
+    )
+      throw Error("Read an unsubmitted grid");
+    await paint(medium);
+    close((await fog.readCell(1, 1, 32)).transmittance, Math.exp(-1));
+    await paint({ mode: "off" });
+    await device.queue.onSubmittedWorkDone();
+    if (memory.status().vram.used > used - previous.gridBytes) throw Error("Fog storage retained");
+  } finally {
+    await destroy();
+  }
+}
+
+export async function checkVolumeAgent(device: GPUDevice) {
+  const { fog, paint, destroy } = fixture(device);
+  const catalog = new Catalog();
+  let config: FogOptions = {};
+  const remove = catalog.install(
+    fogOperations(fog, "air", (settings) => {
+      config = settings;
+    }),
+  );
+  try {
+    const reader = catalog.connect(["read"]);
+    const admin = catalog.connect(["write", "debug"]);
+    if (
+      (await reader.invoke("air.sample", { x: 0, y: 0, z: 0 })).ok ||
+      (await reader.invoke("air.set", {})).ok
+    )
+      throw Error("Fog permission escape");
+    for (const bad of [
+      { slices: 500 },
+      { mode: "volume", distance: 3, start: 8 },
+      { color: [2, 3] },
+      {
+        volumes: [
+          { shape: { type: "box", center: [0, 0, 0], halfExtents: [0, 1, 1] }, density: 1 },
+        ],
+      },
+    ]) {
+      if ((await admin.invoke("air.set", bad)).ok) throw Error("Accepted invalid fog parameters");
+    }
+    if (Object.keys(config).length) throw Error("Invalid configuration modified scene");
+    const change = {
+      ...medium,
+      layers: [],
+      volumes: [{ shape: { type: "global" }, density: 0.25 }],
+    };
+    const write = await admin.invoke("air.set", change);
+    if (!write.ok) throw Error(JSON.stringify(write));
+    const c = await paint(config);
+    close(c[0], Math.exp(-1));
+    const stats = await reader.invoke("air.stats", {});
+    if (!stats.ok || (stats.value as { volumes: number }).volumes !== 1)
+      throw Error("Fog stats unavailable");
+    const sample = await admin.invoke("air.sample", { x: 4, y: 4, z: 32 });
+    if (!sample.ok) throw Error("Fog sample unavailable");
+    close((sample.value as { transmittance: number }).transmittance, Math.exp(-1));
+    if ((await admin.invoke("air.sample", { x: 9, y: 4, z: 0 })).ok)
+      throw Error("Accepted out-of-range sample");
+  } finally {
+    remove();
     await destroy();
   }
 }
