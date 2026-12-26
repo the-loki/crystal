@@ -33,7 +33,9 @@ function compare(name: string, before: Pixels, after: Pixels) {
       }
     }
   }
-  if (changed < 420 || changed > after.width * after.height * 0.4)
+  // The hollow arc and cut-out gate shards leave the driving line visible.
+  const coverage = name === "charge" ? 0.042 : 0.4;
+  if (changed < 420 || changed > after.width * after.height * coverage)
     throw Error(`${name} changed ${changed} pixels`);
   console.log(name, changed, "pixels changed");
 }

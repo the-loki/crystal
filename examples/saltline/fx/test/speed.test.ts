@@ -201,8 +201,13 @@ test("Gate bursts replay deterministically, and finish paper clears without cove
         const snap = stats();
         assert.ok(snap.stats.shards > 52);
         assert.equal(snap.stats.waves, 1);
+        const shards = fx.batches.find((batch) => renderer.variants.get(batch.pbr) === 36);
+        assert.ok(shards);
+        assert.equal(!!shards.transparent, false, "Crossing charge shards must resolve by depth");
+        assert.equal(shards.castShadow, false);
         const pulse = fx.batches.find((b) => renderer.variants.get(b.pbr) === 38);
-        const mesh = renderer.geometry.get(pulse?.mesh);
+        assert.ok(pulse?.transparent);
+        const mesh = renderer.geometry.get(pulse.mesh);
         assert.ok(mesh && mesh.indices.length >= 84);
         for (let i = 0; i < mesh.vertices.length; i += 12) {
           const r = Math.hypot(mesh.vertices[i], mesh.vertices[i + 2]);
