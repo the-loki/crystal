@@ -129,7 +129,7 @@ function shadows({ encoder, batches, programs, frame, uniforms }: Context) {
       if (!(mesh instanceof Geometry) && !indirect(mesh)) throw Error("Unknown shadow mesh");
       return mesh.bounds;
     },
-    draw(view, project, offset) {
+    draw(view, project, offset, include) {
       const pass = encoder.beginRenderPass({
         label: "Sun depth",
         colorAttachments: [],
@@ -144,8 +144,10 @@ function shadows({ encoder, batches, programs, frame, uniforms }: Context) {
         let previous: Optional<GPURenderPipeline>;
         if (project) pass.setBindGroup(1, project, offset === undefined ? [] : [offset]);
         for (const batch of batches) {
-          const { castShadow, pbr, lightmap, albedoMap, transparent } = frame.batches[batch.index];
-          if (castShadow === false || transparent) continue;
+          const source = frame.batches[batch.index];
+          if (source.castShadow === false || source.transparent || (include && !include(source)))
+            continue;
+          const { pbr, lightmap, albedoMap } = source;
           const pipeline = batch.surfaces
             .variant(Boolean(pbr?.masked), Boolean(batch.mesh.extra))
             .caster();
@@ -171,7 +173,7 @@ function forwardMeshes(
   pass.setBindGroup(1, programs.shadow.group);
   for (const batch of batches) {
     const source = frame.batches[batch.index];
-    if (Boolean(source.transparent) !== transparent) continue;
+    if (source.shadowOnly || Boolean(source.transparent) !== transparent) continue;
     const { lightmap, albedoMap, materialGroup, pbr } = source;
     const variant = batch.surfaces.variant(!!pbr, Boolean(batch.mesh.extra));
     const pipeline = variant.forward(count, transparent);
@@ -364,11 +366,16 @@ export class Renderer {
     }
   }
 
-  private prepare({ batches }: Frame) {
+  private prepare({ batches, shadows }: Frame) {
     this.uploadedBytes = 0;
     let index = 0;
     this.total = batches.length;
     for (const [source, batch] of batches.entries()) {
+      if (
+        batch.shadowOnly &&
+        (shadows === false || batch.castShadow === false || batch.transparent)
+      )
+        continue;
       const { mesh, instances } = batch;
       if ((!(mesh instanceof Geometry) && !indirect(mesh)) || !mesh.usableOn(this.device))
         throw Error("Unknown or destroyed mesh");
@@ -379,6 +386,7 @@ export class Renderer {
       this.batches[index].index = source;
       this.batches[index].occluder =
         batch.occluder === true &&
+        !batch.shadowOnly &&
         !indirect(mesh) &&
         !batch.transparent &&
         batch.surface !== "custom" &&
@@ -399,7 +407,7 @@ export class Renderer {
         throw RangeError("Invalid render target size");
     }
     this.programs.maps.prepare();
-    writeFrame(this.uniforms, frame, this.shadowSize);
+    writeFrame(this.uniforms, frame, this.shadowSize, this.programs.shadow);
     if (!this.programs.motion && (frame.jitter || frame.resetHistory))
       throw Error("Enable motion vectors for temporal controls");
     if (this.targets.extra && frame.msaa) throw RangeError("Surface data requires single sampling");

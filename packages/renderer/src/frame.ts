@@ -1,4 +1,4 @@
-import type { Environment, Frame } from "./types.ts";
+import type { Environment, Frame, ShadowPass } from "./types.ts";
 
 const defaults: Environment = {
   sunDirection: [0.45, 0.66, -0.6],
@@ -14,7 +14,12 @@ const defaults: Environment = {
   shadowBias: 0.00035,
 };
 
-export function writeFrame(out: Float32Array, frame: Frame, shadowSize: number) {
+export function writeFrame(
+  out: Float32Array,
+  frame: Frame,
+  shadowSize: number,
+  shadow?: ShadowPass,
+) {
   const env = { ...defaults, ...frame.environment };
   const { viewProjection, position } = frame.camera;
   if (viewProjection.length !== 16) throw RangeError("Expected a 4x4 view projection matrix");
@@ -23,7 +28,10 @@ export function writeFrame(out: Float32Array, frame: Frame, shadowSize: number) 
   out.set([...position, frame.time ?? 0], 16);
   out.set([...env.sunDirection, Number(frame.shadows ?? true)], 20);
   out.set([...env.sunColor, env.exposure], 24);
-  out.set([...env.ambient, env.shadowBias], 28);
+  out.set(
+    [...env.ambient, frame.environment?.shadowBias ?? shadow?.defaultBias ?? env.shadowBias],
+    28,
+  );
   out.set(env.skyTop, 32);
   out.set(env.skyHorizon, 36);
   out.set([...env.fogColor, env.fogDensity], 40);
@@ -34,6 +42,7 @@ export function writeFrame(out: Float32Array, frame: Frame, shadowSize: number) 
     out[56] = Math.round(out[56] / texel) * texel;
     out[57] = Math.round(out[57] / texel) * texel;
   }
+  shadow?.alignProjection?.(out.subarray(44, 60));
   out.set(frame.clipPlane ?? [0, 0, 0, 1], 60);
   if (!out.every(Number.isFinite)) throw RangeError("Invalid camera or environment");
 }

@@ -44,3 +44,33 @@ test("destroying a pool releases its CPU page mappings", () => {
   assert.throws(() => pool.update([0]), /destroyed/);
   assert.equal(pool.stats().resident, 0);
 });
+
+test("sliding pages keep their physical slots while overlapping keys are reassigned", () => {
+  const pool = new PagePool({ maxLevel: 2, capacity: 4 });
+  const start = pageId(2, 0, 1);
+  pool.update([start, start + 1, start + 2]);
+  pool.flush(() => {});
+  pool.remap((id) => (id && id < start + 2 ? id + 1 : undefined));
+  assert.equal(pool.stats().resident, 2);
+  assert.equal(pool.table[start], 0);
+  assert.equal(pool.lookup(start + 1).slot, 1);
+  assert.equal(pool.lookup(start + 2).slot, 2);
+  const dirty: number[] = [];
+  pool.flush((first, last) => dirty.push(first, last));
+  assert.deepEqual(dirty, [0, start + 2]);
+  assert.deepEqual(pool.update([start + 1, start + 2, start + 3]), [
+    { id: 0, slot: 0 },
+    { id: start + 3, slot: 3 },
+  ]);
+});
+
+test("invalid page remaps leave the old mapping intact", () => {
+  const pool = new PagePool({ maxLevel: 2, capacity: 3 });
+  pool.update([1, 2]);
+  const expected = pool.table.slice();
+  assert.throws(() => pool.remap(() => 1), RangeError);
+  assert.throws(() => pool.remap((id) => (id ? 3 : 0)), RangeError);
+  assert.throws(() => pool.remap((id) => (id ? 0 : undefined)), RangeError);
+  assert.throws(() => pool.remap(() => 22), RangeError);
+  assert.deepEqual(pool.table, expected);
+});

@@ -69,6 +69,8 @@ export interface Batch {
   occluder?: boolean;
   transparent?: boolean;
   castShadow?: boolean;
+  /** A depth proxy for the sun, excluded from camera, motion and occlusion geometry. */
+  shadowOnly?: boolean;
   surface?: SurfaceKind;
   materialGroup?: GPUBindGroup;
   mesh: Mesh;
@@ -146,11 +148,19 @@ export interface ShadowFrame {
   camera: Vec3;
   batches: readonly Batch[];
   bounds(mesh: Mesh): readonly number[];
-  draw(depth: GPUTextureView, project?: GPUBindGroup, offset?: number): void;
+  draw(
+    depth: GPUTextureView,
+    project?: GPUBindGroup,
+    offset?: number,
+    include?: (batch: Batch) => boolean,
+  ): void;
 }
 
 export interface ShadowPass {
+  /** Align the light projection before any caster, receiver or screen pass consumes it. */
+  alignProjection?(light: Float32Array): void;
   readonly resolution?: number;
+  readonly defaultBias?: number;
   readonly screen?: ScreenBinding;
   readonly layout: GPUBindGroupLayout;
   readonly group: GPUBindGroup;
@@ -162,6 +172,8 @@ export interface ShadowPass {
 }
 
 export interface ShadowMap {
+  /** Opt into filterShadow(uv, depth, worldNormal) for receiver-plane filtering. */
+  readonly receiverNormal?: boolean;
   readonly wgsl: string;
   create(device: GPUDevice, memory?: Memory): ShadowPass;
 }
