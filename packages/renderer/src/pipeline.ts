@@ -213,7 +213,7 @@ export function pipelines(
   const mesh = (variant: Variant, source?: IndirectMesh["pull"]) =>
     device.createShaderModule({
       label: `Mesh ${variant}`,
-      code: `${material?.code ?? ""}\n${meshSource(surfaceWGSL, plugin?.wgsl, lights?.wgsl, motion, variant, indirect?.wgsl, surfaceData, source?.(variant === "attributes"), irradiance?.wgsl)}`,
+      code: `${material?.code ?? ""}\n${meshSource(surfaceWGSL, plugin, lights?.wgsl, motion, variant, indirect?.wgsl, surfaceData, source?.(variant === "attributes"), irradiance?.wgsl)}`,
     });
   const sky = device.createShaderModule({
     label: "Sky",

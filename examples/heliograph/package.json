@@ -1,0 +1,11 @@
+{
+  "name": "@crystal/heliograph",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@crystal/geometry": "workspace:*",
+    "@crystal/renderer": "workspace:*",
+    "@crystal/resources": "workspace:*",
+    "@crystal/view": "workspace:*"
+  }
+}

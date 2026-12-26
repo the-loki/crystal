@@ -100,3 +100,9 @@ const remove = view.graph.use("water", (passes) => [
 ## 通过智能体调整
 
 上例可搜索 `island.graph` 获取配置、预览和切换操作。先取图的当前 `revision` 再提交 `selection`，如 `{ fog: "volume", exposure: "auto" }`。绘制后用 `island.fog.sample` 检查格点或 `island.exposure.histogram` 检查直方图。具体参数和权限随启用的扩展从目录读取。没有注册智能体适配器时，视图本身不暴露远程操作。配置只影响呈现，不更改玩法世界和输入回放。
+
+## 雾前的透明标记
+
+增压门、准星和导航信标需要被近处实物挡住。常规透明材质不写深度，后续雾、屏幕反射和云层会用它后面的山或墙计算距离。启动时为视图传入 `foreground: true`，将这些批次标成 `transparent: "foreground"`，即可在上述通道完成后按原场景深度做反向 Z 测试，再送入时域重建、泛光和调色。可在 `view.graph.inspect()` 或智能体的 `view.graph.stats` 中核对顺序。普通的 `transparent: true` 批次仍在前向通道混合。
+
+此配置使用单采样深度，复用 HDR、速度和表面附件。没有前景实例和 `frame.overlay` 时不会开启额外 GPU 渲染通道。标记不写速度和深度，跨帧跟踪仍受背后物体运动影响。需要随距离变淡时，应从标记自身的位置计算透明度。远处雨幕、瀑布等仍应使用普通透明通道。

@@ -1,6 +1,6 @@
 import type { Optional } from "@crystal/core";
 import { PageTable, type PageWrite, pageAt } from "@crystal/pages";
-import type { ShadowFrame } from "@crystal/renderer";
+import type { Batch, ShadowFrame } from "@crystal/renderer";
 import { type Memory, textureBytes } from "@crystal/resources";
 import type { ShadowOptions } from "./index.ts";
 import { guard, screenShader } from "./shader.ts";
@@ -103,7 +103,11 @@ export function gpu(device: GPUDevice, options: Required<ShadowOptions>, memory?
       );
     }
     const scale = pageSize / width;
-    function render({ id, slot }: PageWrite, frame: ShadowFrame) {
+    function render(
+      { id, slot }: PageWrite,
+      frame: ShadowFrame,
+      include: (batch: Batch) => boolean,
+    ) {
       const { x, y, level } = pageAt(id);
       const side = 2 ** level;
       const offset = slot * stride;
@@ -112,9 +116,10 @@ export function gpu(device: GPUDevice, options: Required<ShadowOptions>, memory?
         offset,
         new Float32Array([side * scale, (side - 2 * x - 1) * scale, (1 + 2 * y - side) * scale, 0]),
       );
-      frame.draw(layers[slot], caster, offset);
+      frame.draw(layers[slot], caster, offset, include);
     }
     return {
+      vram: depth + bytes + table.table.size + 3 * table.feedback.size,
       layout: sample.layout,
       group: sample.group,
       screen: { wgsl: screenShader(pageSize, maxLevel), entries: sample.entries },

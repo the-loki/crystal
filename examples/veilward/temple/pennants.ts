@@ -80,7 +80,7 @@ function stays(rails: Mason, flags: Float32Array[]) {
       for (const p of [a, b]) {
         rails.drum(p, 0.186, 0.27, copper, 0.201, 8, [1.571, 0, 0]);
       }
-      if (j % 3 !== 1)
+      if (j % 3 !== 1 && (s < 0 || j < 3 || j > 10))
         flags.push(transform(a, [0, 1.512 + rng(-0.15, 0.11), 0], [0.59, rng(0.86, 2.16), 0.86]));
     }
     for (const z of [-17.36, 33.1]) {

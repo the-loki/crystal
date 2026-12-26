@@ -1,14 +1,10 @@
 import { merge, plane, surface, transform } from "@crystal/geometry";
+import { spillways } from "../temple/falls.ts";
 import { radial, tau, zero } from "../temple/masonry.ts";
 import type { Site } from "./site.ts";
 
-// Midpoints of temple/falls.ts curtains as they intersect the pool.
-export const falls = [
-  [21, -4.1, 4.4],
-  [22, 29.9, 6.3],
-  [23.55, 46.3, 4.3],
-  [10.1, 76.5, 4.1],
-];
+// The falling curtains meet the pool about 3.8 metres in front of the chutes.
+export const falls = spillways.map(([x, , z, width]) => [x, z - 3.8, width]);
 export function reservoir(site: Site) {
   site.add("pool", plane(540, 540), [transform([0, -21, 32])]);
   const foam = surface(53, 10, (u, v) => {

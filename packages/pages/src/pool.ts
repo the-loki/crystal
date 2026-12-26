@@ -1,3 +1,5 @@
+import type { Optional } from "@crystal/core";
+
 export interface PageOptions {
   maxLevel: number;
   capacity: number;
@@ -89,6 +91,33 @@ export class PagePool {
     check(id, this.table.length - 1);
     this.#remove(id);
   }
+  /** Rename resident pages without copying their content. Omitted pages release their slots. */
+  remap(translate: (id: number) => Optional<number>) {
+    if (!this.table.length) throw Error("Page pool was destroyed");
+    const next = new Map<number, number>();
+    const released: number[] = [];
+    for (const [id, slot] of this.#mapped) {
+      const key = translate(id);
+      if (key === undefined) {
+        if (slot) released.push(slot);
+        continue;
+      }
+      check(key, this.table.length - 1);
+      if ((key === 0) !== (slot === 0) || next.has(key)) throw RangeError("Ambiguous page remap");
+      next.set(key, slot);
+    }
+    for (const id of this.#mapped.keys()) {
+      this.table[id] = 0;
+      this.#dirty(id);
+    }
+    for (const [id, slot] of next) {
+      this.table[id] = slot + 1;
+      this.#dirty(id);
+    }
+    for (const slot of released) this.#free.push(slot);
+    this.#mapped = next;
+  }
+
   #slot(wanted: ReadonlySet<number>) {
     if (!this.#free.length) {
       for (const id of this.#mapped.keys())

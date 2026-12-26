@@ -1,7 +1,9 @@
+import { Catalog } from "@crystal/agent";
 import { type GPUFrame, openGPU } from "@crystal/gpu";
 import { type Batch, type Environment, Renderer } from "@crystal/renderer";
 import { Memory } from "@crystal/resources";
 import { type ShadowOptions, VirtualShadows } from "@crystal/shadows";
+import { shadowOperations } from "@crystal/shadows/agent";
 
 function matrix(x = 0, y = 0, z = 0, width = 1, height = 1) {
   return new Float32Array([width, 0, 0, 0, 0, height, 0, 0, 0, 0, 1, 0, x, y, z, 1]);
@@ -124,10 +126,10 @@ export async function checkSunDepth(device: GPUDevice) {
   }
 }
 
-function scene(device: GPUDevice, options: ShadowOptions) {
+function scene(device: GPUDevice, options: ShadowOptions, eyeZ = -1, surfaceWGSL = "") {
   const memory = new Memory({ vram: 4 * 1024 * 1024 });
   const shadow = new VirtualShadows(options);
-  const renderer = new Renderer(device, "rgba8unorm", { memory, shadow });
+  const renderer = new Renderer(device, "rgba8unorm", { memory, shadow, surfaceWGSL });
   const mesh = renderer.createMesh(quad);
   const ground: Batch = { mesh, instances: [{ model: matrix(0, 0, 0.85, 1.8, 1.8) }], revision: 0 };
   const obstacle: Batch = { mesh, instances: [{ model: matrix(1.6, 0, 0.05) }] };
@@ -151,7 +153,7 @@ function scene(device: GPUDevice, options: ShadowOptions) {
     renderer.render(encoder, target.createView(), {
       width: 64,
       height: 64,
-      camera: { position: [0, 0, -1], viewProjection: matrix() },
+      camera: { position: [0, 0, eyeZ], viewProjection: matrix() },
       batches,
       environment: { ...environment, ...overrides },
       msaa,
@@ -663,6 +665,269 @@ export async function checkSkinShadowBounds(device: GPUDevice) {
     }
     check(failures === 3, "Invalid dynamic mesh update accepted");
   } finally {
+    await world.destroy();
+  }
+}
+
+export async function checkWorldShadowDemand(device: GPUDevice) {
+  const world = scene(device, { pageSize: 32, maxLevel: 8, capacity: 64 }, 0.84);
+  const env = { sunDirection: [0, 0, -1] } as const;
+  try {
+    await world.paint(true, [world.ground], env);
+    const { feedback } = world.shadow.stats();
+    check(feedback > 64 && feedback < 512, "Distant receivers flooded fine-page feedback");
+    for (let i = 0; i < 10; i++) await world.paint(true, [world.ground], env);
+    const ready = world.shadow.stats();
+    check(ready.maxResidentLevel === 8, "High-resolution near pages lost to distant demand");
+    check(ready.writes === 0 && ready.resident === 64, "Large shadow working set did not settle");
+  } finally {
+    await world.destroy();
+  }
+}
+
+export async function checkRollingShadowGrid(device: GPUDevice) {
+  const world = scene(device, {
+    pageSize: 32,
+    maxLevel: 4,
+    capacity: 96,
+    maxWrites: 96,
+    snapLevel: 4,
+  });
+  const { shadow } = world;
+  const move = (y: number) => world.paint(true, undefined, { shadowCenter: [0.01, y, 0.4] });
+  try {
+    await world.paint();
+    const original = await world.paint();
+    const drift = await move(0.01);
+    check(
+      shadow.stats().writes === 0 && original.every((p, i) => p === drift[i]),
+      "Subcell camera drift invalidated stationary receiver samples",
+    );
+    const shifted = await move(0.26);
+    const result = shadow.stats();
+    check(
+      result.writes === 1 && result.invalidated === 1 && result.remapped > 1,
+      "A one-cell move dropped overlapping fine shadow pages",
+    );
+    check(
+      original.every((p, i) => p === shifted[i]),
+      "Scrolled depth moved in world space",
+    );
+    shadow.invalidate();
+    await move(0.26);
+    const rebuilt = await move(0.26);
+    check(
+      shifted.every((p, i) => p === rebuilt[i]),
+      "Reused pages diverged from fresh depth",
+    );
+    await world.paint(true, undefined, { shadowCenter: [1.5, 0.26, 0.4] });
+    check(shadow.stats().resident === 1, "Light-space depth changed without invalidating pages");
+  } finally {
+    await world.destroy();
+  }
+}
+
+export async function checkShadowOnlyProxy(device: GPUDevice) {
+  const world = scene(device, { pageSize: 96, maxLevel: 0 });
+  const { ground, obstacle, renderer, shadow } = world;
+  ground.castShadow = false;
+  obstacle.shadowOnly = true;
+  obstacle.occluder = true;
+  obstacle.revision = 0;
+  obstacle.instances = [{ model: matrix(0.6, 0, 0.55, 0.43, 0.5) }];
+  try {
+    const lit = await world.paint(false);
+    const off = await renderer.readStats();
+    check(off.instances === 1 && off.visible === 1, "Disabled shadows still prepared proxy draws");
+    const dark = await world.paint();
+    const stats = await renderer.readStats();
+    check(dark[center] + 75 < lit[center], "A shadow-only caster failed to shade visible terrain");
+    check(
+      stats.visible === 1 && stats.visibleByBatch[1] === 0,
+      "A proxy entered camera visibility",
+    );
+    obstacle.shadowOnly = false;
+    await world.paint();
+    check((await renderer.readStats()).visible === 2, "A former proxy remained camera-invisible");
+    check(
+      shadow.stats().writes === 0,
+      "Changing camera visibility invalidated identical shadow depth",
+    );
+    obstacle.shadowOnly = true;
+    obstacle.castShadow = false;
+    const cleared = await world.paint();
+    check(cleared[center] === lit[center], "A disabled proxy retained stale depth");
+  } finally {
+    await world.destroy();
+  }
+}
+
+export async function checkShadowPartitionOrder(device: GPUDevice) {
+  const world = scene(device, { pageSize: 32, maxLevel: 4, capacity: 64, maxWrites: 64 });
+  const { ground, obstacle, shadow } = world;
+  obstacle.revision = 0;
+  const distant: Batch = { mesh: ground.mesh, instances: [{ model: matrix(30, 0, 0.5) }] };
+  try {
+    await world.paint();
+    const original = await world.paint();
+    const reordered = await world.paint(true, [distant, obstacle, ground]);
+    check(
+      original.every((p, i) => p === reordered[i]),
+      "Reordering chunks changed stationary depth",
+    );
+    check(shadow.stats().writes === 0, "Loading an off-grid chunk dirtied resident pages");
+    await world.paint(true, [ground, obstacle]);
+    check(
+      shadow.stats().invalidated === 0,
+      "Unloading an off-grid chunk invalidated static partitions",
+    );
+    obstacle.instances[0].model[13] = 0.7;
+    obstacle.revision++;
+    const moved = await world.paint(true, [obstacle, ground]);
+    check(moved[center] > original[center] + 75, "A moved partition left a stale shadow");
+    check(
+      shadow.stats().invalidated < shadow.stats().resident,
+      "A moving partition flushed the pool",
+    );
+  } finally {
+    await world.destroy();
+  }
+}
+
+export async function checkShadowReceiverSlope(device: GPUDevice) {
+  await slope(device, "");
+  await slope(device, "s.normal=normalize(vec3f(2.,0.,-1.));");
+}
+
+async function slope(device: GPUDevice, surfaceWGSL: string) {
+  const world = scene(device, { pageSize: 32, maxLevel: 5, capacity: 1 }, -1, surfaceWGSL);
+  if (surfaceWGSL) world.ground.surface = "custom";
+  try {
+    const lit = await world.paint(false, [world.ground]);
+    const shadowed = await world.paint(true, [world.ground], { shadowBias: 0.000001 });
+    for (let y = 20; y < 44; y++) {
+      for (let x = 20; x < 44; x++) {
+        const i = y * 256 + x * 4;
+        check(Math.abs(lit[i] - shadowed[i]) <= 1, "Slope acne on a coarse receiver page");
+      }
+    }
+  } finally {
+    await world.destroy();
+  }
+}
+
+export async function checkWorldShadowBias(device: GPUDevice) {
+  const shadow = new VirtualShadows({ pageSize: 128, maxLevel: 8, capacity: 4 });
+  const renderer = new Renderer(device, "rgba8unorm", { sampleDepth: true, shadow });
+  const target = device.createTexture({
+    size: [8, 8],
+    format: "rgba8unorm",
+    usage: GPUTextureUsage.RENDER_ATTACHMENT,
+  });
+  const bias = (environment: Partial<Environment>) => {
+    const encoder = device.createCommandEncoder();
+    renderer.render(encoder, target.createView(), {
+      width: 8,
+      height: 8,
+      msaa: false,
+      camera: { position: [0, 0, -1], viewProjection: matrix() },
+      environment: { shadowRadius: 16384, ...environment },
+      batches: [],
+    });
+    device.queue.submit([encoder.finish()]);
+    return renderer.screenInputs().shadowBias;
+  };
+  try {
+    const world = bias({}) * 65536;
+    check(world > 0 && world < 1, "Default virtual bias hides meter-scale objects");
+    check(bias({ shadowBias: 0 }) === 0, "Explicit zero bias was replaced");
+  } finally {
+    target.destroy();
+    renderer.destroy();
+  }
+}
+
+export async function checkWorldShadowPartitions(device: GPUDevice) {
+  const world = scene(device, { pageSize: 32, maxLevel: 4, capacity: 96, maxWrites: 96 });
+  const { ground, obstacle, shadow } = world;
+  const distant: Batch = {
+    mesh: ground.mesh,
+    instances: [{ model: matrix(1.6, 1.55, 0.05, 0.3, 0.4) }],
+    revision: 0,
+    shadowOnly: true,
+  };
+  ground.castShadow = false;
+  obstacle.revision = 0;
+  const batches = [ground, obstacle, distant];
+  try {
+    await world.paint(true, batches);
+    const original = await world.paint(true, batches);
+    const stats = shadow.stats();
+    check(stats.culled >= stats.writes && stats.draws > 0, "Fine pages drew unrelated partitions");
+    check(stats.draws + stats.culled === 2 * stats.writes, "Proxy batch accounting drifted");
+    obstacle.instances[0].model[13] = -1.5;
+    obstacle.revision++;
+    distant.instances[0].model[13] = 0;
+    distant.revision = 1;
+    const updated = await world.paint(true, batches);
+    check(updated[center] === original[center], "Cached bounds culled a moved partition");
+    distant.instances[0].model[13] = 1.5;
+    distant.revision = 2;
+    check(
+      (await world.paint(true, batches))[center] > updated[center] + 75,
+      "Old partition depth persisted",
+    );
+    await world.paint(true, batches);
+    check(
+      shadow.stats().draws === 0 && shadow.stats().culled === 0,
+      "Stable pages still traversed partitions",
+    );
+  } finally {
+    await world.destroy();
+  }
+}
+
+export async function checkWorldShadowDiagnostics(device: GPUDevice) {
+  const world = scene(device, { pageSize: 32, maxLevel: 4, capacity: 96, maxWrites: 96 });
+  const catalog = new Catalog();
+  const remove = catalog.install(shadowOperations(world.shadow, "sun"));
+  const read = catalog.connect(["read"]),
+    write = catalog.connect(["write"]);
+  const position = [0, 0, 0.85] as const;
+  try {
+    check(
+      !(await read.invoke("sun.probe", { position })).ok,
+      "An empty pool reported a valid cell",
+    );
+    await world.paint();
+    const root = world.shadow.probe(position);
+    check(root.inside && root.level === 0 && root.texelSize > 0.12, "Incorrect fallback probe");
+    await world.paint();
+    const mapped = world.shadow.probe(position);
+    const stats = world.shadow.stats();
+    check(mapped.inside && mapped.level === 4 && mapped.texelSize < 0.008, "Incorrect fine probe");
+    check(!world.shadow.probe([0, 0, 8]).inside, "Out-of-volume probe returned a page");
+    check(
+      stats.levels.reduce((a, b) => a + b, 0) === stats.resident,
+      "Inconsistent page histogram",
+    );
+    check(stats.vram > 96 * 36 * 36 * 4 && stats.ram > 32 * 4, "Incomplete shadow byte accounting");
+    check(
+      (await read.invoke("sun.stats")).ok && (await read.invoke("sun.probe", { position })).ok,
+      "Virtual shadow diagnostics were not discoverable",
+    );
+    check(!(await read.invoke("sun.invalidate")).ok, "Read-only agent invalidated pages");
+    check(
+      !(await write.invoke("sun.budget", { maxWrites: 0 })).ok,
+      "Invalid write budget accepted",
+    );
+    check((await write.invoke("sun.budget", { maxWrites: 2 })).ok, "Write budget update failed");
+    check((await write.invoke("sun.invalidate")).ok, "Explicit invalidation failed");
+    await world.paint();
+    await world.paint();
+    check(world.shadow.stats().writes === 2, "Updated budget was ignored");
+  } finally {
+    remove();
     await world.destroy();
   }
 }

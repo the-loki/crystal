@@ -213,6 +213,21 @@ importers:
         specifier: workspace:*
         version: link:../../packages/sky
 
+  examples/heliograph:
+    dependencies:
+      '@crystal/geometry':
+        specifier: workspace:*
+        version: link:../../packages/geometry
+      '@crystal/renderer':
+        specifier: workspace:*
+        version: link:../../packages/renderer
+      '@crystal/resources':
+        specifier: workspace:*
+        version: link:../../packages/resources
+      '@crystal/view':
+        specifier: workspace:*
+        version: link:../../packages/view
+
   examples/momiji:
     dependencies:
       '@crystal/2d':
@@ -986,6 +1001,9 @@ importers:
         specifier: workspace:*
         version: link:../resources
     devDependencies:
+      '@crystal/agent':
+        specifier: workspace:*
+        version: link:../agent
       '@crystal/gpu':
         specifier: workspace:*
         version: link:../gpu
@@ -1067,6 +1085,9 @@ importers:
       '@crystal/geometry':
         specifier: workspace:*
         version: link:../geometry
+      '@crystal/shadows':
+        specifier: workspace:*
+        version: link:../shadows
 
   packages/taa:
     dependencies:

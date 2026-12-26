@@ -17,6 +17,8 @@ struct Grid {
 @group(0) @binding(0) var<uniform> grid:Grid;
 @group(0) @binding(1) var<storage,read_write> positions:array<vec4f>;
 override width:u32;
+override terrainOriginX:f32;
+override terrainOriginZ:f32;
 
 @compute @workgroup_size(8,8)
 fn buildRing(@builtin(global_invocation_id) id:vec3u) {
@@ -28,7 +30,7 @@ fn buildRing(@builtin(global_invocation_id) id:vec3u) {
   let index=grid.cell+q;
   // Snap odd grid coordinates to the preceding even coordinate, including negatives.
   let parent=2.0*floor(index*0.5);
-  let p=(index+(parent-index)*t)*grid.pitch;
+  let p=(index+(parent-index)*t)*grid.pitch+vec2f(terrainOriginX,terrainOriginZ);
   let v=terrain(p,grid.pitch*(1.+t));
   let h=clamp(v.height,grid.heights.x,grid.heights.y);
   let i=(id.y*(width+1u)+id.x)*3u;
@@ -37,7 +39,12 @@ fn buildRing(@builtin(global_invocation_id) id:vec3u) {
   positions[i+2u]=vec4f(v.color,1.);
 }`;
 
-export function ringPipeline(device: GPUDevice, field: TerrainField, segments: number) {
+export function ringPipeline(
+  device: GPUDevice,
+  field: TerrainField,
+  segments: number,
+  origin: readonly [number, number],
+) {
   const visibility = GPUShaderStage.COMPUTE;
   const layout = device.createBindGroupLayout({
     label: "Terrain generation",
@@ -56,7 +63,7 @@ export function ringPipeline(device: GPUDevice, field: TerrainField, segments: n
         code: `${kernel}\n${field.wgsl}`,
       }),
       entryPoint: "buildRing",
-      constants: { width: segments },
+      constants: { width: segments, terrainOriginX: origin[0], terrainOriginZ: origin[1] },
     },
   });
   return { layout, pipeline };

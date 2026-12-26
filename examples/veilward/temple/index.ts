@@ -6,17 +6,22 @@ import type { Memory, Reservation } from "@crystal/resources";
 import type { Library } from "@crystal/scenery";
 import { causeway } from "./causeway.ts";
 import { clock } from "./clock.ts";
+import { cloister } from "./cloister.ts";
+import { drift } from "./drift.ts";
 import { falls } from "./falls.ts";
+import { gatehouse } from "./gatehouse.ts";
 import { platform } from "./ground.ts";
 import { growth } from "./growth.ts";
 import { engrave } from "./inlay.ts";
 import type { Update } from "./kit.ts";
 import { type Kind, type Site, types } from "./kit.ts";
 import { lamps } from "./lights.ts";
+import { meridian } from "./meridian.ts";
 import { pennants } from "./pennants.ts";
 import { sentinels } from "./sentinel.ts";
 import { shrines } from "./shrines.ts";
-import { thresholds } from "./thresholds.ts";
+import { gates, thresholds } from "./thresholds.ts";
+import { waterwheel } from "./wheel.ts";
 
 export { templeSurfaceWGSL } from "./finish.ts";
 
@@ -57,7 +62,7 @@ export function createTemple(
         ...material(kind),
         surface: "custom" as const,
         transparent,
-        castShadow: !transparent,
+        castShadow: !transparent && kind !== "leaves",
         revision: 0,
         instances: matrices.map((model) => ({ model })),
         mesh: renderer.createMesh(data),
@@ -84,14 +89,23 @@ export function createTemple(
     platform(site);
     causeway(site);
     engrave(site);
-    shrines(site);
-    animated.push(clock(site));
     sentinels(site);
+    meridian(site);
     thresholds(site);
+    gatehouse(site, gates[1][0]);
+    cloister(site);
     animated.push(pennants(site));
     falls(site);
+    animated.push(waterwheel(site));
     growth(site);
+    drift(site);
     animated.push(lamps(site));
+    // Let the gates and arcades establish depth before filling the skyline.
+    // Preserve planting order because the grove seeds each instance in sequence.
+    animated.push(clock(site));
+    const ivy: Plant[] = [];
+    shrines({ ...site, plants: ivy });
+    plants.unshift(...ivy);
     stats.batches = batches.length;
     stats.plants = plants.length;
     if (memory) {

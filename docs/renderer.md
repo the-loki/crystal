@@ -292,11 +292,13 @@ const brass = renderer.createMaterial({ variant: 2, ormMap });
 
 自定义 `ShadowPass` 可提供 `abort()`，在[受管提交](engine.md#一帧的约束)同步中止时撤销对未提交阴影页的缓存标记。渲染器也会丢弃对应的运动历史。颜色和深度附件视图在尺寸与采样方式不变时复用。
 
-默认使用 `shadowSize` 指定的单张深度图。太阳正交投影沿 `sunDirection` 指向光源的一侧为近面 1，中心为 0.5，背光一侧的远面为 0。光源投影的横纵平移向最近的阴影纹素对齐，减少跟拍时静态阴影边缘的抖动。深度平移和自定义阴影保持连续。可通过 `RendererOptions.shadow` 接入[定向光虚拟阴影贴图](shadows.md)。自定义实现会替代默认深度分配，渲染器包自身不依赖虚拟页表。
+默认使用 `shadowSize` 指定的单张深度图。太阳正交投影沿 `sunDirection` 指向光源的一侧为近面 1，中心为 0.5，背光一侧的远面为 0。光源投影的横纵平移向最近的阴影纹素对齐，减少跟拍时静态阴影边缘的抖动。深度平移保持连续。自定义阴影可以通过 `ShadowPass.alignProjection(light)` 对齐投影矩阵，所有顶点和屏幕效果读取同一结果。仅当环境未设置偏移时才使用插件的 `defaultBias`。可通过 `RendererOptions.shadow` 接入[定向光虚拟阴影贴图](shadows.md)。自定义实现会替代默认深度分配，渲染器包自身不依赖虚拟页表。
 
-`ShadowMap.wgsl` 为网格着色器提供 `shadowPosition(pos: vec4f) -> vec4f` 和 `filterShadow(uv: vec2f, depth: f32) -> f32`。使用第 1 个绑定组（`@group(1)`）。`create(device, memory)` 创建 `ShadowPass`，其中 `layout` 和 `group` 用于颜色采样，可选的 `casterLayout` 用于深度绘制。绑定组 0、2 和 3 分别留给实例、材质贴图和材质扩展。
+`Batch.castShadow = false` 让可见几何只接收阴影。`Batch.shadowOnly = true` 让投影代理只参加阳光深度绘制，不写相机颜色、深度或遮挡物层。禁用阴影、关闭该代理投影或标记透明时跳过代理。
 
-`record` 接收当前光源矩阵、相机位置、批次、网格局部包围盒和 `draw`。包围盒按中心 XYZ、填充、半长 XYZ、填充排列。调用 `draw(depthView, projectionGroup, dynamicOffset)` 把单采样的 `depth32float` 目标清为 0，按 `greater` 保留离光源最近的投影面。自定义 `shadowPosition` 在变换 XY 时应保留光源的 ZW。比较采样器使用 `greater-equal`，接收点深度大于或等于贴图值时可见。网格通道将包含斜率系数的偏移加到深度上，再传给 `filterShadow`。正偏移使接收点靠近光源。可选 `capture` 在颜色完成后编码反馈，`destroy` 随渲染器一起调用。自定义着色器和扩展须来自可信代码。
+`ShadowMap.wgsl` 为网格着色器提供 `shadowPosition(pos: vec4f) -> vec4f` 和 `filterShadow(uv: vec2f, depth: f32) -> f32`。设置 `ShadowMap.receiverNormal = true` 时，`filterShadow` 还接收第三个参数 `worldNormal: vec3f`。使用第 1 个绑定组（`@group(1)`）。`create(device, memory)` 创建 `ShadowPass`，其中 `layout` 和 `group` 用于颜色采样，可选的 `casterLayout` 用于深度绘制。绑定组 0、2 和 3 分别留给实例、材质贴图和材质扩展。
+
+`record` 接收当前光源矩阵、相机位置、批次、网格局部包围盒和 `draw`。包围盒按中心 XYZ、填充、半长 XYZ、填充排列。调用 `draw(depthView, projectionGroup, dynamicOffset)` 把单采样的 `depth32float` 目标清为 0，按 `greater` 保留离光源最近的投影面。可选的第四个参数 `include(batch)` 在绘制前排除无关投影批次。自定义 `shadowPosition` 在变换 XY 时应保留光源的 ZW。比较采样器使用 `greater-equal`，接收点深度大于或等于贴图值时可见。网格通道将包含斜率系数的偏移加到深度上，再传给 `filterShadow`。正偏移使接收点靠近光源。可选 `capture` 在颜色完成后编码反馈，`destroy` 随渲染器一起调用。自定义着色器和扩展须来自可信代码。
 
 ## 局部光源扩展
 
@@ -356,3 +358,9 @@ fn surfaceNormal(rg: vec2f) -> vec3f {
 ### 自定义材质的纹理足迹
 
 `surfaceWGSL` 可直接读取 `uvWidth`，类型为 `vec2f`。它是渲染器在贴图裁切与表面分支之前计算的 `fwidth(f.uv)`。例如条纹沿 U 轴每十个单位重复一次时，可用 `uvWidth.x / 10.` 估算像素在周期中的覆盖宽度，平滑远处边缘。程序化表面应避免在非一致分支内直接取屏幕导数。
+
+### 单独合成透明前景
+
+如果自己编排图，可在启用 `sampleDepth`、`surfaceData` 或 `motion` 的渲染器上调用 `renderer.renderLayers(encoder, target, { ...frame, msaa: false })`。它与 `render` 共享剔除、间接绘制和实例缓冲。返回值是可选的一次性绘制函数。先执行需要不透明深度的全屏效果，然后在同一编码器、同一目标上调用 `drawForeground?.()`，最后解析时域和调色。此时绘制标注 `transparent: "foreground"` 的实例及 `overlay`，后者始终在末尾。重复调用、编码新帧后再调用或销毁后调用都会报错。
+
+普通 `render` 会将这些批次视作常规透明材质，并保留一次绘制和 MSAA 的使用方式。使用 `SceneView` 可[让视图自动编排](view.md#雾前的透明标记)。

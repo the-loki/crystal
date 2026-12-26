@@ -2,7 +2,7 @@ import { Catalog } from "@crystal/agent";
 import { AmbientOcclusion } from "@crystal/ao";
 import { Fog } from "@crystal/fog";
 import { box, camera, transform } from "@crystal/geometry";
-import { submitCommands } from "@crystal/gpu";
+import { readPixels, submitCommands } from "@crystal/gpu";
 import { FilmGrade } from "@crystal/post/film";
 import { Memory } from "@crystal/resources";
 import { TemporalAA, TemporalUpscaler } from "@crystal/taa";
@@ -516,4 +516,93 @@ export async function checkViewFilmGrade(device: GPUDevice) {
   }
   await device.queue.onSubmittedWorkDone();
   check(memory.status().count === 0, "Graded views retained budget after disposal");
+}
+
+export async function checkForegroundAgainstOpaqueFog(device: GPUDevice) {
+  const memory = new Memory();
+  const view = new SceneView(device, "rgba8unorm", {
+    memory,
+    shadowSize: 4,
+    foreground: true,
+    surfaceData: true,
+    fog: new Fog(device, { memory }),
+    initial: { fog: "height" },
+  });
+  const color = device.createTexture({
+    format: "rgba8unorm",
+    size: [64, 64],
+    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+  });
+  const mesh = view.renderer.createMesh(box());
+  const wall = {
+    mesh,
+    instances: [
+      { model: transform([0, 0, -40], [0, 0, 0], [65, 65, 1]), tint: [0, 0, 0] as const },
+    ],
+  };
+  const marker = {
+    mesh,
+    instances: [{ model: transform([0, 0, -3]), emissive: 1, tint: [1, 0.02, 0] as const }],
+  };
+  const blocker = {
+    mesh,
+    instances: [{ model: transform([0, 0, -1.7]), emissive: 1, tint: [0, 1, 0] as const }],
+  };
+  const scene: ViewFrame = {
+    width: 64,
+    height: 64,
+    batches: [],
+    camera: camera({ position: [0, 0, 0], target: [0, 0, -1], aspect: 1 }),
+    shadows: false,
+    environment: { ambient: [0, 0, 0], sunColor: [0, 0, 0] },
+    fog: { color: [0, 0, 1], distance: 64, start: 3, layers: [{ density: 0.23 }] },
+    post: { bloom: 0 },
+  };
+  async function draw(batches: ViewFrame["batches"]) {
+    submitCommands(device, (e) => view.render(e, color.createView(), { ...scene, batches }));
+    const image = await readPixels(device, color);
+    return Array.from(image.data.subarray(4 * 2080, 4 * 2080 + 3));
+  }
+  try {
+    const inline = await draw([wall, { ...marker, transparent: true }]);
+    check(inline[2] > inline[0] + 100, `Depth fog should cover the inline effect: ${inline}`);
+    const late = { ...marker, transparent: "foreground" as const };
+    const lit = await draw([wall, late]);
+    check(lit[0] > lit[2] + 100, `Fog from the wall leaked onto the foreground: ${lit}`);
+    const covered = await draw([wall, late, blocker]);
+    check(covered[1] > covered[0] + 100, `Foreground lost the opaque depth test: ${covered}`);
+    const empty = await draw([wall]);
+    check(empty[2] > empty[0] + 100, `Stale foreground after the gate disappeared: ${empty}`);
+    let overlays = 0;
+    submitCommands(device, (e) => {
+      const record = {
+        ...scene,
+        msaa: false,
+        overlay: () => {
+          overlays++;
+        },
+      };
+      const complete = view.renderer.renderLayers(e, view.post.source(64, 64), record);
+      check(complete && !overlays, "The overlay must follow fog even without foreground batches");
+      complete();
+      let expired = false;
+      try {
+        complete();
+      } catch {
+        expired = true;
+      }
+      check(expired && Number(overlays) === 1, "Foreground recording was reusable");
+    });
+    const { passes } = view.graph.inspect();
+    check(
+      passes.indexOf("Foreground") > passes.indexOf("Height fog") && passes.at(-1) === "Grade",
+      "Unexpected pass order",
+    );
+  } finally {
+    mesh.destroy();
+    view.destroy();
+    color.destroy();
+  }
+  await device.queue.onSubmittedWorkDone();
+  check(memory.status().count === 0, "Foreground retained GPU memory");
 }
