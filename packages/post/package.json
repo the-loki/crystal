@@ -10,6 +10,11 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./film": {
+      "crystal": "./src/film.ts",
+      "types": "./dist/film.d.ts",
+      "default": "./dist/film.js"
+    },
     "./agent": {
       "crystal": "./src/agent.ts",
       "types": "./dist/agent.d.ts",

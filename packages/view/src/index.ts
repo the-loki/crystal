@@ -4,12 +4,14 @@ import type { Fog, FogOptions } from "@crystal/fog";
 import { onFrameAbort } from "@crystal/gpu";
 import { type GraphSettings, RenderGraph } from "@crystal/graph";
 import { type AutoExposureOptions, PostProcessor } from "@crystal/post";
+import type { FilmGrade } from "@crystal/post/film";
 import { type Frame, Renderer, type RendererOptions } from "@crystal/renderer";
 import { passes, type Temporal, type ViewContext, type ViewFrame } from "./passes.ts";
 
 export type { Temporal, ViewContext, ViewFrame } from "./passes.ts";
 export interface SceneViewOptions extends Omit<RendererOptions, "motion"> {
   initial?: GraphSettings;
+  grade?: FilmGrade;
   fog?: Fog;
   ao?: AmbientOcclusion;
   temporal?: Temporal;
@@ -51,14 +53,18 @@ export class SceneView {
   private destroyed = false;
 
   constructor(device: GPUDevice, format: GPUTextureFormat, options: SceneViewOptions = {}) {
-    const { memory, temporal, fog, ao, exposure, initial, ...rendererOptions } = options;
+    const { memory, temporal, fog, ao, exposure, grade, initial, ...rendererOptions } = options;
     this.fog = fog;
     this.ao = ao;
     this.temporal = temporal;
     this.exposure = { ...exposure };
     this.surfaceData = !!(options.surfaceData || ao);
     const sampled = !!(fog || temporal || options.sampleDepth || this.surfaceData);
-    this.post = new PostProcessor(device, format, { hdr: true, ...(memory ? { memory } : {}) });
+    this.post = new PostProcessor(device, format, {
+      hdr: true,
+      ...(memory && { memory }),
+      ...(grade && { grade }),
+    });
     try {
       this.renderer = new Renderer(device, this.post.sceneFormat, {
         ...rendererOptions,

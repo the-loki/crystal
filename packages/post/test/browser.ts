@@ -413,3 +413,16 @@ export {
   checkExposureStripes,
   checkExposureToggle,
 } from "./exposure-browser.ts";
+export {
+  checkFilmBalance,
+  checkFilmBudget,
+  checkFilmCurve,
+  checkFilmEmission,
+  checkFilmHighlights,
+  checkFilmOutput,
+  checkFilmPostSettings,
+  checkFilmSaturation,
+  checkFilmSettings,
+  checkFilmSurfaceHighlights,
+  checkFilmTexture,
+} from "./film-browser.ts";
