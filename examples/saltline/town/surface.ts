@@ -188,11 +188,20 @@ if(materialVariant()==600u){
     }
     case 13u:{s.occlusion=.314;}
     case 19u:{
-       let line=floor(q.y*14.);
-       let width=hash(vec2f(line,3.));
+       // Trade subpixel chalk specks for word-sized strokes as the board recedes.
+       let footprint=uvWidth/vec2f(.43,.96);
+       let grain=footprint*vec2f(90.,31.);
        let chalk=smoothstep(.38,.89,noise(q*vec2f(90.,31.)));
-       let letters=fract(q.y*14.)<.429&&q.x<.39+width*.31&&q.x>.11;
-       s.albedo+=select(0.,chalk*.78,letters);
+       let line=q.y*14.+.2855;
+       let words=noise(vec2f(q.x*14.,floor(line)));
+       let detail=smoothstep(.42,1.48,max(grain.x,grain.y));
+       let ink=mix(chalk,.039+.386*smoothstep(.21,.81,words),detail);
+       let end=.39+.31*hash(vec2f(floor(line),3.));
+       let edge=max(.11-q.x,q.x-end);
+       let dx=.5*footprint.x;
+       let dy=min(.5,7.*footprint.y);
+       let rows=1.-smoothstep(.2145-dy,.2145+dy,abs(fract(line)-.5));
+       s.albedo+=.78*ink*rows*(1.-smoothstep(-dx,dx,edge));
        if(q.y<.115||q.y>.87){s.albedo+=vec3f(.21,.182,.067);}
     }
     case 21u:{
