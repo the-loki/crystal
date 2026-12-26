@@ -16,6 +16,7 @@ import type {
 } from "./types.ts";
 import { validateCount, validateOptions } from "./validate.ts";
 import { defaults } from "./vehicle.ts";
+import { type Character, character } from "./walk.ts";
 
 async function start(options: PhysicsOptions, threads: number, signal?: AbortSignal) {
   const J = await loadJolt(threads, options.moduleUrl, signal);
@@ -30,6 +31,7 @@ async function start(options: PhysicsOptions, threads: number, signal?: AbortSig
     api,
     bodies,
     vehicles: new Map<number, Vehicle>(),
+    actors: new Map<number, Character>(),
     statics: new Map<number, Jolt.Body>(),
     tick: 0,
     timeStep: options.timeStep ?? 1 / 60,
@@ -48,7 +50,13 @@ async function start(options: PhysicsOptions, threads: number, signal?: AbortSig
       bodies.set(def.id, body);
       if (config) state.vehicles.set(def.id, vehicle(J, system, body, config));
     }
+    for (const config of options.characters ?? []) {
+      const actor = character(J, engine, config);
+      state.actors.set(config.id, actor);
+      bodies.set(config.id, actor.body);
+    }
     system.OptimizeBroadPhase();
+    for (const actor of state.actors.values()) actor.refresh();
     return { ...state, watched: watch(bodies, options.watchContacts) };
   } catch (error) {
     stop(state);
@@ -64,9 +72,14 @@ function stop({
   bodies,
   statics,
   vehicles,
+  actors,
   engine,
-}: Pick<State, "J" | "api" | "bodies" | "statics" | "vehicles" | "engine">) {
+}: Pick<State, "J" | "api" | "bodies" | "statics" | "vehicles" | "actors" | "engine">) {
   for (const vehicle of vehicles.values()) vehicle.destroy();
+  for (const [id, actor] of actors) {
+    bodies.delete(id);
+    actor.destroy();
+  }
   for (const group of [bodies, statics]) for (const body of group.values()) removeBody(api, body);
   J.destroy(engine);
 }
@@ -152,6 +165,7 @@ function commitStatics(world: State, changes: StaticChanges, budget: PhysicsBudg
   const finish = budget.statics(changes);
   try {
     updateStatics(world, changes);
+    for (const actor of world.actors.values()) actor.refresh();
     finish?.(true);
   } catch (error) {
     finish?.(false);
@@ -164,19 +178,22 @@ function advance(world: State, count: number, commands: readonly PhysicsCommand[
   const contacts: Contact[] = [];
   for (let i = 0; i < count; i++) {
     for (const car of world.vehicles.values()) car.step(world.timeStep);
+    for (const actor of world.actors.values()) actor.step(world.timeStep);
     world.engine.Step(world.timeStep, 1);
     world.tick++;
     pollContacts(world, contacts);
   }
   finish?.();
-  const result = snapshot(world.bodies, world.tick, contacts);
+  const result = snapshot(world.bodies, world.actors, world.tick, contacts);
+  if (world.actors.size)
+    result.characters = Array.from(world.actors.values(), (actor) => actor.read());
   if (world.vehicles.size)
     result.vehicles = Array.from(world.vehicles.values(), (car) => car.read());
   return result;
 }
 
 function inspect(
-  { J, system, tick, timeStep, statics, vehicles }: State,
+  { J, system, tick, timeStep, statics, vehicles, actors }: State,
   threads: number,
   budget: PhysicsBudget,
 ) {
@@ -188,6 +205,7 @@ function inspect(
     timeStep,
     threads,
     bodyCount: system.GetNumBodies(),
+    characterCount: actors.size,
     vehicleCount: vehicles.size,
     activeBodies: system.GetNumActiveBodies(J.EBodyType_RigidBody),
     memoryBytes: J.HEAPU8.byteLength,

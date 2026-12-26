@@ -1,5 +1,6 @@
 import type { Nullable } from "@crystal/core";
 import type { Memory } from "@crystal/resources";
+import type { CharacterOptions, CharacterState, WalkCommand } from "./character.ts";
 import type { DriveCommand, VehicleOptions, VehicleState } from "./vehicle.ts";
 
 export type Vec3 = readonly [number, number, number];
@@ -53,6 +54,7 @@ export interface PhysicsOptions {
   signal?: AbortSignal;
   moduleUrl?: string;
   bodies: readonly BodyOptions[];
+  characters?: readonly CharacterOptions[];
   vehicles?: readonly VehicleOptions[];
   gravity?: Vec3;
   timeStep?: number;
@@ -62,6 +64,7 @@ export interface PhysicsOptions {
 export interface PhysicsSnapshot {
   tick: number;
   contacts: Contact[];
+  characters?: CharacterState[];
   vehicles?: VehicleState[];
   ids: Uint32Array<ArrayBuffer>;
   transforms: Float32Array<ArrayBuffer>;
@@ -81,7 +84,8 @@ export type PhysicsCommand =
   | { type: "velocity"; id: number; velocity: Vec3 }
   | { type: "move"; id: number; position: Vec3; rotation?: Quat }
   | { type: "teleport"; id: number; position: Vec3; rotation?: Quat; preserveSpeed?: boolean }
-  | DriveCommand;
+  | DriveCommand
+  | WalkCommand;
 
 export interface RayOptions {
   exclude?: number;
@@ -109,6 +113,7 @@ export interface Contact {
 export interface PhysicsInfo {
   tick: number;
   bodyCount: number;
+  characterCount: number;
   vehicleCount: number;
   streamedBodies: number;
   activeBodies: number;

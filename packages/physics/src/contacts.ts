@@ -19,9 +19,12 @@ export function watch(
   return Array.from(watched.values()).sort((l, r) => l.a - r.a || l.b - r.b);
 }
 
-export function pollContacts({ system, tick, watched }: State, contacts: Contact[]) {
+export function pollContacts({ system, tick, watched, actors }: State, contacts: Contact[]) {
   for (const pair of watched) {
-    const active = system.WereBodiesInContact(pair.first, pair.second);
+    const active =
+      actors.get(pair.a)?.touches(pair.b) ||
+      actors.get(pair.b)?.touches(pair.a) ||
+      system.WereBodiesInContact(pair.first, pair.second);
     if (active === pair.active) continue;
     pair.active = active;
     contacts.push({ tick, a: pair.a, b: pair.b, type: active ? "begin" : "end" });

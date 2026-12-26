@@ -1,4 +1,5 @@
 import type Jolt from "jolt-physics";
+import { validateWalk } from "./character.ts";
 import type { PhysicsCommand } from "./types.ts";
 import { validateRotation, vector } from "./validate.ts";
 import { validateDrive } from "./vehicle.ts";
@@ -7,7 +8,14 @@ import type { State } from "./world.ts";
 function check(world: State, command: PhysicsCommand, count: number) {
   const body = world.bodies.get(command.id);
   if (!body) throw new RangeError(`Unknown body ${command.id}`);
+  const actor = world.actors.has(command.id);
+  if (actor && command.type !== "walk" && command.type !== "teleport")
+    throw Error("A character accepts walk and teleport");
   switch (command.type) {
+    case "walk":
+      if (!actor) throw Error("Walk requires a character");
+      validateWalk(command);
+      break;
     case "drive":
       if (!world.vehicles.has(command.id)) throw Error("Drive requires a vehicle");
       validateDrive(command);
@@ -29,7 +37,11 @@ function check(world: State, command: PhysicsCommand, count: number) {
       if (command.type === "teleport" && command.preserveSpeed && !world.vehicles.has(command.id))
         throw Error("Only vehicles can preserve speed");
       vector(command.position, "position");
-      if (command.rotation !== undefined) validateRotation(command.rotation);
+      if (command.rotation !== undefined) {
+        validateRotation(command.rotation);
+        if (actor && (Math.abs(command.rotation[0]) > 1e-6 || Math.abs(command.rotation[2]) > 1e-6))
+          throw Error("Character rotation requires yaw only");
+      }
       break;
     default:
       throw new TypeError("Unknown physics command");
@@ -45,6 +57,10 @@ function halt({ J, api }: State, body: Jolt.Body) {
 function execute(world: State, body: Jolt.Body, command: PhysicsCommand, duration: number) {
   const { J, api } = world;
   const id = body.GetID();
+  if (command.type === "walk") return world.actors.get(command.id)?.walk(command);
+  const actor = world.actors.get(command.id);
+  if (actor && command.type === "teleport")
+    return actor.teleport(command.position, command.rotation);
   if (command.type === "drive") return world.vehicles.get(command.id)?.drive(command);
   if (command.type === "velocity" || command.type === "impulse") {
     const value = new J.Vec3(...(command.type === "velocity" ? command.velocity : command.impulse));
