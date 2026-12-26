@@ -1,3 +1,4 @@
+import type { Optional } from "@crystal/core";
 import type { Vec3 } from "@crystal/geometry";
 import type { Memory } from "@crystal/resources";
 import { foeSpecs } from "../foes/pose.ts";
@@ -9,6 +10,7 @@ import { clamp, jade } from "./light.ts";
 import { type Factory, GlowMesh } from "./mesh.ts";
 import { comet } from "./projectiles.ts";
 import { Ribbon } from "./ribbon.ts";
+import { prime } from "./sigil.ts";
 import type { CombatProjectile, CombatStep, CombatWarning } from "./types.ts";
 import { warning } from "./warning.ts";
 
@@ -27,6 +29,7 @@ export function createCombatFX(
   let last = -Infinity;
   const { stats } = mesh;
   const sword = new Ribbon();
+  let charging: Optional<{ position: Vec3; phase: number }>;
   const dash = new Dash();
   const enemies = foeSpecs.map((_, i) => enemyCaster(i));
   function step(input: CombatStep) {
@@ -39,6 +42,10 @@ export function createCombatFX(
       else e.reset();
     }
     const { action, phase = 0, weight = 1 } = input.hero;
+    charging =
+      String(action) === "burst" && phase > 0 && phase < 0.51
+        ? { position: [...input.hero.position], phase }
+        : undefined;
     if (action?.startsWith("attack")) {
       const { grip, tip } = heroSockets(input.hero);
       const gain = clamp((phase - 0.168) * 6) * clamp((0.932 - phase) * 5) * weight;
@@ -75,6 +82,7 @@ export function createCombatFX(
     for (const shot of shots) comet(mesh, shot, time);
     dash.draw(mesh, time);
     sword.render(mesh, time);
+    if (charging) prime(mesh, charging.position, charging.phase);
     for (const e of enemies) e.draw(mesh, time);
     for (let i = hits.length - 1; i >= 0; i--) {
       if (stats.quads === stats.capacity) {
@@ -91,6 +99,7 @@ export function createCombatFX(
     hits.length = 0;
     stats.impacts = stats.rejected = 0;
     sword.reset();
+    charging = undefined;
     dash.reset();
     for (const e of enemies) e.reset();
     last = -Infinity;

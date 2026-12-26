@@ -8,7 +8,18 @@ export interface CombatProjectile {
   stage?: 1 | 2;
 }
 export interface CombatHit {
-  kind: "hit" | "block" | "hurt" | "slam" | "lightning" | "death" | "victory" | "launch";
+  kind:
+    | "hit"
+    | "block"
+    | "hurt"
+    | "slam"
+    | "lightning"
+    | "death"
+    | "victory"
+    | "launch"
+    | "burst"
+    | "heal"
+    | "parry";
   position: Vec3;
   direction?: Vec3;
   power?: number;

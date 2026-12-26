@@ -63,6 +63,40 @@ if(materialVariant()>=650u && materialVariant()<700u){
   s.opacity=saturate(strength*1.4);
   s.emission=tint*strength*(.77+1.27*smoothstep(.55,1.,edge));
  }
+ if(kind==10){
+  let r=.5+.5*p.y;
+  let u=.5+.5*p.x;
+  let a=abs(fract(u*12.)-.5);
+  let tooth=abs(fract(u*72.)-.5);
+  let gate=smoothstep(.024,.064,a);
+  let tick=(1.-smoothstep(.04,.14,tooth))*(1.-smoothstep(.042,.079,abs(r-.817)));
+  let rim=1.-smoothstep(.009,.025,abs(r-.94));
+  let arc=(1.-smoothstep(.007,.023,abs(r-.687)))*smoothstep(.11,.23,a);
+  let inner=(1.-smoothstep(.004,.023,abs(r-.128)))*smoothstep(.22,.33,a);
+  let eye=abs(r-.52)+a*1.33;
+  let gem=1.-smoothstep(.089,.128,eye);
+  let cell=1.-smoothstep(.016,.043,abs(eye-.294));
+  let fret=abs(r-.255-.54*a);
+  let key=(1.-smoothstep(.008,.038,fret))*smoothstep(.14,.24,a);
+  let mark=max(gem,max(cell,key));
+  let lit=max(mark,max(rim,max(tick*gate,max(inner,arc))));
+  let aura=exp2(-12.*abs(.858-r))*.39+.28*exp2(-4.9*eye);
+  s.opacity=saturate((lit*.93+aura)*strength);
+  s.emission=mix(f.color.rgb,vec3f(1.,.642,.126),max(mark,tick))*(1.07+lit*1.87+gem*1.6);
+ }
+ if(kind==11){
+  let v=.5+.5*p.y;
+  let u=.5+.5*p.x;
+  let wash=noise(vec2f(33.*u+time,2.7*v));
+  let ridge=exp2(-53.*abs(v-.063));
+  let hem=exp2(-68.*abs(v-.913));
+  let glint=exp2(-12.*u);
+  let filigree=exp2(-93.*abs(v-.672+.24*u-.057*wash));
+  let veil=exp2(-4.9*v)*(.51+.72*wash);
+  let tail=1.-smoothstep(.43,1.,u);
+  s.opacity=saturate(strength*tail*(ridge+.47*veil+.77*hem+.076*wash+.43*glint+.36*filigree));
+  s.emission=mix(f.color.rgb,vec3f(1.,.632,.133),hem)*(1.37+ridge*4.7+hem*3.01+veil*1.46+glint*2.31);
+ }
  if(kind==4 || kind==5){
   let r=.5+.5*p.y;
   let u=.5+.5*p.x;
