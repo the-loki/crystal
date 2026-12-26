@@ -1,5 +1,6 @@
 import { meshBytes, validateMesh } from "./terrain.ts";
 import type { BodyOptions, PhysicsOptions, Shape } from "./types.ts";
+import { validateVehicles } from "./vehicle.ts";
 
 export const maxBodies = 10240;
 
@@ -76,6 +77,7 @@ export function validateOptions(options: PhysicsOptions) {
   if (options.timeStep !== undefined) positive(options.timeStep, "timeStep");
   if (options.gravity !== undefined) vector(options.gravity, "gravity");
   meshBytes(options.bodies);
+  if (options.vehicles) validateVehicles(options.vehicles, options.bodies);
   const ids = new Set<number>();
   for (const body of options.bodies) {
     validateBody(body);

@@ -75,7 +75,7 @@ try {
 | `memoryBytes`        | 实测的 WASM 线性内存视图长度。模块加载时核对容量，当前只支持同样大小的固定堆构建。                                     |
 | `freeBytes`          | Jolt 通过 `sGetFreeMemory()` 报告的堆内可用量。它已包含在预留的线性内存里，不能抵扣应用 RAM 用量。                     |
 | `estimatedJsBytes`   | 每个运行环境估算 8 MiB，另加每个刚体 512 字节、每对监测接触 128 字节。多线程版计入主求解器和上游预建的 16 个线程环境。 |
-| `snapshotBytes`      | 每次 `step` 的两块快照缓冲合计大小，每个初始刚体 32 字节，包含一个 ID 和七个单精度分量。                               |
+| `snapshotBytes`      | 每个初始刚体的 ID 与变换共 32 字节，另计可选控制器的在途遥测估算。                                                     |
 
 `resources.list` 中常驻预留的标签为 `Jolt WASM heap + JS estimate`。每次推进前另申请 `Jolt snapshot`，失败时模拟时钟不会前进。快照从 Worker 转移后归调用方所有，返回或报错时在途预算即归还。保留多帧快照时由宿主另行登记。接触事件、命令副本、编译缓存及浏览器线程开销随宿主变化，JS 估算仅供规划，不能据此推算进程物理驻留量。
 
@@ -191,3 +191,76 @@ const initial = { position: [0, 1, 0], rotation: [0, 0, 0, 1] } as const;
 world.set(id, pose, { ...initial }).set(id, previousPose, { ...initial });
 const { position, rotation } = interpolatePose(world, id, alpha);
 ```
+
+## 四轮车辆
+
+通过 `vehicles` 给动态刚体添加 [Jolt 原生轮式控制器](https://github.com/jrouwe/JoltPhysics.js/blob/4a180925b90660a19b75ae576bd8abca6673bf71/Examples/vehicle_wheeled.html)。每台车有独立悬挂、自动变速器、差速器、轮胎接触和驾驶输入。下例使用已创建的 `Engine<DriveCommand>`，道路和车辆处于同一个世界。车头指向局部 +Z，+Y 向上，+X 在驾驶员左侧。
+
+```ts
+import type { Engine } from "@crystal/engine";
+import { plane } from "@crystal/geometry";
+import {
+  createPhysicsWorker,
+  type DriveCommand,
+  physicsSystem,
+  pose,
+  previousPose,
+  triangleMesh,
+} from "@crystal/physics";
+import { controlOperations } from "@crystal/physics/agent";
+import { controlSystem, driver } from "@crystal/physics/controls";
+
+export async function installCar(engine: Engine<DriveCommand>) {
+  const { world } = engine;
+  const id = world.create();
+  const road = world.create();
+  const initial = { position: [0, 1, 0], rotation: [0, 0, 0, 1] } as const;
+  const solver = await createPhysicsWorker(new URL("./physics-worker.js", import.meta.url), {
+    memory: engine.resources,
+    timeStep: 1 / engine.hz,
+    bodies: [
+      {
+        id: road,
+        motion: "static",
+        position: [0, 0, 0],
+        shape: triangleMesh(plane(30, 1000)),
+        friction: 1.2,
+      },
+      {
+        id,
+        ...initial,
+        motion: "dynamic",
+        shape: { type: "box", halfExtents: [0.86, 0.25, 1.95] },
+        mass: 1200,
+        continuous: true,
+      },
+    ],
+    vehicles: [{ id, drive: "all", torque: 650 }],
+  });
+  world.set(id, pose, { ...initial }).set(id, previousPose, { ...initial });
+  world.set(id, driver, { throttle: 0, steer: 0 });
+  engine.use(physicsSystem(solver));
+  engine.use({ ...controlSystem(), operations: controlOperations(engine) });
+  engine.send({ type: "drive", id, throttle: 1, steer: 0 });
+  return id;
+}
+```
+
+使用 `@crystal/physics/controls` 时，驾驶输入是完整状态，`throttle` 与 `steer` 在 −1 到 1 之间，油门负值用于倒车，转向正值向右。`brake`、`handbrake` 在 0 到 1 之间，省略为零。手刹只作用于后轮。每次 `engine.send` 在下一步替换 `driver`，松开或失焦时发送中性输入。控制插件会在 `input` 阶段逐步发出 `force`。也可以不使用控制插件，由游戏系统每个模拟步自行发送 `events.emit(force, { type: "drive", id, throttle, steer })`。ECS 中停发命令会在下一步释放控制，底层 `solver.step` 独立使用时则保留最后输入直到替换或传送。
+
+`controlOperations(engine)` 是可选适配器。`physics.drive` 需要 write，参数为 `{ id, throttle, steer, brake?, handbrake? }`，仅接受挂有 `driver` 的实体。它通过相同的 `engine.send` 记录和回放。`physics.vehicle` 需要 read，参数为 `{ entities: [id] }`。把驾驶与游戏命令合并时使用 `controlSystem<Input>(input => input.kind === "car" ? input.command : undefined)`，再为 `controlOperations({ world, send: command => engine.send({ kind: "car", command }) })` 提供反向封装。
+
+`late` 阶段可通过 `world.get(id, vehicleState)` 读取车况。独立求解器返回 `frame.vehicles`。车速 `speed` 是沿车头方向的有符号米每秒，乘 3.6 得到公里每小时。`velocity` 为世界速度，`gear` 是挡位，`rpm` 为引擎转速，`grounded` 是接地轮数。`wheels` 按左前、右前、左后、右后排列。每个车轮提供相对车身的中心 `position`、四元数 `rotation`、悬挂长度 `suspension`、转向角 `steer`、转动角 `spin`、角速度 `angularVelocity`、接地标记 `contact` 和横向滑移角 `slip`。角度用弧度。渲染轮胎时令轮轴沿局部 X，再把轮姿态左乘车身世界矩阵。车身与护栏碰撞使用 `watchContacts`，轮胎接触使用 `contact`。
+
+发生坠落或偏离赛道时，在 `update` 阶段发送 `events.emit(force, { type: "teleport", id, position, rotation })`，把车身中心放在检查点上方约一米并对齐路面。默认清空车速、方向盘、轮速与引擎状态。设置 `preserveSpeed: true` 时，保留原有纵向速度并沿新车头重新定向。两种传送都会切断插值历史。若希望重生后停车，也需把 `driver` 改为中性，防止下一步重新加速。传送本身不重建物理世界。
+
+| 调校项                                              | 默认值和用途                                                                                                             |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `wheelBase`、`track`、`anchorY`                     | 轴距 2.8 米、轮距 1.6 米、悬挂支点相对车身高度 −0.2 米。                                                                 |
+| `radius`、`width`、`wheelCast`                      | 半径 0.35 米、宽度 0.24 米。默认 `sphere` 沿悬挂方向扫球，可选 `ray` 和 `cylinder`。                                     |
+| `suspension`、`frequency`、`damping`                | 行程 [0.18, 0.5] 米，频率 2.2 Hz，阻尼比 0.7。                                                                           |
+| `drive`、`torque`、`brakeTorque`、`handbrakeTorque` | 默认 `all` 四驱，可选 `front` 或 `rear`。三个扭矩上限分别为 650、2200 和 3800 牛米。                                     |
+| `steer`、`steerRate`、`steerFade`                   | 低速最大 0.55 弧度，归一化转向每秒最多变化 2.8。转向输入按 `1 / (1 + (speed / steerFade)²)` 缩小，默认每秒 10 米时减半。 |
+| `antiRoll`、`centerDrop`、`maxRoll`、`grip`         | 防倾杆刚度 3500，重心下移 0.46 米，俯仰与侧倾限制 0.5 弧度，轮胎抓地峰值 1.55，实际抓地还受路面摩擦影响。                |
+
+建议先以 60 Hz 和连续碰撞测试焊接后的低模道路，再按车重、坡度和弯道半径调整。默认值针对示例车身调校，车身过高或过窄仍可能失稳。最多 64 辆车，每辆绑定一个三维动态刚体，不能为传感器。每辆额外估算 4096 字节常驻 JS 载荷和每份快照 1024 字节轮组遥测，Jolt 内部约束开销在已有堆内。`inspect().vehicleCount` 返回车辆数量。卸载时先撤除输入模块，再卸载 `physics`，物理模块会剥离 `vehicleState` 并释放控制器，游戏负责删除自己创建的实体。参考[驾驶录像](../packages/physics/test/drive.test.ts)、[高速转向与护栏碰撞](../packages/physics/test/vehicle.test.ts)和[浏览器多车负载](../packages/physics/test/vehicle.mjs)。

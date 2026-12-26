@@ -5,6 +5,7 @@ import { basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { verifyTerrain } from "./terrain.mjs";
+import { verifyVehicle } from "./vehicle.mjs";
 
 async function assets() {
   const files = new Map();
@@ -383,6 +384,7 @@ export async function verifyPhysicsWorker(context) {
     await page.goto(`${root}/plain`);
     await simulate(page, 0);
     await verifyTerrain(page, 0);
+    await verifyVehicle(page, 0);
     await failurePaths(page);
     await lifecycle(page);
     await streamedLevel(page);
@@ -390,6 +392,7 @@ export async function verifyPhysicsWorker(context) {
     await page.goto(`${root}/isolated`);
     await simulate(page, 2);
     await verifyTerrain(page, 2);
+    await verifyVehicle(page, 2);
   } finally {
     await page.close();
     server.closeAllConnections();

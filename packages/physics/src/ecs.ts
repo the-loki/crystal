@@ -8,7 +8,9 @@ import type {
   PhysicsWorld,
   StaticCollider,
 } from "./types.ts";
+import type { VehicleState } from "./vehicle.ts";
 
+export const vehicleState = component<VehicleState>("physics.vehicle");
 export const staticBody = component<StaticCollider>("physics.staticBody");
 export { pose };
 export const force = event<PhysicsCommand>("physics.command");
@@ -60,6 +62,22 @@ export function physicsSystem<Input>(solver: PhysicsWorld | PhysicsWorker): Plug
   let expected = 0,
     offset = 0;
   const installed = new Map<number, StaticCollider>();
+  let active: Optional<World>;
+  let driven: Optional<ReadonlySet<number>>;
+
+  function input(commands: PhysicsCommand[]) {
+    let next: Optional<Set<number>>;
+    for (const c of commands)
+      if (c.type === "drive") {
+        next ??= new Set();
+        next.add(c.id);
+      }
+    if (driven)
+      for (const id of driven)
+        if (!next?.has(id)) commands.push({ type: "drive", id, throttle: 0, steer: 0 });
+    return next;
+  }
+
   return {
     name: "physics",
     systems: [
@@ -77,11 +95,17 @@ export function physicsSystem<Input>(solver: PhysicsWorld | PhysicsWorker): Plug
           if (expected !== tick) throw Error(`Physics already advanced past game tick ${tick}`);
           await syncStatics(world, solver, installed);
           const commands = events.read(force).map((entry) => entry.value);
+          const next = input(commands);
           const snapshot = await solver.step(1, commands);
+          driven = next;
           expected = tick + 1;
           if (snapshot.tick + offset !== tick)
             throw Error(`Received physics tick ${snapshot.tick}, expected ${tick - offset}`);
           writePoses(world, snapshot, commands);
+          if (snapshot.vehicles) active = world;
+          if (snapshot.vehicles)
+            for (const state of snapshot.vehicles)
+              if (world.has(state.id, pose)) world.set(state.id, vehicleState, state);
           for (const contact of snapshot.contacts)
             events.emit(collision, offset ? { ...contact, tick: contact.tick + offset } : contact);
         },
@@ -89,6 +113,10 @@ export function physicsSystem<Input>(solver: PhysicsWorld | PhysicsWorker): Plug
     ],
     dispose() {
       installed.clear();
+      const world = active;
+      world?.query(vehicleState).each((id) => world.defer(() => world.remove(id, vehicleState)));
+      active = undefined;
+      driven = undefined;
       return solver.dispose();
     },
   };

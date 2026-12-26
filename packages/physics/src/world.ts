@@ -2,6 +2,7 @@ import type { Optional } from "@crystal/core";
 import type Jolt from "jolt-physics";
 import { applyCommands } from "./commands.ts";
 import { pollContacts, watch } from "./contacts.ts";
+import { type Vehicle, vehicle } from "./drive.ts";
 import { addBody, createEngine, loadJolt, snapshot } from "./jolt.ts";
 import { bodyBytes, type PhysicsBudget, reservePhysics } from "./memory.ts";
 import { castRay, casts } from "./ray.ts";
@@ -14,6 +15,7 @@ import type {
   StaticChanges,
 } from "./types.ts";
 import { validateCount, validateOptions } from "./validate.ts";
+import { defaults } from "./vehicle.ts";
 
 async function start(options: PhysicsOptions, threads: number, signal?: AbortSignal) {
   const J = await loadJolt(threads, options.moduleUrl, signal);
@@ -27,6 +29,7 @@ async function start(options: PhysicsOptions, threads: number, signal?: AbortSig
     system,
     api,
     bodies,
+    vehicles: new Map<number, Vehicle>(),
     statics: new Map<number, Jolt.Body>(),
     tick: 0,
     timeStep: options.timeStep ?? 1 / 60,
@@ -37,7 +40,14 @@ async function start(options: PhysicsOptions, threads: number, signal?: AbortSig
       system.SetGravity(gravity);
       J.destroy(gravity);
     }
-    for (const def of options.bodies) bodies.set(def.id, addBody(J, api, def));
+    const vehicles = new Map(options.vehicles?.map((item) => [item.id, item]));
+    for (const def of options.bodies) {
+      const config = vehicles.get(def.id);
+      const drop = config ? (config.centerDrop ?? defaults.centerDrop) : 0;
+      const body = addBody(J, api, def, drop);
+      bodies.set(def.id, body);
+      if (config) state.vehicles.set(def.id, vehicle(J, system, body, config));
+    }
     system.OptimizeBroadPhase();
     return { ...state, watched: watch(bodies, options.watchContacts) };
   } catch (error) {
@@ -53,8 +63,10 @@ function stop({
   api,
   bodies,
   statics,
+  vehicles,
   engine,
-}: Pick<State, "J" | "api" | "bodies" | "statics" | "engine">) {
+}: Pick<State, "J" | "api" | "bodies" | "statics" | "vehicles" | "engine">) {
+  for (const vehicle of vehicles.values()) vehicle.destroy();
   for (const group of [bodies, statics]) for (const body of group.values()) removeBody(api, body);
   J.destroy(engine);
 }
@@ -151,16 +163,20 @@ function advance(world: State, count: number, commands: readonly PhysicsCommand[
   const finish = applyCommands(world, commands, count);
   const contacts: Contact[] = [];
   for (let i = 0; i < count; i++) {
+    for (const car of world.vehicles.values()) car.step(world.timeStep);
     world.engine.Step(world.timeStep, 1);
     world.tick++;
     pollContacts(world, contacts);
   }
   finish?.();
-  return snapshot(world.bodies, world.tick, contacts);
+  const result = snapshot(world.bodies, world.tick, contacts);
+  if (world.vehicles.size)
+    result.vehicles = Array.from(world.vehicles.values(), (car) => car.read());
+  return result;
 }
 
 function inspect(
-  { J, system, tick, timeStep, statics }: State,
+  { J, system, tick, timeStep, statics, vehicles }: State,
   threads: number,
   budget: PhysicsBudget,
 ) {
@@ -172,6 +188,7 @@ function inspect(
     timeStep,
     threads,
     bodyCount: system.GetNumBodies(),
+    vehicleCount: vehicles.size,
     activeBodies: system.GetNumActiveBodies(J.EBodyType_RigidBody),
     memoryBytes: J.HEAPU8.byteLength,
     freeBytes: J.JoltInterface.prototype.sGetFreeMemory(),
