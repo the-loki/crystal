@@ -72,9 +72,16 @@ function eclipseWeather(seconds: number): SkyOptions {
     ozone: 1.3,
     eclipse: { progress: 0.5 + 0.5 * u * (0.25 + 0.75 * u * u), inclination: 0.16 },
     clouds: {
-      base: 2230, thickness: 2480, steps: 56, distance: 97000,
-      coverage: 0.21, density: 9.4, scale: 1.12,
-      convection: 0.9, cirrus: 0.14, offset: [1615, 2020],
+      base: 2230,
+      thickness: 2480,
+      steps: 56,
+      distance: 97000,
+      coverage: 0.21,
+      density: 9.4,
+      scale: 1.12,
+      convection: 0.9,
+      cirrus: 0.14,
+      offset: [1615, 2020],
     },
     time: seconds,
   };
@@ -85,7 +92,7 @@ sky.update(encoder, { ...eclipseWeather(time), position: camera.position });
 
 - `eclipse.progress` 为 0 时初亏，0.5 时两圆盘同心，1 时复圆。示例在食甚附近放慢月球移动。`inclination` 以弧度控制轨迹在太阳切平面中的倾角，默认 0。自动轨迹接管 `moonDirection`。若需偏心轨迹，传入 `eclipse: true` 和自定的 `moonDirection`。两种模式下月球都只参与遮挡。省略 `eclipse` 或传 `false` 恢复独立的日月光源。
 - `sky.inspect().obscuration` 是日面被遮挡的面积比例。按角半径求两圆重叠面积，可表现部分遮挡、全食和环食。该比例影响直射光、环境光、天空和云层。日冕与日面边缘亮度在显示片元里求值，云层仍会遮住它们。云场在世界空间中固定，此例用默认风速平流 45 秒后，偏移恰为 `[2200, 2200]`。换观测点时应在食甚时复查云隙。
-- 全景天空渲染在场景几何之后，不能单独让云遮住山体，也不会向地表投影。卷云是薄层近似。日冕和全食时地平线的余辉用于视觉表现，未模拟月球地形、天体历表或移动的地面本影。
+- 全景天空渲染在场景几何之后。飞行穿云或遮挡高山时，挂接可选的[深度合成通道](aerial-clouds.md)。两种模式都不会向地表投影。卷云是薄层近似。日冕和全食时地平线的余辉用于视觉表现，未模拟月球地形、天体历表或移动的地面本影。
 - 海岸赛车可从 `{ ...daylight, horizon: "planet", mie: 0.29, ozone: 1.36, clouds: { ...daylight.clouds, convection: 0.85, cirrus: 0.11, distance: 64000, steps: 48, coverage: 0.35, scale: 1.22, base: 2200, thickness: 1700 } }` 开始试调。
 
 球面地平线附近加密采样参考 [Hillaire 的大气渲染研究](https://sebh.github.io/publications/egsr2020.pdf)。分层云形、按高度变化的密度和散射近似参考 [Schneider 的云层创作讲义](https://d3d3g8mu99pzk9.cloudfront.net/AndrewSchneider/Nubis-Authoring-Realtime-Volumetric-Cloudscapes-with-the-Decima-Engine-Final.pdf)。食甚时的日冕、色球层与地平线余辉依据 [NASA 对日食阶段的说明](https://science.nasa.gov/eclipses/future-eclipses/eclipse-2024/what-to-expect/)设计。

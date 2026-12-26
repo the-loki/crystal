@@ -154,7 +154,8 @@ export function volume(
       sky.output.width / 8,
       sky.output.height / 8,
     );
-    return { generate, draw, bytes, destroy, ready: false };
+    const entries = resources.map((resource, binding) => ({ resource, binding }));
+    return { entries, generate, draw, bytes, destroy, ready: false };
   } catch (error) {
     destroy();
     throw error;

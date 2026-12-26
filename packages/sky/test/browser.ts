@@ -339,4 +339,6 @@ export async function checkSkyFirstFrameRetry(device: GPUDevice) {
     await destroy();
   }
 }
+export * from "./aerial.ts";
+export * from "./aerial-view.ts";
 export * from "./weather.ts";

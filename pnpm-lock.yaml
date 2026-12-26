@@ -970,6 +970,9 @@ importers:
       '@crystal/core':
         specifier: workspace:*
         version: link:../core
+      '@crystal/geometry':
+        specifier: workspace:*
+        version: link:../geometry
       '@crystal/gpu':
         specifier: workspace:*
         version: link:../gpu
@@ -989,12 +992,12 @@ importers:
       '@crystal/fog':
         specifier: workspace:*
         version: link:../fog
-      '@crystal/geometry':
-        specifier: workspace:*
-        version: link:../geometry
       '@crystal/post':
         specifier: workspace:*
         version: link:../post
+      '@crystal/view':
+        specifier: workspace:*
+        version: link:../view
 
   packages/spatial:
     dependencies:
