@@ -1,7 +1,9 @@
+import { Catalog } from "@crystal/agent";
 import { readPixels, submitCommands } from "@crystal/gpu";
 import { type Frame, Renderer } from "@crystal/renderer";
 import { Memory } from "@crystal/resources";
 import type { MeshManifest, MeshPage, MeshReader } from "@crystal/streaming";
+import { virtualMeshOperations } from "@crystal/streaming/agent";
 import { openVirtualMesh } from "@crystal/streaming/virtual";
 
 function check(pass: boolean, message: string) {
@@ -88,6 +90,7 @@ function gallery(device: GPUDevice, memory: Memory) {
   }
   return {
     renderer,
+    target,
     show,
     coverage,
     destroy() {
@@ -308,4 +311,99 @@ export async function checkAbortedClusterRead(device: GPUDevice) {
   }
   await device.queue.onSubmittedWorkDone();
   check(memory.status().count === 0, "Canceled frame retained memory");
+}
+
+export async function checkClusterInspection(device: GPUDevice) {
+  const memory = new Memory(),
+    view = gallery(device, memory);
+  const { manifest, read } = poster();
+  const mesh = await openVirtualMesh(device, manifest, read, { memory });
+  const batch = { mesh, instances, surface: "custom" as const };
+  try {
+    async function sample(x: number) {
+      return (await readPixels(device, view.target, { x, y: 17, width: 1, height: 1 })).data;
+    }
+    mesh.configure({ display: "residency" });
+    view.show([batch]);
+    const cold = await sample(3);
+    check(
+      cold[0] > 200 && cold[1] > 90 && cold[2] < 60,
+      `Parent fallback should be amber: ${cold}`,
+    );
+    await mesh.idle();
+    view.show([batch]);
+    const leaf = await sample(28);
+    check(leaf[0] < 75 && leaf[1] > 190 && leaf[2] > 90, `Available leaf should be green: ${leaf}`);
+    mesh.configure({ display: "pages" });
+    view.show([batch]);
+    const a = await sample(5),
+      b = await sample(26);
+    check(
+      a.some((channel, i) => Math.abs(channel - b[i]) > 20),
+      "Page display merged distinct clusters",
+    );
+    mesh.configure({ display: "meshlets" });
+    view.show([batch]);
+    check(mesh.stats().display === "meshlets", "Lost inspection mode");
+    mesh.configure({ display: "shaded" });
+    view.show([batch]);
+    await view.coverage(false);
+  } finally {
+    view.destroy();
+    mesh.destroy();
+  }
+}
+
+export async function checkVirtualOperations(device: GPUDevice) {
+  const memory = new Memory(),
+    view = gallery(device, memory);
+  const { manifest, read } = poster();
+  const mesh = await openVirtualMesh(device, manifest, read, { memory });
+  const catalog = new Catalog();
+  let reset = 0;
+  const detach = catalog.install(virtualMeshOperations([mesh], "rock", { reset: () => reset++ }));
+  const reader = catalog.connect(["read"]),
+    editor = catalog.connect(["read", "debug", "write"]);
+  try {
+    view.show([{ mesh, instances }]);
+    check((await reader.invoke("rock.stats")).ok, "GPU statistics missing");
+    for (const [op, data] of [
+      ["page", { id: 1, part: 0 }],
+      ["set", { display: "pages" }],
+      ["settle", {}],
+      ["retry", {}],
+      ["trim", {}],
+    ] as const)
+      check(
+        !(await reader.invoke(`rock.${op}`, data)).ok,
+        "Incorrectly authorized geometry operation",
+      );
+    check(!(await editor.invoke("rock.page", { part: 1, id: 0 })).ok, "Unknown part accepted");
+    check(
+      (await editor.invoke("rock.settle")).ok && mesh.stats().resident === 3,
+      "Failed to wait for page uploads",
+    );
+    check((await editor.invoke("rock.page", { id: 1, part: 0 })).ok, "Page inspection failed");
+    check(
+      !(await editor.invoke("rock.set", { display: "unknown", errorPixels: 3 })).ok && reset === 0,
+      "Invalid inspection mode accepted",
+    );
+    check(
+      (await editor.invoke("rock.set", { display: "residency", errorPixels: 6 })).ok &&
+        mesh.stats().display === "residency" &&
+        reset === 1,
+      "GPU controls not applied",
+    );
+    view.show([{ mesh, instances }]);
+    await mesh.idle();
+    check(
+      (await editor.invoke("rock.trim")).ok && mesh.stats().resident === 1,
+      "Manual trim kept unused pages",
+    );
+    check((await editor.invoke("rock.retry")).ok, "Could not clear failed requests");
+  } finally {
+    detach();
+    view.destroy();
+    mesh.destroy();
+  }
 }

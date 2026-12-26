@@ -1,5 +1,7 @@
 import { operation, schema as s } from "@crystal/agent";
+import type { openBlocks } from "./blocks.ts";
 import type { GeometryStream } from "./stream.ts";
+import type { VirtualMesh } from "./virtual.ts";
 
 export function geometryOperations(stream: GeometryStream, prefix = "geometry") {
   return [
@@ -38,6 +40,87 @@ export function geometryOperations(stream: GeometryStream, prefix = "geometry") 
       run: () => {
         stream.retry();
         return { scheduled: true };
+      },
+    }),
+  ];
+}
+
+export function virtualMeshOperations(
+  parts: readonly VirtualMesh[],
+  prefix = "geometry",
+  { archive, reset }: { archive?: Awaited<ReturnType<typeof openBlocks>>; reset?: () => void } = {},
+) {
+  const id = s.integer({ minimum: 0, maximum: 0x7fffffff });
+  const threshold = s.optional(s.number({ minimum: 0.01, maximum: 65536 }));
+  return [
+    operation({
+      id: `${prefix}.stats`,
+      permission: "read",
+      summary: "Read submitted camera and shadow counts, page residency, heap and download costs",
+      input: s.object({}),
+      run: async () => ({
+        parts: await Promise.all(parts.map((mesh) => mesh.collect())),
+        ...(archive ? { io: archive.stats() } : {}),
+      }),
+    }),
+    operation({
+      id: `${prefix}.page`,
+      permission: "debug",
+      summary:
+        "Inspect a cluster, its screen demand and its camera and light selections by part and page",
+      input: s.object({ part: id, id }),
+      run: async ({ part, id }) => {
+        const mesh = parts[part];
+        if (!mesh) throw RangeError("Unknown mesh part");
+        await mesh.collect();
+        return mesh.page(id);
+      },
+    }),
+    operation({
+      id: `${prefix}.set`,
+      permission: "write",
+      summary: "Choose pixel error targets and visualize geometry pages, meshlets or residency",
+      input: s.object({
+        display: s.optional(s.enum(["shaded", "pages", "meshlets", "residency"])),
+        errorPixels: threshold,
+        shadowErrorPixels: threshold,
+      }),
+      run: (settings) => {
+        for (const part of parts) part.configure(settings);
+        reset?.();
+        return { configured: parts.length };
+      },
+    }),
+    operation({
+      id: `${prefix}.settle`,
+      permission: "write",
+      summary: "Wait for submitted page requests before drawing the next frame",
+      input: s.object({}),
+      run: async () => {
+        await Promise.all(parts.map((part) => part.idle()));
+        await archive?.idle();
+        return { settled: parts.length };
+      },
+    }),
+    operation({
+      id: `${prefix}.trim`,
+      permission: "write",
+      summary: "Reclaim unrequested geometry slots and release idle decoded blocks",
+      input: s.object({}),
+      run: () => {
+        for (const mesh of parts) mesh.trim();
+        archive?.trim();
+        return { trimmed: parts.length };
+      },
+    }),
+    operation({
+      id: `${prefix}.retry`,
+      permission: "write",
+      summary: "Retry failed sibling reads against current demand",
+      input: s.object({}),
+      run: () => {
+        for (const mesh of parts) mesh.retry();
+        return { scheduled: parts.length };
       },
     }),
   ];
