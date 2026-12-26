@@ -824,6 +824,37 @@ importers:
         specifier: workspace:*
         version: link:../shadows
 
+  packages/motion:
+    dependencies:
+      '@crystal/core':
+        specifier: workspace:*
+        version: link:../core
+      '@crystal/gpu':
+        specifier: workspace:*
+        version: link:../gpu
+      '@crystal/graph':
+        specifier: workspace:*
+        version: link:../graph
+      '@crystal/renderer':
+        specifier: workspace:*
+        version: link:../renderer
+      '@crystal/resources':
+        specifier: workspace:*
+        version: link:../resources
+      '@crystal/view':
+        specifier: workspace:*
+        version: link:../view
+    devDependencies:
+      '@crystal/agent':
+        specifier: workspace:*
+        version: link:../agent
+      '@crystal/geometry':
+        specifier: workspace:*
+        version: link:../geometry
+      '@crystal/taa':
+        specifier: workspace:*
+        version: link:../taa
+
   packages/pages:
     dependencies:
       '@crystal/core':
