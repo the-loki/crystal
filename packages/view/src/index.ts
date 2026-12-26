@@ -1,0 +1,147 @@
+import type { Optional } from "@crystal/core";
+import type { Fog, FogOptions } from "@crystal/fog";
+import { onFrameAbort } from "@crystal/gpu";
+import { RenderGraph } from "@crystal/graph";
+import { type AutoExposureOptions, PostProcessor } from "@crystal/post";
+import { type Frame, Renderer, type RendererOptions } from "@crystal/renderer";
+import { passes, type Temporal, type ViewContext, type ViewFrame } from "./passes.ts";
+
+export type { Temporal, ViewContext, ViewFrame } from "./passes.ts";
+export interface SceneViewOptions extends Omit<RendererOptions, "motion"> {
+  fog?: Fog;
+  temporal?: Temporal;
+  exposure?: AutoExposureOptions;
+}
+
+function scale(mode: string) {
+  if (mode === "performance") return 0.5;
+  if (mode === "balanced") return 0.58;
+  if (mode === "quality") return 2 / 3;
+  return 1;
+}
+function choices({ fog, temporal }: SceneViewOptions) {
+  return {
+    bloom: ["scene", "off"],
+    exposure: ["manual", "auto"],
+    ...(fog ? { fog: ["distance", "height", "volume", "off"] } : {}),
+    ...(temporal && "resolveTo" in temporal
+      ? { resolution: ["quality", "balanced", "performance", "native"] }
+      : {}),
+  };
+}
+
+export class SceneView {
+  readonly renderer: Renderer;
+  readonly post: PostProcessor;
+  readonly temporal: Optional<Temporal>;
+  readonly fog: Optional<Fog>;
+  readonly graph: RenderGraph<ViewContext>;
+  private readonly exposure: AutoExposureOptions;
+  private revision = 0;
+  private time: Optional<number>;
+  private overrides: Omit<FogOptions, "mode"> = {};
+  private destroyed = false;
+
+  constructor(device: GPUDevice, format: GPUTextureFormat, options: SceneViewOptions = {}) {
+    const { memory, temporal, fog, exposure, ...rendererOptions } = options;
+    this.fog = fog;
+    this.temporal = temporal;
+    this.exposure = { ...exposure };
+    const sampled = !!(fog || temporal || options.sampleDepth);
+    this.post = new PostProcessor(device, format, { hdr: true, ...(memory ? { memory } : {}) });
+    try {
+      this.renderer = new Renderer(device, this.post.sceneFormat, {
+        ...rendererOptions,
+        ...(memory ? { memory } : {}),
+        motion: !!temporal,
+        sampleDepth: sampled,
+      });
+    } catch (error) {
+      this.post.destroy();
+      throw error;
+    }
+    this.graph = new RenderGraph<ViewContext>(
+      { outputs: ["screen"], choices: choices(options) },
+      (settings) => passes(this, settings, sampled),
+    );
+  }
+
+  size(width: number, height: number) {
+    const factor = scale(this.graph.selection.resolution);
+    return {
+      width: Math.max(1, Math.round(width * factor)),
+      height: Math.max(1, Math.round(height * factor)),
+    };
+  }
+
+  overrideFog(options: FogOptions) {
+    if (!this.fog || this.destroyed) throw Error("This view has no active fog module");
+    const { mode, ...rest } = options;
+    const fog = mode ?? (Object.keys(rest).length ? this.graph.selection.fog : "distance");
+    this.graph.select({ fog });
+    this.overrides = structuredClone(rest);
+    this.reset();
+  }
+
+  reset() {
+    this.temporal?.reset();
+    if (this.post.exposureStatus().enabled) this.post.resetExposure();
+    this.time = undefined;
+  }
+
+  private readonly abort = () => {
+    this.revision = 0;
+    this.time = undefined;
+  };
+
+  private context(
+    encoder: GPUCommandEncoder,
+    target: GPUTextureView,
+    input: ViewFrame,
+  ): ViewContext {
+    const { width, height } = this.size(input.width, input.height);
+    const { temporal, graph, post } = this;
+    const output: ViewFrame = { ...input, fog: { ...input.fog, ...this.overrides } };
+    const reset = !!input.resetHistory || this.revision !== graph.revision;
+    const dt =
+      this.time === undefined || input.time === undefined
+        ? 1 / 60
+        : Math.max(0, input.time - this.time);
+    const scene: Frame = { ...input, width, height };
+    delete scene.resetHistory;
+    if (graph.selection.fog && graph.selection.fog !== "distance")
+      scene.environment = { ...input.environment, fogDensity: 0 };
+    const color = post.source(input.width, input.height);
+    const display = post.sourceTexture();
+    if (temporal) {
+      scene.jitter = temporal.jitter(width, height, input.width, input.height);
+      scene.resetHistory = reset;
+      scene.msaa = false;
+    }
+    const base = { encoder, target, output, scene, display, dt, reset };
+    if (temporal && "resolveTo" in temporal)
+      return { ...base, color: temporal.source(width, height), hdr: temporal.sourceTexture() };
+    return { ...base, color, hdr: display };
+  }
+
+  render(encoder: GPUCommandEncoder, target: GPUTextureView, frame: ViewFrame) {
+    if (this.destroyed) throw Error("View was destroyed");
+    const { graph, post } = this;
+    const auto = graph.selection.exposure === "auto";
+    if (post.exposureStatus().enabled !== auto) post.autoExposure(auto ? this.exposure : false);
+    const ctx = this.context(encoder, target, frame);
+    onFrameAbort(encoder, this.abort);
+    graph.run(ctx);
+    this.revision = graph.revision;
+    this.time = frame.time;
+  }
+
+  destroy() {
+    if (this.destroyed) return;
+    this.destroyed = true;
+    this.temporal?.destroy();
+    this.fog?.destroy();
+    this.renderer.destroy();
+    this.post.destroy();
+  }
+}

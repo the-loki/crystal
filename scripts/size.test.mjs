@@ -41,3 +41,9 @@ test("A standard renderer can be bundled without optional lights, virtual pages,
   assert.deepEqual(rendering.modules, ["gpu", "graph", "renderer", "resources"]);
   assert.deepEqual(rendering.vendor, []);
 });
+
+test("The HDR view leaves fog, local lights, time history and remote operations in opt-in modules", async () => {
+  const view = await measureEntry("packages/view/src/index.ts");
+  assert.deepEqual(view.modules, ["gpu", "graph", "post", "renderer", "resources", "view"]);
+  assert.deepEqual(view.vendor, []);
+});

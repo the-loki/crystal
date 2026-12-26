@@ -153,6 +153,11 @@ export class Fog {
     return { program, source };
   }
 
+  disable() {
+    this.replace();
+    this.abort();
+  }
+
   render(
     encoder: GPUCommandEncoder,
     color: GPUTexture,
@@ -160,11 +165,7 @@ export class Fog {
     options: FogOptions = {},
   ) {
     if (this.destroyed) throw Error("Fog was destroyed");
-    if (options.mode === "off") {
-      this.replace();
-      this.abort();
-      return;
-    }
+    if (options.mode === "off") return this.disable();
     if (options.mode !== undefined && options.mode !== "height" && options.mode !== "volume")
       throw RangeError("Unknown fog mode");
     validate(color, inputs);

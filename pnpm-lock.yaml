@@ -653,6 +653,40 @@ importers:
         specifier: workspace:*
         version: link:../resources
 
+  packages/view:
+    dependencies:
+      '@crystal/core':
+        specifier: workspace:*
+        version: link:../core
+      '@crystal/fog':
+        specifier: workspace:*
+        version: link:../fog
+      '@crystal/gpu':
+        specifier: workspace:*
+        version: link:../gpu
+      '@crystal/graph':
+        specifier: workspace:*
+        version: link:../graph
+      '@crystal/post':
+        specifier: workspace:*
+        version: link:../post
+      '@crystal/renderer':
+        specifier: workspace:*
+        version: link:../renderer
+      '@crystal/resources':
+        specifier: workspace:*
+        version: link:../resources
+      '@crystal/taa':
+        specifier: workspace:*
+        version: link:../taa
+    devDependencies:
+      '@crystal/agent':
+        specifier: workspace:*
+        version: link:../agent
+      '@crystal/geometry':
+        specifier: workspace:*
+        version: link:../geometry
+
   packages/virtual-texture:
     dependencies:
       '@crystal/core':
