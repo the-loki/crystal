@@ -17,10 +17,11 @@ import {
   zero,
 } from "./masonry.ts";
 
+export const sanctuarySpillway = [23.55, 7.37, 50.1, 4.3];
 export const spillways = [
   [21, 3.728, -0.36, 4.4],
   [22, 13.93, 33.7, 6.3],
-  [23.55, 7.37, 50.1, 4.3],
+  sanctuarySpillway,
   [10.1, 8.473, 80.3, 4.1],
   [10.97, 7.933, 28.52, 3.21],
 ];
