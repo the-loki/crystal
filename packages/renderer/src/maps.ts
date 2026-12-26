@@ -1,7 +1,7 @@
 import type { Optional } from "@crystal/core";
 import type { Allocation } from "./allocation.ts";
 import { MappedMaterial } from "./material.ts";
-import type { LightPass, Material } from "./types.ts";
+import type { IndirectLight, LightPass, Material } from "./types.ts";
 
 type Groups = WeakMap<GPUTextureView, WeakMap<GPUTextureView, GPUBindGroup>>;
 type Maps = MappedMaterial["bindings"];
@@ -46,12 +46,18 @@ function defaults(device: GPUDevice, allocation: Allocation) {
   return { blank, white, sampler };
 }
 
-export function lightmaps(device: GPUDevice, allocation: Allocation, lights?: LightPass) {
+export function lightmaps(
+  device: GPUDevice,
+  allocation: Allocation,
+  lights?: LightPass,
+  indirect?: IndirectLight,
+) {
   const entries: GPUBindGroupLayoutEntry[] = [
     textureSlot(0),
     { binding: 1, visibility: GPUShaderStage.FRAGMENT, sampler: { type: "filtering" } },
     textureSlot(2),
     ...(lights?.layout ?? []),
+    ...(indirect?.layout ?? []),
   ];
   const layout = device.createBindGroupLayout({ entries });
   let detailed: Optional<GPUBindGroupLayout>;
@@ -85,6 +91,15 @@ export function lightmaps(device: GPUDevice, allocation: Allocation, lights?: Li
     plain = new WeakMap();
     pbr = undefined;
   }
+  let bounced: readonly GPUBindGroupEntry[] = [];
+  function prepare() {
+    if (!indirect) return;
+    const bindings = indirect.bindings();
+    if (bindings === bounced) return;
+    bounced = bindings;
+    plain = new WeakMap();
+    pbr = undefined;
+  }
   function get(view = blank, albedo = white, material?: Material) {
     const key = material instanceof MappedMaterial ? material.bindings : undefined;
     const maps = key ? mapped(key) : plain;
@@ -102,6 +117,7 @@ export function lightmaps(device: GPUDevice, allocation: Allocation, lights?: Li
           { binding: 1, resource: sampler },
           { binding: 2, resource: albedo },
           ...extras,
+          ...bounced,
           ...(key ? extended(key, white) : []),
         ],
       });
@@ -109,5 +125,5 @@ export function lightmaps(device: GPUDevice, allocation: Allocation, lights?: Li
     }
     return group;
   }
-  return { get, layout, update, pbrLayout };
+  return { get, layout, update, prepare, pbrLayout };
 }

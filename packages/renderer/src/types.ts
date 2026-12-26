@@ -162,7 +162,14 @@ export interface LocalLights {
   create(device: GPUDevice, memory?: Memory): LightPass;
 }
 
+export interface IndirectLight {
+  readonly layout: readonly GPUBindGroupLayoutEntry[];
+  readonly wgsl: string;
+  bindings(): readonly GPUBindGroupEntry[];
+}
+
 export interface RendererOptions {
+  indirect?: IndirectLight;
   sampleDepth?: boolean;
   occlusion?: boolean;
   motion?: boolean;

@@ -291,3 +291,7 @@ const inputs = renderer.screenInputs();
 `Frame.overlay(pass, projectedFrame)` 在天空绘制完成后、结束前向通道前同步执行。传入相机已应用本帧的投影抖动。[烟花示例](effects.md#烟花与拖尾)在此处使用场景深度测试，让火花参与 HDR 辉光和镜面反射。没有启用时不会创建额外附件。
 
 回调自行绑定管线和资源，并匹配附件的格式、采样数与深度类型。它不能结束通道或提交编码器。需要运动向量的场景还要匹配第二个颜色目标。回调抛出异常时渲染器关闭通道并向调用方传播异常，由宿主放弃该帧。
+
+## 间接光扩展
+
+传入 `new Renderer(device, format, { indirect: probe })` 或同名的 `SceneView` 参数，可使用[环境光探针](environment.md)。它与可选的 PBR 贴图、光照贴图和瓦片光源共用材质绑定组。所有相机都用完后由创建者单独释放探针。

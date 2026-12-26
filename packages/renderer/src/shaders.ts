@@ -241,7 +241,9 @@ fn directLight(s:Surface,v:vec3f,f0:vec3f,nv:f32,l:vec3f,radiance:vec3f) -> vec3
   let diffuse=(1.0-F)*(1.0-s.metallic)*s.albedo*INV_PI;
   return (diffuse+F*distribution*visibility)*radiance*nl;
 }
-fn bounce(s:Surface,v:vec3f,f0:vec3f,nv:f32,baked:vec3f)->vec3f {
+`;
+const ambient = /* wgsl */ `
+fn bounce(f:Fragment,s:Surface,v:vec3f,f0:vec3f,nv:f32,baked:vec3f)->vec3f {
   let hemisphere=mix(0.48,1.0,s.normal.y*0.5+0.5);
   let diffuse=(frame.ambient.rgb*hemisphere+baked*INV_PI)*s.albedo*(1.0-s.metallic);
   let reflected=reflect(-v,s.normal);
@@ -297,7 +299,7 @@ fn shadow(world:vec3f,n:vec3f)->f32 {
   let baked=textureSample(lightmap,mapSampler,f.uv).rgb;
   if(dot(vec4f(f.world,1.0),frame.clipPlane)<0.0){discard;}
   let sun=directLight(s,v,f0,nv,normalize(frame.sun.xyz),frame.radiance.rgb);
-  let light=sun*shadow(f.world,s.normal)+bounce(s,v,f0,nv,baked)+s.emission${local ? "+localLights(f,s,v,f0,nv)" : ""};
+  let light=sun*shadow(f.world,s.normal)+bounce(f,s,v,f0,nv,baked)+s.emission${local ? "+localLights(f,s,v,f0,nv)" : ""};
   let density=length(toCamera)*frame.fog.a;
   let fogged=mix(light,frame.fog.rgb,1.0-exp(-density*density));
   let color=vec4f(display(fogged),1.0);
@@ -312,6 +314,7 @@ export function meshSource(
   local = "",
   motion = false,
   variant: Variant = "plain",
+  indirect = ambient,
 ) {
   const attributes = variant === "attributes";
   return (
@@ -321,6 +324,7 @@ export function meshSource(
     (variant === "plain" ? "" : mappedSurface(attributes)) +
     surfaces(custom, variant) +
     brdf +
+    indirect +
     local +
     shadeSource(local, motion)
   );

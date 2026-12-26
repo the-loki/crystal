@@ -165,6 +165,7 @@ export function pipelines(
   shadowSize: number,
   {
     surfaceWGSL = "",
+    indirect,
     skyWGSL,
     material,
     shadow: plugin,
@@ -184,12 +185,12 @@ export function pipelines(
   const mesh = (variant: Variant) =>
     device.createShaderModule({
       label: `Mesh ${variant}`,
-      code: `${material?.code ?? ""}\n${meshSource(surfaceWGSL, plugin?.wgsl, lights?.wgsl, motion, variant)}`,
+      code: `${material?.code ?? ""}\n${meshSource(surfaceWGSL, plugin?.wgsl, lights?.wgsl, motion, variant, indirect?.wgsl)}`,
     });
   const sky = device.createShaderModule({ label: "Sky", code: skySource(skyWGSL, motion) });
   const batch = batchLayout(device, motion);
   const shadow = custom ?? shadowPass(allocation, device, shadowSize);
-  const maps = lightmaps(device, allocation, lights);
+  const maps = lightmaps(device, allocation, lights, indirect);
   const constants = {
     srgb: Number(format.endsWith("-srgb")),
     linearHDR: Number(format === "rgba16float"),

@@ -29,6 +29,7 @@ export type {
   Batch,
   Environment,
   Frame,
+  IndirectLight,
   Instance,
   LightFrame,
   LightPass,
@@ -355,6 +356,7 @@ export class Renderer {
       )
         throw RangeError("Invalid render target size");
     }
+    this.programs.maps.prepare();
     writeFrame(this.uniforms, frame);
     if (!this.programs.motion && (frame.jitter || frame.resetHistory))
       throw Error("Enable motion vectors for temporal controls");
