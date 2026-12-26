@@ -314,6 +314,9 @@ importers:
       '@crystal/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@crystal/effects':
+        specifier: workspace:*
+        version: link:../../packages/effects
       '@crystal/engine':
         specifier: workspace:*
         version: link:../../packages/engine
@@ -485,6 +488,9 @@ importers:
       '@crystal/gpu':
         specifier: workspace:*
         version: link:../../packages/gpu
+      '@crystal/input':
+        specifier: workspace:*
+        version: link:../../packages/input
       '@crystal/lights':
         specifier: workspace:*
         version: link:../../packages/lights

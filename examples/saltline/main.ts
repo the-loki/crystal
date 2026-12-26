@@ -30,7 +30,8 @@ async function install(
   const scene = await createScene(engine, resolution, progress);
   engine.use({
     name: "saltline.scenery",
-    systems: [],
+    systems: scene.systems,
+    requires: ["saltline.race"],
     operations: [...raceOperations(engine, scene.stats), ...scene.operations],
     dispose: scene.destroy,
   });

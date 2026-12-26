@@ -23,7 +23,11 @@ export async function verify(page) {
   await page.keyboard.down("a");
   await step(21);
   await page.keyboard.up("a");
-  await step(100);
+  await step(34);
+  const jets = (await call("race.stats")).effects;
+  assert.ok(jets.flames > 0 || jets.embers > 0);
+  assert.equal(jets.dropped, 0);
+  await step(66);
   const run = await read();
   assert.equal(run.phase, "race");
   assert.ok(run.player.speed > 15 && run.player.lane > 0.6);
@@ -35,6 +39,7 @@ export async function verify(page) {
   await page.keyboard.press("x");
   await step(30);
   assert.equal((await read()).phase, "showcase");
+  assert.equal((await call("race.stats")).effects.alive, 0);
   await page.mouse.move(540, 279);
   await page.mouse.down();
   await page.mouse.move(377, 213);

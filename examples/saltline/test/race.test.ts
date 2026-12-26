@@ -157,10 +157,12 @@ test("a controlled gate-to-gate run maintains contact on the bridge and wins on 
   try {
     game.send({ ...pedal, boost: true });
     let prev = 0;
+    let lastPass = 0;
     for (let n = 0; n < 60 * 50; n++) {
       await game.step();
       const { state, driver: r, telemetry } = read();
       if (state.phase === "finish") break;
+      if (r.place > 1) lastPass = r.distance;
       if (telemetry.grounded < 3) air++;
       const next = gates[r.lastGate + 1];
       if (!next || r.distance < 65) continue;
@@ -175,6 +177,7 @@ test("a controlled gate-to-gate run maintains contact on the bridge and wins on 
     const run = JSON.stringify({ hits, air, gates: r.gates, time: state.elapsed });
     assert.equal(state.phase, "finish", run);
     assert.equal(r.place, 1, run);
+    assert.ok(lastPass > 900, `The last passing battle was already over at ${lastPass}m`);
     assert.equal(r.chain, gates.length, run);
     assert.equal(hits, 0, run);
     assert.ok(air < 64, run);

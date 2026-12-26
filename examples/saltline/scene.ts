@@ -11,6 +11,7 @@ import { carSurfaceWGSL, createCar, groupCars } from "./car/index.ts";
 import { circuitSurfaceWGSL, createCircuit } from "./circuit.ts";
 import { coastAssets } from "./content.ts";
 import { liveries, type RaceInput, race, racer } from "./field.ts";
+import { createSpeedFx, speedSurfaceWGSL } from "./fx/index.ts";
 import { createGallery, galleryLights } from "./gallery.ts";
 import { createGates, gateSurfaceWGSL } from "./gates.ts";
 import { createIslands, islandSurfaceWGSL } from "./islands.ts";
@@ -26,6 +27,7 @@ const shaders = [
   circuitSurfaceWGSL,
   carSurfaceWGSL,
   gateSurfaceWGSL,
+  speedSurfaceWGSL,
   seaSurfaceWGSL,
   islandSurfaceWGSL,
   marinaSurfaceWGSL,
@@ -99,6 +101,8 @@ function scenery(engine: Engine<RaceInput>, art: Library, stage: Stage) {
       world = engine.world;
     const land = scope.own(landscape(engine, stage, art));
     const gates = scope.own(createGates(renderer));
+    const fx = createSpeedFx(renderer, engine.resources);
+    scope.defer(fx.dispose);
     const cars = liveries.map(({ paint }, index) =>
       scope.own(createCar(renderer, { paint, id: index, lod: index ? "rival" : "hero" })),
     );
@@ -127,7 +131,11 @@ function scenery(engine: Engine<RaceInput>, art: Library, stage: Stage) {
       const d = player.distance;
       const batches = land.update(cam.position, time);
       gates.update(d, player.lastGate);
-      batches.push(...(s.phase === "showcase" ? hero : grid), ...gates.batches);
+      batches.push(
+        ...(s.phase === "showcase" ? hero : grid),
+        ...gates.batches,
+        ...fx.update(cam.position, time, alpha),
+      );
       const key = `${s.phase}.${s.camera}.${player.recoveries}`;
       const reset = key !== cameraKey || Math.abs(time - previous) > 0.125;
       const focus = trackPosition(d + 23, 0, 0.6);
@@ -179,13 +187,14 @@ function scenery(engine: Engine<RaceInput>, art: Library, stage: Stage) {
         occluded,
         occlusionLevels,
         assets: art.stats,
+        effects: fx.stats,
         ...land.stats(),
         vehicles: cars.map((car) => car.triangles),
         tsr: view.temporal?.inspect(),
         lights: await stage.lights.readStats(),
       };
     }
-    return { stats, draw };
+    return { stats, draw, systems: fx.systems };
   });
 }
 
@@ -213,6 +222,11 @@ export function createScene(
       await loadScenery(engine.surface.device, stage.view.renderer, memory, coastAssets, progress),
     );
     const content = scope.own(scenery(engine, art, stage));
-    return { operations: stage.operations(), draw: content.draw, stats: content.stats };
+    return {
+      systems: content.systems,
+      operations: stage.operations(),
+      draw: content.draw,
+      stats: content.stats,
+    };
   });
 }
