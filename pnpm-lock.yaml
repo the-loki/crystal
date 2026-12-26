@@ -393,6 +393,25 @@ importers:
         specifier: workspace:*
         version: link:../agent
 
+  packages/jobs:
+    dependencies:
+      '@crystal/core':
+        specifier: workspace:*
+        version: link:../core
+      '@crystal/resources':
+        specifier: workspace:*
+        version: link:../resources
+    devDependencies:
+      '@crystal/agent':
+        specifier: workspace:*
+        version: link:../agent
+      '@crystal/gpu':
+        specifier: workspace:*
+        version: link:../gpu
+      '@crystal/lightmap':
+        specifier: workspace:*
+        version: link:../lightmap
+
   packages/lightmap:
     dependencies:
       '@crystal/renderer':

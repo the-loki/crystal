@@ -5,13 +5,13 @@ import { withBrowser } from "./browser.mjs";
 const files = globSync("packages/*/test/browser.ts").sort();
 const code = files.map((file, i) => `import * as test${i} from "./${file}";`).join("\n");
 const groups = files.map((_, i) => `test${i}`).join(",");
-const contents = `${code}
+const contents = `import { openGPU } from "./packages/gpu/src/index.ts";
+${code}
 export async function run(){
-  const adapter=await navigator.gpu?.requestAdapter({powerPreference:"high-performance"});
-  if(!adapter) throw Error("WebGPU is unavailable");
-  const {vendor,architecture,isFallbackAdapter}=adapter.info;
+  const surface=await openGPU(new OffscreenCanvas(1,1));
+  const {device}=surface;
+  const {vendor,architecture,isFallbackAdapter}=device.adapterInfo;
   console.log("WebGPU",vendor,architecture,isFallbackAdapter?"fallback":"hardware");
-  const device=await adapter.requestDevice();
   const errors=[];
   device.addEventListener("uncapturederror",e=>errors.push(e.error.message));
   let count=0;
@@ -28,7 +28,7 @@ export async function run(){
       }
     }
     if(!count||errors.length) throw Error("WebGPU checks failed "+errors.join("\\n"));
-  } finally{device.destroy();}
+  } finally{surface.destroy();}
 }`;
 const result = await build({
   stdin: { contents, resolveDir: process.cwd(), loader: "ts" },

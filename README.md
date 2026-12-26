@@ -17,10 +17,10 @@ pnpm dev
 
 打开 [127.0.0.1:4173](http://127.0.0.1:4173/) 即可切换示例。支持键盘、鼠标和触屏。按左右键在示例之间切换，打开「查看实机截图」可浏览日夜和[竖屏视图](docs/images/gallery-phone.webp)。服务仅绑定本机。远程托管需要 HTTPS，运行时没有 WebGL 回退。
 
-| [千灯山](examples/momiji/README.md)                                                                                | [宵祭](examples/pinball/README.md)                                                                               | [潮光](examples/tidelight/README.md)                                                                 |
-| ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| [![五重塔、拱桥与河灯的月夜倒影](examples/previews/moonlight.webp)](examples/momiji/)                              | [![招财猫主题的立体弹珠台](examples/previews/pinball.webp)](examples/pinball/)                                   | [![小海獭在珊瑚礁中收集星贝](examples/previews/tidelight.webp)](examples/tidelight/)                 |
-| [进入山寺](http://127.0.0.1:4173/momiji/)。按 1、2、3 选择地点，长按空格，在金色区间松手。三盏祈愿灯点亮后看烟花。 | [挑战弹珠台](http://127.0.0.1:4173/pinball/)。空格蓄力，松开发射，A、D 控制拨板。Jolt 在独立 Worker 中计算碰撞。 | [潜入浅湾](http://127.0.0.1:4173/tidelight/)。方向键游动，空格冲刺，躲开海蜇。三个关卡共十八枚星贝。 |
+| [千灯山](examples/momiji/README.md)                                                                                | [宵祭](examples/pinball/README.md)                                                                         | [潮光](examples/tidelight/README.md)                                                                 |
+| ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| [![五重塔、拱桥与河灯的月夜倒影](examples/previews/moonlight.webp)](examples/momiji/)                              | [![招财猫主题的立体弹珠台](examples/previews/pinball.webp)](examples/pinball/)                             | [![小海獭在珊瑚礁中收集星贝](examples/previews/tidelight.webp)](examples/tidelight/)                 |
+| [进入山寺](http://127.0.0.1:4173/momiji/)。按 1、2、3 选择地点，长按空格，在金色区间松手。三盏祈愿灯点亮后看烟花。 | [挑战弹珠台](http://127.0.0.1:4173/pinball/)。空格蓄力，松开发射，A、D 控制拨板。回击一次并拿到 5,000 分。 | [潜入浅湾](http://127.0.0.1:4173/tidelight/)。方向键游动，空格冲刺，躲开海蜇。三个关卡共十八枚星贝。 |
 
 《千灯山》可开[遮挡剔除与时域抗锯齿](http://127.0.0.1:4173/momiji/?occlusion=1&taa=1)。默认使用 4 倍 MSAA。按 M 切换昼夜，P 隐藏界面。参见[同机位对照图、实测开销及限制](examples/momiji/README.md)。
 
@@ -61,7 +61,7 @@ node --conditions=crystal scripts/agent.mjs tidelight --write --debug
 | 自定义渲染     | [GPU 剔除、间接绘制与材质](docs/renderer.md) · [渲染图与纹理复用](docs/graph.md) · [HDR 与后处理](docs/post.md) · [时域抗锯齿](docs/taa.md)                          |
 | 管理光照       | [分块局部光源](docs/lights.md) · [静态间接光烘焙](docs/lightmap.md) · [虚拟阴影贴图](docs/shadows.md)                                                                |
 | 控制驻留成本   | [异步资产](docs/assets.md) · [RAM、VRAM 与淘汰](docs/resources.md) · [几何流送](docs/streaming.md) · [共享页表](docs/pages.md) · [虚拟纹理](docs/virtual-texture.md) |
-| 增加交互与特效 | [2D 与自绘 UI](docs/2d.md) · [粒子系统](docs/effects.md) · [Jolt 与多线程](docs/physics.md)                                                                          |
+| 增加交互与特效 | [2D 与自绘 UI](docs/2d.md) · [粒子系统](docs/effects.md) · [Jolt 物理](docs/physics.md) · [Worker 并行计算](docs/jobs.md)                                            |
 | 规划原生扩展   | [FSR、DLSS、XeSS 的宿主契约](docs/temporal.md) · [图形路线](docs/graphics-roadmap.md)                                                                                |
 
 浏览器使用原生 WebGPU。当前全局光照支持静态漫反射的一次反弹，虚拟几何支持层级页与地形。厂商超分需要另行提供原生宿主和运行时。涉及 Three.js 的迁移需要改写对象和材质接口。

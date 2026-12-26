@@ -17,6 +17,7 @@ const dim: Color = [0.82, 0.62, 0.33, 0.33],
   red: Color = [0.77, 0.202, 0.108, 1];
 const bindings = { launch: "SPACE", left: "A", right: "D", restart: "R" };
 const targetText = `目标 ${goal.toLocaleString("en-US")}`;
+const returnText = (state: Round) => `拨板回击  ${state.returned ? 1 : 0}/1`;
 type GameState = ReturnType<typeof status>;
 
 function graphics({ textures }: Assets) {
@@ -113,9 +114,16 @@ function desktop(view: Layout, state: Round, images: Images, out: Sprite[], labe
     height: 540 * s,
     texture: images.moon,
   });
-  label("得分", x + 2 * s, y + 12 * s, 19 * s, ivory, "left", 4 * s);
-  label("SCORE", x + 71 * s, y + 14 * s, 12 * s, gold, "left", 3 * s, "Arial,sans-serif");
-  label(targetText, x + 265 * s, y + 14 * s, 15 * s, muted, "right", 0.6 * s);
+  label(targetText, x + 2 * s, y + 12 * s, 19 * s, ivory, "left", 1.5 * s);
+  label(
+    returnText(state),
+    x + 265 * s,
+    y + 13 * s,
+    16 * s,
+    state.returned ? gold : muted,
+    "right",
+    s,
+  );
   points(out, images, state, x, y + 42 * s, 265 * s);
   label("剩余弹珠", x + 2 * s, y + 171 * s, 17 * s, ivory, "left", 2 * s);
   remaining(out, images, state, x + 160 * s, y + 155 * s, 31 * s);
@@ -138,8 +146,10 @@ function compact(view: Layout, state: Round, images: Images, out: Sprite[], labe
   const y = 42 + (margin - 42 - (span * 80) / 288) / 2;
   label("宵祭", w / 2, 23, 23, ivory, "center", 3, serif);
   points(out, images, state, x, y, span);
-  label(targetText, x + width, y + 7, 13, gold, "right", 1);
-  remaining(out, images, state, x + width - 82, y + 19, 24);
+  const mid = (42 + margin) / 2;
+  label(targetText, x + width, mid - 14, 13, gold, "right", 1);
+  label(returnText(state), x + width, mid + 4, 13, state.returned ? gold : ivory, "right", 1);
+  remaining(out, images, state, x + width - 68, mid + 14, 20);
 }
 
 function buttons(
@@ -293,7 +303,15 @@ function finale(view: Layout, state: Round, images: Images, out: Sprite[], label
     "Arial,sans-serif",
   );
   points(out, images, state, x - 101 * s, y - 13 * s, 202 * s, false);
-  label(view.phone ? "轻触再来一局" : "按 R 再来一局", x, y + 79 * s, 16 * s, ivory);
+  const missed = !state.returned && state.score >= goal;
+  if (missed) label("分数达标，还需拨板回击", x, y + 61 * s, 15 * s, gold);
+  label(
+    view.phone ? "轻触再来一局" : "按 R 再来一局",
+    x,
+    y + (missed ? 90 : 79) * s,
+    16 * s,
+    ivory,
+  );
 }
 
 export function display(assets: Assets, world: World) {

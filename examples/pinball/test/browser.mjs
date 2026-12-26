@@ -27,6 +27,7 @@ export async function verify(page) {
   const step = (count) => call("game.step", { count });
   const read = () => call("pinball.state");
   await call("game.pause");
+  await verifyRounds(page, call, step, read);
   await call("pinball.input", { key: "restart", down: true });
   await step(20);
   assert.equal((await read()).phase, "ready");
@@ -60,6 +61,55 @@ export async function verify(page) {
   assert.equal(settled.denied, 0);
   assert.equal(settled.errors, 0);
   assert.deepEqual((await call("gpu.inspect")).issues, []);
+}
+
+async function verifyRounds(page, call, step, read) {
+  const { keyboard } = page;
+  const launch = async () => {
+    await keyboard.down("Space");
+    await step(96);
+    await keyboard.up("Space");
+  };
+  await call("replay.start");
+  await launch();
+  await step(600);
+  await step(355);
+  const approach = await read();
+  assert.ok(approach.score > 0 && approach.score < approach.goal);
+  assert.equal(approach.returned, false);
+  await keyboard.down("d");
+  await step(12);
+  await keyboard.up("d");
+  const rebound = await read();
+  assert.ok(rebound.ball[1] > approach.ball[1]);
+  assert.equal(rebound.returned, true);
+  await step(210);
+  const win = await read();
+  assert.equal(win.phase, "won");
+  assert.ok(win.score >= win.goal);
+  const tape = await call("replay.finish");
+  assert.equal(tape.scene, "pinball/v2");
+  assert.equal(tape.events.length, 4);
+  assert.deepEqual((await call("gpu.inspect")).issues, []);
+  await page.reload({ waitUntil: "networkidle" });
+  await page.waitForFunction(() => document.documentElement.dataset.ready === "true");
+  await call("replay.play", { tape });
+  assert.deepEqual(await read(), win);
+  await keyboard.press("r");
+  await step(15);
+  assert.equal((await read()).returned, false);
+  for (let i = 0; i < 3; i++) {
+    await launch();
+    for (let batch = 0; batch < 6; batch++) {
+      await step(600);
+      if ((await read()).phase !== "playing") break;
+    }
+    const drained = await read();
+    assert.equal(drained.phase, i === 2 ? "lost" : "ready");
+    assert.equal(drained.balls, 2 - i);
+    assert.equal(drained.returned, false);
+    if (i === 2) assert.ok(drained.score >= drained.goal);
+  }
 }
 
 async function verifyTouch(page, step, read) {

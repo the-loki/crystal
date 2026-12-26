@@ -10,6 +10,7 @@ export type Phase = "ready" | "playing" | "won" | "lost";
 export interface Round {
   phase: Phase;
   score: number;
+  returned: boolean;
   balls: number;
   holding: boolean;
   power: number;
@@ -18,6 +19,7 @@ export interface Round {
 const fresh = (): Round => ({
   phase: "ready",
   score: 0,
+  returned: false,
   balls: 3,
   holding: false,
   power: 0,
@@ -30,7 +32,7 @@ export const sound = event<
 type Tick = Step<Input>;
 
 export function status(world: World) {
-  const { phase, score, balls, power } = world.singleton(round);
+  const { phase, score, returned, balls, power } = world.singleton(round);
   const { id } = world.singleton(ball);
   const point = world.get(id, pose);
   if (!point) throw Error("Missing ball pose");
@@ -42,7 +44,7 @@ export function status(world: World) {
   world.query(target).each((_, pad) => {
     if (pad.kind === "drum" && pad.lit) drums++;
   });
-  return { phase, score, balls, power, goal, ball: point.position, bats, drums };
+  return { phase, score, returned, balls, power, goal, ball: point.position, bats, drums };
 }
 
 function reset(world: World, state: Round) {
@@ -54,6 +56,7 @@ function reset(world: World, state: Round) {
   world.query(flipper).each((_, bat) => {
     bat.pressed = false;
     bat.pulse = 0;
+    bat.touching = false;
   });
 }
 
@@ -92,10 +95,12 @@ function input(step: Tick) {
 
 function move({ world, events, dt }: Tick) {
   const state = world.singleton(round);
-  const { id } = world.singleton(ball);
+  const marble = world.singleton(ball);
+  const { id } = marble;
   if (state.holding) state.power = Math.min(1, state.power + dt * 1.25);
   const previous = world.get(id, pose)?.position;
   if (previous && state.phase === "playing") {
+    marble.previousY = previous[1];
     events.emit(burst, {
       count: 1,
       life: 0.097,
@@ -118,6 +123,7 @@ function move({ world, events, dt }: Tick) {
       Math.max(0, bat.raised + dt * (bat.pressed || bat.pulse > 0 ? 10 : -7.5)),
     );
     if (bat.pulse > 0) bat.pulse--;
+    bat.rising = next > bat.raised;
     if (next === bat.raised) return;
     bat.raised = next;
     events.emit(force, { type: "move", id: batID, ...batPose(bat.side, next) });
@@ -166,15 +172,24 @@ function contacts(step: Tick) {
   const { world, events } = step;
   const state = world.singleton(round);
   if (state.phase !== "playing") return;
-  const { id } = world.singleton(ball);
+  const { id, previousY } = world.singleton(ball);
   const position = world.get(id, pose)?.position;
   if (!position) return;
   for (const {
     value: { a, b, type },
   } of events.read(collision)) {
-    if (type === "begin") award(step, a === id ? b : a, position);
+    if (a !== id && b !== id) continue;
+    const other = a === id ? b : a;
+    const bat = world.get(other, flipper);
+    if (bat) bat.touching = type === "begin";
+    else if (type === "begin") award(step, other, position);
   }
-  if (state.score >= goal) {
+  if (!state.returned && position[1] > previousY) {
+    world.query(flipper).each((_, bat) => {
+      if (bat.touching && bat.rising) state.returned = true;
+    });
+  }
+  if (state.score >= goal && state.returned) {
     for (const x of [-4, 4]) {
       events.emit(burst, {
         count: 84,

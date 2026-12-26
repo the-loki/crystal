@@ -55,4 +55,7 @@ await invoke("game.resume");
 - [play.ts](play.ts) 在 ECS 中保存海獭、海域、海蜇、星贝和粒子。输入、运动、碰撞和步内事件共用引擎的 60 Hz 时间步。
 - [render.ts](render.ts) 用 SpriteBatch 和 WGSL 画水面、礁石、动画精灵和界面。离屏画布仅用于生成原创纹理和文字。画面由 WebGPU 呈现。
 - [hud.ts](hud.ts) 用 UI 布局计算命中区域和焦点顺序。[view.ts](view.ts) 负责横竖屏投影和点击坐标反算。
-- 从仓库根目录执行 `node --conditions=crystal --test 'examples/tidelight/test/*.test.ts'`，可验证通关回放、失败重开、输入和布局。[浏览器测试](test/browser.mjs) 的 `verify(page)` 接收已启动的游戏页，检查键盘、鼠标、操作目录和 WebGPU 像素回读。
+- 从仓库根目录执行 `node --conditions=crystal --test 'examples/tidelight/test/*.test.ts'`，可验证通关回放、失败重开、输入和布局。
+- `pnpm test:examples tidelight` 在 Chromium 中验证键盘、鼠标、操作目录和 WebGPU 像素回读，再用 390 × 844 的竖屏视口连续两次收齐 18 枚星贝，检查结算、触摸重开与两局后的内存和显存占用。
+
+[浏览器测试](test/browser.mjs) 中的 `reefRoute` 记录了 23 次触摸。每行依次是横纵坐标（CSS 像素）、下一次操作前推进的步数，以及可选的双指冲刺标记。复现时先用一根手指点最近的星贝，距离较远且冲刺可用时，用另一根手指同时点右下角的冲刺键。首个目标在 (282, 286)，第二指落在 (335, 790)。松手后推进 18 步，第一枚星贝入袋，保护仍在生效。

@@ -17,10 +17,11 @@ import { buildTable, hz } from "./table.ts";
 function operations(engine: Engine<Input>) {
   const input = s.object({ key: s.enum(keys), down: s.boolean() });
   return [
-    ...replayOperations(engine, { scene: "pinball/v1", input }),
+    ...replayOperations(engine, { scene: "pinball/v2", input }),
     operation({
       id: "pinball.state",
-      summary: "Inspect points, balls, charge, flippers and position",
+      summary:
+        "Inspect points, balls, charge, flippers and position. Win at 5,000 points with a flipper return (returned).",
       permission: "read",
       input: s.object({}),
       run: () => status(engine.world),

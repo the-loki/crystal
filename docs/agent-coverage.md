@@ -67,6 +67,6 @@ engine.use({
 });
 ```
 
-只需查询时省略白名单。卸载时调用 `await engine.unuse("harbor-assets")`。资源自身的生命周期仍由持有者管理。还可以按需挂载[世界分区](partition.md)的 `partitionOperations`、[时域抗锯齿](taa.md)的 `taaOperations`，或用[受限组件投影与输入命令](agent.md)公开游戏自己的状态和动作。运行 `node scripts/api.mjs Operations` 查找当前版本的接入函数。
+只需查询时省略白名单。卸载时调用 `await engine.unuse("harbor-assets")`。资源自身的生命周期仍由持有者管理。还可以按需挂载[世界分区](partition.md)的 `partitionOperations`、[并行任务](jobs.md)的 `jobOperations`、[时域抗锯齿](taa.md)的 `taaOperations`，或用[受限组件投影与输入命令](agent.md)公开游戏自己的状态和动作。运行 `node scripts/api.mjs Operations` 查找当前版本的接入函数。
 
 使用 `node --conditions=crystal scripts/agent.mjs momiji --taa --debug --write` 启动《千灯山》，或在浏览器中打开 `momiji/?paused&taa=1`。搜索 `garden.taa.`，可发现历史状态、像素采样和历史重置。它们只在创建了该模块时出现。`--taa` 只改变启动配置，不额外授权。报告中的 `taa` 项单独统计这些可选操作，避免与默认场景重复计数。可选扩展的独立权限与卸载测试由 `pnpm check` 和 `pnpm test:browser` 执行，场景中的时域历史检查可用 `pnpm test:examples momiji` 复现。

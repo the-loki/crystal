@@ -101,7 +101,7 @@ function actions(ask, entries, exercised) {
 
 async function record(name, { write, read }) {
   const header = await write("replay.start");
-  assert.equal(header.scene, `${name}/v1`);
+  assert.match(header.scene, new RegExp(`^${name}/v[1-9][0-9]*$`));
   assert.equal((await write("game.step", { count: 2 })).tick, 2);
   let state;
   switch (name) {

@@ -75,6 +75,37 @@ test("A completed round can be replayed with a full rack of balls", async (t) =>
   assert.deepEqual([read().score, read().balls, read().phase, read().drums], [0, 3, "ready", 0]);
 });
 
+test("Full-power launches and mistimed flips cannot win without a return", async (t) => {
+  const { read, press, step } = await machine(t);
+  for (let i = 0; i < 3; i++) {
+    press("launch");
+    await step(96);
+    press("launch", false);
+    press("left");
+    await step(12);
+    press("left", false);
+    await step(2388);
+    assert.equal(read().phase, i === 2 ? "lost" : "ready");
+  }
+  assert.ok(read().score >= read().goal);
+  assert.equal(read().returned, false);
+});
+
+test("Raising a bat after the ball has bounced only counts on renewed contact", async (t) => {
+  const { read, press, step } = await machine(t);
+  press("launch");
+  await step(96);
+  press("launch", false);
+  await step(960);
+  const bounce = read().ball[1];
+  press("right");
+  await step();
+  assert.ok(read().ball[1] > bounce);
+  assert.equal(read().returned, false);
+  await step(10);
+  assert.equal(read().returned, true);
+});
+
 test("Live shots with timed flipper returns can clear the festival", async (t) => {
   const { read, press, step } = await machine(t);
   let flips = 0;
@@ -110,6 +141,10 @@ test("Live shots with timed flipper returns can clear the festival", async (t) =
   assert.ok(flips > 0);
   assert.equal(read().phase, "won");
   assert.ok(read().score >= read().goal);
+  assert.equal(read().returned, true);
+  press("restart");
+  await step();
+  assert.equal(read().returned, false);
 });
 
 test("A quick tap between adjacent ticks still lifts the bat before returning", async (t) => {

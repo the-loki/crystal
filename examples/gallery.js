@@ -15,11 +15,12 @@ const scenes = [
   {
     subtitle: "YOI MATSURI",
     genre: "3D 物理弹珠",
-    desc: "蓄力，松手！接住落下的钢珠，敲响招财猫头顶的三面花鼓，挑战五千分。",
+    desc: "蓄力，松手！用拨板回击落下的钢珠，敲响三面花鼓，挑战五千分。",
     tech: "Jolt 物理 · 独立 Worker · 程序化模型",
     images: [
-      ["pinball", "祭典弹珠台"],
+      ["pinball", "拨板回击"],
       ["pinball-phone", "竖屏"],
+      ["pinball-won", "祭鼓齐鸣"],
     ],
   },
   {
@@ -30,6 +31,9 @@ const scenes = [
     images: [
       ["tidelight", "珊瑚浅湾"],
       ["tidelight-phone", "竖屏"],
+      ["tidelight-reef", "月影回廊"],
+      ["tidelight-deep", "星河深渊"],
+      ["tidelight-won", "点亮整片海"],
     ],
   },
 ];
