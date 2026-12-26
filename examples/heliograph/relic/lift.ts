@@ -1,6 +1,7 @@
 import type { Color, Vec3 } from "@crystal/geometry";
 import type { Collider, HeightAt } from "../flight/terrain.ts";
 import { crown, shoulderHulls } from "./crown.ts";
+import { coolerHulls } from "./quench.ts";
 import { embankment, inclineHulls, transfer } from "./transfer.ts";
 import { cisternHulls, settlement } from "./ward.ts";
 import { winchHulls } from "./winch.ts";
@@ -79,6 +80,7 @@ export function relicColliders(heightAt: HeightAt): readonly Collider[] {
   winchHulls(hulls);
   shoulderHulls(hulls);
   inclineHulls(hulls);
+  coolerHulls(hulls);
   cisternHulls(heightAt, hulls);
   return hulls;
 }

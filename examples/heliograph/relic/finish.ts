@@ -10,8 +10,10 @@ if(materialVariant()>=2100u&&materialVariant()<2200u){
  let top=abs(s.normal.y)>.72;
  let front=abs(dot(s.normal.xz,axis))>.71;
  let tile=select(at,at.yx,front);
- let rotating=materialVariant()==2101u;
- let q=select(select(vec2f(tile.x,f.world.y),at,top),uv,rotating);
+ let tower=materialVariant()==2104u;
+ let rotating=materialVariant()==2101u||materialVariant()==2106u;
+ let wall=select(select(vec2f(tile.x,f.world.y),at,top),uv,rotating);
+ let q=select(wall,vec2f(abs(uv.x),f.world.y),tower);
  let w=clamp(max(length(worldDx),length(worldDy))*.71,.006,12.);
  let broad=worldNoise(q*vec2f(.032,.024)+select(tile.y*.007,0.,rotating));
  let crust=worldNoise(q*.237+broad*.57);
@@ -62,6 +64,26 @@ if(materialVariant()>=2100u&&materialVariant()<2200u){
   s.metallic*=1.-.83*scratched;
   s.coat=(1.-scratched)*.21;
   s.coatRoughness=.333;
+ }
+ if(tower){
+   let rim=uv.y;
+   let stainMap=worldNoise(vec2f(q.x*.29,rim*2.9));
+   let smoke=smoothstep(.74,1.13,rim+.13*stainMap+.02*drip);
+   let tinted=smoothstep(.19,.46,rim+.08*drip);
+   let spall=smoothstep(.52,.74,.39*salt+.36*crust+.21*grain+.33*stainMap);
+   let band=step(.813,rim)*step(rim,.909);
+   let mark=step(.933,rim)*step(rim,.956);
+   let dyed=mix(vec3f(.397,.049,.011),vec3f(.66,.163,.042),stainMap);
+   let lime=vec3f(.292,.22,.143)*(.53+.92*drip);
+   let stripe=mix(dyed,lime,spall);
+   if(uv.x>0.){
+      s.albedo=mix(s.albedo,stripe,(mark+band)*.903);
+      s.albedo*=mix(.48,1.,tinted)*(.83+.39*stainMap);
+   }else{
+      s.albedo*=.26+.78*pow(saturate(rim),2.);
+   }
+   s.albedo*=1.-.77*smoke;
+   s.occlusion*=.921-.21*spall;
  }
  let water=1.-smoothstep(1.34,9.1,f.world.y-1.21*salt);
  s.albedo=mix(s.albedo,s.albedo*vec3f(.293,.43,.32),water);
