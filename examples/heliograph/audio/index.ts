@@ -5,6 +5,7 @@ import { pose } from "@crystal/physics";
 import { flight, flightEvent } from "../flight/index.ts";
 import { type SurveyInput, survey, surveyEvent } from "../survey/index.ts";
 import { distance, itinerary } from "../survey/route.ts";
+import { conditions, thunder } from "../weather/front.ts";
 import { clips } from "./clips.ts";
 import { levels } from "./mix.ts";
 import { music } from "./score.ts";
@@ -77,6 +78,20 @@ function cues() {
       if (scan % 11 === 0) cue("scan", 0.114, 1 + Math.min(1, scan / 138) * 0.5);
       scan++;
     } else scan = 0;
+    for (const {
+      value: { point, seed },
+    } of events.read(thunder)) {
+      play({
+        clip: "thunder",
+        position: point,
+        refDistance: 1450,
+        maxDistance: 6900,
+        volume: 0.65,
+        rate: 0.906 + 0.026 * (seed % 7),
+        priority: 191,
+        group: "field",
+      });
+    }
     for (const { value: e } of events.read(flightEvent)) {
       if (e.type === "land" || e.type === "takeoff")
         cue("clutch", 0.23, e.type === "land" ? 1.05 : 0.75);
@@ -130,7 +145,11 @@ export function createFlightAudio(engine: Engine<SurveyInput>, height: Height) {
       const hush = s.phase === "totality" ? 1 - Math.abs(s.age / 420 - 1) ** 3 : 0;
       if (tick % 3 === 1) {
         mixer.listener({ position, forward: [Math.sin(f.heading), 0, -Math.cos(f.heading)] }, at);
-        loops.update(mixer, at, levels(f, height(position[0], position[2]), hush));
+        loops.update(
+          mixer,
+          at,
+          levels(f, height(position[0], position[2]), hush, world.singleton(conditions)),
+        );
       }
       if (tick % 182 === 1 && (s.phase === "flight" || s.phase === "roam")) {
         for (const [i, { target }] of itinerary.entries()) {

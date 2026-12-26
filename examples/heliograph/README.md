@@ -73,7 +73,7 @@
 
 岩石默认走 GPU 选簇。`?geometry=classic` 取深度 4 的[固定网格](../../docs/streaming.md)，`?geometry=full` 取所有叶子，三种方式共用同一份校验目录。执行 `pnpm bench:examples heliograph --profile native --geometry compare`，用同一条飞行输入在第三段的山坡前比较 120 帧。固定精度模式不注册动态页操作。
 
-飞机的涡轮、悬停风扇、风声与贴水音量随飞行状态变化。场站有空间声源，扫描、脱锁、起降与碰撞读取 ECS 事件。[原声](audio/score.ts)用六组音型和合成音色，日食中心压低机体与环境声。执行 `node examples/heliograph/audio/test/mix.browser.mjs` 在浏览器中独立合成并检查整段双声道 PCM。
+飞机的涡轮、悬停风扇、风声与贴水音量随飞行状态变化。场站有空间声源，扫描、脱锁、起降与碰撞读取 ECS 事件。风暴脊的双声道降雨随航速变化，雷声在声波以每秒 343 米追上飞机时从落点传来。[原声](audio/score.ts)用六组音型和合成音色，日食中心压低机体与环境声。执行 `node examples/heliograph/audio/test/mix.browser.mjs` 在浏览器中独立合成并检查整段双声道 PCM。
 
 参数和材料通过[场景入口](basin.ts)组装。各区的 WGSL 片段只参与这个示例的编译。游戏不需要在线地图服务或外部材质服务器。
 
