@@ -224,6 +224,12 @@ importers:
 
   packages/graph: {}
 
+  packages/lightmap:
+    dependencies:
+      '@crystal/renderer':
+        specifier: workspace:*
+        version: link:../renderer
+
   packages/physics:
     dependencies:
       '@crystal/core':
@@ -241,6 +247,15 @@ importers:
       '@crystal/graph':
         specifier: workspace:*
         version: link:../graph
+
+  packages/streaming:
+    dependencies:
+      '@crystal/core':
+        specifier: workspace:*
+        version: link:../core
+      '@crystal/renderer':
+        specifier: workspace:*
+        version: link:../renderer
 
   packages/ui:
     dependencies:
