@@ -5,23 +5,27 @@ import { channel } from "./channel.ts";
 import { dock } from "./dock.ts";
 import { observatory } from "./observatory.ts";
 import { pans } from "./pans.ts";
-import { type Finish, finishes, type Place } from "./parts.ts";
-import { sampler } from "./sampler.ts";
+import { finishes, type Place } from "./parts.ts";
+import { localPaint, sampler } from "./sampler.ts";
 import { works } from "./works.ts";
 
 export type Port = Pick<Renderer, "createMesh" | "createMaterial">;
 
 export function station(renderer: Port, scope: ResourceScope, batches: Batch[], route: boolean) {
-  const coatings = new Map<Finish, Material>();
+  const coatings = new Map<number, Material>();
   const lamps: Instance[] = [];
   const place: Place = (id, parts, models, moving = false) => {
     for (const [finish, pieces] of parts.sections) {
-      let pbr = coatings.get(finish);
+      const hull = id === "sampler" && finish === "enamel";
+      const variant = hull ? 1514 : finishes[finish];
+      let pbr = coatings.get(variant);
       if (!pbr) {
-        pbr = scope.own(renderer.createMaterial({ variant: finishes[finish] }));
-        coatings.set(finish, pbr);
+        pbr = scope.own(renderer.createMaterial({ variant }));
+        coatings.set(variant, pbr);
       }
-      const mesh = scope.own(renderer.createMesh(merge(pieces)));
+      const data = merge(pieces);
+      if (hull) localPaint(data);
+      const mesh = scope.own(renderer.createMesh(data));
       const instances: Instance[] = models.map((model, i) => ({
         model,
         motionId: `lagoon/${id}/${finish}/${i}`,

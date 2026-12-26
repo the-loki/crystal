@@ -2,7 +2,7 @@ import { transform } from "@crystal/geometry";
 import type { Batch, Instance, Vec3 } from "@crystal/renderer";
 import { ResourceScope } from "@crystal/resources";
 import { birds, featherLight } from "./birds.ts";
-import { finish } from "./finish.ts";
+import { finish, hullFinish } from "./finish.ts";
 import { navigable } from "./patrol.ts";
 import { sea } from "./sea.ts";
 import { type Port, station } from "./station.ts";
@@ -15,6 +15,7 @@ export const lagoonSurfaceWGSL = /* wgsl */ `
 {
  let kind=materialVariant();
  ${featherLight}
+ ${hullFinish}
  if(kind==1500u || kind==1511u) {
   ${sea}
   return s;

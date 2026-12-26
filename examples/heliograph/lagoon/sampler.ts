@@ -1,4 +1,5 @@
-import { surface, transform } from "@crystal/geometry";
+import { type MeshData, surface, transform } from "@crystal/geometry";
+import { fittings } from "./fittings.ts";
 import {
   carbon,
   chalk,
@@ -115,7 +116,6 @@ function solarPanels(kit: Parts) {
     kit.block([x, 1.675, -1.14], [0.014, 0.014, 2.723], chalk);
     for (let i = 0; i < 9; i++)
       kit.block([1.13 * side, 1.14, -1.1 + i * 0.077], [0.075, 0.21, 0.034], carbon);
-    kit.block([side * 1.14, 1.25, -2.05], [0.071, 0.121, 0.49], ivory);
   }
 }
 
@@ -181,7 +181,7 @@ function deck(kit: Parts) {
       0.027,
       steel,
     );
-    kit.block([sign * 0.658, 1.17, -2.74], [0.16, 0.06, 0.049], sign === 1 ? ochre : cyan, "lamp");
+    kit.block([sign * 0.9, 1.394, -2.69], [0.16, 0.06, 0.049], sign === 1 ? ochre : cyan, "lamp");
     kit.block([sign * 0.57, 1.018, -3.43], [0.43, 0.083, 0.53], carbon);
     kit.block([sign * 0.7, 0.902, 3.16], [0.28, 0.084, 0.68], carbon);
     kit.line(
@@ -203,6 +203,16 @@ function deck(kit: Parts) {
   for (let i = 0; i < 6; i++) kit.block([0, 0.896, 2.61 + i * 0.051], [0.83, 0.027, 0.023], carbon);
 }
 
+// Bake metre-scale coordinates before the animated pose. Below the gunwale
+// preserve a level waterline. Above it tilt the projection across the deck.
+export function localPaint({ vertices: v }: MeshData) {
+  for (let i = 0; i < v.length; i += 12) {
+    const deck = Math.max(0, Math.min(1, (v[i + 1] - 0.5) * 3));
+    v[i + 6] = v[i + 2] + 0.61 * v[i];
+    v[i + 7] = v[i + 1] + v[i] * (0.41 * deck - 0.026);
+  }
+}
+
 export function sampler(place: Place) {
   const kit = new Parts();
   outriggers(kit);
@@ -211,6 +221,7 @@ export function sampler(place: Place) {
   deck(kit);
   solarPanels(kit);
   instruments(kit);
+  fittings(kit);
   const model = transform();
   place("sampler", kit, [model], true);
   return (time: number) => {

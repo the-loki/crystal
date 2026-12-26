@@ -413,3 +413,54 @@ test("low flyers project wing tips onto the water without invalidating shadow pa
     lagoon.destroy();
   }
 });
+
+test("local spray coordinates, two bright hull IDs and a life ring share the four patrol draws", () => {
+  const port = recorder();
+  const lagoon = createLagoon(port, water);
+  try {
+    const moving = lagoon
+      .update(eye, 0, 0, eye)
+      .filter((b) => String(b.instances[0].motionId).includes("/sampler/"));
+    assert.equal(moving.length, 4);
+    assert.ok(port.variants.includes(1514), "Missing hull paint");
+    const hull = moving.find((b) => String(b.instances[0].motionId).includes("enamel"));
+    assert.ok(hull);
+    const mesh = port.meshes.get(hull.mesh);
+    assert.ok(mesh);
+    const ends = [0, 0],
+      letters = [0, 0],
+      ring = [0, 0];
+    const v = mesh.vertices;
+    for (let i = 0; i < v.length; i += 12) {
+      const x = v[i],
+        y = v[i + 1],
+        z = v[i + 2];
+      const side = x < 0 ? 0 : 1;
+      if (Math.abs(v[i + 6]) > 3.9) ends[z < 0 ? 0 : 1]++;
+      if (
+        Math.abs(x) > 1.14 &&
+        y > 1.15 &&
+        y < 1.45 &&
+        Math.abs(z - 0.34) < 0.52 &&
+        v[i + 10] > 0.7
+      )
+        letters[side]++;
+      if (z < -2.79 && z > -2.95 && x > 0.05 && x < 0.69 && y > 0.88 && y < 1.5 && v[i + 8] > 0.7)
+        ring[v[i + 10] > 0.6 ? 1 : 0]++;
+    }
+    assert.ok(
+      ends.every((v) => v > 20),
+      "The salt mask must span both ends in local metres",
+    );
+    assert.ok(
+      letters.every((v) => v > 70),
+      "ID missing above one rail",
+    );
+    assert.ok(
+      ring.every((v) => v > 24),
+      "Missing red and white stripes on the aft life ring",
+    );
+  } finally {
+    lagoon.destroy();
+  }
+});

@@ -68,3 +68,30 @@ export const finish = /* wgsl */ `
     s.roughness=.63;
   }
 `;
+
+export const hullFinish = /* wgsl */ `
+  if(kind==1514u){
+    let pixel=max(uvWidth.x,uvWidth.y);
+    let fine=1.-smoothstep(.0032,.022,pixel);
+    let medium=1.-smoothstep(.009,.055,pixel);
+    let bulk=worldNoise(uv*vec2f(4.4,11.2)+vec2f(.143,18.6));
+    let wash=worldNoise(uv*vec2f(36.,15.)+vec2f(4.6,23.)+bulk*1.9);
+    let grain=worldNoise(mat2x2f(131.,-89.,89.,131.)*uv+bulk*1.43);
+    let chalk=mix(.5,wash,medium);
+    let fleck=mix(.5,grain,fine);
+    let y=f.world.y;
+    let salt=1.-smoothstep(.023,.109,abs(uv.y-.178+.102*bulk+.038*chalk));
+    let wet=1.-smoothstep(.076,.245,y+.059*bulk);
+    let spray=1.-smoothstep(.19,.95,y);
+    let worn=smoothstep(.62,.84,.272*chalk+.507*fleck+.271*bulk);
+    let streak=smoothstep(.25,.82,.13*chalk+.32*bulk+.63*fleck);
+    let stains=saturate((.17+.37*spray)*worn+.533*salt*streak);
+    let enamel=base*(.832+.214*bulk+.092*chalk-.23*wet);
+    s.albedo=mix(enamel,vec3f(.89,.82,.69),stains*(.69-.45*wet));
+    s.metallic=.081;
+    s.roughness=.33+.18*chalk-.21*wet+.22*stains;
+    s.coat=.38+.52*wet-.26*stains;
+    s.coatRoughness=.149+.107*chalk+.24*stains;
+    return s;
+  }
+`;
