@@ -94,6 +94,12 @@ if(materialVariant()>=2100u&&materialVariant()<2200u){
  let axisB=unit(cross(s.normal,along));
  let chip=.142*grain+.087*pit;
  s.normal=unit(s.normal+along*(chip+raised)+axisB*(.21*pit-.054*grain+.33*raised));
+ if(tag==4.){
+   let ridge=sin(q.x*15.71)*detail;
+   s.albedo*=.59+.22*ridge+.38*salt-.11*drip;
+   s.metallic=.59;
+   s.normal=unit(s.normal+along*ridge*.41);
+ }
  if(tag==6.){
    let pane=q/vec2f(2.93,5.24);
    let view=fract(pane);

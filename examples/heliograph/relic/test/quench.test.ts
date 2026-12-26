@@ -57,3 +57,28 @@ test("a windmilling impeller and a seized one remain inside their catch basins",
     city.destroy();
   }
 });
+test("the pressure mains span an open 250 m crossing above the switch yard", () => {
+  const hulls = relicColliders(heightAt);
+  for (const p of [
+    [729, 28, 171],
+    [695, 99, 372],
+    [674, 273, 512],
+    [607, 292, 483],
+    [449, 424, 692],
+  ]) {
+    assert.equal(gap(hulls, world(p[0], p[1], p[2])), 0, JSON.stringify(p));
+  }
+  for (let v = 400; v <= 650; v += 2)
+    assert.ok(gap(hulls, world(607, 204, v)) > 35, `blocked at ${v}`);
+});
+test("the saw-tooth roofs, intake shields and surge drum have approach volumes", () => {
+  const hulls = relicColliders(heightAt);
+  for (const p of [
+    [720, 163, 373],
+    [704, 46, 154],
+    [760, 179, 605],
+    [728, 115, 298],
+  ]) {
+    assert.equal(gap(hulls, world(p[0], p[1], p[2])), 0, JSON.stringify(p));
+  }
+});

@@ -6,7 +6,9 @@ import type { HeightAt } from "../flight/terrain.ts";
 import type { Row } from "../solar/frame.ts";
 import { headworks } from "./crown.ts";
 import { draft } from "./draft.ts";
+import { hall } from "./hall.ts";
 import { braces, skyline } from "./lift.ts";
+import { pressure } from "./pump.ts";
 import { quench } from "./quench.ts";
 import { transit } from "./transfer.ts";
 import { terraces } from "./ward.ts";
@@ -56,8 +58,10 @@ export function createRelic(renderer: Factory, heightAt: HeightAt) {
   const levels = [
     layer(15400, skyline),
     layer(11400, quench),
+    layer(7590, pressure),
     layer(5540, draft),
     layer(3780, transit),
+    layer(3800, hall),
     layer(6180, braces),
     layer(7900, gear),
     layer(5610, headworks),
