@@ -1,9 +1,12 @@
 import type { MeshData } from "@crystal/renderer";
 import { littleEndian, type MeshManifest, type MeshPage, validateMesh } from "./format.ts";
-import { type Cut, simplify } from "./simplify.ts";
+import { type Cut, type Seams, seamsOf, simplify } from "./simplify.ts";
+import { deviation } from "./surface.ts";
 
 export interface CompileOptions {
   leafTriangles?: number;
+  /** Default displacement bounds collapse chains. Surface samples original vertices against each cut. */
+  metric?: "displacement" | "surface";
 }
 
 type Bounds = { min: [number, number, number]; max: [number, number, number] };
@@ -39,7 +42,7 @@ function combine(a: Bounds, b: Bounds) {
 }
 
 // Split whole triangles on their longest centroid axis. A median fallback bounds tree depth.
-function partition(mesh: MeshData, order: Uint32Array) {
+function partition(mesh: MeshData, order: Uint32Array, parts = 0) {
   const p = mesh.vertices,
     t = mesh.indices;
   const center = (i: number, k: number) =>
@@ -60,6 +63,11 @@ function partition(mesh: MeshData, order: Uint32Array) {
       axis = k;
       mid = (lo + hi) * 0.5;
     }
+  }
+  if (parts) {
+    // Allocate an integral number of nearly full leaves to each side.
+    order.sort((a, b) => center(a, axis) - center(b, axis) || a - b);
+    return Math.round((order.length * Math.floor(parts / 2)) / parts);
   }
   let split = 0;
   for (let i = 0; i < order.length; i++) {
@@ -106,30 +114,48 @@ function encode(mesh: MeshData, cut: Cut, box: Bounds, children: Node[]): Node {
   return { ...box, error, data, vertices: n, triangles: faces.length / 3, children };
 }
 
-function build(mesh: MeshData, order: Uint32Array, target: number): { node: Node; cut: Cut } {
+function build(
+  mesh: MeshData,
+  order: Uint32Array,
+  target: number,
+  seams?: Seams,
+): { node: Node; cut: Cut } {
   if (order.length <= target) {
     const cut = leaf(mesh, order);
     return { node: encode(mesh, cut, bounds(mesh, cut.faces), []), cut };
   }
-  const split = partition(mesh, order);
-  const a = build(mesh, order.subarray(0, split), target);
-  const b = build(mesh, order.subarray(split), target);
+  const split = partition(mesh, order, seams ? Math.ceil(order.length / target) : 0);
+  const a = build(mesh, order.subarray(0, split), target, seams);
+  const b = build(mesh, order.subarray(split), target, seams);
   const box = combine(a.node, b.node);
-  const diagonal = Math.hypot(...box.max.map((value, i) => value - box.min[i]));
+  const [x, y, z] = box.max.map((value, i) => value - box.min[i]);
+  const diagonal = Math.hypot(x, y, z);
+  // Limit travel across long, narrow panels by the area of their bounding box.
+  const span = seams ? Math.min(diagonal, Math.sqrt(2 * (x * y + y * z + z * x))) : diagonal;
+  const coarse = seams ? Math.max(4, Math.round(0.8 * target)) : target;
   // A dense pinned outline can exceed the nominal count. Preserve detail in the interior.
-  const cut = simplify(mesh, a.cut, b.cut, target, (1.65 * diagonal) / Math.sqrt(target));
+  const cut = simplify(mesh, a.cut, b.cut, coarse, (1.65 * span) / Math.sqrt(target), seams);
+  if (seams && cut.faces.length < a.cut.faces.length + b.cut.faces.length)
+    cut.error = deviation(mesh, order, cut.faces, cut.error);
   const children = cut.error > 0 ? [a.node, b.node] : [];
   return { node: encode(mesh, cut, box, children), cut };
 }
 
-export function compileMesh(mesh: MeshData, { leafTriangles = 2048 }: CompileOptions = {}) {
+export function compileMesh(
+  mesh: MeshData,
+  { leafTriangles = 2048, metric = "displacement" }: CompileOptions = {},
+) {
   littleEndian();
   validateMesh(mesh);
   if (!Number.isSafeInteger(leafTriangles) || leafTriangles < 4 || leafTriangles > 65536)
     throw RangeError("Expected 4 to 65536 triangles per partition");
+  if (metric !== "displacement" && metric !== "surface")
+    throw RangeError("Expected a displacement or surface metric");
   const order = new Uint32Array(mesh.indices.length / 3);
   for (let i = 0; i < order.length; i++) order[i] = i * 3;
-  const { node } = build(mesh, order, leafTriangles);
+  const seams =
+    metric === "surface" && order.length > leafTriangles ? seamsOf(mesh.vertices) : undefined;
+  const { node } = build(mesh, order, leafTriangles, seams);
   const pages: Uint8Array<ArrayBuffer>[] = [];
   const entries: MeshPage[] = [];
   let offset = 0;
