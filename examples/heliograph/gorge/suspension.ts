@@ -29,7 +29,7 @@ function anchor(f: Frame, x: number, side: number, sign: number) {
   const z = side * 32;
   f.hull(
     [
-      [355, x, z, 37, 16],
+      [298, x, z, 37, 16],
       [423, x, z, 37, 16],
       [470, x, z, 31, 13],
       [492, x, z, 28, 11],

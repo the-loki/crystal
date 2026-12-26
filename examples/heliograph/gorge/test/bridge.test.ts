@@ -72,3 +72,28 @@ test("The side spans terminate on shore and the main cables support every deck p
   }
   span.destroy();
 });
+
+test("Rail and road decks have separate tunnel entries tied into both hillsides", () => {
+  const { build, points } = inspect();
+  const span = build();
+  const faces = [0, 0],
+    sills = [0, 0];
+  points(span.update(eye, 5, 1, eye), ([x, y, z]) => {
+    const u = 0.46947156 * (x + 7768) + 0.88294759 * (z - 6392);
+    const v = 0.46947156 * (z - 6392) - 0.88294759 * (x + 7768);
+    if (Math.abs(u) < 705) return;
+    const i = Number(u > 0);
+    if (Math.abs(u) > 795 && Math.abs(v) < 25 && y < heightAt(x, z)) sills[i]++;
+    if (Math.abs(v) < 29 && Math.abs(u) < 789 && y > 497) faces[i]++;
+    if (Math.abs(u) > 721 && Math.abs(u) < 750 && Math.abs(v) > 3 && Math.abs(v) < 16) {
+      assert.ok(y < 481 || y > 481.9);
+      assert.ok(y < 486 || y > 493);
+      assert.ok(y < 457 || y > 464);
+    }
+  });
+  for (const i of [0, 1]) {
+    assert.ok(faces[i] > 7);
+    assert.ok(sills[i] > 10);
+  }
+  span.destroy();
+});
