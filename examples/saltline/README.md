@@ -12,3 +12,7 @@
 ## 验证
 
 在根目录执行 `node --conditions=crystal --test 'examples/saltline/test/*.test.ts'`，包含路面射线、五车比赛、增压连击、偏离赛道、刹车和输入重放。测试使用本地 Jolt 求解器。
+
+## 海面和群岛
+
+`createSea` 将波浪计算通道挂在主视图的 RenderGraph 上，输出网格供深度和着色通道共用。`seaHeight` 在 CPU 侧以同一对波向、振幅和相位计算船身起伏。航道与岛屿共用世界坐标。浅水色来自程序化海岸距离和离岸礁盘，是估算值。灯塔透镜每 12 秒转一圈。所有外部素材随示例一起从本地加载，来源与授权见[场景素材](../scenery/README.md)。
