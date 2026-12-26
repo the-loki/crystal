@@ -1,0 +1,25 @@
+{
+  "name": "@crystal/agent",
+  "version": "0.1.0",
+  "private": true,
+  "sideEffects": false,
+  "type": "module",
+  "exports": {
+    ".": {
+      "crystal": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./stdio": {
+      "crystal": "./src/stdio.ts",
+      "types": "./dist/stdio.d.ts",
+      "default": "./dist/stdio.js"
+    }
+  },
+  "dependencies": {
+    "@crystal/core": "workspace:*"
+  },
+  "files": [
+    "dist"
+  ]
+}
