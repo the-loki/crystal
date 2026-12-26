@@ -4,6 +4,7 @@
   "type": "module",
   "dependencies": {
     "@crystal/2d": "workspace:*",
+    "@crystal/agent": "workspace:*",
     "@crystal/ao": "workspace:*",
     "@crystal/audio": "workspace:*",
     "@crystal/core": "workspace:*",
@@ -14,6 +15,7 @@
     "@crystal/fog": "workspace:*",
     "@crystal/geometry": "workspace:*",
     "@crystal/gpu": "workspace:*",
+    "@crystal/input": "workspace:*",
     "@crystal/lights": "workspace:*",
     "@crystal/physics": "workspace:*",
     "@crystal/reflections": "workspace:*",

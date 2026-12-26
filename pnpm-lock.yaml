@@ -302,6 +302,9 @@ importers:
       '@crystal/2d':
         specifier: workspace:*
         version: link:../../packages/2d
+      '@crystal/agent':
+        specifier: workspace:*
+        version: link:../../packages/agent
       '@crystal/ao':
         specifier: workspace:*
         version: link:../../packages/ao
@@ -332,6 +335,9 @@ importers:
       '@crystal/gpu':
         specifier: workspace:*
         version: link:../../packages/gpu
+      '@crystal/input':
+        specifier: workspace:*
+        version: link:../../packages/input
       '@crystal/lights':
         specifier: workspace:*
         version: link:../../packages/lights
