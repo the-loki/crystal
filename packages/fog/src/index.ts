@@ -116,6 +116,9 @@ export class Fog {
     try {
       const length = packRegions(this.frame, grid.data, options);
       const sources = {
+        ...(inputs.sunFilter && options.shadows !== false && options.sun !== 0
+          ? { sunFilter: inputs.sunFilter }
+          : {}),
         ...(inputs.lights && options.lights !== 0 ? { lights: inputs.lights } : {}),
         ...(inputs.shadow && options.shadows !== false && options.sun !== 0
           ? { shadow: inputs.shadow }

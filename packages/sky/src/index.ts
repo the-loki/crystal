@@ -39,6 +39,7 @@ export class Atmosphere implements Sky {
   private atmosphereUpdates = 0;
   private noiseBuilds = 0;
   private metersPerUnit = 1;
+  private observer: readonly [number, number] = [0, 0];
   private readonly recorded = new WeakSet<GPUCommandEncoder>();
 
   constructor(device: GPUDevice, options: AtmosphereOptions = {}) {
@@ -87,10 +88,12 @@ export class Atmosphere implements Sky {
   update(encoder: GPUCommandEncoder, options: SkyOptions = {}) {
     if (this.destroyed) throw Error("Atmosphere was destroyed");
     const scatter = pack(this.staged, options, this.valid ? this.data : undefined);
+    const observer = [options.position?.[0] ?? 0, options.position?.[2] ?? 0] as const;
     // Ground and clouds affect the probe. Apparent radii and stars only affect the display.
     const panorama =
       scatter || this.changed(16, 19) || this.changed(32, 44) || this.changed(49, 52);
     if (!panorama && !this.changed(23, 32)) {
+      this.observer = observer;
       this.metersPerUnit = options.metersPerUnit ?? 1;
       this.recorded.add(encoder);
       return;
@@ -98,6 +101,7 @@ export class Atmosphere implements Sky {
     if (this.recorded.has(encoder))
       throw Error("A shared panorama must use one atmosphere per submission");
     this.refreshClouds(encoder);
+    this.observer = observer;
     this.metersPerUnit = options.metersPerUnit ?? 1;
     this.recorded.add(encoder);
     onFrameAbort(encoder, this.invalidate);
@@ -115,9 +119,18 @@ export class Atmosphere implements Sky {
     this.valid = true;
   }
 
-  cloudInputs(): Optional<{ entries: readonly GPUBindGroupEntry[]; metersPerUnit: number }> {
+  cloudInputs() {
     this.check();
-    if (this.volume) return { entries: this.volume.entries, metersPerUnit: this.metersPerUnit };
+    if (this.volume)
+      return {
+        entries: this.volume.entries,
+        metersPerUnit: this.metersPerUnit,
+        observer: this.observer,
+        coverage: this.data[34],
+        base: this.data[32],
+        thickness: this.data[33],
+        revision: this.updates,
+      };
   }
 
   texture() {

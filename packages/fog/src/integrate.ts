@@ -82,11 +82,16 @@ fn lamps(tile:u32,count:u32,p:vec3f,dir:vec3f)->vec3f {
 }
 `;
 
-export function integrate({ lights, shadow }: Pick<ScreenInputs, "lights" | "shadow">) {
+export function integrate({
+  lights,
+  shadow,
+  sunFilter,
+}: Pick<ScreenInputs, "lights" | "shadow" | "sunFilter">) {
   return (
     common +
     media +
     (lights ? lights.wgsl + lighting : "") +
+    (sunFilter?.wgsl ?? "") +
     (shadow ? shadow.wgsl + shadowSource : "") +
     /* wgsl */ `
 @compute @workgroup_size(8,8) fn integrate(@builtin(global_invocation_id) id:vec3u){
@@ -114,7 +119,7 @@ export function integrate({ lights, shadow }: Pick<ScreenInputs, "lights" | "sha
       let stepT=exp(-m.tau);
       // Emission also works when extinction is zero.
       let mean=select((1.-stepT)/max(m.tau,1e-8),1.-0.5*m.tau,m.tau<0.001);
-      var light=fog.ambient.rgb+sun${shadow ? "*visibility(p)" : ""};
+      var light=fog.ambient.rgb+sun${shadow ? "*visibility(p)" : ""}${sunFilter ? "*saturate(sunTransmission(p))" : ""};
       ${lights ? "light+=lamps(tile,count,p,ray.direction);" : ""}
       sum+=trans*(light*(m.scatter*mean)+m.emission*mean);
       trans*=stepT;

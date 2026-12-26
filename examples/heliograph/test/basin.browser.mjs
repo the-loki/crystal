@@ -57,6 +57,7 @@ async function checkFlight(page) {
     assert.equal(s.ram.denied, 0);
     assert.equal(s.clouds.attached, true);
     assert.equal(s.clouds.valid, shot.sky?.clouds !== false);
+    assert.equal(s.skyShadow.enabled, shot.sky?.clouds !== false);
     assert.equal(s.relief.failed, 0);
     assert.equal(s.relief.missing, 0);
     hashes.add(s.digest);
