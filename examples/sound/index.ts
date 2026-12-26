@@ -36,10 +36,11 @@ export function soundscape<Input>(engine: Engine<Input>, config: Soundscape<Inpu
     ...(offline && { context: offline }),
   });
 
+  const { ambience, run } = config;
   let started = false;
   function start() {
-    if (config.ambience && !started) {
-      mixer.play(config.ambience, { group: "bed", loop: true, fadeIn: 0.45, priority: 255 });
+    if (ambience && !started) {
+      mixer.play(ambience, { group: "bed", loop: true, fadeIn: 0.45, priority: 255 });
       started = true;
     }
   }
@@ -55,7 +56,7 @@ export function soundscape<Input>(engine: Engine<Input>, config: Soundscape<Inpu
     phase: "late",
     run(step) {
       if (!offline && mixer.context?.state !== "running") return;
-      config.run(
+      run(
         step,
         (request) => step.events.emit(sound, { group: "fx", ...request }),
         mixer,
