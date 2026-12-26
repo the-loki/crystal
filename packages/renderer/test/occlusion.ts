@@ -38,10 +38,12 @@ function batch(mesh: Mesh, x = 0, size = 0.085, z = 0.75): Batch {
   return { mesh, instances: [{ model: transform(size, x, 0, z), tint: [0, 1, 0], emissive: 1 }] };
 }
 
-function scene(device: GPUDevice, motion = false, memory = new Memory()) {
+function scene(device: GPUDevice, motion = false, memory = new Memory(), invertedDepth = false) {
   const format = "rgba8unorm";
   const renderer = new Renderer(device, format, {
     occlusion: true,
+    sampleDepth: invertedDepth,
+    invertedDepth,
     motion,
     memory,
     shadowSize: 256,
@@ -376,5 +378,62 @@ export async function checkOcclusionBudget(device: GPUDevice) {
     check(resized.stats.occluded === 1, "Retry did not rebuild the hierarchy");
   } finally {
     await destroy();
+  }
+}
+
+export async function checkInvertedDepth(device: GPUDevice) {
+  for (const motion of [false, true]) {
+    const { mesh, renderer, paint, compare, destroy } = scene(device, motion, new Memory(), true);
+    try {
+      const camera: Frame["camera"] = {
+        invertedDepth: true,
+        position: [0, 0, 2],
+        viewProjection: transform(),
+      };
+      for (const msaa of motion ? [false] : [false, true]) {
+        const options = { camera, msaa, width: 63, height: 57 };
+        const { pixels, stats } = await compare(
+          [wall(mesh, 0.79, 0, 0.65), batch(mesh, 0, 0.16, 0.24), batch(mesh, 0, 0.06, 0.91)],
+          options,
+        );
+        check(
+          stats.visible === 2 && stats.occluded === 1 && stats.occludedByBatch[1] === 1,
+          "Reversed hierarchy kept a hidden candidate or removed the foreground",
+        );
+        const green = (y: number, x: number) => pixels[y * 256 + x * 4 + 1];
+        check(
+          green(28, 31) > 90 && green(28, 21) < 5 && green(3, 3) < 5,
+          "Reverse depth did not draw sky, foreground and wall in order",
+        );
+        const inputs = renderer.screenInputs();
+        check(
+          inputs.depth.format === "depth32float" && !!inputs.camera.invertedDepth,
+          "Depth storage or camera did not keep reverse depth",
+        );
+        if (motion) check(!!renderer.temporalInputs().invertedDepth, "History lost reverse depth");
+      }
+      const near = 0.076,
+        far = 3950,
+        scale = near / (far - near);
+      const vp = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, scale, -1, 0, 0, scale * far, 0]);
+      for (let i = 0; i < 12; i++) {
+        const range = 865 + i * 0.001;
+        const layers = [wall(mesh, 450, 0, -range - 0.003), batch(mesh, 0, 350, -range)];
+        const { pixels } = await compare(i % 2 ? layers : layers.reverse(), {
+          msaa: false,
+          camera: { ...camera, position: [0, 0, 0], viewProjection: vp },
+        });
+        check(pixels[(32 * 64 + 32) * 4 + 1] > 90, "Millimetre layers changed order at range");
+      }
+      let rejected = false;
+      try {
+        await paint([], { camera: { position: [0, 0, 0], viewProjection: transform() } });
+      } catch (e) {
+        rejected = e instanceof RangeError;
+      }
+      check(rejected, "Mismatched camera depth was not rejected");
+    } finally {
+      await destroy();
+    }
   }
 }

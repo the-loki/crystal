@@ -97,12 +97,12 @@ function culling(occlusion?: Occlusion): Pass<Context>[] {
     {
       name: "Depth pyramid",
       reads: ["opaqueDepth"],
-      writes: ["maxDepth"],
+      writes: ["farthestDepth"],
       run: (ctx) => occlusion.build(ctx.encoder),
     },
     {
       name: "Cull candidates",
-      reads: ["maxDepth", "blockers"],
+      reads: ["farthestDepth", "blockers"],
       writes: ["visible"],
       run: (ctx) => cull(ctx, "test", occlusion),
     },
@@ -290,6 +290,7 @@ export class Renderer {
         format,
         this.frame,
         size,
+        this.targets.mode,
         options,
         custom,
         lights,
@@ -366,6 +367,8 @@ export class Renderer {
   render(encoder: GPUCommandEncoder, target: GPUTextureView, frame: Frame): void {
     this.active();
     this.recorded = false;
+    if ((frame.camera.invertedDepth ?? false) !== this.targets.mode.inverted)
+      throw RangeError("Camera and renderer must use the same depth direction");
     for (const dimension of [frame.width, frame.height]) {
       if (
         !Number.isInteger(dimension) ||
@@ -456,7 +459,11 @@ export class Renderer {
     return {
       depth: this.targets.depth(),
       ...this.targets.surfaces(),
-      camera: { viewProjection: u.subarray(0, 16), position: [u[16], u[17], u[18]] },
+      camera: {
+        viewProjection: u.subarray(0, 16),
+        position: [u[16], u[17], u[18]],
+        invertedDepth: this.targets.mode.inverted,
+      },
       sunDirection: [u[20], u[21], u[22]],
       sunColor: [u[24], u[25], u[26]],
       preExposure: u[27],
@@ -470,7 +477,13 @@ export class Renderer {
     this.active();
     if (!this.recorded || !this.history) throw Error("No temporal frame has been recorded");
     const { jitter, preExposure, reset } = this.history;
-    return { ...this.targets.inputs(), jitter, preExposure, reset };
+    return {
+      ...this.targets.inputs(),
+      jitter,
+      preExposure,
+      reset,
+      invertedDepth: this.targets.mode.inverted,
+    };
   }
   async readStats() {
     this.active();

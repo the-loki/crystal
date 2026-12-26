@@ -590,6 +590,7 @@ export {
 } from "./motion.ts";
 
 export {
+  checkInvertedDepth,
   checkOcclusion,
   checkOcclusionBudget,
   checkOcclusionCasters,

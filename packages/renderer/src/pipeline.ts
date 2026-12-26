@@ -1,5 +1,6 @@
 import type { Optional } from "@crystal/core";
 import type { Allocation } from "./allocation.ts";
+import type { DepthMode } from "./depth.ts";
 import { lightmaps } from "./maps.ts";
 import { Occlusion } from "./occlusion.ts";
 import type { Variant } from "./pbr.ts";
@@ -105,7 +106,7 @@ interface Mode {
   material: RendererOptions["material"];
   targets: GPUColorTargetState[];
   constants: Record<string, number>;
-  depthFormat: GPUTextureFormat;
+  mainDepth: DepthMode;
 }
 
 function transparentTargets(target: GPUColorTargetState, index: number): GPUColorTargetState {
@@ -123,7 +124,7 @@ function meshVariant(
   device: GPUDevice,
   kind: Variant,
   module: GPUShaderModule,
-  { batch, shadow, maps, material, targets, constants, depthFormat }: Mode,
+  { batch, shadow, maps, material, targets, constants, mainDepth }: Mode,
 ) {
   const textured = kind !== "plain";
   const buffers = kind === "attributes" ? [vertexLayout, extraLayout] : [vertexLayout];
@@ -166,9 +167,9 @@ function meshVariant(
           constants: { ...constants, translucent: Number(transparent) },
         },
         depthStencil: {
-          format: depthFormat,
+          format: mainDepth.format,
           depthWriteEnabled: !transparent,
-          depthCompare: "less",
+          depthCompare: mainDepth.compare,
         },
       });
       pipelines.set(key, result);
@@ -184,6 +185,7 @@ export function pipelines(
   format: GPUTextureFormat,
   uniform: GPUBuffer,
   shadowSize: number,
+  mainDepth: DepthMode,
   {
     surfaceWGSL = "",
     indirect,
@@ -212,7 +214,7 @@ export function pipelines(
     });
   const sky = device.createShaderModule({
     label: "Sky",
-    code: skySource(skyWGSL, motion, provider?.wgsl),
+    code: skySource(skyWGSL, motion, provider?.wgsl, mainDepth.inverted),
   });
   const batch = batchLayout(device, motion);
   const shadow = custom ?? shadowPass(allocation, device, shadowSize);
@@ -224,12 +226,11 @@ export function pipelines(
   const targets: GPUColorTargetState[] = [{ format }];
   if (motion) targets.push({ format: "rg16float" });
   if (surfaceData) targets.push({ format: "rgba16float" }, { format: "rgba8unorm" });
-  const depthFormat = motion ? "depth32float" : "depth24plus";
-  const mode: Mode = { batch, shadow, maps, material, targets, constants, depthFormat };
+  const mode: Mode = { batch, shadow, maps, material, targets, constants, mainDepth };
   const variant = (kind: Variant) => meshVariant(device, kind, mesh(kind), mode);
   const plain = variant("plain");
   const occlusion = enabled
-    ? new Occlusion(device, memory, compute, batch, plain.vertex)
+    ? new Occlusion(device, memory, compute, batch, plain.vertex, mainDepth)
     : undefined;
   let basic: Optional<typeof plain>, detailed: Optional<typeof plain>;
   function mapped(extra: boolean) {
@@ -254,7 +255,11 @@ export function pipelines(
           : targets,
         constants,
       },
-      depthStencil: { format: depthFormat, depthWriteEnabled: false, depthCompare: "less-equal" },
+      depthStencil: {
+        format: mainDepth.format,
+        depthWriteEnabled: false,
+        depthCompare: mainDepth.inclusive,
+      },
     });
     const environment = device.createBindGroup({
       layout: background.getBindGroupLayout(0),
