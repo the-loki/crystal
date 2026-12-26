@@ -1,5 +1,6 @@
 import { type Batch, type Frame, type Mesh, Renderer } from "@crystal/renderer";
 import { Memory } from "@crystal/resources";
+import { projection } from "./projection.ts";
 
 function matrix(x = 0, y = 0, z = 0) {
   return new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]);
@@ -49,7 +50,7 @@ const quad = {
 const base: Frame = {
   width: 64,
   height: 64,
-  camera: { position: [0, 0, -1], viewProjection: matrix() },
+  camera: { position: [0, 0, -1], viewProjection: projection() },
   batches: [],
   shadows: false,
   msaa: false,
@@ -140,7 +141,7 @@ async function workload({ mesh, paint, renderer }: Scene) {
   );
   const blank = await paint({
     batches,
-    camera: { position: [8, 0, -1], viewProjection: matrix(-8) },
+    camera: { position: [8, 0, -1], viewProjection: projection(-8) },
   });
   const culled = await renderer.readStats();
   check(
@@ -603,13 +604,13 @@ export {
 } from "./motion.ts";
 
 export {
-  checkInvertedDepth,
   checkOcclusion,
   checkOcclusionBudget,
   checkOcclusionCasters,
   checkOcclusionChanges,
   checkOcclusionEdges,
   checkOcclusionWorkload,
+  checkReverseZLayers,
 } from "./occlusion.ts";
 
 export async function checkStableAttachments(device: GPUDevice) {
@@ -685,7 +686,8 @@ export async function checkScreenInputs(device: GPUDevice) {
       draw(depth, { msaa, shadows: true, environment: { exposure: 2, sunColor: [7, 8, 9] } });
       const input = depth.screenInputs();
       check(
-        Boolean(input.depth.usage & GPUTextureUsage.TEXTURE_BINDING) &&
+        input.depth.format === "depth32float" &&
+          Boolean(input.depth.usage & GPUTextureUsage.TEXTURE_BINDING) &&
           input.depth.sampleCount === (msaa ? 4 : 1),
         "Cannot bind the original depth samples",
       );

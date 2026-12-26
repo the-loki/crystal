@@ -146,7 +146,6 @@ function production(game: Game, stage: Stage, art: Library) {
         hero: hero.stats,
         foes: foes.stats,
         rain: rain.stats,
-        invertedDepth: renderer.temporalInputs().invertedDepth,
         lights: await stage.lights.readStats(),
         assets: art.stats,
       };
@@ -165,7 +164,6 @@ export function createScene(
     const memory = game.resources;
     const stage = scope.own(
       createStage(game.surface, memory, {
-        invertedDepth: true,
         sky: weather,
         resolution,
         indirect: 0.91,

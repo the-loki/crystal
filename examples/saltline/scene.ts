@@ -190,7 +190,6 @@ function scenery(engine: Engine<RaceInput>, art: Library, stage: Stage) {
         effects: fx.stats,
         ...land.stats(),
         vehicles: cars.map((car) => car.triangles),
-        invertedDepth: renderer.temporalInputs().invertedDepth,
         tsr: view.temporal?.inspect(),
         lights: await stage.lights.readStats(),
       };
@@ -209,7 +208,6 @@ export function createScene(
     const memory = engine.resources;
     const stage = scope.own(
       createStage(engine.surface, memory, {
-        invertedDepth: true,
         motion: { mode: blur ? "half" : "off" },
         sky: {
           ...daylight,

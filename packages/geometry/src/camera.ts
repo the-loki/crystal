@@ -29,19 +29,13 @@ export function lookAt(eye: Vec3, target: Vec3, up: Vec3 = [0, 1, 0]) {
   ]);
 }
 
-export function perspective(
-  fovY: number,
-  aspect: number,
-  near: number,
-  far: number,
-  invertedDepth = false,
-) {
+export function perspective(fovY: number, aspect: number, near: number, far: number) {
   finite([fovY, aspect, near, far], 4, "perspective");
   if (fovY <= 0 || fovY >= Math.PI || aspect <= 0 || near <= 0 || far <= near)
     throw new RangeError("Invalid perspective frustum");
   const f = 1 / Math.tan(fovY / 2),
-    z = invertedDepth ? near / (far - near) : far / (near - far);
-  const translation = (invertedDepth ? far : near) * z;
+    z = near / (far - near);
+  const translation = far * z;
   return new Float32Array([f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, z, -1, 0, 0, translation, 0]);
 }
 
@@ -52,14 +46,13 @@ export function orthographic(
   top: number,
   near: number,
   far: number,
-  invertedDepth = false,
 ) {
   finite([left, right, bottom, top, near, far], 6, "orthographic");
   if (right <= left || top <= bottom || far <= near)
     throw new RangeError("Invalid orthographic bounds");
   const width = right - left,
     height = top - bottom,
-    z = (invertedDepth ? -1 : 1) / (near - far);
+    z = 1 / (far - near);
   return new Float32Array([
     2 / width,
     0,
@@ -75,7 +68,7 @@ export function orthographic(
     0,
     -(right + left) / width,
     -(top + bottom) / height,
-    (invertedDepth ? far : near) * z,
+    far * z,
     1,
   ]);
 }
@@ -88,7 +81,6 @@ export interface CameraOptions {
   fovY?: number;
   near?: number;
   far?: number;
-  invertedDepth?: boolean;
 }
 
 export function camera({
@@ -99,12 +91,10 @@ export function camera({
   fovY = Math.PI / 3,
   near = 0.1,
   far = 1000,
-  invertedDepth = false,
 }: CameraOptions) {
   const view = lookAt(position, target, up);
   return {
     position,
-    invertedDepth,
-    viewProjection: multiply(perspective(fovY, aspect, near, far, invertedDepth), view),
+    viewProjection: multiply(perspective(fovY, aspect, near, far), view),
   };
 }

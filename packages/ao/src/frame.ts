@@ -58,8 +58,7 @@ export function inputs(color: GPUTexture, frame: ScreenInputs) {
   const { depth, normalRoughness, indirect } = frame;
   if (color.format !== "rgba16float" || color === indirect)
     throw RangeError("Expected a separate HDR scene attachment");
-  if (depth.format !== "depth24plus" && depth.format !== "depth32float")
-    throw RangeError("Expected AO depth");
+  if (depth.format !== "depth32float") throw RangeError("Expected AO depth");
   if (normalRoughness?.format !== "rgba8unorm" || indirect?.format !== "rgba16float")
     throw RangeError("Enable renderer surfaceData for ambient occlusion");
   compatible(color, color, GPUTextureUsage.RENDER_ATTACHMENT);
@@ -75,6 +74,5 @@ export function pack(out: Float32Array, frame: ScreenInputs, options: Required<O
   const { width, height } = frame.depth;
   out.set(invert(frame.camera.viewProjection));
   out.set([width, height, scale, maxPixels, radius, bias, intensity, slices, steps], 16);
-  out[25] = frame.camera.invertedDepth ? 0 : 1;
   return { width: Math.ceil(width / scale), height: Math.ceil(height / scale) };
 }

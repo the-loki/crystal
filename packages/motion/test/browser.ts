@@ -36,23 +36,22 @@ struct Surface{
 }
 override scale:f32=1.;
 override elapsed:f32=1.;
-override inverted:f32=0.;
+override depthScale:f32=1.;
 @fragment fn field(@builtin(position) p:vec4f)->Surface{
  let v=p.xy*scale;
- var d=.9;
+ var d=.1;
  var x=-32.;
  if(v.y<16.){
-   if(v.x>=48.&&v.x<62.){x=0.;d=.25;}
+   if(v.x>=48.&&v.x<62.){x=0.;d=.75;}
  }else if(v.y<32.){
-   if(v.x>=50.&&v.x<68.){x=32.;d=.31;}else{x=0.;}
+   if(v.x>=50.&&v.x<68.){x=32.;d=.69;}else{x=0.;}
  }else if(v.y<48.){
-   if(v.x<64.){d=.25;if(v.y>=40.){x=32.;}}
+   if(v.x<64.){d=.75;if(v.y>=40.){x=32.;}}
  }
- if(inverted>0.){d=(1.-d)*1e-8;}
- return Surface(d,vec2f(x*elapsed/scale,0.),select(0.,1.,v.y>=48.));
+ return Surface(d*depthScale,vec2f(x*elapsed/scale,0.),select(0.,1.,v.y>=48.));
 }`;
 
-function fixture(device: GPUDevice, scale: number, elapsed = 1, invertedDepth = false) {
+function fixture(device: GPUDevice, scale: number, elapsed = 1, depthScale = 1) {
   const module = device.createShaderModule({ code: source });
   function pass(entryPoint: string, formats: GPUTextureFormat[], depth = false) {
     return device.createRenderPipeline({
@@ -62,7 +61,7 @@ function fixture(device: GPUDevice, scale: number, elapsed = 1, invertedDepth = 
         module,
         entryPoint,
         targets: formats.map((format) => ({ format })),
-        constants: { scale, elapsed, inverted: Number(invertedDepth) },
+        constants: { scale, elapsed, depthScale },
       },
       ...(depth && {
         depthStencil: { format: "depth32float", depthCompare: "always", depthWriteEnabled: true },
@@ -87,7 +86,6 @@ function fixture(device: GPUDevice, scale: number, elapsed = 1, invertedDepth = 
   const inputs = {
     depth,
     motion,
-    invertedDepth,
     jitter: [0, 0] as const,
     preExposure: 1,
     reset: false,
@@ -111,7 +109,7 @@ function fixture(device: GPUDevice, scale: number, elapsed = 1, invertedDepth = 
         view: depth.createView(),
         depthLoadOp: "clear",
         depthStoreOp: "store",
-        depthClearValue: 1,
+        depthClearValue: 0,
       },
     });
     field.setPipeline(draw);
@@ -139,8 +137,8 @@ function fixture(device: GPUDevice, scale: number, elapsed = 1, invertedDepth = 
   };
 }
 
-async function pixels(device: GPUDevice, mode: MotionMode, scale: number, inverted = false) {
-  const test = fixture(device, scale, 1, inverted);
+async function pixels(device: GPUDevice, mode: MotionMode, scale: number, depthScale = 1) {
+  const test = fixture(device, scale, 1, depthScale);
   const memory = new Memory();
   const blur = new MotionBlur(device, { memory, mode, shutter: 0.5 });
   try {
@@ -208,7 +206,7 @@ export async function checkMotionPixels(device: GPUDevice) {
   for (const scale of [1, 2])
     for (const mode of ["half", "full"] as const) {
       await pixels(device, mode, scale);
-      await pixels(device, mode, scale, true);
+      await pixels(device, mode, scale, 1e-8);
     }
 }
 

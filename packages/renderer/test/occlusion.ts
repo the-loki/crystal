@@ -1,5 +1,6 @@
 import { type Batch, type Frame, type Mesh, Renderer } from "@crystal/renderer";
 import { BudgetError, Memory } from "@crystal/resources";
+import { projection } from "./projection.ts";
 
 function check(value: boolean, message: string) {
   if (!value) throw Error(message);
@@ -38,12 +39,11 @@ function batch(mesh: Mesh, x = 0, size = 0.085, z = 0.75): Batch {
   return { mesh, instances: [{ model: transform(size, x, 0, z), tint: [0, 1, 0], emissive: 1 }] };
 }
 
-function scene(device: GPUDevice, motion = false, memory = new Memory(), invertedDepth = false) {
+function scene(device: GPUDevice, motion = false, memory = new Memory(), sampleDepth = false) {
   const format = "rgba8unorm";
   const renderer = new Renderer(device, format, {
     occlusion: true,
-    sampleDepth: invertedDepth,
-    invertedDepth,
+    sampleDepth,
     motion,
     memory,
     shadowSize: 256,
@@ -53,7 +53,7 @@ function scene(device: GPUDevice, motion = false, memory = new Memory(), inverte
     const frame: Frame = {
       width: 64,
       height: 64,
-      camera: { viewProjection: transform(), position: [0, 0, -1] },
+      camera: { viewProjection: projection(), position: [0, 0, -1] },
       shadows: false,
       msaa: false,
       batches,
@@ -144,24 +144,7 @@ function perspective(direction: 1 | -1) {
   const d = direction;
   return {
     position: [0, 0, 0],
-    viewProjection: new Float32Array([
-      d,
-      0,
-      0,
-      0,
-      0,
-      1,
-      0,
-      0,
-      0,
-      0,
-      (-d * 16) / 15,
-      -d,
-      0,
-      0,
-      -4 / 15,
-      0,
-    ]),
+    viewProjection: new Float32Array([d, 0, 0, 0, 0, 1, 0, 0, 0, 0, d / 15, -d, 0, 0, 4 / 15, 0]),
   } as const;
 }
 
@@ -381,12 +364,11 @@ export async function checkOcclusionBudget(device: GPUDevice) {
   }
 }
 
-export async function checkInvertedDepth(device: GPUDevice) {
+export async function checkReverseZLayers(device: GPUDevice) {
   for (const motion of [false, true]) {
-    const { mesh, renderer, paint, compare, destroy } = scene(device, motion, new Memory(), true);
+    const { mesh, renderer, compare, destroy } = scene(device, motion, new Memory(), true);
     try {
       const camera: Frame["camera"] = {
-        invertedDepth: true,
         position: [0, 0, 2],
         viewProjection: transform(),
       };
@@ -407,10 +389,9 @@ export async function checkInvertedDepth(device: GPUDevice) {
         );
         const inputs = renderer.screenInputs();
         check(
-          inputs.depth.format === "depth32float" && !!inputs.camera.invertedDepth,
+          inputs.depth.format === "depth32float",
           "Depth storage or camera did not keep reverse depth",
         );
-        if (motion) check(!!renderer.temporalInputs().invertedDepth, "History lost reverse depth");
       }
       const near = 0.076,
         far = 3950,
@@ -425,13 +406,6 @@ export async function checkInvertedDepth(device: GPUDevice) {
         });
         check(pixels[(32 * 64 + 32) * 4 + 1] > 90, "Millimetre layers changed order at range");
       }
-      let rejected = false;
-      try {
-        await paint([], { camera: { position: [0, 0, 0], viewProjection: transform() } });
-      } catch (e) {
-        rejected = e instanceof RangeError;
-      }
-      check(rejected, "Mismatched camera depth was not rejected");
     } finally {
       await destroy();
     }

@@ -9,7 +9,6 @@ struct Camera {
   intensity:f32,
   slices:f32,
   steps:f32,
-  skyDepth:f32,
 }
 @group(0) @binding(0) var<uniform> frame:Camera;
 @group(0) @binding(1) var depth:texture_depth_2d;
@@ -21,7 +20,7 @@ struct Camera {
 }
 fn world(p:vec2i)->vec4f {
   let d=textureLoad(depth,p,0);
-  if(d==frame.skyDepth){return vec4f(0.);}
+  if(d==0.){return vec4f(0.);}
   let uv=(vec2f(p)+.5)/frame.size;
   let h=frame.clipToWorld*vec4f(uv*vec2f(2.,-2.)+vec2f(-1.,1.),d,1.);
   let w=1./max(1e-10,h.w);
@@ -91,7 +90,7 @@ fn side(r:Receiver,axis:vec3f,dir:vec2f,limit:f32,jitter:f32)->vec2f{
   let location=world(p);
   if(location.w==0.){return 1.;}
   let z=frame.clipToWorld[2];
-  let eye=normalize(z.w*location.xyz-z.xyz)*select(-1.,1.,frame.skyDepth>0.);
+  let eye=normalize(z.xyz-z.w*location.xyz);
   let r=Receiver(p,location.xyz,eye,normal(encoded.xy));
   if(dot(r.n,eye)<0.){return 1.;}
   let right=dx(location);

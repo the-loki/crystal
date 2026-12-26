@@ -52,7 +52,6 @@ function fixture(device: GPUDevice, extra: RendererOptions = {}) {
       position: eye,
       target,
       aspect: 1,
-      invertedDepth: extra.invertedDepth ?? false,
     }),
     batches: [wall],
     msaa: false,
@@ -132,7 +131,6 @@ export async function checkFogRemoteDepth(device: GPUDevice) {
           aspect: 1,
           near,
           far,
-          invertedDepth: true,
         }),
         depth,
         sunDirection: [0, 1, 0],
@@ -175,11 +173,7 @@ export async function checkFogRemoteDepth(device: GPUDevice) {
 }
 
 export async function checkHeightFog(device: GPUDevice) {
-  for (const inverted of [false, true]) await heightFog(device, inverted);
-}
-
-async function heightFog(device: GPUDevice, invertedDepth: boolean) {
-  const { paint, scene, destroy } = fixture(device, { invertedDepth });
+  const { paint, scene, destroy } = fixture(device);
   try {
     const layer = { height: 0, density: 0.25, falloff: 0.5 };
     const options: FogOptions = { mode: "height", layers: [layer], color: [0, 0, 1], sun: 0 };
@@ -198,9 +192,8 @@ async function heightFog(device: GPUDevice, invertedDepth: boolean) {
     const position: Vec3 = [0, 0, 4];
     const parallel = {
       position,
-      invertedDepth,
       viewProjection: multiply(
-        orthographic(-3.25, 3.25, -3.25, 3.25, 0.1, 20, invertedDepth),
+        orthographic(-3.25, 3.25, -3.25, 3.25, 0.1, 20),
         lookAt(position, [0, 0, 0]),
       ),
     };
@@ -269,10 +262,7 @@ export async function checkHeightValidation(device: GPUDevice) {
 }
 
 export async function checkVolumeGrid(device: GPUDevice) {
-  for (const inverted of [false, true]) await volumeGrid(device, inverted);
-}
-async function volumeGrid(device: GPUDevice, invertedDepth: boolean) {
-  const { fog, paint, scene, destroy } = fixture(device, { invertedDepth });
+  const { fog, paint, scene, destroy } = fixture(device);
   try {
     const settings: FogOptions = {
       mode: "volume",
@@ -372,13 +362,9 @@ const medium: FogOptions = {
 };
 
 export async function checkVolumeLighting(device: GPUDevice) {
-  for (const inverted of [false, true]) await volumeLighting(device, inverted);
-}
-async function volumeLighting(device: GPUDevice, invertedDepth: boolean) {
   for (const projected of [false, true]) {
     const lights = new ForwardPlus({ maxLights: 4 });
     const { paint, scene, destroy } = fixture(device, {
-      invertedDepth,
       lights,
       ...(projected ? { shadow: new VirtualShadows({ pageSize: 32, capacity: 4 }) } : {}),
     });

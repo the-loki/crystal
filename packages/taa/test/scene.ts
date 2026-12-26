@@ -33,12 +33,11 @@ function red(buffer: ArrayBuffer, offset: number, size: number) {
   return pixels;
 }
 
-export function scene(device: GPUDevice, budget?: Memory, invertedDepth = false) {
+export function scene(device: GPUDevice, budget?: Memory) {
   const memory = new Memory();
   const post = new PostProcessor(device, "rgba8unorm", { hdr: true, memory });
   const renderer = new Renderer(device, post.sceneFormat, {
     motion: true,
-    invertedDepth,
     occlusion: true,
     shadowSize: 16,
     memory,
@@ -82,7 +81,7 @@ export function scene(device: GPUDevice, budget?: Memory, invertedDepth = false)
       height,
       shadows: false,
       occlusion: true,
-      camera: { viewProjection: matrix(), position: [0, 0, -1], invertedDepth },
+      camera: { viewProjection: matrix(), position: [0, 0, -1] },
       jitter: taa.jitter(),
       batches: [
         {

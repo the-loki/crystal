@@ -92,7 +92,6 @@ export interface Environment {
   shadowBias: number;
 }
 export interface TemporalInputs {
-  readonly invertedDepth?: boolean;
   readonly depth: GPUTexture;
   readonly motion: GPUTexture;
   readonly jitter: readonly [number, number];
@@ -129,7 +128,8 @@ export interface Frame {
   environment?: Partial<Environment>;
   width: number;
   height: number;
-  camera: { viewProjection: Float32Array; position: Vec3; invertedDepth?: boolean };
+  /** WebGPU reverse Z, near 1 and far 0, including custom projections. */
+  camera: { viewProjection: Float32Array; position: Vec3 };
   batches: readonly Batch[];
   msaa?: boolean;
   shadows?: boolean;
@@ -190,7 +190,6 @@ export interface IndirectLight {
 }
 
 export interface RendererOptions {
-  invertedDepth?: boolean;
   surfaceData?: boolean;
   indirect?: IndirectLight;
   sky?: Sky;

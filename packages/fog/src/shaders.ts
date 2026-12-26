@@ -2,7 +2,7 @@ export const common = /* wgsl */ `
 struct Parameters {
   world:mat4x4f, light:mat4x4f,
   eye:vec4f, sun:vec4f, power:vec4f, ambient:vec4f,
-  limits:vec4f, layer:vec3f, nearDepth:f32, second:vec3f, skyDepth:f32, grid:vec4f,
+  limits:vec4f, layer:vec3f, second:vec3f, grid:vec4f,
 }
 @group(0) @binding(0) var<uniform> fog:Parameters;
 struct Ray {origin:vec3f, direction:vec3f}
@@ -18,11 +18,11 @@ fn unproject(uv:vec2f,z:f32)->vec3f {
 fn rayAt(uv:vec2f)->Ray {
   if(abs(fog.world[2].w)>=1e-10){
     // Near and mid-plane positions may round to the same distant world coordinate.
-    let far=homogeneous(uv,fog.skyDepth);
+    let far=homogeneous(uv,0.);
     return Ray(fog.eye.xyz,normalize(far.xyz-fog.eye.xyz*far.w));
   }
-  let near=unproject(uv,fog.nearDepth);
-  let dir=normalize(fog.world[2].xyz)*(fog.skyDepth-fog.nearDepth);
+  let near=unproject(uv,1.);
+  let dir=-normalize(fog.world[2].xyz);
   let plane=near-dir*dot(near-fog.eye.xyz,dir);
   return Ray(plane,dir);
 }
@@ -74,7 +74,7 @@ export function composite(samples: number, lookup = analytic) {
 fn sampleFog(uv:vec2f,ray:Ray,z:f32)->vec4f {
   let clear=vec4f(0,0,0,1);
   var end=fog.limits.y;
-  if(z!=fog.skyDepth){
+  if(z!=0.){
     end=min(dot(unproject(uv,z)-ray.origin,ray.direction),end);
   } else if(fog.ambient.w==0.) {return clear;}
   if(end<=fog.limits.x){return clear;}

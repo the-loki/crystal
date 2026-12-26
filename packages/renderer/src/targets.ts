@@ -1,7 +1,6 @@
 import type { Optional } from "@crystal/core";
 import { type Memory, textureBytes } from "@crystal/resources";
 import { Allocation } from "./allocation.ts";
-import { type DepthMode, depthMode } from "./depth.ts";
 import type { Frame, RendererOptions } from "./types.ts";
 
 type SurfaceViews = {
@@ -28,11 +27,9 @@ export class Targets {
   private readonly sampled: boolean;
   readonly retained: boolean;
   readonly extra: boolean;
-  readonly mode: DepthMode;
 
   constructor(device: GPUDevice, format: GPUTextureFormat, options: RendererOptions) {
     this.device = device;
-    this.mode = depthMode(options);
     this.format = format;
     this.memory = options.memory;
     this.motion = !!options.motion;
@@ -45,7 +42,7 @@ export class Targets {
     const bytes = (format: GPUTextureFormat) =>
       textureBytes({ width, height, format, sampleCount });
     const msaa = sampleCount > 1;
-    const depthFormat = this.mode.format;
+    const depthFormat = "depth32float";
     const allocation = new Allocation(this.device, this.memory, "Forward attachments", {
       vram:
         bytes(depthFormat) +
@@ -123,7 +120,7 @@ export class Targets {
       depthStencilAttachment: {
         view: depthView,
         depthLoadOp: "clear",
-        depthClearValue: this.mode.far,
+        depthClearValue: 0,
         depthStoreOp: this.retained ? "store" : "discard",
       },
     };
