@@ -1,5 +1,7 @@
 import { medium } from "./air.ts";
 import { cirrus } from "./cirrus.ts";
+import { storm } from "./storm.ts";
+import { opticalCoefficients } from "./transport.ts";
 
 export const cloudy = /* wgsl */ `
 @group(0) @binding(4) var volumes:texture_3d<f32>;
@@ -8,7 +10,7 @@ export const cloudy = /* wgsl */ `
 override enhancedClouds:u32=1u;
 fn cloudQuality()->f32{
   if(enhancedClouds==0u){return 0.;}
-  return weather.optics.x;
+  return max(weather.optics.x,weather.optics.w);
 }
 
 fn sphere(direction:f32,h:f32,targetHeight:f32)->vec2f{
@@ -39,13 +41,17 @@ fn cloudPosition(direction:vec3f,t:f32)->vec3f{
   return p;
 }
 
+${storm}
 fn cloudDensity(p:vec3f,footprint:f32)->f32{
   let h=(p.y-weather.layer.x)/weather.layer.y;
   if(h<=0.||h>=1.){return 0.;}
   let lift=weather.profile.z;
   let horizontal=mix(.106,.079,lift);
   let shear=mix(.034,.018,lift)*h;
-  let q=vec3f(horizontal*p.x+shear,h*mix(.19,.17,lift),horizontal*p.z)/weather.origin.w;
+  let origin=vec3f(horizontal*p.x+shear,h*mix(.19,.17,lift),horizontal*p.z)/weather.origin.w;
+  var q=origin;
+  let strength=select(0.,weather.optics.w,enhancedClouds!=0u);
+  if(strength>0.){q-=anvilWind(h,strength);}
   let weatherMap=textureSampleLevel(volumes,repeatNoise,vec3f(q.x*.42,.31,q.z*.42),0.);
   let coverage=weather.layer.z*1.06-.53+(weatherMap.r-.5)*.78;
   let large=textureSampleLevel(volumes,repeatNoise,q+weatherMap.agr*.105,0.);
@@ -53,17 +59,22 @@ fn cloudDensity(p:vec3f,footprint:f32)->f32{
   let tower=smoothstep(.26,.78,.66*large.r+.34*weatherMap.r);
   let top=mix(.43+.4*large.r+.2*weatherMap.g,.34+.62*tower,lift);
   let shoulder=mix(.31,top*.65,lift);
-  let shape=smoothstep(base,base+mix(.1,.056,lift),h)*(1.-smoothstep(shoulder,top,h));
+  var shape=smoothstep(base,base+mix(.1,.056,lift),h)*(1.-smoothstep(shoulder,top,h));
   var density=.61*large.r+.35*large.g+.24*large.b+coverage*.46-.64-.32*(1.-shape);
   // Weather controls the spacing of banks. Cellular lobes are more pronounced
   // on the sunlit cap and the erosion field tears apart the base.
   let body=.52*large.r+.26*large.g+.22*large.b;
   let formation=body+coverage*.47-.54-.38*(1.-shape)+.059*tower;
   density=mix(density,formation,lift);
+  if(strength>0.){
+    let cell=thunderhead(h,coverage,weatherMap,large);
+    shape=mix(shape,cell.x,strength);
+    density=mix(density,cell.y,strength);
+  }
   let feather=mix(1.,smoothstep(-.27,-.1,density),lift);
   if(density<-.17-.1*lift||shape<=0.){return 0.;}
   if(footprint<.24){
-    var detail=q;
+    var detail=origin;
     if(cloudQuality()>0.) {
       let excess=max(0.,horizontal*weather.layer.y-.18);
       detail.y+=(h-.38)*excess*.81*cloudQuality()/weather.origin.w;
@@ -105,7 +116,8 @@ fn radiance(d:vec3f,p:vec3f,density:f32)->vec3f{
   let fill=.45*exp(-tau*.34)+.11*exp(-tau*.09);
   let light=weather.cloudLight.rgb*(direct*phase+fill)*.094;
   let bounce=weather.ambient.rgb*vec3f(.73,.84,1.)*(.33+.69*h);
-  let lift=weather.profile.z;
+  let strength=select(0.,weather.optics.w,enhancedClouds!=0u);
+  let lift=max(weather.profile.z,strength);
   if(lift==0.){return light+bounce;}
   let powder=1.-exp(-density*.28);
   let angle=smoothstep(-.5,.93,mu);
@@ -116,7 +128,33 @@ fn radiance(d:vec3f,p:vec3f,density:f32)->vec3f{
   let beam=weather.cloudLight.rgb*min(3.8,.096*core*diffusion+.072*silver);
   let ground=weather.ground.rgb*.014*weather.cloudLight.rgb*(1.-h);
   let multiple=weather.ambient.rgb*vec3f(.78,.91,1.09)*(.19+.93*h)+ground;
-  return mix(light+bounce,beam+multiple,lift);
+  var result=beam+multiple;
+  if(strength>0.){
+    let cell=stormLight(h,tau,phase,mu,diffusion,powder);
+    result=mix(result,cell,strength);
+  }
+  return mix(light+bounce,result,lift);
+}
+
+${opticalCoefficients}
+// A nearby cloud obscures the tangent and all air behind the hit.
+// Use the midpoint density and local source term on the visible segment.
+fn cloudPerspective(d:vec3f,p:vec3f,t:f32,surface:vec3f)->vec3f{
+  let h=max(0.,.5*(weather.origin.y+p.y));
+  let molecular=weather.air.x*rayleigh*exp(-h/8.);
+  let mist=.00444*weather.air.y*exp(-h/1.2);
+  let sand=weather.optics.y*exp(-h/weather.optics.z)/weather.optics.z;
+  let extinction=molecular+mist+sand*dust;
+  let aerosol=.9*mist+sand*dustScatter;
+  let mu=dot(d,weather.key.xyz);
+  let phase=.75*(1.+mu*mu);
+  let forward=min(8.,cloudPhase(mu,weather.air.w));
+  let observer=select(weather.beam.rgb,weather.lunar.rgb,weather.key.w>0.);
+  let direct=mix(observer,weather.cloudLight.rgb,.5)/(4.*skyPi);
+  let scatter=(molecular*phase+aerosol*forward)*direct;
+  let fill=(molecular+aerosol)*weather.ambient.rgb*.5;
+  let source=(scatter+fill)/max(extinction,vec3f(.000001));
+  return mix(source,surface,exp(-extinction*t));
 }
 
 fn march(d:vec3f,bg:vec3f,seed:f32,limit:f32,steps:u32)->vec4f{
@@ -159,6 +197,9 @@ fn march(d:vec3f,bg:vec3f,seed:f32,limit:f32,steps:u32)->vec4f{
     var p=cloudPosition(d,t);
     let footprint=step/weather.origin.w;
     var density:f32;
+    var weights=vec3f(0.);
+    var densities=vec3f(0.);
+    var separation=vec3f(0.);
     if(aligned>0. && footprint>.095) {
       let resolved=.018+t*.005+footprint*.052;
       let edge=.035*smoothstep(.24,1.74,t)*(1.-smoothstep(5.,13.,t));
@@ -177,13 +218,24 @@ fn march(d:vec3f,bg:vec3f,seed:f32,limit:f32,steps:u32)->vec4f{
         sum=front+center*centerWeight+back;
         density=sum/(2.+centerWeight);
       }
+      if(sum<.0001){continue;}
       var centroid=(back-front)/max(sum,.0001);
       if(advanced>0.){
         // Prefer the front irradiated surface when the interval is opaque.
-        let weights=1.-exp(-vec3f(front,center*centerWeight,back)*(step/(2.+centerWeight)));
-        let visible=weights*vec3f(1.,1.-weights.x,(1.-weights.x)*(1.-weights.y));
-        let middle=(visible.z-visible.x)/max(dot(visible,vec3f(1.)),.0001);
+        let absorbed=1.-exp(-vec3f(front,center*centerWeight,back)*(step/(2.+centerWeight)));
+        let visible=absorbed*vec3f(1.,1.-absorbed.x,(1.-absorbed.x)*(1.-absorbed.y));
+        let normalized=visible/max(dot(visible,vec3f(1.)),.0001);
+        let middle=normalized.z-normalized.x;
         centroid=mix(centroid*centerWeight,middle,advanced);
+        // A single lighting point can jump between disconnected towers
+        // kilometres apart. Resolve their irradiance independently.
+        let split=smoothstep(.74,1.31,footprint)*advanced;
+        if(split>0.){
+          weights=normalized;
+          centroid-=middle*split;
+          separation=offset*split;
+          densities=mix(vec3f(density),vec3f(front,center,back),split);
+        }
       }
       p+=offset*centroid;
     }else if(footprint>.048){
@@ -198,7 +250,23 @@ fn march(d:vec3f,bg:vec3f,seed:f32,limit:f32,steps:u32)->vec4f{
     let opacity=1.-exp(-step*density*(1.-smoothstep(extent*13./23.,extent,t)));
     let air=mix(.054,.025,weather.profile.z);
     let haze=exp(-t*air)*(1.-smoothstep(extent*8./23.,extent*22./23.,t));
-    light+=transmission*opacity*mix(bg,radiance(d,p,density),haze);
+    var surface=vec3f(0.);
+    if(all(weights==vec3f(0.))){
+      surface=radiance(d,p,density);
+    }else{
+      for(var k=0u;k<3u;k++){
+        if(weights[k]<.0001){continue;}
+        let at=p+separation*(f32(k)-1.);
+        surface+=weights[k]*radiance(d,at,densities[k]);
+      }
+    }
+    var color=mix(bg,surface,haze);
+    if(advanced>0.){
+      let nearColor=cloudPerspective(d,p,t,surface);
+      let fade=smoothstep(extent*.62,extent*.96,t);
+      color=mix(color,mix(nearColor,bg,fade),advanced);
+    }
+    light+=transmission*opacity*color;
     transmission*=1.-opacity;
     if(transmission<cutoff){break;}
   }

@@ -11,6 +11,7 @@ const fraction = s.number({ minimum: 0, maximum: 1 });
 const clouds = s.object({
   distance: s.optional(s.number({ minimum: 1000, maximum: 250000 })),
   convection: s.optional(fraction),
+  storm: s.optional(fraction),
   cirrus: s.optional(fraction),
   coverage: s.optional(fraction),
   base: s.optional(s.number({ minimum: 10, maximum: 32000 })),

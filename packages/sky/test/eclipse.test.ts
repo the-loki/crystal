@@ -51,6 +51,8 @@ test("invalid sky extensions are rejected before an update", () => {
     { clouds: { distance: -20 } },
     { clouds: { cirrus: 1.5 } },
     { clouds: { convection: -0.1 } },
+    { clouds: { storm: -0.1 } },
+    { clouds: { storm: 1.01 } },
   ])
     assert.throws(() => lighting(bad), RangeError);
 });
