@@ -7,6 +7,8 @@
 | [千灯山](momiji.mp4) | [场景](https://github.com/the-loki/crystal/tree/fb802ff2567c79418708974d4b955d406516885c/examples/momiji) | [三处祈愿灯、月夜烟花](inputs/momiji.json) | 926 |
 | [宵祭](pinball.mp4) | [场景](https://github.com/the-loki/crystal/tree/fb802ff2567c79418708974d4b955d406516885c/examples/pinball) | [蓄力、右挡板回击、5,825 分](inputs/pinball.json) | 744 |
 | [潮光](tidelight.mp4) | [场景](https://github.com/the-loki/crystal/tree/fb802ff2567c79418708974d4b955d406516885c/examples/tidelight) | [三关 18 枚星贝、三颗心](inputs/tidelight.json) | 1,148 |
+| [风切海岸](saltline.mp4) | [场景](https://github.com/the-loki/crystal/tree/5e008e2619dd71a60d75da7498fa4ba17401ba53/examples/saltline) | [驾驶辅助开启，9 道门，36.189 秒夺冠](inputs/saltline.json) | 2,855 |
+| [雨幕遗庭](veilward.mp4) | [场景](https://github.com/the-loki/crystal/tree/5e008e2619dd71a60d75da7498fa4ba17401ba53/examples/veilward) | [S 级通关，击败 6 名敌人，11 次弹反，15 连击，零倒地](inputs/veilward.json) | 3,287 |
 
 在对应的运行版本中，可用 `node scripts/record.mjs momiji ./my-movie.mp4 --audio --tape ./video/inputs/momiji.json` 复现。若在主分支运行，请先单独保存表格所链接的输入 JSON 并将路径传给 `--tape`。原始模拟在浏览器暂停状态下用真实键盘、鼠标事件和固定步推进，不直接写玩法状态。硬件、浏览器和物理库版本可能影响重放。
 

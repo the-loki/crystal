@@ -1,0 +1,839 @@
+{
+  "scene": "veilward/v1",
+  "seed": 47,
+  "hz": 60,
+  "plugins": [
+    "abilities",
+    "veilward.battle",
+    "veilward.scenery",
+    "veilward.audio",
+    "veilward.view",
+    "veilward.input"
+  ],
+  "events": [
+    {
+      "tick": 122,
+      "inputs": [
+        {
+          "type": "start"
+        }
+      ]
+    },
+    {
+      "tick": 123,
+      "inputs": [
+        {
+          "type": "move",
+          "left": 0,
+          "forward": 1
+        }
+      ]
+    },
+    {
+      "tick": 188,
+      "inputs": [
+        {
+          "type": "lock"
+        }
+      ]
+    },
+    {
+      "tick": 278,
+      "inputs": [
+        {
+          "type": "attack",
+          "down": true
+        }
+      ]
+    },
+    {
+      "tick": 288,
+      "inputs": [
+        {
+          "type": "move",
+          "left": 0,
+          "forward": 0
+        }
+      ]
+    },
+    {
+      "tick": 323,
+      "inputs": [
+        {
+          "type": "parry",
+          "down": true
+        }
+      ]
+    },
+    {
+      "tick": 343,
+      "inputs": [
+        {
+          "type": "parry",
+          "down": false
+        }
+      ]
+    },
+    {
+      "tick": 388,
+      "inputs": [
+        {
+          "type": "attack",
+          "down": false
+        },
+        {
+          "type": "move",
+          "left": 0,
+          "forward": 1
+        }
+      ]
+    },
+    {
+      "tick": 428,
+      "inputs": [
+        {
+          "type": "attack",
+          "down": true
+        }
+      ]
+    },
+    {
+      "tick": 438,
+      "inputs": [
+        {
+          "type": "move",
+          "left": 0,
+          "forward": 0
+        }
+      ]
+    },
+    {
+      "tick": 468,
+      "inputs": [
+        {
+          "type": "parry",
+          "down": true
+        }
+      ]
+    },
+    {
+      "tick": 488,
+      "inputs": [
+        {
+          "type": "parry",
+          "down": false
+        }
+      ]
+    },
+    {
+      "tick": 503,
+      "inputs": [
+        {
+          "type": "burst"
+        }
+      ]
+    },
+    {
+      "tick": 543,
+      "inputs": [
+        {
+          "type": "attack",
+          "down": false
+        },
+        {
+          "type": "move",
+          "left": 0,
+          "forward": 1
+        }
+      ]
+    },
+    {
+      "tick": 643,
+      "inputs": [
+        {
+          "type": "attack",
+          "down": true
+        }
+      ]
+    },
+    {
+      "tick": 658,
+      "inputs": [
+        {
+          "type": "move",
+          "left": 0,
+          "forward": 0
+        }
+      ]
+    },
+    {
+      "tick": 773,
+      "inputs": [
+        {
+          "type": "attack",
+          "down": false
+        },
+        {
+          "type": "move",
+          "left": 0,
+          "forward": 1
+        }
+      ]
+    },
+    {
+      "tick": 878,
+      "inputs": [
+        {
+          "type": "lock"
+        }
+      ]
+    },
+    {
+      "tick": 978,
+      "inputs": [
+        {
+          "type": "attack",
+          "down": true
+        }
+      ]
+    },
+    {
+      "tick": 993,
+      "inputs": [
+        {
+          "type": "move",
+          "left": 0,
+          "forward": 0
+        }
+      ]
+    },
+    {
+      "tick": 1108,
+      "inputs": [
+        {
+          "type": "attack",
+          "down": false
+        },
+        {
+          "type": "move",
+          "left": 0,
+          "forward": 1
+        }
+      ]
+    },
+    {
+      "tick": 1263,
+      "inputs": [
+        {
+          "type": "lock"
+        }
+      ]
+    },
+    {
+      "tick": 1323,
+      "inputs": [
+        {
+          "type": "burst"
+        }
+      ]
+    },
+    {
+      "tick": 1333,
+      "inputs": [
+        {
+          "type": "attack",
+          "down": true
+        }
+      ]
+    },
+    {
+      "tick": 1413,
+      "inputs": [
+        {
+          "type": "move",
+          "left": 0,
+          "forward": 0
+        }
+      ]
+    },
+    {
+      "tick": 1483,
+      "inputs": [
+        {
+          "type": "parry",
+          "down": true
+        }
+      ]
+    },
+    {
+      "tick": 1498,
+      "inputs": [
+        {
+          "type": "move",
+          "left": 0,
+          "forward": 1
+        }
+      ]
+    },
+    {
+      "tick": 1503,
+      "inputs": [
+        {
+          "type": "parry",
+          "down": false
+        }
+      ]
+    },
+    {
+      "tick": 1543,
+      "inputs": [
+        {
+          "type": "move",
+          "left": 0,
+          "forward": 0
+        }
+      ]
+    },
+    {
+      "tick": 1583,
+      "inputs": [
+        {
+          "type": "parry",
+          "down": true
+        }
+      ]
+    },
+    {
+      "tick": 1598,
+      "inputs": [
+        {
+          "type": "move",
+          "left": 0,
+          "forward": 1
+        }
+      ]
+    },
+    {
+      "tick": 1603,
+      "inputs": [
+        {
+          "type": "parry",
+          "down": false
+        }
+      ]
+    },
+    {
+      "tick": 1643,
+      "inputs": [
+        {
+          "type": "move",
+          "left": 0,
+          "forward": 0
+        }
+      ]
+    },
+    {
+      "tick": 1693,
+      "inputs": [
+        {
+          "type": "dodge"
+        }
+      ]
+    },
+    {
+      "tick": 1713,
+      "inputs": [
+        {
+          "type": "attack",
+          "down": false
+        }
+      ]
+    },
+    {
+      "tick": 1733,
+      "inputs": [
+        {
+          "type": "move",
+          "left": 0,
+          "forward": 1
+        }
+      ]
+    },
+    {
+      "tick": 1758,
+      "inputs": [
+        {
+          "type": "attack",
+          "down": true
+        }
+      ]
+    },
+    {
+      "tick": 1768,
+      "inputs": [
+        {
+          "type": "move",
+          "left": 0,
+          "forward": 0
+        }
+      ]
+    },
+    {
+      "tick": 1778,
+      "inputs": [
+        {
+          "type": "burst"
+        }
+      ]
+    },
+    {
+      "tick": 1908,
+      "inputs": [
+        {
+          "type": "parry",
+          "down": true
+        }
+      ]
+    },
+    {
+      "tick": 1928,
+      "inputs": [
+        {
+          "type": "parry",
+          "down": false
+        },
+        {
+          "type": "move",
+          "left": 0,
+          "forward": 1
+        }
+      ]
+    },
+    {
+      "tick": 1963,
+      "inputs": [
+        {
+          "type": "move",
+          "left": 0,
+          "forward": 0
+        }
+      ]
+    },
+    {
+      "tick": 2013,
+      "inputs": [
+        {
+          "type": "parry",
+          "down": true
+        }
+      ]
+    },
+    {
+      "tick": 2028,
+      "inputs": [
+        {
+          "type": "move",
+          "left": 0,
+          "forward": 1
+        }
+      ]
+    },
+    {
+      "tick": 2033,
+      "inputs": [
+        {
+          "type": "parry",
+          "down": false
+        }
+      ]
+    },
+    {
+      "tick": 2038,
+      "inputs": [
+        {
+          "type": "attack",
+          "down": false
+        }
+      ]
+    },
+    {
+      "tick": 2043,
+      "inputs": [
+        {
+          "type": "attack",
+          "down": true
+        }
+      ]
+    },
+    {
+      "tick": 2048,
+      "inputs": [
+        {
+          "type": "burst"
+        }
+      ]
+    },
+    {
+      "tick": 2098,
+      "inputs": [
+        {
+          "type": "attack",
+          "down": false
+        }
+      ]
+    },
+    {
+      "tick": 2218,
+      "inputs": [
+        {
+          "type": "attack",
+          "down": true
+        }
+      ]
+    },
+    {
+      "tick": 2233,
+      "inputs": [
+        {
+          "type": "move",
+          "left": 0,
+          "forward": 0
+        }
+      ]
+    },
+    {
+      "tick": 2248,
+      "inputs": [
+        {
+          "type": "dodge"
+        }
+      ]
+    },
+    {
+      "tick": 2263,
+      "inputs": [
+        {
+          "type": "attack",
+          "down": false
+        }
+      ]
+    },
+    {
+      "tick": 2288,
+      "inputs": [
+        {
+          "type": "move",
+          "left": 0,
+          "forward": 1
+        }
+      ]
+    },
+    {
+      "tick": 2318,
+      "inputs": [
+        {
+          "type": "attack",
+          "down": true
+        }
+      ]
+    },
+    {
+      "tick": 2353,
+      "inputs": [
+        {
+          "type": "move",
+          "left": 0,
+          "forward": 0
+        }
+      ]
+    },
+    {
+      "tick": 2363,
+      "inputs": [
+        {
+          "type": "parry",
+          "down": true
+        }
+      ]
+    },
+    {
+      "tick": 2378,
+      "inputs": [
+        {
+          "type": "move",
+          "left": 0,
+          "forward": 1
+        }
+      ]
+    },
+    {
+      "tick": 2383,
+      "inputs": [
+        {
+          "type": "parry",
+          "down": false
+        }
+      ]
+    },
+    {
+      "tick": 2388,
+      "inputs": [
+        {
+          "type": "attack",
+          "down": false
+        }
+      ]
+    },
+    {
+      "tick": 2403,
+      "inputs": [
+        {
+          "type": "attack",
+          "down": true
+        }
+      ]
+    },
+    {
+      "tick": 2423,
+      "inputs": [
+        {
+          "type": "move",
+          "left": 0,
+          "forward": 0
+        }
+      ]
+    },
+    {
+      "tick": 2453,
+      "inputs": [
+        {
+          "type": "parry",
+          "down": true
+        }
+      ]
+    },
+    {
+      "tick": 2468,
+      "inputs": [
+        {
+          "type": "move",
+          "left": 0,
+          "forward": 1
+        }
+      ]
+    },
+    {
+      "tick": 2473,
+      "inputs": [
+        {
+          "type": "parry",
+          "down": false
+        },
+        {
+          "type": "attack",
+          "down": false
+        }
+      ]
+    },
+    {
+      "tick": 2498,
+      "inputs": [
+        {
+          "type": "attack",
+          "down": true
+        }
+      ]
+    },
+    {
+      "tick": 2513,
+      "inputs": [
+        {
+          "type": "move",
+          "left": 0,
+          "forward": 0
+        }
+      ]
+    },
+    {
+      "tick": 2548,
+      "inputs": [
+        {
+          "type": "parry",
+          "down": true
+        }
+      ]
+    },
+    {
+      "tick": 2563,
+      "inputs": [
+        {
+          "type": "move",
+          "left": 0,
+          "forward": 1
+        }
+      ]
+    },
+    {
+      "tick": 2568,
+      "inputs": [
+        {
+          "type": "parry",
+          "down": false
+        }
+      ]
+    },
+    {
+      "tick": 2583,
+      "inputs": [
+        {
+          "type": "burst"
+        }
+      ]
+    },
+    {
+      "tick": 2658,
+      "inputs": [
+        {
+          "type": "move",
+          "left": 0,
+          "forward": 0
+        },
+        {
+          "type": "dodge"
+        }
+      ]
+    },
+    {
+      "tick": 2673,
+      "inputs": [
+        {
+          "type": "attack",
+          "down": false
+        }
+      ]
+    },
+    {
+      "tick": 2698,
+      "inputs": [
+        {
+          "type": "move",
+          "left": 0,
+          "forward": 1
+        }
+      ]
+    },
+    {
+      "tick": 2728,
+      "inputs": [
+        {
+          "type": "attack",
+          "down": true
+        }
+      ]
+    },
+    {
+      "tick": 2748,
+      "inputs": [
+        {
+          "type": "move",
+          "left": 0,
+          "forward": 0
+        }
+      ]
+    },
+    {
+      "tick": 2773,
+      "inputs": [
+        {
+          "type": "parry",
+          "down": true
+        }
+      ]
+    },
+    {
+      "tick": 2788,
+      "inputs": [
+        {
+          "type": "move",
+          "left": 0,
+          "forward": 1
+        }
+      ]
+    },
+    {
+      "tick": 2793,
+      "inputs": [
+        {
+          "type": "parry",
+          "down": false
+        }
+      ]
+    },
+    {
+      "tick": 2818,
+      "inputs": [
+        {
+          "type": "move",
+          "left": 0,
+          "forward": 0
+        }
+      ]
+    },
+    {
+      "tick": 2883,
+      "inputs": [
+        {
+          "type": "dodge"
+        }
+      ]
+    },
+    {
+      "tick": 2903,
+      "inputs": [
+        {
+          "type": "attack",
+          "down": false
+        }
+      ]
+    },
+    {
+      "tick": 2923,
+      "inputs": [
+        {
+          "type": "move",
+          "left": 0,
+          "forward": 1
+        }
+      ]
+    },
+    {
+      "tick": 2948,
+      "inputs": [
+        {
+          "type": "attack",
+          "down": true
+        }
+      ]
+    },
+    {
+      "tick": 2963,
+      "inputs": [
+        {
+          "type": "move",
+          "left": 0,
+          "forward": 0
+        }
+      ]
+    },
+    {
+      "tick": 2993,
+      "inputs": [
+        {
+          "type": "parry",
+          "down": true
+        }
+      ]
+    }
+  ],
+  "endTick": 3287
+}

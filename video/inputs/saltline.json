@@ -1,0 +1,268 @@
+{
+  "scene": "saltline/v1",
+  "seed": 317,
+  "hz": 60,
+  "plugins": [
+    "physics",
+    "saltline.race",
+    "saltline.audio",
+    "saltline.scenery",
+    "saltline.view",
+    "saltline.input"
+  ],
+  "events": [
+    {
+      "tick": 133,
+      "inputs": [
+        {
+          "type": "drive",
+          "left": 0,
+          "gas": 1,
+          "brake": 0,
+          "handbrake": false,
+          "boost": false
+        }
+      ]
+    },
+    {
+      "tick": 166,
+      "inputs": [
+        {
+          "type": "drive",
+          "left": 0,
+          "gas": 1,
+          "brake": 0,
+          "handbrake": false,
+          "boost": true
+        }
+      ]
+    },
+    {
+      "tick": 514,
+      "inputs": [
+        {
+          "type": "drive",
+          "left": 1,
+          "gas": 1,
+          "brake": 0,
+          "handbrake": false,
+          "boost": true
+        }
+      ]
+    },
+    {
+      "tick": 541,
+      "inputs": [
+        {
+          "type": "drive",
+          "left": 0,
+          "gas": 1,
+          "brake": 0,
+          "handbrake": false,
+          "boost": true
+        }
+      ]
+    },
+    {
+      "tick": 638,
+      "inputs": [
+        {
+          "type": "drive",
+          "left": -1,
+          "gas": 1,
+          "brake": 0,
+          "handbrake": false,
+          "boost": true
+        }
+      ]
+    },
+    {
+      "tick": 694,
+      "inputs": [
+        {
+          "type": "drive",
+          "left": 0,
+          "gas": 1,
+          "brake": 0,
+          "handbrake": false,
+          "boost": true
+        }
+      ]
+    },
+    {
+      "tick": 816,
+      "inputs": [
+        {
+          "type": "camera"
+        }
+      ]
+    },
+    {
+      "tick": 998,
+      "inputs": [
+        {
+          "type": "camera"
+        }
+      ]
+    },
+    {
+      "tick": 1088,
+      "inputs": [
+        {
+          "type": "drive",
+          "left": 1,
+          "gas": 1,
+          "brake": 0,
+          "handbrake": false,
+          "boost": true
+        }
+      ]
+    },
+    {
+      "tick": 1144,
+      "inputs": [
+        {
+          "type": "drive",
+          "left": 0,
+          "gas": 1,
+          "brake": 0,
+          "handbrake": false,
+          "boost": true
+        }
+      ]
+    },
+    {
+      "tick": 1281,
+      "inputs": [
+        {
+          "type": "camera"
+        },
+        {
+          "type": "camera"
+        }
+      ]
+    },
+    {
+      "tick": 1520,
+      "inputs": [
+        {
+          "type": "drive",
+          "left": -1,
+          "gas": 1,
+          "brake": 0,
+          "handbrake": false,
+          "boost": true
+        }
+      ]
+    },
+    {
+      "tick": 1574,
+      "inputs": [
+        {
+          "type": "drive",
+          "left": 0,
+          "gas": 1,
+          "brake": 0,
+          "handbrake": false,
+          "boost": true
+        }
+      ]
+    },
+    {
+      "tick": 1765,
+      "inputs": [
+        {
+          "type": "camera"
+        },
+        {
+          "type": "camera"
+        },
+        {
+          "type": "camera"
+        }
+      ]
+    },
+    {
+      "tick": 1895,
+      "inputs": [
+        {
+          "type": "camera"
+        }
+      ]
+    },
+    {
+      "tick": 1969,
+      "inputs": [
+        {
+          "type": "drive",
+          "left": 1,
+          "gas": 1,
+          "brake": 0,
+          "handbrake": false,
+          "boost": true
+        }
+      ]
+    },
+    {
+      "tick": 2023,
+      "inputs": [
+        {
+          "type": "drive",
+          "left": 0,
+          "gas": 1,
+          "brake": 0,
+          "handbrake": false,
+          "boost": true
+        }
+      ]
+    },
+    {
+      "tick": 2195,
+      "inputs": [
+        {
+          "type": "drive",
+          "left": -1,
+          "gas": 1,
+          "brake": 0,
+          "handbrake": false,
+          "boost": true
+        }
+      ]
+    },
+    {
+      "tick": 2222,
+      "inputs": [
+        {
+          "type": "drive",
+          "left": 0,
+          "gas": 1,
+          "brake": 0,
+          "handbrake": false,
+          "boost": true
+        }
+      ]
+    },
+    {
+      "tick": 2511,
+      "inputs": [
+        {
+          "type": "drive",
+          "left": 0,
+          "gas": 1,
+          "brake": 0,
+          "handbrake": false,
+          "boost": false
+        },
+        {
+          "type": "drive",
+          "left": 0,
+          "gas": 0,
+          "brake": 0,
+          "handbrake": false,
+          "boost": false
+        }
+      ]
+    }
+  ],
+  "endTick": 2855
+}
