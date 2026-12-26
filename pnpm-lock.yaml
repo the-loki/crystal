@@ -354,6 +354,27 @@ importers:
         specifier: workspace:*
         version: link:../resources
 
+  packages/fog:
+    dependencies:
+      '@crystal/core':
+        specifier: workspace:*
+        version: link:../core
+      '@crystal/geometry':
+        specifier: workspace:*
+        version: link:../geometry
+      '@crystal/gpu':
+        specifier: workspace:*
+        version: link:../gpu
+      '@crystal/graph':
+        specifier: workspace:*
+        version: link:../graph
+      '@crystal/renderer':
+        specifier: workspace:*
+        version: link:../renderer
+      '@crystal/resources':
+        specifier: workspace:*
+        version: link:../resources
+
   packages/geometry: {}
 
   packages/gltf:
