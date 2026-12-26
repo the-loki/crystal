@@ -142,7 +142,9 @@ export function createFlight<Input = never>(world: World, options: FlightOptions
   const physics: PhysicsOptions = {
     timeStep: dt,
     gravity: [0, -gravity, 0],
+    watchContacts: land.traffic.bodies.map((body) => [id, body.id]),
     bodies: [
+      ...land.traffic.bodies,
       {
         id,
         motion: "dynamic",
@@ -161,6 +163,7 @@ export function createFlight<Input = never>(world: World, options: FlightOptions
     name: "heliograph.flight",
     requires: ["physics"],
     systems: [
+      { phase: "update", run: land.traffic.advance },
       { phase: "update", run: (step) => update(step, id, land, home) },
       { phase: "late", run: (step) => after(step, id, land) },
     ],
@@ -169,5 +172,12 @@ export function createFlight<Input = never>(world: World, options: FlightOptions
       world.destroy(id);
     },
   };
-  return { id, physics, plugin, canWarp: land.accepts, sight: land.sight };
+  return {
+    id,
+    physics,
+    plugin,
+    canWarp: land.accepts,
+    sight: land.sight,
+    moving: land.traffic.inspect,
+  };
 }
