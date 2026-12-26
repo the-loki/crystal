@@ -219,11 +219,37 @@ test("The paved runway ends inside the flat basin and leaves each mirror pier on
     inspect(row, ([x, y, z]) => {
       const r = Math.hypot(x - 1200, z + 8750);
       assert.ok(y >= 179 && y < 181.5 && r < 2830);
+      if (y > 180.2) assert.ok(Math.hypot(x - 684, z + 9100) > 58);
       if (y > 180.1 && r > 700) rings.add(Math.round(r));
       if (y > 180.1 && z > -6900 && Math.abs(x - 1200) < 36) shoulders++;
     });
   }
   assert.ok(shoulders >= 8);
   assert.ok([775, 1354, 2048, 2736].every((r) => rings.has(r - 12) && rings.has(r + 12)));
+  station.destroy();
+});
+
+test("The receiver uncovers its absorber while the array locks on, then dims when the sun disappears", () => {
+  const { renderer, types } = lab();
+  const station = createSolar(renderer, () => 180);
+  const rows = station.update(approach, 0, 0, 0);
+  const absorber = rows.find((row) => row.pbr && types.get(row.pbr) === 1403);
+  assert.ok(absorber);
+  const heat = absorber.instances[0];
+  const sleeves = rows.filter(
+    (row) =>
+      row !== absorber &&
+      row.instances.some(({ model: m }) => m[12] === 684 && m[13] === 505 && m[14] === -9100),
+  );
+  assert.equal(heat.emissive, 0);
+  station.update(approach, 5, 0.35, 0);
+  const shutter = sleeves.map((r) => r.instances[0].model).find((m) => m[13] > 505);
+  assert.ok(shutter);
+  assert.ok(shutter[13] > 520 && shutter[13] < 534);
+  station.update(approach, 5, 1, 0);
+  assert.ok(shutter[13] >= 553 && Number(heat.emissive) > 8);
+  station.update(approach, 5, 1, 1);
+  assert.ok(Number(heat.emissive) < 3);
+  assert.deepEqual([...heat.model.subarray(12, 15)], [684, 505, -9100]);
   station.destroy();
 });

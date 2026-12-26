@@ -5,6 +5,8 @@ import { field } from "./field.ts";
 import { origin, type Row, type Site } from "./frame.ts";
 import { instrument } from "./instrument.ts";
 import { pavement } from "./pavement.ts";
+import { plant } from "./plant.ts";
+import { collector } from "./receiver.ts";
 
 export { solarSurfaceWGSL } from "./finish.ts";
 export { solarSite } from "./frame.ts";
@@ -46,12 +48,11 @@ export function createSolar(
   try {
     control(site);
     pavement(site);
-    const track = instrument(site),
-      focus = field(site);
+    plant(site);
+    const systems = [instrument(site), collector(site), field(site)];
     function update(eye: Vec3, time: number, active: number, eclipse: number): readonly Row[] {
       if (destroyed) throw Error("Solar station destroyed");
-      track(eye, time, active, eclipse);
-      focus(eye, time, active, eclipse);
+      for (const sample of systems) sample(eye, time, active, eclipse);
       return rows;
     }
     return { update, destroy };

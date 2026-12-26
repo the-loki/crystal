@@ -1,5 +1,17 @@
 import { type MeshData, surface, transform, type Vec3 } from "@crystal/geometry";
-import { amber, ceramic, concrete, Frame, iron, orange, origin, type Site, tau } from "./frame.ts";
+import { receiver } from "./field.ts";
+import {
+  amber,
+  ceramic,
+  concrete,
+  Frame,
+  iron,
+  orange,
+  origin,
+  ramp,
+  type Site,
+  tau,
+} from "./frame.ts";
 
 const loops = [775, 1354, 2048, 2736];
 const shoulders = [-16, -12, 0, 12, 16];
@@ -23,7 +35,21 @@ function road(
   return strip;
 }
 
+function serviceRadius(a: number) {
+  const x = receiver[0] - origin[0],
+    z = receiver[2] - origin[2];
+  const along = (Math.sin(a) * x + Math.cos(a) * z) / Math.hypot(x, z);
+  return 628 + 83 * ramp(along, 0.821, 0.969);
+}
+
 function roads(f: Frame) {
+  f.add(
+    road(4050, 192, 0.241, (d, v) => {
+      const a = tau * v,
+        r = serviceRadius(a) + d;
+      return [r * Math.sin(a), 0, r * Math.cos(a)];
+    }),
+  );
   for (const r of loops) {
     f.add(
       road(tau * r, 384, 0.408, (d, v) => [
@@ -35,7 +61,7 @@ function roads(f: Frame) {
   }
   for (let i = 0; i < 12; i++) {
     const a = (tau * i) / 12;
-    const start = i % 3 ? 626 : 433;
+    const start = i % 3 ? serviceRadius(a) - 3 : 433;
     const length = 2796 - start;
     f.add(
       road(length, 1, 0.297, (d, v) => {
