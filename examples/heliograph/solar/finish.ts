@@ -20,7 +20,15 @@ if(materialVariant()==1400u || materialVariant()==1404u){
    let down=saturate(.65-s.normal.y);
    s.albedo*=1.-down*(.25*oil+.67*dark);
  }
- if(code==4.){
+ if(code==3.){
+   let facing=abs(s.normal.y);
+   let rib=1.-smoothstep(.1,.38,abs(fract(f.world.y*.711)-.5));
+   let fine=1.-smoothstep(96.,692.,length(f.world-frame.eye.xyz));
+   let drip=noise(vec2f(f.world.x+f.world.z,f.world.y*.082));
+   s.albedo*=.84+fine*mix(.39*rib-.32*drip,0.,facing);
+   s.metallic=.59;
+   s.roughness=.38+.13*wear;
+ }else if(code==4.){
    let cell=vec2f(f.world.x+f.world.z,f.world.y)*vec2f(.297,.32);
    let lit=hash(floor(cell*vec2f(.25,1.)));
    let seam=abs(fract(cell)-.5);

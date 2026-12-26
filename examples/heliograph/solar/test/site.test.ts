@@ -325,3 +325,21 @@ test("Calibration lights respond to the scan without changing the certified land
   assert.deepEqual(pad.instances[0].model, matrix);
   station.destroy();
 });
+
+test("A service bridge connects the dome gallery and lab above the open loading yards", () => {
+  const { renderer, inspect } = lab();
+  const station = createSolar(renderer, () => 180);
+  const span = new Set<number>();
+  let apron = 0;
+  for (const row of station.update(solarSite, 4, 1, 0)) {
+    if (row.instances.length > 32) continue;
+    inspect(row, ([x, y, z]) => {
+      if (Math.abs(z + 8463) > 29 || y < 190) return;
+      const u = x - 1200;
+      if (u > 275 && u < 349 && y > 216 && y < 252) span.add(Math.floor(u / 11));
+      if (u < -100 && u > -261 && y > 208 && y < 246) apron++;
+    });
+  }
+  assert.ok(span.size >= 6 && apron > 70);
+  station.destroy();
+});
