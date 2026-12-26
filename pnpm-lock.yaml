@@ -194,6 +194,48 @@ importers:
         specifier: 6.0.3
         version: 6.0.3
 
+  examples/momiji:
+    dependencies:
+      '@crystal/2d':
+        specifier: workspace:*
+        version: link:../../packages/2d
+      '@crystal/effects':
+        specifier: workspace:*
+        version: link:../../packages/effects
+      '@crystal/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
+      '@crystal/geometry':
+        specifier: workspace:*
+        version: link:../../packages/geometry
+      '@crystal/graph':
+        specifier: workspace:*
+        version: link:../../packages/graph
+      '@crystal/lightmap':
+        specifier: workspace:*
+        version: link:../../packages/lightmap
+      '@crystal/lights':
+        specifier: workspace:*
+        version: link:../../packages/lights
+      '@crystal/post':
+        specifier: workspace:*
+        version: link:../../packages/post
+      '@crystal/renderer':
+        specifier: workspace:*
+        version: link:../../packages/renderer
+      '@crystal/shadows':
+        specifier: workspace:*
+        version: link:../../packages/shadows
+      '@crystal/streaming':
+        specifier: workspace:*
+        version: link:../../packages/streaming
+      '@crystal/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      '@crystal/virtual-texture':
+        specifier: workspace:*
+        version: link:../../packages/virtual-texture
+
   examples/pinball:
     dependencies:
       '@crystal/2d':

@@ -1,0 +1,270 @@
+import { type ParticlePool, ParticleRenderer } from "@crystal/effects";
+import type { Engine, Frame, Memory, Optional, Reservation } from "@crystal/engine";
+import { camera, multiply, plane, transform } from "@crystal/geometry";
+import { compileGraph } from "@crystal/graph";
+import { PostProcessor } from "@crystal/post";
+import { type Batch, Renderer, type Frame as View } from "@crystal/renderer";
+import { VirtualShadows } from "@crystal/shadows";
+import { createTerrain } from "@crystal/streaming";
+import { clouds, moonlight, sunset, water } from "./atmosphere.ts";
+import { decor } from "./drift.ts";
+import { garden } from "./garden.ts";
+import { landmarks } from "./landmarks.ts";
+import { landing, lighting } from "./lighting.ts";
+import { Model } from "./model.ts";
+import { height, terrainColor } from "./mountains.ts";
+import type { Input, Progress } from "./play.ts";
+import { lakeTiles } from "./ripples.ts";
+
+const flip = transform([0, 0, 0], [0, 0, 0], [1, -1, 1]);
+const mirrorFormat = "rgba16float";
+function mirror(device: GPUDevice, memory: Memory) {
+  let image: Optional<GPUTexture>;
+  let ticket: Optional<Reservation>;
+  function destroy() {
+    image?.destroy();
+    ticket?.release(device.queue.onSubmittedWorkDone());
+    image = undefined;
+    ticket = undefined;
+  }
+  function target(w: number, h: number) {
+    const width = Math.ceil(w * 0.66),
+      height = Math.ceil(h * 0.66);
+    if (!image || image.width !== width || image.height !== height) {
+      destroy();
+      ticket = memory.reserve("Lake reflection", { vram: width * height * 8 });
+      image = device.createTexture({
+        label: "Pagoda · mirror",
+        format: mirrorFormat,
+        size: [width, height],
+        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+      });
+    }
+    return { width, height, view: image.createView() };
+  }
+  return { target, destroy };
+}
+function upload(renderer: Renderer, memory: Memory) {
+  const scene = new Model();
+  landmarks(scene);
+  garden(scene);
+  const groups = scene.batches();
+  const bytes = groups.reduce((n, g) => n + g.instances.length * 64, 0);
+  const ticket = memory.reserve("Garden instance transforms", { ram: bytes });
+  const count = groups.reduce((n, g) => n + g.instances.length, 0);
+  const triangles = groups.reduce(
+    (n, g) => n + (g.mesh.indices.length * g.instances.length) / 3,
+    0,
+  );
+  const batches = scene.upload(renderer);
+  return { batches, count, triangles, ticket };
+}
+interface RenderFrame {
+  frame: Frame;
+  view: View;
+  mirror: ReturnType<ReturnType<typeof mirror>["target"]>;
+}
+
+function passes(
+  renderer: Renderer,
+  second: Renderer,
+  post: PostProcessor,
+  tiles: ReturnType<typeof lakeTiles>,
+  lake: Batch,
+  state: () => Progress,
+  sparks: ParticleRenderer,
+  particles: ParticlePool,
+) {
+  return compileGraph<RenderFrame>(
+    [
+      {
+        name: "Reflection",
+        writes: ["mirror"],
+        run: ({ view, frame, mirror }) => {
+          const { position, viewProjection } = view.camera;
+          const camera = {
+            position: [position[0], -position[1], position[2]] as const,
+            viewProjection: multiply(viewProjection, flip),
+          };
+          second.render(frame.encoder, mirror.view, {
+            ...view,
+            width: mirror.width,
+            height: mirror.height,
+            camera,
+            clipPlane: [0, 1, 0, 0],
+            msaa: false,
+            shadows: false,
+          });
+        },
+      },
+      {
+        name: "Garden",
+        reads: ["mirror"],
+        writes: ["scene"],
+        run: ({ view, frame, mirror }) => {
+          tiles.update();
+          lake.albedoMap = mirror.view;
+          renderer.render(frame.encoder, post.source(frame.width, frame.height), {
+            ...view,
+            batches: [...view.batches, lake],
+          });
+          const read = tiles.capture(frame.encoder);
+          frame.afterSubmit(() => {
+            void read().catch(console.error);
+          });
+        },
+      },
+      {
+        name: "Grade",
+        reads: ["scene"],
+        writes: ["graded"],
+        run: ({ frame }) => {
+          post.render(frame.encoder, frame.view, {
+            bloom: state().night ? 0.275 : 0.162,
+            threshold: 0.8,
+            sharpness: 0.074,
+            saturation: 1.034,
+            contrast: 1.028,
+            vignette: 0.251,
+          });
+        },
+      },
+      {
+        name: "Fireflies",
+        reads: ["graded"],
+        writes: ["screen"],
+        run: ({ frame, view }) => {
+          sparks.render(
+            frame.encoder,
+            frame.view,
+            particles,
+            view.camera.viewProjection,
+            frame.width,
+            frame.height,
+          );
+        },
+      },
+    ],
+    { outputs: ["screen"] },
+  );
+}
+export function scenery(engine: Engine<Input>, state: () => Progress, particles: ParticlePool) {
+  const { device, format } = engine.surface;
+  const memory = engine.resources;
+  const post = new PostProcessor(device, format, { memory, hdr: true });
+  const tiles = lakeTiles(device, memory);
+  const lamps = lighting();
+  const shadow = new VirtualShadows({ pageSize: 192, maxLevel: 4, capacity: 96, maxWrites: 5 });
+  const renderer = new Renderer(device, post.sceneFormat, {
+    memory,
+    shadow,
+    material: tiles.binding,
+    lights: lamps.lights,
+    skyWGSL: clouds,
+    surfaceWGSL: water,
+  });
+  const sparks = new ParticleRenderer(device, format, 2048, memory);
+  const second = new Renderer(device, mirrorFormat, { memory, shadowSize: 1, skyWGSL: clouds });
+  const reflections = mirror(device, memory);
+  const world = upload(renderer, memory);
+  const movement = decor(renderer);
+  const terrain = createTerrain(renderer, {
+    memory,
+    center: [0, 0],
+    size: 218,
+    height,
+    color: terrainColor,
+    segments: 28,
+    skirt: 3.4,
+    maxDepth: 3,
+    rootError: 7,
+    maxBytes: 4 * 1024 ** 2,
+    maxLoads: 6,
+    surface: "stone",
+  });
+  const porch = landing(renderer, device, memory);
+  const lake: Batch = {
+    mesh: renderer.createMesh(plane(90, 81)),
+    instances: [{ model: transform() }],
+    surface: "custom",
+    castShadow: false,
+    revision: 0,
+  };
+  const graph = passes(renderer, second, post, tiles, lake, state, sparks, particles);
+  const viewFor = (width: number, height: number) => {
+    const aspect = width / height;
+    const fovY = Math.max(0.699, Math.min(1.15, 0.928 / aspect));
+    const eye = camera({
+      position: state().eye,
+      target: state().look,
+      aspect,
+      fovY,
+      near: 0.081,
+      far: 201,
+    });
+    return { eye, stream: { position: eye.position, height, fovY, errorPixels: 9 } };
+  };
+  const stats = async () => {
+    const { instances, batches, visible, uploadedBytes } = await renderer.readStats();
+    return {
+      count: world.count,
+      triangles: world.triangles,
+      instances,
+      batches,
+      visible,
+      uploadedBytes,
+      graph: graph.inspect(),
+      post: post.inspect(),
+      particles: particles.inspect(),
+      lights: await lamps.lights.readStats(),
+    };
+  };
+  const pages = () => {
+    const { resident, residentBytes, pending, budgetLimited, released } = terrain.stats();
+    return {
+      shadow: shadow.stats(),
+      tiles: tiles.stats(),
+      terrain: { resident, residentBytes, pending, budgetLimited, released },
+    };
+  };
+  const refresh = () => {
+    shadow.invalidate();
+    tiles.invalidate();
+    terrain.retry();
+    return { scheduled: true };
+  };
+  async function warmup(width: number, height: number) {
+    await terrain.settle(viewFor(width, height).stream);
+  }
+  function draw(frame: Frame) {
+    const { eye, stream } = viewFor(frame.width, frame.height);
+    lamps.update(state(), world.batches);
+    const batches = [
+      ...world.batches,
+      porch.batch,
+      ...movement(frame.time),
+      ...terrain.update(stream),
+    ];
+    const view = {
+      width: frame.width,
+      height: frame.height,
+      camera: eye,
+      environment: state().night ? moonlight : sunset,
+      batches,
+      time: frame.time,
+    };
+    graph.run({ frame, mirror: reflections.target(frame.width, frame.height), view });
+  }
+  function dispose() {
+    world.ticket.release();
+    porch.destroy();
+    tiles.destroy();
+    sparks.destroy();
+    terrain.destroy();
+    post.destroy();
+    reflections.destroy();
+    second.destroy();
+    renderer.destroy();
+  }
+  return { draw, dispose, stats, warmup, pages, refresh, viewFor };
+}
