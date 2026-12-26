@@ -55,12 +55,20 @@ function valley(game: Game, stage: Stage, art: Library) {
     const seals = scope.own(createSeals(renderer, { memory }));
     const fixed = [...temple.batches, ...wild.batches];
     function update(s: Encounter, eye: Vec3, time: number, storm: number) {
-      temple.update(eye, time, storm);
+      const title = s.phase === "title";
+      const elapsed = (tick: number) =>
+        tick < 0 ? 0 : tick === 0 ? 60 : Math.max(0, time - tick / 60);
+      const court = elapsed(s.courtClear),
+        span = elapsed(s.spanClear);
+      temple.update(
+        eye,
+        time,
+        storm,
+        title ? [3, 3, 3] : [court, span, s.phase === "victory" ? elapsed(s.ended) : 0],
+      );
       wild.update(eye, time);
       grove.update(eye, time);
-      const opened = (tick: number) => (tick < 0 ? 0 : clamp((time * 60 - tick) / 51));
-      const visible = s.phase !== "title";
-      seals.update(eye, time, visible ? [opened(s.courtClear), opened(s.spanClear)] : [1, 1]);
+      seals.update(eye, time, title ? [1, 1] : [clamp(court / 0.85), clamp(span / 0.85)]);
       return [...fixed, ...grove.batches, ...seals.batches];
     }
     function stats() {
