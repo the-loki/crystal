@@ -5,6 +5,7 @@ import type { HeightAt } from "../flight/terrain.ts";
 import type { Row } from "../solar/frame.ts";
 import { beacon } from "./beacon.ts";
 import { freight } from "./cargo.ts";
+import { couriers } from "./courier.ts";
 import { marina } from "./depot.ts";
 import { dock } from "./dock.ts";
 import { engines } from "./engines.ts";
@@ -17,6 +18,7 @@ import { type Allows, type Landing, moored } from "./routes.ts";
 import { fins } from "./tail.ts";
 
 export { trafficSurfaceWGSL } from "./finish.ts";
+export { courierAt, lanes } from "./flights.ts";
 export { trafficSites } from "./routes.ts";
 
 export function createTraffic(
@@ -66,6 +68,7 @@ export function createTraffic(
     eastport(yard);
     const transfer = loadingDock(yard);
     const drift = beacon(yard);
+    const flight = couriers(yard);
     function update(
       eye: Vec3,
       time: number,
@@ -80,6 +83,7 @@ export function createTraffic(
       cross(time, active);
       transfer(time, active);
       drift(time);
+      flight(eye, time);
       for (const { row, range } of groups) {
         for (const { model: m } of row.instances) {
           const dx = m[12] - eye[0],
