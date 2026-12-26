@@ -28,6 +28,10 @@ const flightKeys = {
   skip: [],
   zoomIn: ["key:Equal", "key:NumpadAdd"],
   zoomOut: ["key:Minus", "key:NumpadSubtract"],
+  leviathan: ["key:Digit1"],
+  windgate: ["key:Digit2"],
+  eastport: ["key:Digit3"],
+  beacon: ["key:Digit4"],
   home: ["key:Home", "key:Backspace"],
   panLeft: ["axis:2-"],
   panRight: ["axis:2+"],
@@ -86,6 +90,12 @@ export function flightBindings(send: (input: SurveyInput) => void, pause: () => 
         break;
       case "pause":
         if (down) pause();
+        break;
+      case "leviathan":
+      case "windgate":
+      case "eastport":
+      case "beacon":
+        if (down) send({ type: "track", site: action });
         break;
       case "scan":
         send({ type: "scan", down });

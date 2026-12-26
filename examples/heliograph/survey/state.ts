@@ -3,6 +3,8 @@ import { pose, type Vec3 } from "@crystal/physics";
 import { flight, type Warp } from "../flight/index.ts";
 import { aim, bearing, distance, gates, itinerary, routeLength } from "./route.ts";
 
+import { type Journal, logbook, type Site } from "./trials.ts";
+
 export interface Axes {
   thrust: number;
   brake: boolean;
@@ -31,6 +33,7 @@ export type SurveyInput =
   | ({ type: "axes" } & Axes)
   | { type: "scan"; down: boolean }
   | { type: "look"; yaw: number; pitch: number }
+  | { type: "track"; site: Site }
   | { type: "pin"; x: number; z: number }
   | { type: "jump"; warp: Warp };
 
@@ -54,6 +57,7 @@ export interface Mission {
   marker: Optional<{ x: number; z: number }>;
   camera: number;
   look: { yaw: number; pitch: number };
+  journal: Journal;
   leg: number;
   node: number;
   recoveries: number;
@@ -87,7 +91,9 @@ export const surveyEvent = event<{
     | "totality"
     | "report"
     | "recover"
-    | "roam";
+    | "roam"
+    | "trial"
+    | "ready";
   leg: number;
   point: Vec3;
 }>("survey.signal");
@@ -100,6 +106,7 @@ export function start(pilot: Entity, stations: Entity[], position: Vec3): Missio
     pilot,
     stations,
     phase: "dock",
+    journal: logbook(),
     elapsed: 0,
     age: 0,
     director: false,

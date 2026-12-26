@@ -5,6 +5,8 @@ import { ceiling, limit } from "./flight/terrain.ts";
 import { progress, type SurveyInput } from "./survey/index.ts";
 import { itinerary } from "./survey/route.ts";
 
+import { contracts } from "./survey/trials.ts";
+
 const actions = [
   "launch",
   "guide",
@@ -25,6 +27,7 @@ const coordinate = s.number({ minimum: -limit, maximum: limit });
 const angle = s.number({ minimum: -Math.PI, maximum: Math.PI });
 export const surveyCommand = s.anyOf([
   s.object({ type: s.enum(actions) }),
+  s.object({ type: s.enum(["track"]), site: s.enum(contracts.map((t) => t.id)) }),
   s.object({ type: s.enum(["pin"]), x: coordinate, z: coordinate }),
   s.object({
     type: s.enum(["axes"]),
@@ -49,6 +52,14 @@ export function surveyOperations(
   canWarp: (warp: Warp) => boolean,
 ) {
   return [
+    operation({
+      id: "survey.trials",
+      permission: "read",
+      summary:
+        "Discover the four free-flight assignments and their staging poses. Queue track with the site id to fly from the apron, report or free flight.",
+      input: s.object({}),
+      run: () => contracts,
+    }),
     ...replayOperations(engine, { scene: "heliograph/v1", input: surveyCommand, maxTicks: 36000 }),
     operation({
       id: "survey.state",

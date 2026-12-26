@@ -25,6 +25,8 @@ export {
   surveyEvent,
 } from "./state.ts";
 
+import { beside, contracts, receiver, sampleTrial } from "./trials.ts";
+
 type Emit = (event: "gate" | "lock" | "lost" | "link" | "depart" | "totality" | "report") => void;
 
 function advance(s: Mission, c: Contact, f: Flight, at: Vec3, emit: Emit) {
@@ -87,7 +89,8 @@ function after({ world, events }: Step<SurveyInput>) {
   const s = world.singleton(survey);
   const f = world.require(s.pilot, flight);
   const at = world.require(s.pilot, pose).position;
-  const moved = distance(at, s.last);
+  const from = s.last;
+  const moved = distance(at, from);
   const emit: Emit = (type) => events.emit(surveyEvent, { type, leg: s.leg, point: at });
   s.last = at;
   s.age++;
@@ -95,6 +98,23 @@ function after({ world, events }: Step<SurveyInput>) {
     events.read(flightEvent).some(({ value }) => value.type === "warp" || value.type === "reset")
   ) {
     s.cut++;
+    return;
+  }
+  if (s.phase === "roam") {
+    const j = s.journal;
+    const task = contracts[j.selected];
+    s.locked =
+      !f.crashed &&
+      !j.seals[j.selected] &&
+      ((task?.id === "beacon" && receiver(at, f.speed)) ||
+        (task?.id === "leviathan" && j.stage === "hold" && s.director && beside(at)));
+    if (!s.locked) s.scanning = false;
+    if (sampleTrial(j, f, from, at, s.scanning)) {
+      if (task.id === "leviathan") s.director = false;
+      s.locked = false;
+      s.scanning = false;
+      events.emit(surveyEvent, { type: "trial", leg: s.leg, point: at });
+    }
     return;
   }
   if (s.phase !== "flight") {

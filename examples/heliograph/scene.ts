@@ -99,7 +99,7 @@ export async function installScene(engine: Engine<SurveyInput>, screen: Screen) 
     throw error;
   });
   engine.use(physicsSystem(worker)).use(plugin);
-  engine.use(startSurvey(world, id, { heightAt, canWarp }));
+  engine.use(startSurvey(world, id, { heightAt, canWarp, colliders: basin.boxes }));
   const follow = () => basin.follow(world.require(id, pose).position);
   follow();
   engine.use({

@@ -2,7 +2,7 @@ import type { Step } from "@crystal/core";
 import { pose, type Vec3 } from "@crystal/physics";
 import { flight, type Pilot, pilot } from "../flight/index.ts";
 import { neutral } from "../flight/state.ts";
-import { checkpoint, type Safety, steer } from "./director.ts";
+import { approach, checkpoint, cruiseLevels, type Safety, steer } from "./director.ts";
 import {
   type Axes,
   type Mission,
@@ -14,6 +14,8 @@ import {
   survey,
   surveyEvent,
 } from "./state.ts";
+
+import { contracts, enter, resetPass } from "./trials.ts";
 
 function hand(p: Pilot, axes: Axes, assist: boolean) {
   const { thrust, turn, lift, pitch, boost, brake } = axes;
@@ -81,6 +83,10 @@ function command(
   input: SurveyInput,
   safety: Safety,
 ) {
+  function track(site: (typeof contracts)[number]["id"]) {
+    enter(s.journal, site, at);
+    Object.assign(s.journal, cruiseLevels(safety, at, contracts[s.journal.selected].approach));
+  }
   function launch(director: boolean) {
     s.phase = "flight";
     s.age = 0;
@@ -98,9 +104,29 @@ function command(
       else if (s.phase === "link" || s.phase === "totality") s.age = 1e4;
       else if (s.phase === "report") reset(step, s, p, at);
       break;
+    case "track": {
+      if (s.phase !== "dock" && s.phase !== "report" && s.phase !== "roam") break;
+      if (s.phase !== "roam") s.cut++;
+      s.phase = "roam";
+      s.age = 0;
+      s.axes = rest();
+      s.map = false;
+      s.director = true;
+      s.scanning = false;
+      s.locked = false;
+      s.marker = undefined;
+      s.look = { yaw: 0, pitch: 0 };
+      track(input.site);
+      step.events.emit(surveyEvent, { type: "roam", leg: s.leg, point: at });
+      break;
+    }
     case "guide":
       if (s.phase === "dock") launch(true);
       else if (s.phase === "flight") s.director = !s.director;
+      else if (s.phase === "roam" && s.journal.selected >= 0) {
+        if (!s.director) track(contracts[s.journal.selected].id);
+        s.director = !s.director;
+      }
       break;
     case "assist":
       s.assist = !s.assist;
@@ -130,8 +156,10 @@ function command(
       break;
     case "recover":
       if (s.phase === "flight" || s.phase === "roam") {
-        if (s.phase === "roam") p.reset = true;
-        else p.warp = checkpoint(safety, s);
+        if (s.phase === "roam") {
+          p.reset = true;
+          resetPass(s.journal);
+        } else p.warp = checkpoint(safety, s);
         s.director = s.phase === "flight";
         s.axes = rest();
         s.recoveries++;
@@ -164,6 +192,11 @@ export function control(step: Step<SurveyInput>, safety: Safety) {
   for (const input of step.inputs) command(step, s, p, at, input, safety);
   if (p.reset || p.warp || f.crashed) return;
   if (s.phase === "flight" && s.director) steer(s, f, p, at);
-  else if (s.phase === "flight" || s.phase === "roam") hand(p, s.axes, s.assist);
+  else if (s.phase === "roam" && s.director) {
+    const held = s.journal.stage === "hold";
+    approach(s, f, p, at);
+    if (!held && s.journal.stage === "hold")
+      step.events.emit(surveyEvent, { type: "ready", leg: s.leg, point: at });
+  } else if (s.phase === "flight" || s.phase === "roam") hand(p, s.axes, s.assist);
   else Object.assign(p, neutral());
 }

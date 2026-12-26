@@ -13,6 +13,8 @@ import { plateau, side } from "../../terrain/layout.ts";
 import { outcrops } from "../../terrain/rocks.ts";
 import { progress, type SurveyInput, startSurvey, station, survey, surveyEvent } from "../index.ts";
 import { itinerary } from "../route.ts";
+import { rest } from "../state.ts";
+import { contracts } from "../trials.ts";
 
 const source = readFileSync(new URL("../../assets/basin.bin.gz", import.meta.url));
 const { heightAt } = heightmap({ ...plateau, values: decodeRelief(gunzipSync(source), side) });
@@ -28,7 +30,7 @@ async function launch(t: TestContext) {
     memory,
   });
   const solver = await createPhysics({ ...physics, memory });
-  const mission = startSurvey(world, id, { heightAt, canWarp });
+  const mission = startSurvey(world, id, { heightAt, canWarp, colliders });
   const log: string[] = [];
   game
     .use(physicsSystem(solver))
@@ -197,4 +199,95 @@ test("Every scheduled checkpoint recovers with a clear approach and a continuous
       await game.step(146);
       assert.ok(!aircraft.crashed, JSON.stringify({ leg, node, position: position(), aircraft }));
     }
+});
+
+for (const c of contracts)
+  test(`The ${c.id} approach flies from the apron without a warp and hands the task to the pilot`, async (t) => {
+    const { game, s, log, position, aircraft } = await launch(t);
+    game.send({ type: "track", site: c.id });
+    await game.step(1);
+    assert.equal(s.phase, "roam");
+    assert.ok(s.director);
+    assert.equal(contracts[s.journal.selected].id, c.id);
+    let settle=0;
+    for (let step = 0; step < 7600 && s.journal.stage !== "hold" && !aircraft.crashed; step += 10){
+      if(s.journal.stage==="align")settle+=10;
+      await game.step(10);
+    }
+    assert.ok(settle<=340,`${c.id} spent ${settle} ticks hovering before handoff`);
+    const debug = () =>
+      JSON.stringify({
+        id: c.id,
+        position: position(),
+        age: s.age,
+        f: aircraft,
+        j: s.journal,
+        log,
+      });
+    assert.ok(!aircraft.crashed && s.journal.stage === "hold", debug());
+    assert.ok(s.age > 650 && s.age < 7200 && s.recoveries === 0 && !s.practice, debug());
+    assert.ok(Math.hypot(...position().map((x, i) => x - c.approach[i])) < 8, debug());
+    assert.ok(Math.cos(c.heading - aircraft.heading) > 0.99998, debug());
+    assert.equal(s.journal.seals.filter(Boolean).length, 0);
+    if (c.id === "eastport") {
+      game.send({ type: "axes", ...rest(), lift: -1 });
+      await game.step(318);
+    } else if (c.id === "beacon") {
+      assert.ok(s.locked, debug());
+      game.send({ type: "scan", down: true });
+      await game.step(180);
+    } else if (c.id === "windgate") {
+      game.send({ type: "axes", ...rest(), thrust: 1, boost: true });
+      await game.step(286);
+    } else {
+      game.send({ type: "axes", ...rest(), thrust: 0.8 });
+      await game.step(125);
+      game.send({ type: "axes", ...rest(), thrust: 0.8, turn: -0.301 });
+      await game.step(672);
+    }
+    assert.ok(s.journal.seals[s.journal.selected] && !aircraft.crashed, debug());
+    assert.equal(log.filter((x) => x === "trial").length, 1);
+    game.send({ type: "recover" });
+    await game.step(1);
+    assert.equal(s.journal.seals.filter(Boolean).length, 1);
+    game.send({ type: "restart" });
+    await game.step(1);
+    assert.equal(s.journal.seals.filter(Boolean).length, 0);
+    assert.equal(s.phase, "dock");
+  });
+test("All four assignments remain flyable in one expedition using buttons only, including a departure from a moving aircraft", async (t) => {
+  const { game, s, log, position, aircraft } = await launch(t);
+  const debug = () =>
+    JSON.stringify({ f: aircraft, at: position(), stage: s.journal, age: s.age, log });
+  game.send({ type: "roam" });
+  for (const id of ["beacon", "eastport", "windgate", "leviathan"] as const) {
+    game.send({ type: "track", site: id });
+    await game.step(1);
+    for (let i = 0; i < 640 && s.journal.stage !== "hold" && !aircraft.crashed; i++)
+      await game.step(10);
+    assert.ok(s.journal.stage === "hold" && !aircraft.crashed, debug());
+    if (id === "windgate" || id === "eastport") {
+      const push = id === "windgate";
+      game.send({
+        type: "axes",
+        ...rest(),
+        thrust: push ? 1 : 0,
+        boost: push,
+        lift: push ? 0 : -1,
+      });
+      await game.step(push ? 290 : 344);
+      game.send({ type: "axes", ...rest() });
+    } else {
+      assert.equal(s.locked, true, debug());
+      game.send({ type: "scan", down: true });
+      for (let i = 0; i < 112 && !s.journal.seals[s.journal.selected]; i++) await game.step(10);
+      game.send({ type: "scan", down: false });
+    }
+    assert.ok(s.journal.seals[s.journal.selected], debug());
+  }
+  assert.equal(s.journal.seals.filter(Boolean).length, 4);
+  assert.equal(s.recoveries, 0);
+  assert.equal(s.practice, false);
+  assert.equal(log.filter((x) => x === "ready").length, 4);
+  assert.equal(log.filter((x) => x === "trial").length, 4);
 });

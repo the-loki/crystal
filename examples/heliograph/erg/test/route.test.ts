@@ -50,7 +50,7 @@ test("a Jolt flight follows the mission path into the scan and departs for the r
     spawn: [x, 151, 11690],
   });
   const solver = await createPhysics({ ...physics, memory });
-  const mission = startSurvey(world, id, { heightAt, canWarp });
+  const mission = startSurvey(world, id, { heightAt, canWarp, colliders: ergColliders() });
   game.use(physicsSystem(solver)).use(plugin).use(mission);
   t.after(async () => {
     await game.dispose();
