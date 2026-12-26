@@ -37,6 +37,7 @@ test("The quickstart lookup finds a public API in the local checkout", () => {
 
 test("Geometry and depth comparisons retain the native 2560 by 1440 capture size", () => {
   const captures = [
+    ...globSync("docs/images/heliograph-*.webp").map((p) => p.slice("docs/images/".length, -5)),
     "clusters-shaded",
     "clusters-meshlets",
     "clusters-residency",
