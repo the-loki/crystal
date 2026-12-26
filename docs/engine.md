@@ -86,7 +86,7 @@ engine.start();
 
 ## 预览当前画面
 
-`gpu.preview` 需要 `debug` 权限。它会调用 `engine.capture()`，读取 WebGPU 输出再编码为 PNG，保持纵横比并且不会放大原图。`maxWidth` 和 `maxHeight` 均为可选整数，各自默认为 640，范围为 1 至 1024 像素。尺寸限制只作用于输出图像，GPU 读回仍按原画布尺寸进行。建议按需调用。
+`gpu.preview` 需要 `debug` 权限。它调用 `engine.preview(maxWidth, maxHeight)`，将 WebGPU 当前帧按比例缩小到独立的输出画布，随后编码 PNG。小于上限时保持原尺寸。`maxWidth` 和 `maxHeight` 均为可选整数，各自默认为 640，范围为 1 至 1024 像素。只需检查某个坐标时，使用 `engine.sample(x, y)` 或 `gpu.sample`，以左上角为原点，返回所在帧尺寸、坐标和该位置的 RGBA8 四个通道值。截帧、点采样和预览都遵守[内存预算](resources.md#画面诊断的临时开销)。
 
 ```ts
 const preview = await engine.connect(["debug"]).invoke("gpu.preview", {

@@ -1,6 +1,5 @@
 import { type Catalog, operation, schema as s } from "@crystal/agent";
 import type { Engine } from "./index.ts";
-import { preview } from "./preview.ts";
 
 const empty = s.object({});
 const coord = s.integer({ minimum: 0 });
@@ -61,12 +60,7 @@ export function controls<I>(engine: Engine<I>, history: Catalog["history"]) {
       summary: "Repaint without ticking and sample one RGBA8 pixel from the top left",
       permission: "debug",
       input: s.object({ x: coord, y: coord }),
-      run: async ({ x, y }) => {
-        const { width, height, data } = await engine.capture();
-        if (x >= width || y >= height) throw RangeError("Sample outside the frame");
-        const index = 4 * (x + y * width);
-        return { x, y, width, height, rgba: [...data.subarray(index, index + 4)] };
-      },
+      run: ({ x, y }) => engine.sample(x, y),
     }),
     operation({
       id: "gpu.preview",
@@ -74,7 +68,7 @@ export function controls<I>(engine: Engine<I>, history: Catalog["history"]) {
         "Capture a PNG without ticking. Fit within maxWidth × maxHeight (default 640 each) without upscaling.",
       permission: "debug",
       input: s.object({ maxWidth: bound, maxHeight: bound }),
-      run: async ({ maxWidth, maxHeight }) => preview(await engine.capture(), maxWidth, maxHeight),
+      run: ({ maxWidth, maxHeight }) => engine.preview(maxWidth, maxHeight),
     }),
     operation({
       id: "resources.status",

@@ -7,9 +7,17 @@ import {
   type RecordingOptions,
   type Tape,
 } from "@crystal/core";
-import { type GPUFrame, openGPU, type Surface } from "@crystal/gpu";
+import {
+  type GPUFrame,
+  openGPU,
+  type PixelRegion,
+  pixelLayout,
+  readPixels,
+  type Surface,
+} from "@crystal/gpu";
 import { Memory, type MemoryOptions } from "@crystal/resources";
 import { controls } from "./operations.ts";
+import { preview } from "./preview.ts";
 import { type FrameSource, FrameTrace } from "./trace.ts";
 
 export {
@@ -172,7 +180,9 @@ export class Engine<Input = never> {
   }
 
   render() {
-    return this.#queue(() => this.surface.frame(this.#draw), "render");
+    return this.#queue(() => {
+      this.surface.frame(this.#draw);
+    }, "render");
   }
 
   start() {
@@ -239,8 +249,49 @@ export class Engine<Input = never> {
     }, "step");
   }
 
+  async #pixels(region: PixelRegion) {
+    const { staging, packed } = pixelLayout(region.width, region.height);
+    const allocation = this.resources.reserve("Pixel readback", {
+      vram: staging,
+      ram: packed + staging,
+    });
+    try {
+      const source = this.surface.frame(this.#draw);
+      return await readPixels(this.surface.device, source, region);
+    } finally {
+      allocation.release();
+    }
+  }
+
   capture() {
-    return this.#queue(() => this.surface.capture(this.#draw), "capture");
+    return this.#queue(() => {
+      const { width, height } = this.surface.inspect();
+      return this.#pixels({ x: 0, y: 0, width, height });
+    }, "capture");
+  }
+
+  preview(maxWidth?: number, maxHeight?: number) {
+    return this.#queue(
+      () => preview(this.surface, this.#draw, this.resources, maxWidth, maxHeight),
+      "capture",
+    );
+  }
+
+  sample(x: number, y: number) {
+    return this.#queue(async () => {
+      const { width, height } = this.surface.inspect();
+      if (
+        !Number.isInteger(x) ||
+        !Number.isInteger(y) ||
+        x < 0 ||
+        y < 0 ||
+        x >= width ||
+        y >= height
+      )
+        throw RangeError("Sample outside the frame");
+      const { data } = await this.#pixels({ x, y, width: 1, height: 1 });
+      return { x, y, width, height, rgba: [...data] };
+    }, "capture");
   }
 
   dispose() {

@@ -4,7 +4,7 @@ export type { GPUIssue } from "./diagnostics.ts";
 
 import { readPixels } from "./readback.ts";
 
-export { type Pixels, readPixels } from "./readback.ts";
+export { type PixelRegion, type Pixels, pixelLayout, readPixels } from "./readback.ts";
 
 export interface GPUFrame {
   readonly view: GPUTextureView;
@@ -38,7 +38,10 @@ export async function openGPU(
   context.configure({
     device,
     format,
-    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+    usage:
+      GPUTextureUsage.RENDER_ATTACHMENT |
+      GPUTextureUsage.COPY_SRC |
+      GPUTextureUsage.TEXTURE_BINDING,
   });
   return surface(canvas, context, device, format);
 }
@@ -96,9 +99,7 @@ function surface(
     resize,
     validate,
     shader,
-    frame(draw: Draw) {
-      submit(draw);
-    },
+    frame: submit,
     capture: (draw: Draw) => readPixels(device, submit(draw)),
     inspect: () => ({
       frame,

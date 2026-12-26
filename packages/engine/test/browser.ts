@@ -680,3 +680,10 @@ export async function checkReplayBudget() {
     await engine.dispose();
   }
 }
+export {
+  checkCaptureFailures,
+  checkPixelBudget,
+  checkPreviewBudget,
+  checkPreviewOrientation,
+  checkReadbackPitch,
+} from "./capture.ts";
