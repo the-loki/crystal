@@ -29,7 +29,7 @@ pnpm dev
 
 [![冲向跨海大桥的海岸公路赛车](examples/previews/saltline-cover.webp)](examples/saltline/)
 
-[驾驶赛车](http://127.0.0.1:4173/saltline/) · [看夺冠回放](http://127.0.0.1:4173/#saltline) · [浏览赛道](examples/previews/saltline-coast.webp)
+[驾驶赛车](http://127.0.0.1:4173/saltline/) · [看夺冠回放](http://127.0.0.1:4173/#saltline) · [下载 2K 夺冠录像](https://raw.githubusercontent.com/the-loki/crystal/6d958bffad7e6f1f49513e80b709863dddedbf64/video/saltline.mp4?raw=1) · [浏览赛道](examples/previews/saltline-coast.webp)
 
 从五车队尾出发，穿过山城、跨海桥和海崖拱廊。W 给油，A、D 转向，穿过增压门后按空格加速。C 切换机位。
 
@@ -37,7 +37,7 @@ pnpm dev
 
 [![雨中的守时者与古庭院](examples/previews/veilward-cover.webp)](examples/veilward/)
 
-[进入遗庭](http://127.0.0.1:4173/veilward/) · [看通关回放](http://127.0.0.1:4173/#veilward) · [查看雷暴战斗](examples/previews/veilward-storm.webp)
+[进入遗庭](http://127.0.0.1:4173/veilward/) · [看通关回放](http://127.0.0.1:4173/#veilward) · [下载 2K 通关录像](https://raw.githubusercontent.com/the-loki/crystal/6d958bffad7e6f1f49513e80b709863dddedbf64/video/veilward.mp4?raw=1) · [查看雷暴战斗](examples/previews/veilward-storm.webp)
 
 穿过前庭与吊桥，挑战守时者。WASD 移动，鼠标控制朝向。J 攻击，K 格挡和弹反，Shift 翻滚，E 爆发。
 

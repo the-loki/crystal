@@ -6,6 +6,8 @@
 
 ## 试玩
 
+[2K 夺冠录像 · 47.58 秒](https://raw.githubusercontent.com/the-loki/crystal/6d958bffad7e6f1f49513e80b709863dddedbf64/video/saltline.mp4?raw=1) · [输入、成绩与赛道截图](../../docs/game-captures.md#风切海岸)
+
 在仓库根目录执行 `pnpm dev`，打开[赛道](http://127.0.0.1:4173/saltline/)或[示例集的夺冠回放](http://127.0.0.1:4173/#saltline)。回放从[键盘记录](../replays/saltline.json)逐步重算五辆车的物理状态。回放中按空格暂停，按右键单步，R 从头再播。
 
 | 驾驶动作           | 键盘和鼠标    | 标准手柄       |
