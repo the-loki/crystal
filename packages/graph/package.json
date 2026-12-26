@@ -14,6 +14,11 @@
       "crystal": "./src/textures.ts",
       "types": "./dist/textures.d.ts",
       "default": "./dist/textures.js"
+    },
+    "./agent": {
+      "crystal": "./src/agent.ts",
+      "types": "./dist/agent.d.ts",
+      "default": "./dist/agent.js"
     }
   },
   "files": [
@@ -23,6 +28,15 @@
     "@crystal/resources": "workspace:*"
   },
   "devDependencies": {
-    "@crystal/gpu": "workspace:*"
+    "@crystal/gpu": "workspace:*",
+    "@crystal/agent": "workspace:*"
+  },
+  "peerDependencies": {
+    "@crystal/agent": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@crystal/agent": {
+      "optional": true
+    }
   }
 }
