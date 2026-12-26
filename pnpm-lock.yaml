@@ -481,6 +481,28 @@ importers:
         specifier: workspace:*
         version: link:../resources
 
+  packages/spatial:
+    dependencies:
+      '@crystal/core':
+        specifier: workspace:*
+        version: link:../core
+      '@crystal/geometry':
+        specifier: workspace:*
+        version: link:../geometry
+      '@crystal/renderer':
+        specifier: workspace:*
+        version: link:../renderer
+      '@crystal/resources':
+        specifier: workspace:*
+        version: link:../resources
+    devDependencies:
+      '@crystal/agent':
+        specifier: workspace:*
+        version: link:../agent
+      '@crystal/gltf':
+        specifier: workspace:*
+        version: link:../gltf
+
   packages/streaming:
     dependencies:
       '@crystal/core':
@@ -492,6 +514,25 @@ importers:
       '@crystal/resources':
         specifier: workspace:*
         version: link:../resources
+
+  packages/taa:
+    dependencies:
+      '@crystal/core':
+        specifier: workspace:*
+        version: link:../core
+      '@crystal/renderer':
+        specifier: workspace:*
+        version: link:../renderer
+      '@crystal/resources':
+        specifier: workspace:*
+        version: link:../resources
+    devDependencies:
+      '@crystal/agent':
+        specifier: workspace:*
+        version: link:../agent
+      '@crystal/post':
+        specifier: workspace:*
+        version: link:../post
 
   packages/temporal:
     dependencies:
