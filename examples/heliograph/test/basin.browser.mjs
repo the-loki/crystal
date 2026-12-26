@@ -66,6 +66,9 @@ async function checkFlight(page) {
     else assert.ok(s.contrast > 120, JSON.stringify(s));
     if (shot.sky) clearContrast = s.contrast;
     assert.ok(s.map.levels >= 8);
+    assert.equal(s.wake?.dropped, 0, "Inspect the propulsion plume and particle budget");
+    if (!shot.hide) assert.ok(s.wake.jets > 0 && s.wake.quads > 0);
+    else assert.equal(s.wake.quads, 0);
     assert.ok(s.partition.active > 0 && s.partition.active < 35);
     assert.equal(s.partition.failed + s.partition.blocked, 0);
     if (shot.eye[0] === -1340) {

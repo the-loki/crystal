@@ -33,7 +33,10 @@ import { createGround } from "./terrain/ground.ts";
 import { allowsRock, createScree, rockBatches } from "./terrain/rocks.ts";
 import { createRelief } from "./terrain/surface-cache.ts";
 
+import { createWake, wakeSurfaceWGSL } from "./wake/index.ts";
+
 interface Surveyor extends Omit<Controls, "time"> {
+  velocity: Vec3;
   position: Vec3;
   model: Float32Array;
 }
@@ -65,6 +68,7 @@ const materials: SurfaceProgram = (variant) => {
       craftSurfaceWGSL,
       floraSurfaceWGSL,
       ...stationMaterials,
+      wakeSurfaceWGSL,
     ].join("\n"),
   };
 };
@@ -180,6 +184,7 @@ export function createBasin(
     options.progress?.(0.69);
     const flora = scope.own(createFlora(renderer, heightAt, allowsRock, memory));
     const stations = scope.own(createStations(renderer, heightAt));
+    const wake = scope.own(createWake(renderer, heightAt, memory));
     const craft = scope.own(createCraft(renderer));
     const water = stage.local
       ? scope.own(renderer.createMesh(plane(132, 132, [0.061, 0.244, 0.31, 1])))
@@ -228,6 +233,7 @@ export function createBasin(
         ...rocks.update(eye),
         ...flora.update(eye, time),
         ...structures,
+        ...wake.update(eye, time, pose, shot.resetHistory),
         ...(pose ? craft.batches : []),
       ];
       stage.render(frame, {
@@ -260,6 +266,7 @@ export function createBasin(
         partition: districts.partition.stats(),
         stones: rocks.counts(),
         flora: flora.inspect(),
+        wake: wake.inspect(),
         scans: scans.inspect(),
         shadows: shadow.stats(),
         relief: relief.stats(),
