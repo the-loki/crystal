@@ -293,6 +293,9 @@ importers:
       '@crystal/volumes':
         specifier: workspace:*
         version: link:../../packages/volumes
+      '@crystal/water':
+        specifier: workspace:*
+        version: link:../../packages/water
 
   examples/momiji:
     dependencies:
@@ -1306,6 +1309,12 @@ importers:
       '@crystal/agent':
         specifier: workspace:*
         version: link:../agent
+
+  packages/water:
+    devDependencies:
+      '@crystal/renderer':
+        specifier: workspace:*
+        version: link:../renderer
 
 packages:
 
