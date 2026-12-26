@@ -4,11 +4,13 @@ import { transform, type Vec3 } from "@crystal/geometry";
 import { interpolatePose, interpolateWheels, vehicleState } from "@crystal/physics";
 import type { Batch } from "@crystal/renderer";
 import type { Library } from "@crystal/scenery";
+import { createLighting } from "@crystal/scenery/lighting";
 import type { Screen } from "@crystal/scenery/mount";
 import { loadScans, type Scans } from "@crystal/scenery/scans";
 import { createStage, type Stage } from "@crystal/scenery/stage";
 import { daylight } from "@crystal/sky";
 import { createBeacon, islandGarden } from "./beacon.ts";
+import { arcadeLight } from "./bounce.ts";
 import { chaseView } from "./camera.ts";
 import { carSurfaceWGSL, createCar, groupCars } from "./car/index.ts";
 import { circuitSurfaceWGSL, createCircuit } from "./circuit.ts";
@@ -216,6 +218,9 @@ export function createScene(engine: Engine<RaceInput>, screen: Screen) {
   const { resolution, blur } = screen;
   return ResourceScope.load(async (scope) => {
     const memory = engine.resources;
+    const lighting = scope.own(
+      await createLighting(engine.surface.device, memory, [10, 6, 14], arcadeLight()),
+    );
     const stage = scope.own(
       createStage(engine.surface, memory, {
         motion: { mode: blur ? "half" : "off" },
@@ -226,6 +231,17 @@ export function createScene(engine: Engine<RaceInput>, screen: Screen) {
           clouds: { ...daylight.clouds, coverage: 0.42 },
         },
         indirect: 1.35,
+        irradiance: lighting.volume,
+        grade: {
+          stops: 0.07,
+          kelvin: 6670,
+          toe: 0.74,
+          shoulder: 0.37,
+          saturation: 1.12,
+          bleach: 0.53,
+          shadows: [-0.1, 0.02, 0.1],
+          highlights: [0.04, 0.025, -0.06],
+        },
         surfaceWGSL: shaders,
         resolution,
       }),
@@ -236,7 +252,7 @@ export function createScene(engine: Engine<RaceInput>, screen: Screen) {
     const content = scope.own(scenery(engine, scans, stage));
     return {
       systems: content.systems,
-      operations: [...stage.operations(), ...scans.operations],
+      operations: [...stage.operations(), ...scans.operations, ...lighting.operations],
       draw: content.draw,
       stats: content.stats,
     };

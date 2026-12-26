@@ -3,9 +3,11 @@ import { createGrove, floraSurfaceWGSL } from "@crystal/flora";
 import type { Vec3 } from "@crystal/geometry";
 import type { Batch } from "@crystal/renderer";
 import type { Library } from "@crystal/scenery";
+import { createLighting } from "@crystal/scenery/lighting";
 import type { Screen } from "@crystal/scenery/mount";
 import { loadScans, type Scans } from "@crystal/scenery/scans";
 import { createStage, type Stage } from "@crystal/scenery/stage";
+import { templeLight } from "./bounce.ts";
 import { frameCamera } from "./camera.ts";
 import { cast, finishing } from "./cast.ts";
 import { clamp } from "./combat/path.ts";
@@ -172,11 +174,26 @@ export function createScene(game: Engine<WardInput>, screen: Screen) {
   const { resolution, blur } = screen;
   return ResourceScope.load(async (scope) => {
     const memory = game.resources;
+    const lighting = scope.own(
+      await createLighting(game.surface.device, memory, [14, 7, 16], templeLight()),
+    );
     const stage = scope.own(
       createStage(game.surface, memory, {
         sky: weather,
         resolution,
         indirect: 0.91,
+        irradiance: lighting.volume,
+        grade: {
+          stops: 0.13,
+          kelvin: 6580,
+          tint: 0.04,
+          toe: 0.96,
+          shoulder: 0.32,
+          saturation: 1.14,
+          bleach: 0.55,
+          shadows: [-0.1, 0.01, 0.11],
+          highlights: [0.08, 0.045, -0.1],
+        },
         surfaceWGSL: surfaces,
         motion: { mode: blur ? "half" : "off", shutter: 0.25, maxRadius: 9 },
       }),
@@ -189,7 +206,7 @@ export function createScene(game: Engine<WardInput>, screen: Screen) {
       step: show.step,
       draw: show.draw,
       stats: show.stats,
-      operations: [...stage.operations(), ...scans.operations],
+      operations: [...stage.operations(), ...scans.operations, ...lighting.operations],
     };
   });
 }

@@ -289,7 +289,30 @@ async function weather({ read, write, debug }) {
   await write("garden.exposure.reset");
 }
 
+async function indirectLight({ read, write, debug }) {
+  const grade = await read("stage.grade.stats");
+  assert.equal((await write("stage.grade.set", { kelvin: 5500 })).kelvin, 5500);
+  assert.deepEqual(await write("stage.grade.reset"), grade);
+  const { cells } = await read("stage.irradiance.stats");
+  const { ids, total } = await read("stage.irradiance.sources");
+  assert.equal((await read("jobs.stats")).completed, total);
+  assert.deepEqual((await debug("jobs.list")).items, []);
+  assert.equal(cells.length, total);
+  const { id, min, max, fade } = cells[0];
+  assert.ok(ids.includes(id));
+  const point = min.map((x, i) => (x + max[i]) / 2);
+  const sample = async () =>
+    (await debug("stage.irradiance.sample", { point, normal: [0, 1, 0] })).irradiance;
+  assert.ok((await sample()).some((x) => x > 0));
+  await write("stage.irradiance.configure", { intensity: 0 });
+  assert.deepEqual(await sample(), [0, 0, 0]);
+  await write("stage.irradiance.configure");
+  assert.ok((await write("stage.irradiance.unload", { id })).removed);
+  assert.equal((await write("stage.irradiance.load", { id, fade })).cells.length, total);
+}
+
 async function stage({ read, write, debug }) {
+  await indirectLight({ read, write, debug });
   const geometry = await read("stage.geometry.stats");
   assert.ok(geometry.parts.length > 0 && geometry.io.errors === 0);
   assert.ok((await debug("stage.geometry.page", { part: 0, id: 0 })).resident);

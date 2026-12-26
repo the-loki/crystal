@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { verifyScans } from "../../scenery/test/geometry.mjs";
+import { verifyLighting } from "../../scenery/test/lighting.mjs";
 import { verifySound } from "../../sound/test/controls.mjs";
 
 export async function verify(page) {
@@ -13,6 +14,7 @@ export async function verify(page) {
     step = (count) => call("game.step", { count });
   await verifySound(page);
   await verifyScans(page, call, 6);
+  await verifyLighting(call, 3);
   assert.equal((await state()).phase, "title");
   await page.keyboard.press("Enter");
   await page.keyboard.down("w");

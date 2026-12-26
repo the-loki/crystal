@@ -23,6 +23,8 @@ async function bundle(root, source, out) {
   const { dependencies } = JSON.parse(await readFile(join(source, "package.json"), "utf8"));
   const physics = dependencies?.["@crystal/physics"];
   const entryPoints = { main: join(source, "main.ts") };
+  if (dependencies?.["@crystal/scenery"])
+    entryPoints["probe-worker"] = join(root, "examples/scenery/probe-worker.ts");
   if (physics) entryPoints["physics-worker"] = join(root, "packages/physics/src/worker.ts");
   const result = await build({
     entryPoints,
