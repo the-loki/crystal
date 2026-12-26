@@ -1,4 +1,10 @@
-import { createEngine, type Engine, operation, schema as s } from "@crystal/engine";
+import {
+  createEngine,
+  type Engine,
+  operation,
+  replayOperations,
+  schema as s,
+} from "@crystal/engine";
 import { UI } from "@crystal/ui";
 import { bindInput } from "./input.ts";
 import { arena, dive, type Input, type Snapshot } from "./play.ts";
@@ -7,6 +13,11 @@ import { viewport } from "./view.ts";
 
 function operations(engine: Engine<Input>, status: () => Snapshot) {
   const direction = s.number({ minimum: -1, maximum: 1 });
+  const swim = { x: direction, y: direction };
+  const aim = {
+    x: s.number({ minimum: 0, maximum: arena.width }),
+    y: s.number({ minimum: 0, maximum: arena.height }),
+  };
   const action = (type: "dash" | "pause" | "restart", summary: string) =>
     operation({
       id: `tide.${type}`,
@@ -16,6 +27,14 @@ function operations(engine: Engine<Input>, status: () => Snapshot) {
       run: () => engine.send({ type }),
     });
   return [
+    ...replayOperations(engine, {
+      scene: "tidelight/v1",
+      input: s.anyOf([
+        s.object({ type: s.enum(["swim"]), ...swim }),
+        s.object({ type: s.enum(["aim"]), ...aim }),
+        s.object({ type: s.enum(["dash", "pause", "restart"]) }),
+      ]),
+    }),
     operation({
       id: "tide.status",
       summary: "Inspect the otter, remaining star shells, jellyfish and reef progress",
@@ -27,17 +46,14 @@ function operations(engine: Engine<Input>, status: () => Snapshot) {
       id: "tide.swim",
       summary: "Set the swim direction in world axes. Send two zeros to coast to a stop.",
       permission: "write",
-      input: s.object({ x: direction, y: direction }),
+      input: s.object(swim),
       run: ({ x, y }) => engine.send({ type: "swim", x, y }),
     }),
     operation({
       id: "tide.aim",
       summary: "Swim toward a point in the reef. Units match tide.status.",
       permission: "write",
-      input: s.object({
-        x: s.number({ minimum: 0, maximum: arena.width }),
-        y: s.number({ minimum: 0, maximum: arena.height }),
-      }),
+      input: s.object(aim),
       run: ({ x, y }) => engine.send({ type: "aim", x, y }),
     }),
     action("dash", "Dash through jellyfish while briefly protected"),

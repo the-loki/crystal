@@ -12,7 +12,7 @@ function request(id, method, params = {}) {
 function call(id, tool, args) {
   return request(id, "tools/call", { name: `crystal.${tool}`, arguments: args });
 }
-async function launch(t, flags, calls) {
+async function launch(t, flags, calls, scene = "tidelight") {
   const work = await mkdtemp(join(tmpdir(), "crystal-live-test-"));
   t.after(() => rm(work, { recursive: true, force: true }));
   const messages = [
@@ -27,18 +27,14 @@ async function launch(t, flags, calls) {
   ];
   const input = `${messages.map((message) => JSON.stringify(message)).join("\n")}\n`;
   const entry = fileURLToPath(new URL("./agent.mjs", import.meta.url));
-  const result = spawnSync(
-    process.execPath,
-    ["--conditions=crystal", entry, "tidelight", ...flags],
-    {
-      cwd: work,
-      input,
-      encoding: "utf8",
-      timeout: 60000,
-      maxBuffer: 2 ** 21,
-      env: { ...process.env, TMPDIR: work, TEMP: work, TMP: work },
-    },
-  );
+  const result = spawnSync(process.execPath, ["--conditions=crystal", entry, scene, ...flags], {
+    cwd: work,
+    input,
+    encoding: "utf8",
+    timeout: 60000,
+    maxBuffer: 2 ** 21,
+    env: { ...process.env, TMPDIR: work, TEMP: work, TMP: work },
+  });
   assert.equal(result.status, 0, result.stderr);
   const lines = result.stdout
     .trim()
@@ -139,3 +135,51 @@ test("A debug client with write access can compare the frames before and after a
   assert.notEqual(after.data, before.data);
   assert.equal(result.clock.structuredContent.value.tick, 80);
 });
+
+for (const [scene, action, args, state] of [
+  ["tidelight", "tide.aim", { x: 355, y: 140 }, "tide.status"],
+  ["pinball", "pinball.input", { key: "launch", down: true }, "pinball.state"],
+  ["momiji", "garden.focus", { site: 1 }, "garden.state"],
+]) {
+  test(`Two independent MCP sessions can replay a checked input in ${scene}`, async (t) => {
+    const first = await launch(
+      t,
+      ["--write"],
+      [
+        call("begin", "invoke", { id: "replay.start" }),
+        call("advance", "invoke", { id: "game.step", args: { count: 2 } }),
+        call("act", "invoke", { id: action, args }),
+        call("advance2", "invoke", { id: "game.step", args: { count: 14 } }),
+        call("end", "invoke", { id: "replay.finish" }),
+        call("state", "invoke", { id: state }),
+      ],
+      scene,
+    );
+    assert.ok(first.begin.structuredContent.ok);
+    assert.ok(first.state.structuredContent.ok);
+    const tape = first.end.structuredContent.value;
+    assert.equal(tape.scene, `${scene}/v1`);
+    assert.equal(tape.endTick, 16);
+    assert.deepEqual(
+      tape.events.map((row) => row.tick),
+      [3],
+    );
+    const invalid = { ...tape, events: [{ tick: 1, inputs: [{ type: "not-approved" }] }] };
+    const second = await launch(
+      t,
+      ["--write"],
+      [
+        call("bad", "invoke", { id: "replay.play", args: { tape: invalid } }),
+        call("before", "invoke", { id: "game.status" }),
+        call("play", "invoke", { id: "replay.play", args: { tape } }),
+        call("state", "invoke", { id: state }),
+      ],
+      scene,
+    );
+    assert.equal(second.bad.structuredContent.error.code, "INVALID_ARGUMENT");
+    assert.equal(second.before.structuredContent.value.tick, 0);
+    assert.equal(second.play.structuredContent.value.tick, 16);
+    assert.equal(second.play.structuredContent.value.paused, true);
+    assert.deepEqual(second.state.structuredContent, first.state.structuredContent);
+  });
+}

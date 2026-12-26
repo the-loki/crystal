@@ -17,3 +17,5 @@
 ## 运行验证
 
 `pnpm check` 执行格式和静态约束检查、类型检查、引擎和示例单元测试及 ESM 构建。`pnpm test:browser` 覆盖 WebGPU 及真实物理 Worker。`pnpm test:examples` 在临时目录构建示例，启动带隔离响应头的回环服务，用浏览器打开每个示例的暂停模式，并运行各自的操作回归。传入单个示例名可缩小范围，如 `pnpm test:examples tidelight`。通过 `CHROMIUM_PATH` 指向现有 Chromium 可执行文件。测试结束后关闭服务并删除临时目录。
+
+`pnpm test:agent` 从独立临时目录启动真实 MCP 子进程，验证只读、调试和写入授权，检查有界 PNG 和场景交互。三个可玩示例各自执行跨进程的[输入录制与回放](agent.md#让智能体录制和重放)，核对场景返回的游戏状态。此项使用与示例测试相同的 Chromium 设置。
