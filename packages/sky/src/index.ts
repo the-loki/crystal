@@ -129,7 +129,7 @@ export class Atmosphere implements Sky {
       this.changed(32, 44) ||
       this.changed(49, 52) ||
       this.changed(59, 60) ||
-      this.changed(63, 64);
+      this.changed(63, this.data.length);
     if (!panorama && !this.changed(23, 32)) {
       this.observer = observer;
       this.metersPerUnit = options.metersPerUnit ?? 1;
@@ -208,6 +208,15 @@ export class Atmosphere implements Sky {
       distance: this.data[49] * 1000,
       convection: this.data[50],
       storm: this.data[59],
+      ...(this.data[67] && this.valid
+        ? {
+            flash: {
+              relativeMeters: Array.from(this.data.subarray(64, 67), (v) => v * 1000),
+              radius: Math.round(1e6 / this.data[67]) / 1e3,
+              color: Array.from(this.data.subarray(68, 71)),
+            },
+          }
+        : {}),
       cirrus: this.data[51],
       coverage: this.data[34],
       steps: this.data[43],

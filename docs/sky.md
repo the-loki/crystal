@@ -106,7 +106,26 @@ const haze = { ...fogOptions, sky: false, color: environment.fogColor };
 
 图中左侧是初版多次散射，右侧用同样的 56 步预算按观察距离重新分配采样。上排能看到横纹消退，下排浓云遮住了太阳。高质量采样随 `multipleScattering` 渐入，设为 1 时采样区间固定在相机周围的同心球壳上。每个宽区间按前后透射率选取受光位置，自阴影的过滤范围随云层厚度和采样间距变化。光源附近的射线会延后结束积分，防止微小的残余透射率被太阳盘放大。全景、深度合成和地面云影共用同一片密度场。默认与增强全景的计算管线按需编译，共用三维噪声纹理。
 
-### 从积云到雷暴
+#### 给云层添加局部光源
+
+例如闪电照亮云底时，将 `clouds.flash` 传给 `sky.update` 或 `sky.set`。只支持一个球形光源。位置按世界坐标，半径用米，颜色是线性 RGB 辐亮度。
+
+```ts
+const flash = {
+  position: [12248, 2450, -2920] as const,
+  radius: 1150,
+  color: [1.6, 2.2, 3.8] as const,
+};
+sky.update(encoder, {
+  ...daylight,
+  position: [12804, 1938, -1564],
+  clouds: { ...daylight.clouds, base: 2090, thickness: 4200, flash },
+});
+```
+
+`radius` 在 1 到 250000 之间，各颜色通道在 0 到 256 之间。光源随云密度积分，只改变命中其范围的体素辐亮度。天空全景和[穿云](aerial-clouds.md)共用这次计算。它不参与晴空散射、云影透明度或物体表面照明，场景可以用同一位置与时间驱动 [Forward+](lights.md) 点光和雷声。下一次更新省略 `flash`，或将颜色设成全零即可关闭。该功能增加 32 字节 uniform 和两份各 32 字节的 RAM 暂存，不分配新纹理。生效时 `sky.stats` 的 `flash` 返回相对相机的米制位置、半径和颜色。
+
+## 从积云到雷暴
 
 ![清晨盐湖、风暴脊雷达站、云砧背光和飞出积雨云的四个视角](images/sky-storm.webp)
 
