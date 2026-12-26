@@ -1,4 +1,5 @@
 import type { Optional } from "@crystal/core";
+import { onFrameAbort } from "@crystal/gpu";
 import type { Memory, Reservation } from "@crystal/resources";
 import { type PageOptions, PagePool, pageCount } from "./pool.ts";
 
@@ -87,13 +88,18 @@ export class PageTable {
       this.#missed++;
       return async () => [];
     }
+    let read = false;
+    let aborted = false;
+    onFrameAbort(encoder, () => {
+      aborted = true;
+      if (!read && !this.#destroyed) this.#available.push(target);
+    });
     encoder.copyBufferToBuffer(this.feedback, 0, target, 0, this.feedback.size);
     encoder.clearBuffer(this.feedback);
-    let read = false;
     return async () => {
       if (read) throw Error("Feedback already consumed");
       read = true;
-      if (this.#destroyed) return [];
+      if (aborted || this.#destroyed) return [];
       try {
         await target.mapAsync(GPUMapMode.READ);
         return decode(new Uint32Array(target.getMappedRange()), this.pool.table.length);

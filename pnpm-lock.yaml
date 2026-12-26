@@ -415,6 +415,9 @@ importers:
       '@crystal/core':
         specifier: workspace:*
         version: link:../core
+      '@crystal/gpu':
+        specifier: workspace:*
+        version: link:../gpu
       '@crystal/resources':
         specifier: workspace:*
         version: link:../resources
@@ -465,6 +468,9 @@ importers:
       '@crystal/core':
         specifier: workspace:*
         version: link:../core
+      '@crystal/gpu':
+        specifier: workspace:*
+        version: link:../gpu
       '@crystal/graph':
         specifier: workspace:*
         version: link:../graph
@@ -492,6 +498,10 @@ importers:
       '@crystal/resources':
         specifier: workspace:*
         version: link:../resources
+    devDependencies:
+      '@crystal/gpu':
+        specifier: workspace:*
+        version: link:../gpu
 
   packages/spatial:
     dependencies:
@@ -532,6 +542,9 @@ importers:
       '@crystal/core':
         specifier: workspace:*
         version: link:../core
+      '@crystal/gpu':
+        specifier: workspace:*
+        version: link:../gpu
       '@crystal/graph':
         specifier: workspace:*
         version: link:../graph

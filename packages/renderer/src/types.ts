@@ -97,6 +97,7 @@ export interface ShadowPass {
   readonly casterLayout?: GPUBindGroupLayout;
   record(frame: ShadowFrame): void;
   capture?(encoder: GPUCommandEncoder): void;
+  abort?(): void;
   destroy?(): void;
 }
 

@@ -1,3 +1,4 @@
+import { type GPUFrame, openGPU } from "@crystal/gpu";
 import { type Batch, type Environment, Renderer } from "@crystal/renderer";
 import { Memory } from "@crystal/resources";
 import { type ShadowOptions, VirtualShadows } from "@crystal/shadows";
@@ -435,5 +436,59 @@ export async function checkShadowFeedbackDestroy(device: GPUDevice) {
     }
   } finally {
     await world.destroy();
+  }
+}
+
+export async function checkShadowAbortedFrame() {
+  const surface = await openGPU(new OffscreenCanvas(67, 45), { gpuTiming: true });
+  const { device, format } = surface;
+  const memory = new Memory();
+  const shadow = new VirtualShadows({ maxLevel: 1, capacity: 1, pageSize: 63 });
+  const renderer = new Renderer(device, format, { memory, shadow, motion: true });
+  const mesh = renderer.createMesh(quad);
+  const ground: Batch = { mesh, instances: [{ model: matrix(0, 0, 0.85, 1.8, 1.8) }], revision: 0 };
+  const draw = ({ encoder, view, width, height }: GPUFrame) =>
+    renderer.render(encoder, view, {
+      width,
+      height,
+      environment,
+      batches: [ground],
+      camera: { position: [0, 0, -1], viewProjection: matrix() },
+    });
+  const reason = Error("Later pass failed");
+  try {
+    for (let i = 0; i < 4; i++) {
+      try {
+        surface.frame((frame) => {
+          draw(frame);
+          throw reason;
+        });
+      } catch (error) {
+        if (error !== reason) throw error;
+      }
+    }
+    const recovered = await surface.capture(draw);
+    const writes = shadow.stats().writes;
+    const reset = renderer.temporalInputs().reset;
+    shadow.invalidate();
+    const reference = await surface.capture(draw);
+    check(
+      recovered.data.every((v, i) => v === reference.data[i]),
+      "Unsubmitted shadow depth was treated as resident",
+    );
+    check(writes === 1 && reset, "Aborted root or motion history survived");
+    await surface.capture(draw);
+    await shadow.collect();
+    const stats = shadow.stats();
+    check(
+      stats.writes === 0 && stats.feedbackErrors === 0 && stats.skippedReadbacks === 0,
+      "Recovery disabled shadow reuse",
+    );
+    check(!renderer.temporalInputs().reset, "Motion did not resume after recovery");
+  } finally {
+    renderer.destroy();
+    await device.queue.onSubmittedWorkDone();
+    surface.destroy();
+    check(memory.status().count === 0, "Aborted shadow frame retained allocations");
   }
 }

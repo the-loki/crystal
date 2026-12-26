@@ -20,6 +20,8 @@ export class GeometryStream {
   private readonly surface: SurfaceKind;
   private readonly resident = new Map<string, Resident>();
   private readonly pending = new Map<string, Request>();
+  private readonly canceling = new Set<Promise<void>>();
+  private blocked = false;
   private readonly ready = new Map<string, Ready>();
   private readonly failed = new Map<string, string>();
   private readonly root: Resident;
@@ -80,6 +82,7 @@ export class GeometryStream {
     }
     for (const [id, request] of this.pending) {
       if (needed.has(id)) continue;
+      this.canceling.add(request.done);
       request.controller.abort();
       request.reservation?.release(request.done);
       this.pending.delete(id);
@@ -103,9 +106,14 @@ export class GeometryStream {
   }
 
   private request(needed: ReadonlyMap<string, Cluster>) {
+    this.blocked = false;
+    if (this.ready.size) return 1;
     for (const [id, page] of needed) {
-      if (this.pending.size >= this.maxLoads) break;
       if (this.resident.has(id) || this.pending.has(id) || this.failed.has(id)) continue;
+      if (this.pending.size + this.canceling.size >= this.maxLoads) {
+        this.blocked = true;
+        break;
+      }
       let reservation: Optional<Reservation>;
       try {
         reservation = this.reserve(page);
@@ -115,7 +123,8 @@ export class GeometryStream {
       }
       const controller = new AbortController();
       const done = this.receive(page, controller.signal, reservation).finally(() => {
-        if (!controller.signal.aborted) this.pending.delete(id);
+        if (controller.signal.aborted) this.canceling.delete(done);
+        else this.pending.delete(id);
       });
       this.pending.set(id, { controller, done, reservation });
     }
@@ -134,12 +143,13 @@ export class GeometryStream {
         try {
           this.install(page, data);
         } catch (error) {
+          // Old meshes still count until the GPU retires them. Keep the charged payload for retry.
+          if (error instanceof BudgetError && this.memory?.status().vram.pending) break;
           this.failed.set(id, String(error));
-        } finally {
-          reservation?.release();
         }
+        reservation?.release();
+        this.ready.delete(id);
       }
-      this.ready.clear();
       plan = select(this.root, this.resident, view, this.maxBytes);
       this.discard(plan.needed);
     }
@@ -157,9 +167,11 @@ export class GeometryStream {
 
   async settle(view: View) {
     let batches = this.update(view);
-    while (this.pending.size) {
+    while (this.pending.size || this.blocked) {
       const version = this.version;
-      await Promise.all([...this.pending.values()].map((request) => request.done));
+      if (this.pending.size)
+        await Promise.all([...this.pending.values()].map((request) => request.done));
+      else await Promise.race(this.canceling);
       if (this.version !== version) return this.selected.map((item) => item.batch);
       batches = this.update(view);
     }
@@ -177,6 +189,7 @@ export class GeometryStream {
       residentBytes,
       reservedBytes: this.reserved,
       pending: this.pending.size,
+      canceling: this.canceling.size,
       ready: this.ready.size,
       failed: Object.fromEntries(this.failed),
       selected: this.selected.map((item) => item.page.id),

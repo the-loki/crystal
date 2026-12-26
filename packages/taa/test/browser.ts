@@ -1,4 +1,5 @@
 import { Catalog } from "@crystal/agent";
+import { submitCommands } from "@crystal/gpu";
 import { BudgetError, Memory } from "@crystal/resources";
 import { taaOperations } from "@crystal/taa/agent";
 import { check, matrix, scene } from "./scene.ts";
@@ -311,5 +312,36 @@ export async function checkTemporalAgent(device: GPUDevice) {
   } finally {
     await left.destroy();
     await right.destroy();
+  }
+}
+
+export async function checkTemporalAbort(device: GPUDevice) {
+  const { record, paint, destroy, taa } = scene(device);
+  try {
+    await paint();
+    await paint();
+    const frames = taa.inspect().frames;
+    const reason = Error("Later pass failed");
+    try {
+      submitCommands(device, (encoder) => {
+        const { color, inputs } = record(encoder);
+        taa.resolve(encoder, color, inputs);
+        throw reason;
+      });
+    } catch (error) {
+      if (error !== reason) throw error;
+    }
+    check(
+      !taa.inspect().valid && taa.inspect().lastReset === "aborted",
+      "Unsubmitted frame entered history",
+    );
+    check(taa.inspect().frames === frames, "Aborted frame advanced temporal history");
+    const result = await paint();
+    check(
+      change(result.raw, result.resolved) === 0 && taa.inspect().sinceReset === 1,
+      "Stale history survived cancellation",
+    );
+  } finally {
+    await destroy();
   }
 }

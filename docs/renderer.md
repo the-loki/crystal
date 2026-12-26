@@ -190,6 +190,8 @@ const renderer = new Renderer(device, format, {
 
 ## 阴影扩展
 
+自定义 `ShadowPass` 可提供 `abort()`，在[受管提交](engine.md#一帧的约束)同步中止时撤销对未提交阴影页的缓存标记。渲染器也会丢弃对应的运动历史。颜色和深度附件视图在尺寸与采样方式不变时复用。
+
 默认使用 `shadowSize` 指定的单张深度图。可通过 `RendererOptions.shadow` 接入[定向光虚拟阴影贴图](shadows.md)。自定义实现会替代默认深度分配，渲染器包自身不依赖虚拟页表。
 
 `ShadowMap.wgsl` 为网格着色器提供 `shadowPosition(pos: vec4f) -> vec4f` 和 `filterShadow(uv: vec2f, depth: f32) -> f32`。使用第 1 个绑定组（`@group(1)`）。`create(device, memory)` 创建 `ShadowPass`，其中 `layout` 和 `group` 用于颜色采样，可选的 `casterLayout` 用于深度绘制。绑定组 0、2 和 3 分别留给实例、材质贴图和材质扩展。

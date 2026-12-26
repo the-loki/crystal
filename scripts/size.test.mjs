@@ -38,6 +38,6 @@ test("The 2D game excludes 3D rendering, streaming, physics and vendor code", as
 
 test("A standard renderer can be bundled without optional lights, virtual pages, post or temporal providers", async () => {
   const rendering = await measureEntry("packages/renderer/src/index.ts");
-  assert.deepEqual(rendering.modules, ["graph", "renderer", "resources"]);
+  assert.deepEqual(rendering.modules, ["gpu", "graph", "renderer", "resources"]);
   assert.deepEqual(rendering.vendor, []);
 });

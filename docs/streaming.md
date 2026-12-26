@@ -44,9 +44,9 @@ renderer.render(encoder, target, {
 透视相机的 `fovY` 采用弧度，`height` 使用视口物理像素高度。投影误差近似为 `几何误差 × height / (2 × 最近距离 × tan(fovY / 2))`。最近距离从相机到页包围盒计算。超过 `errorPixels` 的簇按误差从大到小尝试细分，默认阈值 3 像素。视场方向不参与预取，最终绘制时由渲染器再做视锥剔除。可参照 [Cesium 的层级选择说明](https://cesium.com/learn/cesium-native/ref-doc/selection-algorithm-details.html)理解屏幕空间误差与替换式细分。
 
 1. 根页同步上传。细分前先为全部兄弟页预留预算，继续保有父页。只有全部子页安装成功才整体替换，加载途中仍绘制父页。
-2. `maxBytes` 默认 8 MiB，覆盖计划内顶点和索引数据，包含祖先和待载入的页面。渲染器的实例缓冲、驱动开销、来源保留的 CPU 数据与传输中的副本另计。`maxLoads` 限制同时请求的有效页面数，默认 4。
-3. 加载成功的数据在下一次更新中安装。离开当前计划的网格释放并取消请求，迟到结果直接丢弃。失败时保留父页，调用 `retry()` 清除失败记录，在下一次更新中重试。
-4. `stats()` 提供驻留页数 `resident`、载荷字节 `residentBytes`、计划字节 `reservedBytes`、请求数 `pending`、待安装数 `ready`、失败原因 `failed`、送绘页 ID `selected`、累计释放数 `released` 和本轮预算阻止的细分数 `budgetLimited`。GPU 可见数应另从 `renderer.readStats()` 取得。
+2. `maxBytes` 默认 8 MiB，覆盖计划内顶点和索引数据，包含祖先和待载入的页面。渲染器的实例缓冲、驱动开销、来源保留的 CPU 数据与传输中的副本另计。`maxLoads` 限制尚未结束的加载任务总数，默认 4。已发送取消信号但仍在运行的请求也占用槽位。
+3. 加载成功的数据在下一次更新中安装。离开当前计划的网格释放并取消请求，迟到结果直接丢弃。共享预算中若有等待 GPU 完成的显存释放，上传受阻时会保留已计费的待安装页，暂停新请求，在下次更新时重新尝试。此时 `settle()` 可以先返回父页。其他失败也保留父页，调用 `retry()` 清除失败记录，在下一次更新中重试。
+4. `stats()` 提供驻留页数 `resident`、载荷字节 `residentBytes`、计划字节 `reservedBytes`、当前请求数 `pending`、等待取消完成的请求数 `canceling`、待安装数 `ready`、失败原因 `failed`、送绘页 ID `selected`、累计释放数 `released` 和本轮预算阻止的细分数 `budgetLimited`。GPU 可见数应另从 `renderer.readStats()` 取得。
 
 ## 自定义几何源
 

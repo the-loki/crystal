@@ -19,5 +19,8 @@
     "@crystal/resources": "workspace:*",
     "@crystal/pages": "workspace:*",
     "@crystal/renderer": "workspace:*"
+  },
+  "devDependencies": {
+    "@crystal/gpu": "workspace:*"
   }
 }

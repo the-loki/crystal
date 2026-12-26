@@ -23,7 +23,8 @@
     "@crystal/graph": "workspace:*",
     "@crystal/resources": "workspace:*",
     "@crystal/core": "workspace:*",
-    "@crystal/renderer": "workspace:*"
+    "@crystal/renderer": "workspace:*",
+    "@crystal/gpu": "workspace:*"
   },
   "devDependencies": {
     "@crystal/post": "workspace:*",

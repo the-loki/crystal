@@ -596,3 +596,45 @@ export {
   checkOcclusionEdges,
   checkOcclusionWorkload,
 } from "./occlusion.ts";
+
+export async function checkStableAttachments(device: GPUDevice) {
+  const format = "rgba8unorm";
+  const target = device.createTexture({
+    size: [67, 45],
+    format,
+    usage: GPUTextureUsage.RENDER_ATTACHMENT,
+  });
+  const view = target.createView();
+  const memory = new Memory();
+  const create = GPUTexture.prototype.createView;
+  let views = 0;
+  GPUTexture.prototype.createView = function (options) {
+    views++;
+    return create.call(this, options);
+  };
+  try {
+    for (const motion of [false, true]) {
+      const renderer = new Renderer(device, format, { memory, motion, shadowSize: 8 });
+      const draw = (msaa: boolean) => {
+        const encoder = device.createCommandEncoder();
+        renderer.render(encoder, view, { ...base, width: 67, height: 45, msaa });
+        device.queue.submit([encoder.finish()]);
+      };
+      try {
+        for (const msaa of motion ? [false] : [true, false, true]) {
+          draw(msaa);
+          const first = views;
+          for (let i = 0; i < 8; i++) draw(msaa);
+          check(views === first, `Stable attachments created ${views - first} views`);
+        }
+      } finally {
+        renderer.destroy();
+      }
+    }
+  } finally {
+    GPUTexture.prototype.createView = create;
+    target.destroy();
+    await device.queue.onSubmittedWorkDone();
+    check(memory.status().count === 0, "Attachment views kept allocations alive");
+  }
+}
