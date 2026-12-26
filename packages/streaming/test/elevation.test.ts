@@ -34,3 +34,30 @@ test("incomplete or nonfinite maps fail before any GPU allocation", () => {
   ])
     assert.throws(() => heightmap({ ...input, ...change }), RangeError);
 });
+
+test("the terrain fringe uses progressively coarser cells without changing the playable grid", () => {
+  const side = 9;
+  const grid = {
+    origin: [-14, -14] as const,
+    spacing: 2,
+    width: side,
+    height: side,
+    border: 3,
+    values: Float32Array.from({ length: side * side }, (_, i) => i),
+  };
+  const field = heightmap(grid);
+  const position = [-14, -8, -4, -2, 0, 2, 4, 8, 14];
+  for (const [z, y] of position.entries()) {
+    for (const [i, x] of position.entries()) {
+      assert.equal(field.heightAt(x, y), i + z * side);
+      if (i === 8) continue;
+      assert.ok(
+        Math.abs(field.heightAt(0.4 * x + 0.6 * position[i + 1], y) - (i + 0.6 + z * side)) < 1e-6,
+      );
+    }
+  }
+  assert.equal(field.heightAt(-1e8, 1e8), 72);
+  assert.equal(field.heightAt(1e8, -1e8), 8);
+  for (const border of [-1, 0.1, 4, NaN])
+    assert.throws(() => heightmap({ ...grid, border }), RangeError);
+});

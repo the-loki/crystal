@@ -270,14 +270,21 @@ export async function checkRingRelease(device: GPUDevice) {
 }
 
 export async function checkRingHeightmap(device: GPUDevice) {
+  await verifyField(device, 0);
+  await verifyField(device, 3);
+}
+async function verifyField(device: GPUDevice, border: number) {
   const memory = new Memory();
   const renderer = new Renderer(device, "rgba8unorm", { memory, shadowSize: 32 });
   const land = heightmap({
-    width: 3,
-    height: 2,
+    width: 3 + 2 * border,
+    height: 2 + 2 * border,
     spacing: 1,
-    origin: [-1.25, -0.5],
-    values: new Float32Array([1, 8, 2, -1, 22, 32]),
+    border,
+    origin: [-1.25 - border * 2, -0.5 - border * 2],
+    values: border
+      ? Float32Array.from({ length: 72 }, (_, k) => (k * 13) % 37)
+      : new Float32Array([1, 8, 2, -1, 22, 32]),
   });
   const field = land.upload(device, memory);
   const map = createClipmap(device, renderer, {

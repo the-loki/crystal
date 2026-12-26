@@ -7,17 +7,56 @@ export interface HeightGrid {
   readonly width: number;
   readonly height: number;
   readonly spacing: number;
+  /** Optional cells per edge. Intervals grow by one spacing per cell outwards. */
+  readonly border?: number;
   readonly origin: readonly [number, number];
 }
 
-function sampler(pitch: number, x: number, z: number) {
+function fringe(distance: number) {
+  const i = Math.floor(Math.sqrt(2 * distance + 0.25) - 0.5);
+  return i + (distance - (i * (i + 1)) / 2) / (i + 1);
+}
+
+function coordinate(distance: number, last: number, n: number) {
+  if (!n) return Math.min(last, Math.max(0, distance));
+  const edge = (n * (n + 1)) / 2;
+  const core = last - 2 * n;
+  if (distance <= 0) return 0;
+  if (distance >= core + 2 * edge) return last;
+  const d = distance - edge;
+  if (d < 0) return n - fringe(-d);
+  if (d > core) return last - n + fringe(d - core);
+  return n + d;
+}
+
+function remap(border: number) {
+  if (!border) return "";
+  return /* wgsl */ `
+fn gridCoordinates(d:vec2f,last:vec2f)->vec2f{
+  let pad=vec2f(${border});
+  let inner=last-pad*2.;
+  let p=d-vec2f(${(border * (border + 1)) / 2});
+  let center=clamp(p,vec2f(0),inner);
+  let offset=p-center;
+  if(all(offset==vec2f(0))) {return pad+p;}
+  let r=min(abs(offset),vec2f(${(border * (border + 1)) / 2}));
+  let i=floor(sqrt(r*2.+.25)-.5);
+  let sub=(r-i*(i+1.)*.5)/(i+1.);
+  return pad+center+sign(offset)*(i+sub);
+}`;
+}
+
+function sampler(pitch: number, x: number, z: number, border: number) {
+  const cell = border ? "gridCoordinates(d,vec2f(last))" : "clamp(d,vec2f(0.),vec2f(last))";
   return /* wgsl */ `
 @group(1) @binding(0) var elevations:texture_2d<f32>;
 const origin=vec2f(${x},${z});
 const cellSize:f32=${pitch};
+${remap(border)}
 fn altitude(xz:vec2f)->f32 {
   let last=vec2i(textureDimensions(elevations))-vec2i(1);
-  let cell=clamp((xz-origin)/cellSize,vec2f(0.),vec2f(last));
+  let d=(xz-origin)/cellSize;
+  let cell=${cell};
   let lo=vec2i(cell);
   let hi=min(last,lo+vec2i(1));
   let w=fract(cell);
@@ -30,7 +69,7 @@ fn terrain(xz:vec2f, pitch:f32)->TerrainPoint {
   let dx=vec2f(d,0.);
   let dy=dx.yx;
   let n=normalize(vec3f(altitude(xz-dx)-altitude(xz+dx),2.*d,altitude(xz-dy)-altitude(xz+dy)));
-  let span=vec2f(textureDimensions(elevations)-vec2u(1))*cellSize;
+  let span=(vec2f(textureDimensions(elevations)-vec2u(1))+${border * (border - 1)}.)*cellSize;
   return TerrainPoint(altitude(xz),n,(xz-origin)/span,vec3f(1.));
 }`;
 }
@@ -54,8 +93,11 @@ function bind(device: GPUDevice, texture: GPUTexture) {
   };
 }
 
-function validate({ width, height, values, origin, spacing }: HeightGrid) {
+function validate({ width, height, values, origin, spacing, border = 0 }: HeightGrid) {
   if (
+    !Number.isSafeInteger(border) ||
+    border < 0 ||
+    2 * border + 2 > Math.min(width, height) ||
     !Number.isSafeInteger(width) ||
     !Number.isSafeInteger(height) ||
     width < 2 ||
@@ -85,13 +127,13 @@ function validate({ width, height, values, origin, spacing }: HeightGrid) {
 /** Sample one immutable set of heights from fixed-step gameplay and the GPU terrain. */
 export function heightmap(grid: HeightGrid) {
   const bounds = validate(grid);
-  const { width, height, values } = grid;
+  const { width, height, values, border = 0 } = grid;
   const [ox, oz] = grid.origin.map(Math.fround);
   const spacing = Math.fround(grid.spacing);
   function heightAt(x: number, z: number) {
     if (!Number.isFinite(x) || !Number.isFinite(z)) throw RangeError("Invalid sample position");
-    const u = Math.max(0, Math.min(width - 1, (x - ox) / spacing));
-    const v = Math.max(0, Math.min(height - 1, (z - oz) / spacing));
+    const u = coordinate((x - ox) / spacing, width - 1, border);
+    const v = coordinate((z - oz) / spacing, height - 1, border);
     const i = Math.min(width - 2, Math.floor(u)),
       j = Math.min(height - 2, Math.floor(v));
     const a = j * width + i,
@@ -119,7 +161,7 @@ export function heightmap(grid: HeightGrid) {
         }),
       );
       device.queue.writeTexture({ texture }, values, { bytesPerRow: width * 4 }, size);
-      return { bounds, binding: bind(device, texture), wgsl: sampler(spacing, ox, oz) };
+      return { bounds, binding: bind(device, texture), wgsl: sampler(spacing, ox, oz, border) };
     });
   }
   return { heightAt, bounds, upload };
