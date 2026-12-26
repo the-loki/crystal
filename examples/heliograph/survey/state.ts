@@ -1,8 +1,8 @@
 import { component, type Entity, event, type Optional, type World } from "@crystal/core";
 import { pose, type Vec3 } from "@crystal/physics";
 import { flight, type Warp } from "../flight/index.ts";
+import type { Choice } from "../weather/cycle.ts";
 import { aim, bearing, distance, gates, itinerary, routeLength } from "./route.ts";
-
 import { type Journal, logbook, type Site } from "./trials.ts";
 
 export interface Axes {
@@ -14,6 +14,7 @@ export interface Axes {
   boost: boolean;
 }
 export type SurveyInput =
+  | Choice
   | {
       type:
         | "launch"

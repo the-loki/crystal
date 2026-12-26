@@ -67,6 +67,11 @@ const range = 6900;
 function distance(a: Vec3, b: Vec3) {
   return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 }
+export function exposure(flash: Flash, position: Vec3, rain: number) {
+  const fade = Math.min(1, Math.max(0, (range - distance(position, flash.point)) / 1800));
+  return rain * flash.strength * fade * fade * (3 - 2 * fade);
+}
+
 export function observe(
   world: World,
   observer: Entity,
@@ -86,13 +91,15 @@ export function observe(
       state.time = now;
       state.rain = local.rain;
       state.sand = local.sand;
-      state.flash = (flash?.strength ?? 0) * state.rain;
+      state.flash = flash ? exposure(flash, position, state.rain) : 0;
       if (flash && state.last !== flash.seed) {
         state.last = flash.seed;
         const { seed, point, time } = flash;
         const wave = { seed, point, time };
-        events.emit(discharge, wave);
-        state.pending.push(wave);
+        if (forecast(point).rain > 0) {
+          events.emit(discharge, wave);
+          state.pending.push(wave);
+        }
       }
       let count = 0;
       for (const wave of state.pending) {

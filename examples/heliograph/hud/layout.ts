@@ -50,19 +50,25 @@ function menu({ w, h, compact: c, portrait: v, start: x }: View, report: boolean
   const width = v ? w - x * 2 : c ? 326 : 417;
   const left = width * 0.574;
   const height = small ? 49 : 61;
+  const side = small ? 86 : 105;
+  const cell = (width - side - 12) / 2;
   return [
     box(report ? "restart" : "launch", x, y, left, height),
     box("roam", x + left + 10, y, width - left - 10, height),
-    box("map", x, y + height + 10, small ? 86 : 105, 38),
+    box("map", x, y + height + 10, side, 38),
+    box("sun", x + side + 6, y + height + 10, cell, 38),
+    box("weather", x + side + 12 + cell, y + height + 10, cell, 38),
   ];
 }
 function options({ w, h, start: x, compact, portrait }: View) {
   const width = portrait ? w - 2 * x : compact ? 340 : 414;
-  const y = portrait ? h - 183 : compact ? h - 162 : h * 0.68;
+  const y = portrait ? h - 224 : compact ? h - 191 : h * 0.651;
   const d = width / 5;
   const actions: Key[] = ["recover", "camera", "assist", "hud", "restart"];
   return [
     box("pause", x, y, width, 54),
+    box("sun", x, y + 119, width * 0.5 - 5, 44),
+    box("weather", x + width * 0.5, y + 119, width * 0.5 - 5, 44),
     ...actions.map((key, i) => box(key, x + i * d, y + 64, d - 5, 47)),
   ];
 }

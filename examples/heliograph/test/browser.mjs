@@ -159,6 +159,36 @@ export async function verify(page) {
   assert.equal((await state()).map, true);
   await verifyChart(page, call);
   await verifyAssignments(page, call);
+  await verifyClimate(page, call);
+}
+async function verifyClimate(page, call) {
+  const step = (count) => call("game.step", { count });
+  await page.keyboard.press("x");
+  await step(3);
+  const { targets } = await call("survey.ui");
+  for (const action of ["sun", "weather"]) {
+    const t = targets.find((t) => t.action === action);
+    assert.ok(t, action);
+    await page.mouse.click(t.x + t.width / 2, t.y + t.height / 2);
+    await step(1);
+  }
+  await step(180);
+  const report = () => call("survey.weather");
+  assert.equal((await report()).hour, 18);
+  assert.equal((await report()).weather, "clear");
+  await page.keyboard.press("n");
+  await call("survey.input", { action: { type: "weather", preset: "rain" } });
+  await step(180);
+  const atNight = await report();
+  assert.equal(atNight.hour, 0);
+  assert.equal(atNight.rain, 1);
+  assert.equal(atNight.strike, undefined);
+  const stats = await call("survey.stats");
+  assert.equal(stats.weather.rain.active, true);
+  await page.keyboard.press("x");
+  await step(4);
+  assert.equal((await report()).weather, "local");
+  console.log("PASS HELIOGRAPH · time and weather");
 }
 async function verifyChart(page, call) {
   const step = () => call("game.step", { count: 2 });

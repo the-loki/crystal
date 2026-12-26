@@ -63,7 +63,15 @@ function observation(engine: Engine<SurveyInput>, basin: Basin, sight: Landscape
     history = s.cut;
     hidden = shot.hide;
     time = seconds;
-    return { view, session: s, vehicle: aircraft, links, time: seconds, position: point.position };
+    return {
+      view,
+      dial: basin.climate.dial(),
+      session: s,
+      vehicle: aircraft,
+      links,
+      time: seconds,
+      position: point.position,
+    };
   };
 }
 export type Display = ReturnType<ReturnType<typeof observation>>;
