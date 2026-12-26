@@ -13,3 +13,4 @@ export {
   type Rect,
   transformPoint,
 } from "./scene.ts";
+export { SpriteTextures } from "./textures.ts";

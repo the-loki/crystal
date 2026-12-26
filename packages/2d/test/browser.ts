@@ -1,4 +1,5 @@
-import { SpriteBatch } from "@crystal/2d";
+import { SpriteBatch, SpriteTextures } from "@crystal/2d";
+import { BudgetError, Memory } from "@crystal/resources";
 
 function output(device: GPUDevice) {
   return device.createTexture({
@@ -275,4 +276,117 @@ export async function checkSpriteLifecycle(device: GPUDevice) {
   }
   if (rejected !== 2) throw Error("Rendering with invalid sizes or destroyed resources must fail.");
   target.destroy();
+}
+
+function rejectsBudget(run: () => void) {
+  try {
+    run();
+  } catch (error) {
+    if (error instanceof BudgetError) return;
+    throw error;
+  }
+  throw Error("Deleted or accepted a sprite allocation outside its budget");
+}
+
+export async function checkSpriteMemory(device: GPUDevice) {
+  const format = "rgba8unorm";
+  rejectsBudget(() => new SpriteBatch(device, format, "linear", new Memory({ vram: 3 })).destroy());
+  const memory = new Memory({ ram: 128, vram: 132 });
+  const batch = new SpriteBatch(device, format, "linear", memory);
+  const target = output(device),
+    view = target.createView();
+  const single = { x: 0, y: 0, width: 64, height: 64 };
+  const first = device.createCommandEncoder();
+  batch.render(first, view, 64, 64, [single]);
+  device.queue.submit([first.finish()]);
+  if (memory.status().ram.used !== 128 || memory.status().vram.used !== 132)
+    throw Error("Small draws failed to fit an exact budget");
+  const second = device.createCommandEncoder();
+  rejectsBudget(() => batch.render(second, view, 64, 64, [single, single]));
+  batch.render(second, view, 64, 64, [{ ...single, color: [1, 0, 0, 1] }]);
+  const pixel = await pixels(device, second, target);
+  pixel(20, 20, [255, 0, 0]);
+  batch.destroy();
+  batch.destroy();
+  target.destroy();
+  if (memory.status().ram.used || memory.status().vram.pending !== 132)
+    throw Error("GPU work stopped counting before completion");
+  await device.queue.onSubmittedWorkDone();
+  if (memory.status().count) throw Error("Failed growth left a reservation");
+}
+
+export async function checkSpriteShrink(device: GPUDevice) {
+  const memory = new Memory();
+  const batch = new SpriteBatch(device, "rgba8unorm", "nearest", memory);
+  const target = output(device),
+    view = target.createView();
+  const single = { x: 0, y: 0, width: 1, height: 1 };
+  const many = Array.from({ length: 2048 }, () => single);
+  const draw = (rows: typeof many, passes = 1) => {
+    const encoder = device.createCommandEncoder();
+    for (let i = 0; i < passes; i++) batch.render(encoder, view, 64, 64, rows);
+    device.queue.submit([encoder.finish()]);
+  };
+  draw(many, 2);
+  const peak = memory.status();
+  if (peak.vram.used !== 2 * 128 * many.length + 4 || peak.ram.used !== 128 * many.length)
+    throw Error("Encoder passes need separate GPU slots and a shared CPU upload");
+  for (let i = 0; i < 5; i++) draw([single]);
+  if (memory.status().vram.used !== peak.vram.used) throw Error("Resized on a short lull");
+  for (let i = 0; i < 30; i++) draw([single]);
+  await device.queue.onSubmittedWorkDone();
+  const quiet = memory.status();
+  if (quiet.vram.used > 16388 || quiet.ram.used > 16384)
+    throw Error("Kept a burst-sized buffer after the scene settled");
+  batch.destroy();
+  target.destroy();
+  await device.queue.onSubmittedWorkDone();
+  if (memory.status().count) throw Error("Stale sprite buffers survived destruction");
+}
+
+export async function checkPaintedTextures(device: GPUDevice) {
+  const bytes = 32 * 24 * 4;
+  const memory = new Memory({ ram: bytes, vram: 2 * bytes });
+  const gallery = new SpriteTextures(device, memory);
+  let draws = 0;
+  function paint(ctx: OffscreenCanvasRenderingContext2D) {
+    if (memory.status().ram.pinned !== bytes)
+      throw Error("Canvas memory was not reserved before painting");
+    ctx.fillStyle = "red";
+    ctx.fillRect(0, 0, 32, 24);
+    draws++;
+  }
+  const failed = Error("Missing glyph");
+  try {
+    gallery.paint("Broken sign", 32, 24, () => {
+      throw failed;
+    });
+  } catch (error) {
+    if (error !== failed) throw error;
+  }
+  if (memory.status().count) throw Error("A failed source retained its budget");
+  const red = gallery.paint("Red sign", 32, 24, paint);
+  gallery.paint("Second sign", 32, 24, paint, "rgba8unorm-srgb");
+  rejectsBudget(() => gallery.paint("Too many signs", 32, 24, paint));
+  if (draws !== 2 || memory.status().ram.used || memory.status().vram.used !== bytes * 2)
+    throw Error("Texture upload held onto a staging surface or painted before checking space");
+  const target = output(device);
+  const encoder = device.createCommandEncoder();
+  const batch = new SpriteBatch(device, "rgba8unorm");
+  batch.render(encoder, target.createView(), 64, 64, [
+    { texture: red, x: 0, y: 0, width: 64, height: 64 },
+  ]);
+  const pixel = await pixels(device, encoder, target);
+  pixel(1, 1, [255, 0, 0]);
+  gallery.release(red);
+  gallery.release(red);
+  if (memory.status().vram.pending !== bytes) throw Error("Wrong texture retired");
+  await device.queue.onSubmittedWorkDone();
+  if (memory.status().vram.used !== bytes) throw Error("The second texture was released too early");
+  gallery.destroy();
+  gallery.destroy();
+  batch.destroy();
+  target.destroy();
+  await device.queue.onSubmittedWorkDone();
+  if (memory.status().count) throw Error("Texture storage leaked");
 }

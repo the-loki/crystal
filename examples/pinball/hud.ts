@@ -3,7 +3,7 @@ import type { Frame, World } from "@crystal/engine";
 import { transformPoint, type Vec3 } from "@crystal/geometry";
 import { pose } from "@crystal/physics";
 import { TextAtlas, UI, type UINode } from "@crystal/ui";
-import { sans, serif, texture } from "./art.ts";
+import { type Assets, sans, serif } from "./art.ts";
 import { goal, keys, type Round, round, status } from "./game.ts";
 import { arrange, type Layout } from "./layout.ts";
 import { chromeBall, counter, fringe, haze, poster } from "./poster.ts";
@@ -19,12 +19,12 @@ const bindings = { launch: "SPACE", left: "A", right: "D", restart: "R" };
 const targetText = `目标 ${goal.toLocaleString("en-US")}`;
 type GameState = ReturnType<typeof status>;
 
-function graphics(device: GPUDevice) {
-  const digits = texture(device, counter());
-  const moon = texture(device, poster());
-  const ball = texture(device, chromeBall());
-  const edge = texture(device, fringe());
-  const glow = texture(device, haze());
+function graphics({ textures }: Assets) {
+  const digits = counter(textures);
+  const moon = poster(textures);
+  const ball = chromeBall(textures);
+  const edge = fringe(textures);
+  const glow = haze(textures);
   return { digits, moon, ball, edge, glow };
 }
 
@@ -296,11 +296,12 @@ function finale(view: Layout, state: Round, images: Images, out: Sprite[], label
   label(view.phone ? "轻触再来一局" : "按 R 再来一局", x, y + 79 * s, 16 * s, ivory);
 }
 
-export function display(device: GPUDevice, format: GPUTextureFormat, world: World) {
-  const atlas = new TextAtlas(device, 1536);
+export function display(assets: Assets, world: World) {
+  const { device, format, memory } = assets;
+  const atlas = assets.own(new TextAtlas(device, 1536, 2, memory));
   const ui = new UI();
-  const batch = new SpriteBatch(device, format);
-  const images = graphics(device);
+  const batch = assets.own(new SpriteBatch(device, format, "linear", memory));
+  const images = graphics(assets);
   let view = arrange(innerWidth, innerHeight);
   return {
     hit(x: number, y: number) {
@@ -336,11 +337,6 @@ export function display(device: GPUDevice, format: GPUTextureFormat, world: Worl
       buttons(ui, view, status(world), atlas, out, label);
       if (state.phase === "won" || state.phase === "lost") finale(view, state, images, out, label);
       batch.render(encoder, targetView, w, h, out);
-    },
-    destroy() {
-      batch.destroy();
-      atlas.destroy();
-      for (const image of Object.values(images)) image.destroy();
     },
   };
 }

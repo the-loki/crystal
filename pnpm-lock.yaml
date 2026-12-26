@@ -235,6 +235,9 @@ importers:
       '@crystal/core':
         specifier: workspace:*
         version: link:../core
+      '@crystal/resources':
+        specifier: workspace:*
+        version: link:../resources
 
   packages/agent:
     dependencies:
@@ -249,6 +252,9 @@ importers:
       '@crystal/core':
         specifier: workspace:*
         version: link:../core
+      '@crystal/resources':
+        specifier: workspace:*
+        version: link:../resources
     devDependencies:
       '@crystal/gpu':
         specifier: workspace:*
@@ -405,6 +411,9 @@ importers:
       '@crystal/core':
         specifier: workspace:*
         version: link:../core
+      '@crystal/resources':
+        specifier: workspace:*
+        version: link:../resources
 
   packages/virtual-texture:
     dependencies:

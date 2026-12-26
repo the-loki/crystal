@@ -1,3 +1,4 @@
+import type { SpriteTextures } from "@crystal/2d";
 import {
   at,
   blossom,
@@ -236,8 +237,10 @@ function trims(c: Ink) {
   }
 }
 
-export function enamel() {
+export function enamel(textures: SpriteTextures) {
   return illustration(
+    textures,
+    "Pinball enamel",
     1200,
     1900,
     (c) => {
@@ -248,5 +251,6 @@ export function enamel() {
       text(c, "★", 535, 1597, 34, red);
     },
     1.3,
+    true,
   );
 }

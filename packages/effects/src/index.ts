@@ -1,4 +1,5 @@
 import { component, event, type Optional, type Plugin, type Query } from "@crystal/core";
+import type { Memory } from "@crystal/resources";
 import { type Burst, ParticlePool, type ParticleSpec } from "./pool.ts";
 
 export * from "./pool.ts";
@@ -23,8 +24,9 @@ function spawn(pool: ParticlePool, e: Emitter, dt: number) {
 export function createParticles<Input>(
   capacity = 2048,
   seed = 1,
+  memory?: Memory,
 ): Plugin<Input> & { pool: ParticlePool } {
-  const pool = new ParticlePool(capacity, seed);
+  const pool = new ParticlePool(capacity, seed, memory);
   let detach: Optional<() => void>;
   let sources: Optional<Query<[Emitter]>>;
   return {
@@ -47,6 +49,7 @@ export function createParticles<Input>(
       },
     ],
     dispose() {
+      pool.destroy();
       detach?.();
       sources = undefined;
       detach = undefined;

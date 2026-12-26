@@ -9,6 +9,21 @@ export async function verify(page) {
     assert.equal(result.ok, true, JSON.stringify(result));
     return result.value;
   };
+  const resources = await call("resources.status");
+  assert.ok(resources.ram.pinned >= 1536 * 1536 * 4 + 512 * 136);
+  assert.ok(resources.vram.pinned >= 1560 * 2470 * 4 + 1536 * 1536 * 4);
+  const backing = await call("resources.list", { limit: 128 });
+  const labels = backing.items.map((item) => item.label);
+  for (const label of [
+    "Text atlas",
+    "Sprite instances",
+    "Pinball enamel",
+    "Pinball poster",
+    "Particle pool",
+    "Particle uniform and instances",
+  ])
+    assert.ok(labels.includes(label), label);
+  assert.ok(labels.some((label) => label.startsWith("Renderer")));
   const step = (count) => call("game.step", { count });
   const read = () => call("pinball.state");
   await call("game.pause");
@@ -37,6 +52,11 @@ export async function verify(page) {
   await page.keyboard.press("r");
   await step(3);
   assert.equal((await read()).phase, "ready");
+  await call("gpu.sample", { x: 0, y: 0 });
+  const settled = await call("resources.status");
+  assert.equal(settled.vram.pending, 0);
+  assert.equal(settled.denied, 0);
+  assert.equal(settled.errors, 0);
   assert.deepEqual((await call("gpu.inspect")).issues, []);
 }
 

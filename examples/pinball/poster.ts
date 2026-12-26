@@ -1,3 +1,4 @@
+import type { SpriteTextures } from "@crystal/2d";
 import {
   at,
   blossom,
@@ -88,8 +89,10 @@ function logo(c: Ink) {
   c.restore();
 }
 
-export function poster() {
+export function poster(textures: SpriteTextures) {
   return illustration(
+    textures,
+    "Pinball poster",
     366,
     540,
     (c) => {
@@ -122,8 +125,10 @@ const digits = [
   "abcdefg",
   "abcdfg",
 ];
-export function counter() {
+export function counter(textures: SpriteTextures) {
   return illustration(
+    textures,
+    "Pinball counter",
     480,
     80,
     (c) => {
@@ -152,8 +157,10 @@ export function counter() {
   );
 }
 
-export function chromeBall() {
+export function chromeBall(textures: SpriteTextures) {
   return illustration(
+    textures,
+    "Pinball ball",
     48,
     48,
     (c) => {
@@ -178,16 +185,16 @@ export function chromeBall() {
   );
 }
 
-export function haze() {
-  return illustration(136, 136, (c) => {
+export function haze(textures: SpriteTextures) {
+  return illustration(textures, "Pinball glow", 136, 136, (c) => {
     glow(c, 68, 68, 68, "#ff461850");
     glow(c, 68, 68, 40, "#ffa02d55");
     glow(c, 68, 68, 22, "#ffedb976");
   });
 }
 
-export function fringe() {
-  return illustration(860, 520, (c) => {
+export function fringe(textures: SpriteTextures) {
+  return illustration(textures, "Pinball fringe", 860, 520, (c) => {
     c.translate(-56, -64);
     scallops(c, 944, 644, 57, "#0a1c2b", "#20828a");
     const fade = c.createLinearGradient(0, 0, 620, 640);

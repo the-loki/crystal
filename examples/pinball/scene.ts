@@ -2,7 +2,7 @@ import type { Frame, World } from "@crystal/engine";
 import { camera, cylinder, plane, sphere, torus, transform, type Vec3 } from "@crystal/geometry";
 import { pose } from "@crystal/physics";
 import { type Batch, type Instance, Renderer } from "@crystal/renderer";
-import { texture } from "./art.ts";
+import type { Assets } from "./art.ts";
 import { batMesh, brass, cabinet, spring, vermilion } from "./cabinet.ts";
 import { round } from "./game.ts";
 import { arrange } from "./layout.ts";
@@ -157,9 +157,12 @@ function hardware(renderer: Renderer, world: World) {
   };
 }
 
-export function scene(device: GPUDevice, format: GPUTextureFormat, world: World) {
-  const renderer = new Renderer(device, format, { shadowSize: 1536, surfaceWGSL: shader });
-  const board = texture(device, enamel(), true);
+export function scene(assets: Assets, world: World) {
+  const { device, format, memory } = assets;
+  const renderer = assets.own(
+    new Renderer(device, format, { memory, shadowSize: 1536, surfaceWGSL: shader }),
+  );
+  const board = enamel(assets.textures);
   const fixed: Batch[] = [
     {
       mesh: renderer.createMesh(plane(120, 100)),
@@ -198,10 +201,6 @@ export function scene(device: GPUDevice, format: GPUTextureFormat, world: World)
         },
       });
       return eye.viewProjection;
-    },
-    destroy() {
-      renderer.destroy();
-      board.destroy();
     },
   };
 }

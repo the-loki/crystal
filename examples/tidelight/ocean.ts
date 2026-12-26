@@ -1,5 +1,6 @@
+import type { SpriteTextures } from "@crystal/2d";
 import { randomStream } from "@crystal/engine";
-import { board, type Dice, glow, halo, line, oval, type Pen, path, upload, wash } from "./paint.ts";
+import { type Dice, glow, halo, line, oval, type Pen, path, wash } from "./paint.ts";
 
 function sunlight(c: Pen, r: Dice) {
   const gradient = wash(c, 0, 0, 0, 1000, [
@@ -132,17 +133,17 @@ function dust(c: Pen, r: Dice) {
   c.fillRect(0, 0, 1000, 1000);
 }
 
-export function water(device: GPUDevice, width: number, height: number) {
-  const c = board(width, height);
-  c.scale(width / 1000, height / 1000);
-  const r = randomStream(43);
-  sunlight(c, r);
-  surface(c, r);
-  ridge(c, r, 0);
-  arches(c, r);
-  for (let i = 1; i < 4; i++) ridge(c, r, i);
-  dust(c, r);
-  return upload(device, c, "The blue shelf");
+export function water(textures: SpriteTextures, width: number, height: number) {
+  return textures.paint("The blue shelf", width, height, (c) => {
+    c.scale(width / 1000, height / 1000);
+    const r = randomStream(43);
+    sunlight(c, r);
+    surface(c, r);
+    ridge(c, r, 0);
+    arches(c, r);
+    for (let i = 1; i < 4; i++) ridge(c, r, i);
+    dust(c, r);
+  });
 }
 
 export const current = `

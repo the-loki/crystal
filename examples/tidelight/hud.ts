@@ -1,4 +1,5 @@
-import type { Color, Sprite } from "@crystal/2d";
+import type { Color, Sprite, SpriteTextures } from "@crystal/2d";
+import type { Memory } from "@crystal/engine";
 import { TextAtlas, type TextStyle, type UI, type UINode } from "@crystal/ui";
 import { sticker } from "./actors.ts";
 import type { Art } from "./fauna.ts";
@@ -304,9 +305,9 @@ function modal(sprites: Sprite[], art: Art, label: Label, view: View, state: Sna
   }
 }
 
-export function hud(device: GPUDevice, ui: UI, art: Art) {
-  const atlas = new TextAtlas(device, 2048, 2);
-  const icon = icons(device);
+export function hud(device: GPUDevice, ui: UI, art: Art, textures: SpriteTextures, memory: Memory) {
+  const icon = icons(textures);
+  const atlas = new TextAtlas(device, 2048, 2, memory);
   let view: View;
   let mode: Snapshot["mode"] = "swimming";
   function resize(next: View, home: HTMLAnchorElement) {
@@ -343,7 +344,6 @@ export function hud(device: GPUDevice, ui: UI, art: Art) {
     draw,
     resize,
     destroy: () => {
-      icon.texture.destroy();
       atlas.destroy();
     },
   };

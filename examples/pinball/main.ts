@@ -1,6 +1,7 @@
 import { createParticles, ParticleRenderer } from "@crystal/effects";
 import { createEngine, type Engine, operation, schema as s } from "@crystal/engine";
 import { createPhysicsWorker, physicsSystem } from "@crystal/physics";
+import { assets } from "./art.ts";
 import { controls } from "./controls.ts";
 import { gameRules, type Input, keys, status } from "./game.ts";
 import { display } from "./hud.ts";
@@ -28,27 +29,30 @@ function operations(engine: Engine<Input>) {
 
 function presentation(engine: Engine<Input>) {
   const { device, format } = engine.surface;
-  const fx = createParticles<Input>(512, 76);
-  const sparks = new ParticleRenderer(device, format, 512);
-  const table = scene(device, format, engine.world);
-  const hud = display(device, format, engine.world);
-  engine.use(fx).use({
-    name: "matsuri",
-    systems: [],
-    operations: operations(engine),
-    draw(frame) {
-      const matrix = table.draw(frame);
-      const { encoder, view, width, height } = frame;
-      sparks.render(encoder, view, fx.pool, matrix, width, height);
-      hud.draw(frame, matrix);
-    },
-    dispose() {
-      sparks.destroy();
-      hud.destroy();
-      table.destroy();
-    },
-  });
-  return hud;
+  const fx = createParticles<Input>(512, 76, engine.resources);
+  engine.use(fx);
+  const art = assets(device, format, engine.resources);
+  try {
+    const sparks = art.own(new ParticleRenderer(device, format, 512, engine.resources));
+    const table = scene(art, engine.world);
+    const hud = display(art, engine.world);
+    engine.use({
+      name: "matsuri",
+      systems: [],
+      operations: operations(engine),
+      draw(frame) {
+        const matrix = table.draw(frame);
+        const { encoder, view, width, height } = frame;
+        sparks.render(encoder, view, fx.pool, matrix, width, height);
+        hud.draw(frame, matrix);
+      },
+      dispose: art.destroy,
+    });
+    return hud;
+  } catch (error) {
+    art.destroy();
+    throw error;
+  }
 }
 
 async function install(engine: Engine<Input>, canvas: HTMLCanvasElement) {

@@ -1,3 +1,5 @@
+import type { Optional } from "@crystal/core";
+import type { Memory, Reservation } from "@crystal/resources";
 import type { ParticlePool } from "./pool.ts";
 
 const shader = `
@@ -69,50 +71,48 @@ export class ParticleRenderer {
   #uniform: GPUBuffer;
   #instances: GPUBuffer;
   #group: GPUBindGroup;
-  #values = new Float32Array(20);
+  #ram: Optional<Reservation>;
+  #vram: Optional<Reservation>;
+  #values: Float32Array<ArrayBuffer>;
   #data: Float32Array<ArrayBuffer>;
   #queue: GPUQueue;
   #dead = false;
 
-  constructor(device: GPUDevice, format: GPUTextureFormat, capacity = 2048) {
+  constructor(device: GPUDevice, format: GPUTextureFormat, capacity = 2048, memory?: Memory) {
     if (
       !Number.isSafeInteger(capacity) ||
       capacity < 1 ||
       capacity * 32 > device.limits.maxBufferSize
     )
       throw RangeError("Invalid renderer capacity");
-    this.#pipeline = pipeline(device, format);
-    this.#data = new Float32Array(8 * capacity);
+    const bytes = 80 + capacity * 32;
     this.#queue = device.queue;
-    this.#uniform = device.createBuffer({
-      size: 80,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    });
-    this.#instances = device.createBuffer({
-      size: this.#data.byteLength,
-      usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
-    });
-    this.#group = device.createBindGroup({
-      layout: this.#pipeline.getBindGroupLayout(0),
-      entries: [{ binding: 0, resource: { buffer: this.#uniform } }],
-    });
-  }
-
-  #pack(pool: ParticlePool) {
-    const data = this.#data;
-    let i = 0;
-    pool.each((p) => {
-      const t = p.age / p.life;
-      data[i++] = p.x;
-      data[i++] = p.y;
-      data[i++] = p.z;
-      data[i++] = p.startSize + (p.endSize - p.startSize) * t;
-      data[i++] = p.color[0];
-      data[i++] = p.color[1];
-      data[i++] = p.color[2];
-      data[i++] = p.opacity * (1 - t * t);
-    });
-    this.#queue.writeBuffer(this.#instances, 0, data, 0, i);
+    this.#ram = memory?.reserve("Particle upload", { ram: bytes });
+    let uniform: Optional<GPUBuffer>, instances: Optional<GPUBuffer>;
+    try {
+      this.#vram = memory?.reserve("Particle uniform and instances", { vram: bytes });
+      this.#pipeline = pipeline(device, format);
+      this.#values = new Float32Array(20);
+      this.#data = new Float32Array(8 * capacity);
+      this.#uniform = uniform = device.createBuffer({
+        size: 80,
+        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+      });
+      this.#instances = instances = device.createBuffer({
+        size: this.#data.byteLength,
+        usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+      });
+      this.#group = device.createBindGroup({
+        layout: this.#pipeline.getBindGroupLayout(0),
+        entries: [{ binding: 0, resource: { buffer: uniform } }],
+      });
+    } catch (error) {
+      instances?.destroy();
+      uniform?.destroy();
+      this.#ram?.release();
+      this.#vram?.release();
+      throw error;
+    }
   }
 
   render(
@@ -126,14 +126,14 @@ export class ParticleRenderer {
     if (this.#dead) throw Error("Particle renderer is destroyed");
     const { alive } = pool.inspect();
     if (!alive) return;
-    if (alive * 8 > this.#data.length) throw RangeError("Too many particles for this renderer");
+    const written = pool.writeInstances(this.#data);
     if (viewProjection.length !== 16 || width <= 0 || height <= 0)
       throw RangeError("Invalid projection");
     this.#values.set(viewProjection);
     this.#values[16] = width;
     this.#values[17] = height;
     this.#queue.writeBuffer(this.#uniform, 0, this.#values);
-    this.#pack(pool);
+    this.#queue.writeBuffer(this.#instances, 0, this.#data, 0, written);
     const pass = encoder.beginRenderPass({
       label: "Particles",
       colorAttachments: [{ view, loadOp: "load", storeOp: "store" }],
@@ -146,7 +146,11 @@ export class ParticleRenderer {
   }
 
   destroy() {
+    if (this.#dead) return;
     this.#dead = true;
+    this.#data = this.#values = new Float32Array(0);
+    this.#ram?.release();
+    this.#vram?.release(this.#queue.onSubmittedWorkDone());
     this.#uniform.destroy();
     this.#instances.destroy();
   }
