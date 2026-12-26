@@ -86,6 +86,8 @@ export interface Batch {
 export interface Environment {
   sunDirection: Vec3;
   sunColor: Vec3;
+  /** Scale baked irradiance from the lightmap and probe volume in this view. Defaults to one. */
+  bakedIntensity?: number;
   skyTop: Vec3;
   skyHorizon: Vec3;
   ambient: Vec3;

@@ -32,7 +32,10 @@ export function writeFrame(
     [...env.ambient, frame.environment?.shadowBias ?? shadow?.defaultBias ?? env.shadowBias],
     28,
   );
+  const baked = env.bakedIntensity ?? 1;
+  if (baked < 0 || baked > 65504) throw RangeError("Invalid baked irradiance multiplier");
   out.set(env.skyTop, 32);
+  out[35] = baked;
   out.set(env.skyHorizon, 36);
   out.set([...env.fogColor, env.fogDensity], 40);
   lightProjection(out, env);
