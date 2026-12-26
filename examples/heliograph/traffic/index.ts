@@ -20,6 +20,7 @@ import { type Allows, carrier, gate, harbor, type Landing, mast, moored } from "
 import { fins } from "./tail.ts";
 import { markers } from "./wayside.ts";
 
+export { trafficColliders } from "./collision.ts";
 export { trafficSurfaceWGSL } from "./finish.ts";
 export { courierAt, lanes } from "./flights.ts";
 export { trafficSites } from "./routes.ts";
