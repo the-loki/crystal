@@ -34,7 +34,6 @@ export function frame(view = "main", index = 1): TemporalFrame {
       near: 0.1,
       far: 500,
       fovY: 1,
-      invertedDepth: false,
     },
     color: texture("color", "rgba16float"),
     output: texture("out", "rgba16float", 1920, 1080),

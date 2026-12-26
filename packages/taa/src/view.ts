@@ -5,7 +5,7 @@ import type { Memory, Reservation } from "@crystal/resources";
 import { history, programs } from "./history.ts";
 import { readPixel } from "./readback.ts";
 
-type Reason = "initial" | "depth" | "resize" | "renderer" | "manual" | "error" | "aborted";
+type Reason = "initial" | "resize" | "renderer" | "manual" | "error" | "aborted";
 function validate(
   color: GPUTexture,
   { depth, motion, jitter, preExposure }: TemporalInputs,
@@ -59,7 +59,6 @@ export abstract class TemporalView {
   private renderHeight = 0;
   private phaseCount = 0;
   private reactive = false;
-  private invertedDepth = false;
   private inputChange: "steady" | "reset" | "reproject" = "steady";
   private valid = false;
   private destroyed = false;
@@ -76,7 +75,7 @@ export abstract class TemporalView {
   ) {
     this.device = device;
     this.memory = memory;
-    const bytes = label === "TAA" ? 8 : 16;
+    const bytes = label === "TAA" ? 4 : 16;
     this.reservation = memory?.reserve(`${label} parameters`, {
       ram: bytes,
       vram: bytes,
@@ -139,12 +138,10 @@ export abstract class TemporalView {
         this.renderWidth !== 0 &&
         (this.renderWidth !== color.width || this.renderHeight !== color.height);
       const buffers = this.prepare(target, inputs);
-      const reversed = inputs.invertedDepth ?? false;
-      if (this.valid && reversed !== this.invertedDepth) this.invalidate("depth");
       const ratio = Math.fround(inputs.preExposure / this.preExposure);
       this.parameters[0] = this.valid && Number.isFinite(ratio) ? ratio : 0;
-      this.parameters[1] = Number(reversed) | (reactive ? 2 : 0);
       if (this.parameters.length === 4) {
+        this.parameters[1] = Number(!!reactive);
         this.parameters[2] = inputs.jitter[0];
         this.parameters[3] = inputs.jitter[1];
       }
@@ -155,7 +152,6 @@ export abstract class TemporalView {
       this.renderHeight = color.height;
       this.phaseCount = phaseCount;
       this.reactive = Boolean(reactive);
-      this.invertedDepth = reversed;
       this.priorPhase = this.phase;
       this.offset = [...inputs.jitter];
       this.preExposure = inputs.preExposure;
@@ -189,7 +185,6 @@ export abstract class TemporalView {
       sinceReset: this.sinceReset,
       lastReset: this.lastReset,
       valid: this.valid,
-      invertedDepth: this.invertedDepth,
       jitter: [...this.offset],
       preExposure: this.preExposure,
       destroyed: this.destroyed,

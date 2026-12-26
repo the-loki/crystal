@@ -4,32 +4,27 @@ struct Uniforms{
   inverse:mat4x4f,
   origin:vec3f, scale:f32,
   distance:f32, thickness:f32, strength:f32, roughLimit:f32,
-  steps:f32, edge:f32, order:f32, skyDepth:f32,
+  steps:f32, edge:f32,
 };
 `;
 
 export function reduction(first: boolean) {
-  return (
-    uniforms +
-    /* wgsl */ `
+  return /* wgsl */ `
 @group(0) @binding(0) var src:${first ? "texture_depth_2d" : "texture_2d<f32>"};
 @group(0) @binding(1) var destination:texture_storage_2d<r32float,write>;
-@group(0) @binding(2) var<uniform> cfg:Uniforms;
 @compute @workgroup_size(8,8)
 fn reduce(@builtin(global_invocation_id) id:vec3u) {
   if(any(id.xy>=textureDimensions(destination))){return;}
-  var d=1.;
+  var d=0.;
   for(var i=0u;i<4u;i++){
     let p=id.xy*2u+vec2u(i&1u,i>>1u);
     if(all(p<textureDimensions(src,0))){
-      // A smaller key is always closer. Negation retains every reversed depth bit.
-      d=min(d,textureLoad(src,p,0)${first ? "*cfg.order" : ".r"});
+      d=max(d,textureLoad(src,p,0)${first ? "" : ".r"});
     }
   }
   textureStore(destination,id.xy,vec4f(d));
 }
-`
-  );
+`;
 }
 
 const shared =
@@ -59,7 +54,7 @@ const traversal = /* wgsl */ `
 
 fn screen(clip:vec4f,extent:vec2f)->vec3f{
   let p=clip.xyz/clip.w;
-  return vec3f((p.xy*vec2f(.5,-.5)+.5)*extent,p.z*cfg.order);
+  return vec3f((p.xy*vec2f(.5,-.5)+.5)*extent,p.z);
 }
 fn clipBound(a:f32,b:f32)->f32{
   if(b>=0.){return 1.;}
@@ -113,18 +108,17 @@ fn trace(p:vec3f,origin:vec2i,r:vec3f,roughness:f32)->vec4f{
     let pixel=vec2i(cell);
     if(level>0){
       let nearest=textureLoad(levels,pixel,level-1).r;
-      if(max(at.z,zEnd)>=nearest){
+      if(min(at.z,zEnd)<=nearest){
         level--;
         continue;
       }
     }else if(any(pixel!=origin)){
       let surface=textureLoad(depth,pixel,0);
-      let key=surface*cfg.order;
-      if(surface!=cfg.skyDepth&&max(at.z,zEnd)>=key){
+      if(surface!=0.&&min(at.z,zEnd)<=surface){
         let uv=(cell+.5)/extent;
         let front=world(uv,surface);
-        let closest=min(at.z,zEnd);
-        if(closest<=key||distance(front,world(uv,closest*cfg.order))<cfg.thickness){
+        let closest=max(at.z,zEnd);
+        if(closest>=surface||distance(front,world(uv,closest))<cfg.thickness){
           let mat=textureLoad(materials,pixel,0);
           let facing=dot(-r,normal(mat.xy));
           if(facing<=.015||mat.a<.5){return vec4f(0.);}
@@ -152,12 +146,12 @@ fn tracePixel(pixel:vec2i)->vec4f{
   let material=textureLoad(materials,pixel,0);
   if(material.a<.5||material.b>=cfg.roughLimit){return vec4f(0.);}
   let d=textureLoad(depth,pixel,0);
-  if(d==cfg.skyDepth){return vec4f(0.);}
+  if(d==0.){return vec4f(0.);}
   let uv=(vec2f(pixel)+.5)/vec2f(textureDimensions(depth));
   let p=world(uv,d);
   let n=normal(material.xy);
   let z=cfg.inverse[2];
-  let v=normalize(select(cfg.origin-p,-z.xyz*cfg.order,abs(z.w)<1e-10));
+  let v=normalize(select(cfg.origin-p,z.xyz,abs(z.w)<1e-10));
   let nv=saturate(dot(n,v));
   if(nv<=.01){return vec4f(0.);}
   let r=reflect(-v,n);
@@ -193,8 +187,7 @@ export const blendSource =
   let mat=textureLoad(materials,p,0);
   if(mat.a<.5||mat.b>=cfg.roughLimit){return vec4f(0.);}
   let center=textureLoad(depth,p,0);
-  if(center==cfg.skyDepth){return vec4f(0.);}
-  let depthScale=select(max(.0001,1.-center),center,cfg.order<0.);
+  if(center==0.){return vec4f(0.);}
   let n=normal(mat.xy);
   let values=vec2f(p)/cfg.scale;
   let f=fract(values);
@@ -209,11 +202,11 @@ export const blendSource =
     let q=pixel*2;
     let sampleMat=textureLoad(materials,q,0);
     let d=textureLoad(depth,q,0);
-    if(d==cfg.skyDepth){continue;}
+    if(d==0.){continue;}
     let diff=abs(center-d);
     let similar=saturate(dot(n,normal(sampleMat.xy)));
     let norm=similar*similar;
-    let depthWeight=1./(1.+diff*40./depthScale);
+    let depthWeight=1./(1.+diff*40./center);
     let w=weights.x*weights.y*norm*norm*depthWeight*sampleMat.a;
     sum+=textureLoad(hits,pixel,0).rgb*w;
     total+=w;

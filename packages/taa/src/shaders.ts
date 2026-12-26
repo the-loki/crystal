@@ -17,18 +17,8 @@ export const temporal = /* wgsl */ `
 @group(0) @binding(2) var velocity:texture_2d<f32>;
 @group(0) @binding(3) var history:texture_2d<f32>;
 @group(0) @binding(4) var historyDepth:texture_2d<f32>;
-// controls.xy: exposure ratio, flags (bit 0: reversed depth, bit 1: reactive mask).
-fn inverted()->bool {
-  return (u32(controls.y)&1u)!=0u;
-}
-
-// Smaller is closer. Negating instead of subtracting from one keeps distant layers distinct.
-fn order(z:f32)->f32 {
-  return select(z,-z,inverted());
-}
-
 fn tolerance(z:f32)->f32 {
-  return select(max(0.000002,0.02*(1.0-z)),0.02*z,inverted());
+  return 0.02*z;
 }
 
 fn compatible(z:f32,previous:f32)->bool {
@@ -61,7 +51,7 @@ fn lookup(at:vec2f,z:f32,limit:vec2i)->vec4f {
 export const resolve =
   temporal +
   /* wgsl */ `
-@group(0) @binding(5) var<uniform> controls:vec2f;
+@group(0) @binding(5) var<uniform> exposureRatio:f32;
 
 struct Result {
   @location(0) color:vec4f,
@@ -85,11 +75,11 @@ struct Result {
       lo=min(lo,sample);
       hi=max(hi,sample);
       let d=textureLoad(depth,q,0);
-      if(order(d)<order(z)){nearest=q; z=d;}
+      if(d>z){nearest=q; z=d;}
     }
   }
   let fresh=Result(vec4f(current,1),z);
-  if(controls.x==0){return fresh;}
+  if(exposureRatio==0){return fresh;}
   let motion=textureLoad(velocity,p,0).xy;
   let speed=length(motion);
   // Adjacent moving layers can lie within the same depth tolerance.
@@ -99,7 +89,7 @@ struct Result {
   }
   let previous=lookup(vec2f(p)+motion,z,limit);
   if(previous.a<0.5){return fresh;}
-  let clipped=clamp(previous.rgb*controls.x,lo,hi);
+  let clipped=clamp(previous.rgb*exposureRatio,lo,hi);
   let cap=mix(8.0,2.0,smoothstep(0.125,4.0,speed));
   let age=min(previous.a+1.0,cap);
   let result=mix(clipped,current,1.0/age);

@@ -46,8 +46,8 @@ function lightProjection(out: Float32Array, env: Environment) {
   const horizontal = Math.hypot(x, z);
   const right = horizontal > 0.000001 ? [z / horizontal, 0, -x / horizontal] : [1, 0, 0];
   const up = [y * right[2], z * right[0] - x * right[2], -y * right[0]];
-  // Cover two radii on each side of the light center with depth in [0, 1].
-  const depth = [-x / 4, -y / 4, -z / 4];
+  // Depth increases toward the sun. The center is 0.5 with two radii on either side.
+  const depth = [x / 4, y / 4, z / 4];
   out.set([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.5, 1], 44);
   for (let i = 0; i < 3; i++) {
     const offset = 44 + i * 4;

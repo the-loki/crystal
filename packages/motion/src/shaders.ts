@@ -3,7 +3,7 @@ struct Options {
   size:vec4f,      // display pixels, then velocity pixels
   ratio:vec4f,     // display to velocity, then velocity to display
   exposure:vec4f,  // jitter, shutter scale, max radius
-  kernel:vec4f,    // work step, pair limit, mask present, inverted depth
+  kernel:vec3f,    // work step, pair limit, mask present
 }
 @group(0) @binding(0) var<uniform> opt:Options;
 @group(0) @binding(1) var depth:texture_depth_2d;
@@ -14,15 +14,11 @@ fn center(p:vec2i)->vec2f{
   return min((vec2f(p)+.5)*opt.kernel.x,opt.size.xy-.5);
 }
 fn proximity(p:vec2i)->f32{
-  let d=textureLoad(depth,p,0);
-  if(opt.kernel.w>0.){return d;}
-  return 1.-d;
+  return textureLoad(depth,p,0);
 }
-fn depthFloor()->f32{
-  return select(.00001,1e-30,opt.kernel.w>0.);
-}
+const depthFloor=1e-30;
 fn separation(a:f32,b:f32)->f32{
-  return abs(a-b)/max(max(a,b),depthFloor());
+  return abs(a-b)/max(max(a,b),depthFloor);
 }
 `;
 const vectors =
@@ -99,9 +95,8 @@ fn open(p:vec2i)->f32{
 fn radiance(q:vec2f,t:f32)->vec3f{
   // Bilinear RGB is safe only where its footprint stays on the sampled surface.
   let uv=(q*opt.ratio.xy+opt.exposure.xy)/opt.size.zw;
-  var near=textureGather(depth,point,uv);
-  if(opt.kernel.w==0.){near=1.-near;}
-  if(any(abs(near-t)>vec4f(max(depthFloor()*.2,t*.08)))){
+  let near=textureGather(depth,point,uv);
+  if(any(abs(near-t)>vec4f(max(depthFloor*.2,t*.08)))){
     return textureLoad(image,vec2i(q),0).rgb;
   }
   return textureSampleLevel(image,linear,q/opt.size.xy,0.).rgb;

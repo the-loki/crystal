@@ -5,7 +5,6 @@ import { frame, select, texture } from "./inputs.ts";
 
 test("FSR receives HDR input, pixel motion, the frame duration in milliseconds and mask semantics", () => {
   const input = frame();
-  input.camera.invertedDepth = true;
   input.reactive = texture("particles", "r8unorm");
   const job = prepareTemporal(select("fsr"), input);
   assert.equal(job.provider, "fsr");

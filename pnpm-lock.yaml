@@ -1029,6 +1029,9 @@ importers:
       '@crystal/core':
         specifier: workspace:*
         version: link:../core
+      '@crystal/gpu':
+        specifier: workspace:*
+        version: link:../gpu
       '@crystal/renderer':
         specifier: workspace:*
         version: link:../renderer
@@ -1042,9 +1045,6 @@ importers:
       '@crystal/geometry':
         specifier: workspace:*
         version: link:../geometry
-      '@crystal/gpu':
-        specifier: workspace:*
-        version: link:../gpu
 
   packages/taa:
     dependencies:

@@ -322,7 +322,7 @@ async function stage({ read, write, debug }) {
   await debug("stage.reflections.sample", xy);
   await write("game.step", { count: 1 });
   const motion = await read("stage.motion.stats");
-  assert.ok(motion.valid && motion.invertedDepth);
+  assert.ok(motion.valid);
   assert.equal(motion.settings.shutter, 0.27);
   await debug("stage.motion.sample", xy);
   await debug("stage.sky.sample", xy);

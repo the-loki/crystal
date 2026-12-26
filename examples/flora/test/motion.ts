@@ -18,7 +18,6 @@ export async function checkPlantMotion(device: GPUDevice) {
     usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
   });
   const renderer = new Renderer(device, "rgba8unorm", {
-    invertedDepth: true,
     surfaceWGSL: floraSurfaceWGSL,
     shadowSize: 8,
   });
@@ -40,7 +39,6 @@ export async function checkPlantMotion(device: GPUDevice) {
       target: [x, y, 935],
       aspect: width / height,
       fovY: 0.54,
-      invertedDepth: true,
     });
     submitCommands(device, (encoder) =>
       renderer.render(encoder, target.createView(), {

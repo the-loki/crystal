@@ -1,6 +1,5 @@
 import type { Optional } from "@crystal/core";
 import type { Allocation } from "./allocation.ts";
-import type { DepthMode } from "./depth.ts";
 import type { IndirectMesh } from "./indirect.ts";
 import { lightmaps } from "./maps.ts";
 import { Occlusion } from "./occlusion.ts";
@@ -75,7 +74,7 @@ function shadowPass(allocation: Allocation, device: GPUDevice, shadowSize: numbe
     ],
   });
   const sampler = device.createSampler({
-    compare: "less-equal",
+    compare: "greater-equal",
     minFilter: "linear",
     magFilter: "linear",
   });
@@ -110,7 +109,6 @@ interface Mode {
   material: RendererOptions["material"];
   targets: GPUColorTargetState[];
   constants: Record<string, number>;
-  mainDepth: DepthMode;
 }
 
 function transparentTargets(target: GPUColorTargetState, index: number): GPUColorTargetState {
@@ -128,7 +126,7 @@ function meshVariant(
   device: GPUDevice,
   kind: Variant,
   module: GPUShaderModule,
-  { batch, shadow, maps, material, targets, constants, mainDepth }: Mode,
+  { batch, shadow, maps, material, targets, constants }: Mode,
   pull = false,
 ) {
   const textured = kind !== "plain";
@@ -152,7 +150,7 @@ function meshVariant(
       }),
       vertex: { module, entryPoint: textured ? "maskedCaster" : "caster", buffers },
       ...(textured ? { fragment: { module, entryPoint: "coverage", targets: [] } } : {}),
-      depthStencil: { format: "depth32float", depthWriteEnabled: true, depthCompare: "less" },
+      depthStencil: { format: "depth32float", depthWriteEnabled: true, depthCompare: "greater" },
     });
     return depth;
   }
@@ -172,9 +170,9 @@ function meshVariant(
           constants: { ...constants, translucent: Number(transparent) },
         },
         depthStencil: {
-          format: mainDepth.format,
+          format: "depth32float",
           depthWriteEnabled: !transparent,
-          depthCompare: mainDepth.compare,
+          depthCompare: "greater",
         },
       });
       pipelines.set(key, result);
@@ -190,7 +188,6 @@ export function pipelines(
   format: GPUTextureFormat,
   uniform: GPUBuffer,
   shadowSize: number,
-  mainDepth: DepthMode,
   {
     surfaceWGSL = "",
     indirect,
@@ -219,7 +216,7 @@ export function pipelines(
     });
   const sky = device.createShaderModule({
     label: "Sky",
-    code: skySource(skyWGSL, motion, provider?.wgsl, mainDepth.inverted),
+    code: skySource(skyWGSL, motion, provider?.wgsl),
   });
   const batch = batchLayout(device, motion);
   const shadow = custom ?? shadowPass(allocation, device, shadowSize);
@@ -231,7 +228,7 @@ export function pipelines(
   const targets: GPUColorTargetState[] = [{ format }];
   if (motion) targets.push({ format: "rg16float" });
   if (surfaceData) targets.push({ format: "rgba16float" }, { format: "rgba8unorm" });
-  const mode: Mode = { batch, shadow, maps, material, targets, constants, mainDepth };
+  const mode: Mode = { batch, shadow, maps, material, targets, constants };
   function family(batch: GPUBindGroupLayout, source?: IndirectMesh["pull"]) {
     const variants = new Map<Variant, ReturnType<typeof meshVariant>>();
     function variant(mapped = false, extra = false) {
@@ -249,7 +246,7 @@ export function pipelines(
   const plain = regular.variant();
   plain.caster();
   const occlusion = enabled
-    ? new Occlusion(device, memory, compute, batch, plain.vertex, mainDepth)
+    ? new Occlusion(device, memory, compute, batch, plain.vertex)
     : undefined;
   const sources = new WeakMap<IndirectMesh["pull"], typeof regular>();
   function surfaces(source?: IndirectMesh["pull"]) {
@@ -276,9 +273,9 @@ export function pipelines(
         constants,
       },
       depthStencil: {
-        format: mainDepth.format,
+        format: "depth32float",
         depthWriteEnabled: false,
-        depthCompare: mainDepth.inclusive,
+        depthCompare: "greater-equal",
       },
     });
     const environment = device.createBindGroup({
@@ -303,6 +300,7 @@ export function pipelines(
     motion,
     cull,
     surfaces,
+    shadowSize: shadow.resolution ?? (shadowSize || 2048),
     shaders,
     shadow,
     maps,

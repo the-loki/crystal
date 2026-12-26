@@ -122,12 +122,7 @@ fn skyColor(direction:vec3f) -> vec3f {
   );
 }
 
-export function skySource(
-  custom = "return sky;",
-  motion = false,
-  provider?: string,
-  invertedDepth = false,
-) {
+export function skySource(custom = "return sky;", motion = false, provider?: string) {
   return (
     lighting(motion) +
     /* wgsl */ `
@@ -141,14 +136,14 @@ struct Sky {
 }
 @vertex fn skyVertex(@builtin(vertex_index) id:u32)->Sky{
   let corner = vec2f(f32((id << 1u)&2u),f32(id&2u))*2.0-1.0;
-  return Sky(vec4f(corner,${invertedDepth ? 0 : 1},1),corner);
+  return Sky(vec4f(corner,0,1),corner);
 }
 @fragment fn skyFragment(s: Sky)->${output(motion)}{
   let rows=transpose(frame.camera);
   let axisX=rows[0].xyz-s.clip.x*rows[3].xyz;
   let axisY=rows[1].xyz-s.clip.y*rows[3].xyz;
   let d=normalize(cross(axisX,axisY));
-  let forward=select(rows[3].xyz,${invertedDepth ? "-" : ""}rows[2].xyz,dot(rows[3].xyz,rows[3].xyz)<0.000001);
+  let forward=select(rows[3].xyz,-rows[2].xyz,dot(rows[3].xyz,rows[3].xyz)<0.000001);
   let dir=select(-d,d,dot(d,forward)>0.0);
   let color=vec4f(display(atmosphere(dir,${provider ? "skyRadiance" : "skyColor"}(dir))),1);
   return ${motion ? "TemporalOutput(color,displacement(s.position.xy,frame.previousCamera*vec4f(dir,0)))" : "color"};
@@ -324,7 +319,7 @@ fn shadow(world:vec3f,n:vec3f)->f32 {
   let edge=max(max(abs(pos.x),abs(pos.y)),abs(2.0*pos.z-1.0));
   if(edge>=1.0){return 1.0;}
   let slope=1.0-saturate(dot(n,normalize(frame.sun.xyz)));
-  let depth=pos.z-frame.ambient.w*(1.0+3.0*slope);
+  let depth=pos.z+frame.ambient.w*(1.0+3.0*slope);
   return mix(filterShadow(uv,depth),1.0,smoothstep(0.92,1.0,edge));
 }
 ${extra ? extraOutputs(motion) : ""}

@@ -242,3 +242,10 @@ export async function checkMeshStreaming(device: GPUDevice) {
   }
   if (memory.status().count) throw Error("Leaked streamed mesh resources");
 }
+export {
+  checkAbortedClusterRead,
+  checkClusterFallback,
+  checkProjectedCut,
+  checkSharedCuts,
+  checkVirtualMeshLifetime,
+} from "./virtual.ts";

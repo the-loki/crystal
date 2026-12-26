@@ -16,7 +16,7 @@ export function project(m: Float32Array, [x, y, z]: Vec3) {
 }
 
 function lens(position: Vec3, target: Vec3, aspect: number, fovY: number) {
-  const cam = camera({ position, target, aspect, fovY, near: 0.09, far: 740, invertedDepth: true });
+  const cam = camera({ position, target, aspect, fovY, near: 0.09, far: 740 });
   return { camera: cam, target };
 }
 function title(aspect: number, time: number) {

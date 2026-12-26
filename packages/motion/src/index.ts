@@ -9,9 +9,6 @@ import { exposure, type MotionOptions, motionSettings } from "./settings.ts";
 
 export { type MotionMode, type MotionOptions, motionSettings, motionSize } from "./settings.ts";
 
-interface DepthInputs extends TemporalInputs {
-  readonly invertedDepth?: boolean;
-}
 export interface MotionFrame {
   dt: number;
   reactive?: GPUTexture;
@@ -92,7 +89,7 @@ export class MotionBlur {
   render(
     encoder: GPUCommandEncoder,
     hdr: GPUTexture,
-    inputs: DepthInputs,
+    inputs: TemporalInputs,
     { dt, reactive }: MotionFrame,
   ) {
     this.active();
@@ -134,7 +131,6 @@ export class MotionBlur {
       settings.mode === "half" ? 2 : 1,
       (settings.samples - 1) / 2,
       Number(!!reactive),
-      Number(!!inputs.invertedDepth),
     ]);
     device.queue.writeBuffer(r.params, 0, values);
     this.groups.record(encoder, false);
@@ -143,7 +139,7 @@ export class MotionBlur {
     onFrameAbort(encoder, this.abort);
   }
   private draw(view: SceneView, { encoder, display, output, dt, reset }: ViewContext) {
-    const inputs: DepthInputs = view.renderer.temporalInputs();
+    const inputs = view.renderer.temporalInputs();
     const {
       time,
       camera: { viewProjection: camera },
@@ -160,7 +156,6 @@ export class MotionBlur {
       time !== undefined &&
       this.time === time &&
       this.preExposure === inputs.preExposure &&
-      r.values[15] === Number(!!inputs.invertedDepth) &&
       r.camera.every((v, i) => v === camera[i])
     ) {
       // A screenshot or a paused preview redraws the same instant with a new TAA jitter.
@@ -210,7 +205,6 @@ export class MotionBlur {
       settings: { ...this.settings },
       frame: this.frame,
       halfShutter: this.valid ? (r?.values[10] ?? 0) : 0,
-      invertedDepth: !!r?.values[15],
       state: this.state,
       valid: this.valid,
       reused: this.state === "reuse",

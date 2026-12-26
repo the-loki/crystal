@@ -52,4 +52,4 @@ const view = camera({
 - `transform(position, rotation, scale)` 返回列主序 4×4 浮点矩阵。默认是单位矩阵。先缩放，再旋转，最后平移。`scale` 接受标量或三轴系数。旋转接受依次绕 X、Y、Z 的欧拉角或 `[x,y,z,w]` 四元数。
 - `multiply(parent, local)` 先对点施加 `local`，再施加 `parent`。`transformPoint(matrix, point)` 进行齐次除法，可用于对象到世界或世界到标准化设备坐标的映射。
 - `bake(mesh, model, color)` 烘焙单个网格，`merge(parts)` 接受多项 `{mesh, model?, color?}`。两者生成新数组，保留 UV，颜色与 AO 逐项相乘。法线按逆转置方向归一化。镜像时翻转三角形绕序。烘焙要求非奇异的仿射矩阵。
-- `lookAt(eye, target, up)` 生成视图矩阵，视线与上方向平行时自动替换参考轴。`perspective(fovY, aspect, near, far)` 与 `orthographic(left, right, bottom, top, near, far)` 默认将近远面映射到 WebGPU 深度区间 0 到 1。末尾再传 `true` 可将近远面分别映射到 1 和 0。`camera` 封装透视相机，默认垂直视角 π/3、近面 0.1、远面 1000。相机的 `invertedDepth` 选项与[视图的深度方向](renderer.md#反向-z)保持一致。
+- `lookAt(eye, target, up)` 生成视图矩阵，视线与上方向平行时自动替换参考轴。`perspective(fovY, aspect, near, far)` 与 `orthographic(left, right, bottom, top, near, far)` 使用[反向 Z](renderer.md#反向-z)，近面映射到 1，远面映射到 0。`camera` 封装透视相机，默认垂直视角 π/3、近面 0.1、远面 1000。

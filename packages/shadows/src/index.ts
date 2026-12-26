@@ -53,6 +53,7 @@ export class VirtualShadows implements ShadowMap {
     this.#writes = 0;
     return {
       ...resources,
+      resolution: this.#options.pageSize * 2 ** this.#options.maxLevel,
       record: (frame: ShadowFrame) => {
         feedback.begin();
         try {

@@ -145,8 +145,6 @@ export class Reflections {
       [mode === "half" ? 2 : 1, distance, thickness, strength, maxRoughness, steps, edge],
       35,
     );
-    values[42] = inputs.camera.invertedDepth ? -1 : 1;
-    values[43] = inputs.camera.invertedDepth ? 0 : 1;
     device.queue.writeBuffer(params, 0, values);
     this.groups.record(encoder);
     this.valid = true;

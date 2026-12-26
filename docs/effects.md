@@ -92,5 +92,5 @@ const overlay: Frame["overlay"] = (pass, frame) => {
 ```
 
 - 把 `overlay` 放入场景的 `Frame`。世界坐标 `origin` 是爆点，`radius` 是展开半径，`color` 是线性 RGB。年龄以秒计，从 −0.86 秒开始升空，0 秒爆发，约 2.46 秒后熄灭。`willow` 在 0 到 1 之间控制尾迹长度和下坠程度，相同种子和时刻会复现同一组火花。
-- 每次提交前每个实例绘制一次，单次最多 8 枚，每枚 136 颗火星，每颗火星一枚亮点加七段拖尾。使用加色混合与只读深度测试。普通场景匹配 `depth24plus`，`msaa: true` 打开四倍采样。时域场景传入 `motion: true`，匹配单采样 `depth32float`，保留原有速度目标。火花没有独立运动矢量，可能产生时域残影。
+- 每次提交前每个实例绘制一次，单次最多 8 枚，每枚 136 颗火星，每颗火星一枚亮点加七段拖尾。使用加色混合与只读深度测试。主深度为 `depth32float`，使用反向 Z 的 `greater-equal` 比较。`msaa: true` 打开四倍采样。时域场景传入 `motion: true`，使用单采样，保留原有速度目标。火花没有独立运动矢量，可能产生时域残影。
 - [千灯山](../examples/momiji/festival.ts)为湖面镜像创建第二个实例，通过 `sparkScale` 调整低分辨率下的火星宽度。每个视图的 CPU 数组和 GPU 常量各占 `FireworkRenderer.bytes` 字节，目前各 464 字节，传入 `memory` 便可共享预算。最后一次提交后调用 `sky.destroy()`，显存等队列完成后退账。

@@ -1,0 +1,266 @@
+import type { Optional } from "@crystal/core";
+import { Memory, type Reservation } from "@crystal/resources";
+import type { MeshReader } from "./archive.ts";
+import { bounded, type Digest, filename, limits, MiB, unpack } from "./block-codec.ts";
+import { type Chunk, type Location, parseDirectory } from "./block-directory.ts";
+import { download, expandedSize, inflate, validateDigest } from "./block-io.ts";
+import { littleEndian, type MeshManifest } from "./format.ts";
+
+export interface BlockSource extends Digest {
+  readonly url: URL;
+}
+export interface BlockOptions {
+  memory?: Memory;
+  signal?: AbortSignal;
+  maxLoads?: number;
+  cacheBytes?: number;
+}
+export interface BlockPart {
+  readonly manifest: MeshManifest;
+  readonly read: MeshReader;
+}
+
+interface Resident {
+  data: Uint8Array<ArrayBuffer>;
+  ticket: Reservation;
+}
+interface Client {
+  accept: (bytes: Uint8Array<ArrayBuffer>) => void;
+  reject: (reason: unknown) => void;
+}
+interface Job {
+  chunk: Chunk;
+  controller: AbortController;
+  clients: Set<Client>;
+}
+
+async function directory(source: BlockSource, memory: Memory, signal: AbortSignal) {
+  const ticket = memory.reserve("Geometry index gzip", { ram: source.bytes });
+  let staging: Optional<Reservation>;
+  try {
+    const data = await download(source.url, source, signal);
+    const size = expandedSize(data, limits.directory);
+    // Byte stream, text and transient JSON metadata. JS object overhead is estimated.
+    staging = memory.reserve("Geometry index decode", { ram: 5 * size });
+    const parts = parseDirectory(await inflate(data, size, signal));
+    const ram = parts.reduce((n, p) => n + 512 + p.locations.length * 768, 0);
+    return { parts, ram, ticket: memory.reserve("Geometry block table", { ram }) };
+  } finally {
+    staging?.release();
+    ticket.release();
+  }
+}
+
+class Store {
+  readonly cache = new Map<string, Resident>();
+  readonly pending = new Map<string, Job>();
+  readonly queue = new Set<Job>();
+  readonly active = new Set<Promise<void>>();
+  readonly memory: Memory;
+  readonly url: URL;
+  readonly limit: number;
+  readonly maxLoads: number;
+  closed = false;
+  cachedBytes = 0;
+  metrics = { loads: 0, joined: 0, hits: 0, errors: 0, evictions: 0, downloaded: 0 };
+
+  constructor(
+    source: BlockSource,
+    { memory = new Memory(), cacheBytes = 4 * MiB, maxLoads = 3 }: BlockOptions,
+  ) {
+    if (!Number.isSafeInteger(cacheBytes) || cacheBytes < 0)
+      throw RangeError("Invalid geometry cache size");
+    this.maxLoads = bounded(maxLoads, 16);
+    this.limit = cacheBytes;
+    this.memory = memory;
+    this.url = source.url;
+    this.metrics.downloaded = source.bytes;
+  }
+
+  trim(target = 0) {
+    for (const [key, item] of this.cache) {
+      if (this.cachedBytes <= target) break;
+      this.cache.delete(key);
+      item.ticket.release();
+      this.cachedBytes -= item.data.byteLength;
+      this.metrics.evictions++;
+    }
+  }
+
+  async load({ chunk, controller, clients }: Job) {
+    const { signal } = controller;
+    const { sha256, bytes, unpacked, decoded, manifest } = chunk;
+    // During decode the intermediate bytes coexist with the vertex dictionary and output.
+    const ram = bytes + 2 * unpacked;
+    const budget = this.memory.status().ram;
+    const available = budget.limit - budget.used + budget.idle;
+    if (available < ram + decoded) this.trim(this.cachedBytes + available - ram - decoded);
+    const scratch = this.memory.reserve("Geometry block decode", { ram });
+    let ticket: Optional<Reservation>;
+    try {
+      ticket = this.memory.reserve("Geometry block", { ram: decoded });
+      this.metrics.loads++;
+      const response = await download(new URL(filename(sha256), this.url), chunk, signal);
+      this.metrics.downloaded += bytes;
+      if (expandedSize(response, limits.packed) !== unpacked)
+        throw RangeError("Invalid geometry block length");
+      const packed = await inflate(response, unpacked, signal);
+      signal.throwIfAborted();
+      const data = unpack(packed, chunk, manifest);
+      if (decoded <= this.limit) {
+        this.trim(this.limit - decoded);
+        this.cache.set(sha256, { data, ticket });
+        this.cachedBytes += decoded;
+        ticket = undefined;
+      }
+      for (const client of clients) client.accept(data);
+    } finally {
+      scratch.release();
+      ticket?.release();
+    }
+  }
+
+  async run(job: Job) {
+    try {
+      await this.load(job);
+    } catch (error) {
+      if (!job.controller.signal.aborted) this.metrics.errors++;
+      for (const client of job.clients) client.reject(error);
+    } finally {
+      job.clients.clear();
+      if (this.pending.get(job.chunk.sha256) === job) this.pending.delete(job.chunk.sha256);
+    }
+  }
+
+  pump() {
+    for (const job of this.queue) {
+      if (this.closed || this.active.size >= this.maxLoads) break;
+      this.queue.delete(job);
+      const task = this.run(job).finally(() => {
+        this.active.delete(task);
+        this.pump();
+      });
+      this.active.add(task);
+    }
+  }
+
+  cancel(job: Job, reason: unknown) {
+    this.pending.delete(job.chunk.sha256);
+    this.queue.delete(job);
+    job.controller.abort(reason);
+    for (const client of job.clients) client.reject(reason);
+    job.clients.clear();
+  }
+
+  wait(job: Job, start: number, end: number, signal: AbortSignal) {
+    return new Promise<Uint8Array<ArrayBuffer>>((resolve, reject) => {
+      const client = {
+        accept: (bytes: Uint8Array<ArrayBuffer>) => {
+          signal.removeEventListener("abort", abort);
+          resolve(bytes.slice(start, end));
+        },
+        reject: (reason: unknown) => {
+          signal.removeEventListener("abort", abort);
+          reject(reason);
+        },
+      };
+      const abort = () => {
+        job.clients.delete(client);
+        client.reject(signal.reason);
+        if (!job.clients.size) this.cancel(job, signal.reason);
+      };
+      signal.addEventListener("abort", abort, { once: true });
+      job.clients.add(client);
+      this.pump();
+    });
+  }
+
+  reader(locations: Location[]): MeshReader {
+    return async ({ id, offset, bytes }, signal) => {
+      signal.throwIfAborted();
+      if (this.closed) throw Error("Geometry block store is closed");
+      const page = Number.isSafeInteger(id) && locations[id]?.chunk.manifest.pages[id];
+      if (!page || page.id !== id || page.offset !== offset || page.bytes !== bytes)
+        throw RangeError("Invalid geometry page request");
+      const { chunk, start } = locations[id];
+      const key = chunk.sha256;
+      const hit = this.cache.get(key);
+      if (hit) {
+        this.metrics.hits++;
+        this.cache.delete(key);
+        this.cache.set(key, hit);
+        return hit.data.slice(start, start + bytes);
+      }
+      let job = this.pending.get(key);
+      if (!job) {
+        if (this.queue.size >= 256) throw RangeError("Geometry block queue is full");
+        job = { chunk, controller: new AbortController(), clients: new Set() };
+        this.pending.set(key, job);
+        this.queue.add(job);
+      } else this.metrics.joined++;
+      return this.wait(job, start, start + bytes, signal);
+    };
+  }
+}
+
+/** Open only the integrity-checked directory. Page reads return private copies for the caller's staging budget. */
+export async function openBlocks(entry: BlockSource, options: BlockOptions = {}) {
+  littleEndian();
+  const { bytes, sha256 } = entry;
+  const url = new URL(entry.url.href);
+  if (
+    !/^https?:$/.test(url.protocol) ||
+    url.username ||
+    url.password ||
+    url.hash ||
+    (globalThis.location && url.origin !== globalThis.location.origin)
+  )
+    throw RangeError("Expected a same-origin geometry URL without credentials");
+  const source = { bytes, sha256, url };
+  validateDigest(source, limits.index);
+  const signal = options.signal ?? new AbortController().signal;
+  signal.throwIfAborted();
+  const store = new Store(source, options);
+  const table = await directory(source, store.memory, signal);
+  let parts: readonly BlockPart[] = Object.freeze(
+    table.parts.map(({ manifest, locations }) =>
+      Object.freeze({ manifest, read: store.reader(locations) }),
+    ),
+  );
+  const destroy = () => {
+    if (store.closed) return;
+    store.closed = true;
+    signal.removeEventListener("abort", destroy);
+    const reason = signal.reason ?? new DOMException("Geometry store destroyed", "AbortError");
+    for (const job of store.pending.values()) store.cancel(job, reason);
+    store.trim();
+    for (const part of table.parts) part.locations.length = 0;
+    table.parts.length = 0;
+    parts = Object.freeze([]);
+    table.ticket.release();
+  };
+  signal.addEventListener("abort", destroy, { once: true });
+  if (signal.aborted) {
+    destroy();
+    signal.throwIfAborted();
+  }
+  return {
+    get parts() {
+      return parts;
+    },
+    stats: () => ({
+      ...store.metrics,
+      active: store.active.size,
+      queued: store.queue.size,
+      cached: store.cache.size,
+      cachedBytes: store.cachedBytes,
+      directoryBytes: store.closed ? 0 : table.ram,
+      closed: store.closed,
+    }),
+    idle: async () => {
+      while (store.active.size) await Promise.all(store.active);
+    },
+    trim: () => store.trim(),
+    destroy,
+  };
+}

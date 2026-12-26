@@ -35,9 +35,9 @@ function pipeline(device: GPUDevice, format: GPUTextureFormat, { motion, msaa }:
     vertex: { module },
     fragment: { module, targets },
     depthStencil: {
-      format: motion ? "depth32float" : "depth24plus",
+      format: "depth32float",
       depthWriteEnabled: false,
-      depthCompare: "less-equal",
+      depthCompare: "greater-equal",
     },
   });
 }

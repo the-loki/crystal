@@ -59,7 +59,7 @@ export async function checkTemporalEdge(device: GPUDevice) {
 
 export async function checkTemporalMotion(device: GPUDevice) {
   const { taa, square, paint, destroy } = scene(device);
-  const background = matrix(0, 0, 0.75);
+  const background = matrix(0, 0, 0.25);
   background[0] = background[5] = 4;
   const back = {
     mesh: square,
@@ -70,7 +70,7 @@ export async function checkTemporalMotion(device: GPUDevice) {
     {
       mesh: square,
       occluder: true,
-      instances: [{ model: matrix(x, y, 0.25), motionId: "front", emissive: 3 }],
+      instances: [{ model: matrix(x, y, 0.75), motionId: "front", emissive: 3 }],
     },
   ];
   try {
@@ -83,7 +83,7 @@ export async function checkTemporalMotion(device: GPUDevice) {
     check(trail < 0.001, `Residual red in the newly visible blue background ${trail}`);
     const revealed = await taa.readPixel(26, 29);
     check(
-      revealed.age === 1 && revealed.depth === 0.75 && revealed.color[2] === 1,
+      revealed.age === 1 && revealed.depth === 0.25 && revealed.color[2] === 1,
       "Previous foreground survived a disocclusion",
     );
     const tracked = await taa.readPixel(44, 22);
@@ -97,7 +97,7 @@ export async function checkTemporalMotion(device: GPUDevice) {
     await paint({ batches: [back], camera });
     const uncovered = await taa.readPixel(51, 17);
     check(uncovered.age === 1 && uncovered.color[0] === 0, "Removed occluder left a ghost");
-    background[14] = 0.2501;
+    background[14] = 0.7499;
     await paint({ batches: batches(-0.25, 0), resetHistory: true });
     const shallow = await paint({ batches: batches(-0.1875, 0) });
     check(
@@ -182,11 +182,11 @@ export async function checkTemporalReset(device: GPUDevice) {
 }
 
 export async function checkTemporalBudget(device: GPUDevice) {
-  const budget = new Memory({ vram: 64 * 64 * 24 + 20 });
+  const budget = new Memory({ vram: 64 * 64 * 24 + 16 });
   const { taa, paint, record, destroy } = scene(device, budget);
   try {
     await paint();
-    check(budget.status().vram.used === 64 * 64 * 24 + 8, "Unexpected history allocation");
+    check(budget.status().vram.used === 64 * 64 * 24 + 4, "Unexpected history allocation");
     const encoder = device.createCommandEncoder();
     const { color, inputs } = record(encoder, { width: 128 });
     await expectError(
@@ -196,7 +196,7 @@ export async function checkTemporalBudget(device: GPUDevice) {
     );
     device.queue.submit([encoder.finish()]);
     check(
-      !taa.inspect().valid && budget.status().vram.used === 64 * 64 * 24 + 8,
+      !taa.inspect().valid && budget.status().vram.used === 64 * 64 * 24 + 4,
       "Failed resize leaked or reused history",
     );
     const recovered = await paint();
