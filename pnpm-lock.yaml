@@ -224,6 +224,9 @@ importers:
       '@crystal/resources':
         specifier: workspace:*
         version: link:../../packages/resources
+      '@crystal/streaming':
+        specifier: workspace:*
+        version: link:../../packages/streaming
       '@crystal/view':
         specifier: workspace:*
         version: link:../../packages/view
