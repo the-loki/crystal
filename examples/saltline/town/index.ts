@@ -31,10 +31,19 @@ type Group = ReturnType<typeof group>;
 
 function placement(p: Parcel, levels: Group[]) {
   const { width, scale, depth, yaw, position } = p;
-  const model = transform(position, [0, yaw, 0], [width / 10, scale, depth / 9]);
-  const t = Math.sin(p.d * 38.32) * 0.076;
+  const model = transform(
+    position,
+    [0, yaw, 0],
+    p.type === "palace" ? 1 : [width / 10, scale, depth / 9],
+  );
+  const hill = p.lane > 28;
+  const t = Math.sin(p.d * 38.32) * (hill ? 0.172 : 0.076);
+  const tone = hill ? 0.784 + 0.201 * Math.sin(p.d * 0.338 + p.lane * 0.703) : 1;
   const landmark = p.type === "tower" || p.type === "church";
-  const instance: Instance = { model, tint: [1 + t, 0.986 + t * 0.8, 1 - t * 0.52] };
+  const instance: Instance = {
+    model,
+    tint: [tone + t, tone * 0.986 + t * 0.81, 0.393 + 0.607 * tone - t * 0.64],
+  };
   return { instance, landmark, levels, old: -1 };
 }
 type Address = ReturnType<typeof placement>;

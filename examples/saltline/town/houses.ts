@@ -3,6 +3,7 @@ import { Build, iron, ivory, type Level, shade, stone, tag, terra, white, wood }
 import { awning, lantern, parasol, planter, railing, shops, upper, windowBay } from "./facade.ts";
 import { landmark } from "./landmark.ts";
 import { homes, type Kind } from "./plan.ts";
+import { rivieraHotel } from "./riviera-hotel.ts";
 
 const sea: Vec3 = [0.032, 0.169, 0.161];
 const sage: Vec3 = [0.127, 0.221, 0.116];
@@ -206,6 +207,10 @@ function seafront(b: Build, bar: boolean) {
 
 export function architecture(type: Kind, level: Level) {
   const b = new Build(level);
+  if (type === "palace") {
+    rivieraHotel(b);
+    return b.finish();
+  }
   const church = type === "church",
     tower = type === "tower";
   const deck = type === "bar" || type === "deck";

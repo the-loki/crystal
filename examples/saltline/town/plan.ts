@@ -38,7 +38,7 @@ export const homes = [
   "villa",
   "rosa",
 ] as const;
-export type Kind = (typeof homes)[number] | "bar" | "deck" | "church" | "tower";
+export type Kind = (typeof homes)[number] | "bar" | "deck" | "church" | "tower" | "palace";
 export interface Parcel {
   type: Kind;
   region: number;
@@ -190,10 +190,12 @@ function street(
       lane + rng(-0.35, 0.24),
       width,
       rng(7.78, 9.37),
-      rng(0.93, 1.1),
+      row >= 2 ? rng(0.779, 1.34) : rng(0.93, 1.1),
     );
-    parcels.push(parcel);
-    planting(plants, parcel, row, rng);
+    // Reserve three adjoining frontage plots without shifting the next street's seed.
+    const reserved = row === 0 && c > 1635 && c < 1676;
+    if (!reserved) parcels.push(parcel);
+    planting(reserved ? [] : plants, parcel, row, rng);
   }
 }
 
@@ -206,6 +208,7 @@ export function survey() {
     for (const [a, b] of right) street(parcels, plants, region, -1, a, b);
   }
   parcels.push(
+    lot("palace", 2, 1655.2, 19.65, 35.53, 9.21),
     lot("church", 1, 990, 34.73, 19.5, 9.45),
     lot("tower", 1, 970, 19.1, 8.6, 8.35, 1.23),
   );
@@ -226,11 +229,18 @@ export function survey() {
         height: 5.28 + 0.93 * Math.cos(d),
       });
     }
-    if (p.lane > 22 && Math.sin(d * 0.32) > 0.14) {
+    if (p.lane > 28 && Math.sin(p.d * 0.219 + p.lane * 0.07) > 0.46) {
+      plants.push({
+        kind: "pine",
+        position: position(p.d, edge - 2.061, 0.077),
+        height: 9.688 + 3.014 * Math.sin(p.d * 3.114),
+      });
+    }
+    if (p.lane > 22 && Math.sin(d * 0.32) > -0.08) {
       plants.push({
         kind: "cypress",
         position: position(d, edge - 1.31, 0.08),
-        height: 6.4 + 1.75 * Math.sin(d),
+        height: 11.261 + 3.712 * Math.sin(d),
       });
     }
   }

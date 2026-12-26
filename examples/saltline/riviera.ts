@@ -30,7 +30,7 @@ function quay(d: number, lane: number, base: number) {
 function slope(d: number, lane: number) {
   const town = district(d),
     u = Math.abs(lane);
-  const base = terrace(d, lane) - 0.069;
+  const base = terrace(d, Math.min(lane, 152)) - 0.069;
   const rough = soil(d * 0.055, lane * 0.071, 38);
   if (lane < 0) {
     const apron = smooth(8, 26, u);
@@ -52,7 +52,12 @@ function slope(d: number, lane: number) {
   const hills = wild + (base - wild) * town;
   const summit =
     53 + 52 * ridge(d * 0.006, lane * 0.011) + 0.13 * lane + soil(d * 0.003, lane * 0.004) * 74;
-  return hills + (summit - hills) * smooth(153, 298, lane);
+  if (lane <= 152) return hills;
+  const weathering = ridge(d * 0.023, lane * 0.034, 142);
+  const basin = soil(d * 0.016, lane * 0.0077, 726);
+  const climb = smooth(151, 271 + basin * 65, lane);
+  const outcrop = smooth(152, 184, lane) * (1 - smooth(264, 359, lane));
+  return hills + (summit - hills) * climb + outcrop * (29 * weathering + 53 * basin - 15);
 }
 export function coastPoint(d: number, lane: number): Vec3 {
   // Hand off the outer ridges to a world axis before inside bends self-intersect.
@@ -68,6 +73,8 @@ export function coastPoint(d: number, lane: number): Vec3 {
   return [x + (lane - parallel), height, z];
 }
 
+const highStart = 155,
+  highPitch = 7;
 const lanes = [
   -89,
   -72,
@@ -126,8 +133,24 @@ const lanes = [
   ...Array.from({ length: 8 }, (_, i) =>
     [25, 26, 27, 29, 32, 35, 38, 40].map((n) => n + i * 16),
   ).flat(),
-  ...Array.from({ length: 39 }, (_, i) => 155 + i * 7),
+  ...Array.from({ length: 39 }, (_, i) => highStart + i * highPitch),
 ];
+// Sample the rendered triangles. Analytic heights differ by metres on the coarser upper lanes.
+export function uplandPoint(d: number, lane: number): Vec3 {
+  const a = Math.floor(d);
+  const b = highStart + highPitch * Math.floor((lane - highStart) / highPitch);
+  const u = d - a,
+    v = (lane - b) / highPitch;
+  const other = u + v > 1;
+  const first = other ? coastPoint(a + 1, b + highPitch) : coastPoint(a, b);
+  const east = coastPoint(a, b + highPitch),
+    north = coastPoint(a + 1, b);
+  const w = other ? 1 - v : u,
+    s = other ? 1 - u : v;
+  const coordinate = (i: number) => first[i] * (1 - w - s) + north[i] * w + east[i] * s;
+  return [coordinate(0), coordinate(1), coordinate(2)];
+}
+
 export function hillside(a: number, b: number) {
   const count = lanes.length - 1;
   const mesh = surface(b - a, count, (u, v) =>
@@ -144,12 +167,13 @@ export function hillside(a: number, b: number) {
     const shelf = smooth(0.56, 0.95, ny) * smooth(0.42, 4, y);
     const noise = soil(x * 0.18, z * 0.18);
     const field = smooth(8, 11.5, Math.abs(lane)) * (0.79 + 0.27 * noise);
-    verts[i + 6] = (x + y * 0.73) / 4.7;
-    verts[i + 7] = (-z + y * 0.55) / 4.7;
+    const size = 4.7;
+    verts[i + 6] = (x + y * 0.73) / size;
+    verts[i + 7] = (-z + y * 0.55) / size;
     verts[i + 8] = 0.6 + 0.4 * noise;
     verts[i + 9] = shelf * field;
     verts[i + 10] = district(d) * smooth(27, 21, Math.abs(lane));
-    verts[i + 11] = 0.72 + 0.28 * ny;
+    verts[i + 11] = 1 - 0.8 * smooth(134, 179, lane);
   }
   return mesh;
 }
@@ -164,6 +188,16 @@ if(materialVariant()==7u){
  s.albedo=mix(stone,grass,f.color.g);
  s.albedo=mix(s.albedo,vec3f(.372,.331,.269)*(.46+grain),f.color.b*.69);
  s.albedo*=.76+.37*noise(p*.25);
+ let high=1.-f.color.a;
+ if(high>.0){
+   let ridge=noise(p*.011);
+   let bed=noise(p*.054+ridge);
+   let moss=noise(p*.19+bed);
+   let bush=smoothstep(.18,.621,.667*bed+.39*moss+.338*f.color.g);
+   let forests=mix(vec3f(.035,.058,.024),vec3f(.168,.178,.069),ridge)*(.33+.721*moss+.449*grain);
+   let limestone=stone*(.47+.491*bed+.28*moss);
+   s.albedo=mix(s.albedo,mix(limestone,forests,bush),min(1.,high*1.25));
+ }
  s.roughness=.875;
  return s;
 }
@@ -224,6 +258,21 @@ function grovePatch(
 
 export function planting() {
   const result: Plant[] = [];
+  for (let i = 0; i < 2780; i++) {
+    const r = (n: number) => sampleHash(i, n, 819);
+    const d = -80 + r(0) * 2120;
+    if (district(d) < 0.87) continue;
+    const lane = highStart + r(1) * 92;
+    const forest = soil(d * 0.048, lane * 0.058, 62);
+    if (forest < 0.29) continue;
+    const size = 6.1 + 8.812 * r(5);
+    const [x, y, z] = uplandPoint(d, lane);
+    result.push({
+      kind: r(3) > 0.27 ? "pine" : "cypress",
+      position: [x, y - 0.781, z],
+      height: size,
+    });
+  }
   for (let i = 0; i < 16400; i++) {
     const r = (n: number) => sampleHash(i, n, 100);
     const d = -124 + r(0) * 2220;
