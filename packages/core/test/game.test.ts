@@ -234,3 +234,38 @@ test("A sampled advance attributes event counts and the whole asynchronous wait 
   await game.step();
   assert.equal(log.length, 7);
 });
+
+test("A rejected tick cannot publish events or make a recorded prefix unplayable", async () => {
+  const hit = event<number>("hit");
+  const miss = event<number>("miss");
+  function fresh() {
+    return new Game<string>().use({
+      name: "worker",
+      systems: [
+        {
+          phase: "physics",
+          async run({ inputs, events }) {
+            if (inputs.includes("fail")) {
+              events.emit(miss, 0);
+              throw Error("Job failed");
+            }
+            events.emit(hit, 1);
+          },
+        },
+      ],
+    });
+  }
+  const game = fresh();
+  const finish = game.record();
+  game.send("ok");
+  await game.step();
+  game.send("fail");
+  await assert.rejects(game.step(), /Job failed/);
+  const tape = finish();
+  assert.equal(tape.endTick, 1);
+  assert.deepEqual(tape.events, [{ tick: 1, inputs: ["ok"] }]);
+  assert.deepEqual(game.inspect().events, [{ name: "hit", count: 1 }]);
+  const copy = fresh();
+  await copy.replay(tape);
+  assert.equal(copy.tick, 1);
+});

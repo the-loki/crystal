@@ -189,8 +189,8 @@ export class Game<Input = never> {
     this.#stepping = true;
     try {
       for (let i = 0; i < times; i++) {
-        if (this.#events && this.#pending.length)
-          this.#events.push({ tick: this.#tick + 1, inputs: structuredClone(this.#pending) });
+        const recorded =
+          this.#events && this.#pending.length ? structuredClone(this.#pending) : undefined;
         const events = new EventBatch(this.#tick + 1);
         const frame = {
           events,
@@ -234,10 +234,13 @@ export class Game<Input = never> {
               }
             }
           }
-          this.#tick = frame.tick;
-        } finally {
-          this.#lastEvents = events.close();
+        } catch (error) {
+          events.close();
+          throw error;
         }
+        this.#tick = frame.tick;
+        this.#lastEvents = events.close();
+        if (recorded) this.#events?.push({ tick: frame.tick, inputs: recorded });
       }
     } catch (error) {
       this.paused = true;
