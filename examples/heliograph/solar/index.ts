@@ -3,6 +3,7 @@ import type { Material, Renderer } from "@crystal/renderer";
 import { apron } from "./apron.ts";
 import { campus } from "./campus.ts";
 import { control } from "./control.ts";
+import { cooling } from "./cooling.ts";
 import { domes } from "./domes.ts";
 import { field } from "./field.ts";
 import { origin, type Row, type Site } from "./frame.ts";
@@ -55,7 +56,14 @@ export function createSolar(
     campus(site);
     apron(site);
     signs(site);
-    const systems = [control(site), instrument(site), collector(site), domes(site), field(site)];
+    const systems = [
+      control(site),
+      instrument(site),
+      collector(site),
+      domes(site),
+      cooling(site),
+      field(site),
+    ];
     function update(eye: Vec3, time: number, active: number, eclipse: number): readonly Row[] {
       if (destroyed) throw Error("Solar station destroyed");
       for (const sample of systems) sample(eye, time, active, eclipse);

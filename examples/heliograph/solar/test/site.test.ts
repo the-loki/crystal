@@ -387,3 +387,27 @@ test("Shared tugs sit on the hangar apron inside their service bays", () => {
   assert.ok(Math.abs(low - 183.565) < 0.04 && high > 187 && high < 190);
   station.destroy();
 });
+
+test("Forced-draft cooling rotors turn on local shafts, pause and play backwards without drift", () => {
+  const { renderer, types } = lab();
+  const station = createSolar(renderer, () => 180);
+  const rows = station.update(approach, 2, 0.68, 0);
+  const fans = rows.find((row) => row.pbr && types.get(row.pbr) === 1407);
+  assert.ok(fans);
+  assert.ok(fans.instances.length >= 4);
+  const initial = fans.instances.map(({ model }) => model.slice());
+  station.update(approach, 5, 0.68, 0);
+  for (const [i, { model }] of fans.instances.entries()) {
+    assert.deepEqual(model.subarray(12), initial[i].subarray(12));
+    assert.notDeepEqual(model.subarray(0, 3), initial[i].subarray(0, 3));
+  }
+  const version = fans.revision;
+  station.update(approach, 5, 0.68, 0);
+  assert.equal(fans.revision, version);
+  station.update(approach, 2, 0.68, 0);
+  assert.deepEqual(
+    fans.instances.map((i) => i.model),
+    initial,
+  );
+  station.destroy();
+});

@@ -1,6 +1,6 @@
 import { solarSite } from "./frame.ts";
 export const solarSurfaceWGSL = /* wgsl */ `
-if(materialVariant()==1400u || materialVariant()==1404u){
+if(materialVariant()==1400u || materialVariant()==1404u || materialVariant()==1407u){
  let code=round(f.color.a*10.);
  let grain=noise(p*1.31);
  let wear=noise(p*.079+.28*grain);
@@ -20,7 +20,17 @@ if(materialVariant()==1400u || materialVariant()==1404u){
    let down=saturate(.65-s.normal.y);
    s.albedo*=1.-down*(.25*oil+.67*dark);
  }
- if(code==3.){
+ if(code==1.){
+   let rib=abs(fract(uv.x*62.)-.5);
+   let flow=noise(vec2f(uv.x*70.,f.world.y*.052));
+   let pitting=noise(vec2f(uv.x*196.,f.world.y*.91));
+   let stain=smoothstep(.57,.91,flow+.15*pitting);
+   s.albedo*=.81+.09*pitting+.26*wear;
+   s.albedo*=1.-.21*smoothstep(.421,.492,rib)*(1.-smoothstep(.12,.86,uvWidth.x*62.));
+   s.albedo=mix(s.albedo,vec3f(.209,.124,.091),stain*.34);
+   s.metallic=.047;
+   s.roughness=.718;
+ }else if(code==3.){
    let facing=abs(s.normal.y);
    let rib=1.-smoothstep(.1,.38,abs(fract(f.world.y*.711)-.5));
    let fine=1.-smoothstep(96.,692.,length(f.world-frame.eye.xyz));
