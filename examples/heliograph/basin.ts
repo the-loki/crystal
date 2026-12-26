@@ -1,8 +1,18 @@
 import type { World } from "@crystal/core";
+import { LocalReflections } from "@crystal/environment/local";
+import { plane, transform } from "@crystal/geometry";
 import type { GPUFrame, Surface } from "@crystal/gpu";
 import { partitionOperations } from "@crystal/partition/agent";
-import { type Frame, type SurfaceProgram, type Vec3, worldNoiseWGSL } from "@crystal/renderer";
+import {
+  type Batch,
+  type Frame,
+  type SurfaceProgram,
+  type Vec3,
+  worldNoiseWGSL,
+} from "@crystal/renderer";
 import { type Memory, ResourceScope } from "@crystal/resources";
+import type { GeometryMode } from "@crystal/scenery";
+import { createLighting } from "@crystal/scenery/lighting";
 import { loadScans } from "@crystal/scenery/scans";
 import { createStage, type Resolution } from "@crystal/scenery/stage";
 import { VirtualShadows } from "@crystal/shadows";
@@ -15,6 +25,7 @@ import { virtualTextureOperations } from "@crystal/virtual-texture/agent";
 import { clear, haze, post } from "./atmosphere.ts";
 import { type Controls, craftSurfaceWGSL, createCraft } from "./craft/index.ts";
 import { createFlora, floraSurfaceWGSL } from "./flora/index.ts";
+import { grid, indirect } from "./lighting.ts";
 import { createStations, type Readings, stationHulls, stationMaterials } from "./stations.ts";
 import { desertMaterials, rockDirectory } from "./terrain/content.ts";
 import { stoneSurfaceWGSL, terrainBody, terrainFunctions } from "./terrain/earth.ts";
@@ -37,6 +48,10 @@ export interface Observation extends Pick<Frame, "camera" | "resetHistory"> {
 interface Options {
   world: World;
   resolution?: Resolution;
+  geometry?: GeometryMode;
+  blur?: boolean;
+  bounce?: boolean;
+  local?: boolean;
   progress?: (fraction: number) => void;
 }
 
@@ -69,6 +84,76 @@ function forecast({ sky, transit }: Observation, eclipse: number): SkyOptions {
   };
 }
 
+async function setup(
+  surface: Pick<Surface, "device" | "format">,
+  memory: Memory,
+  scope: ResourceScope,
+  options: Options,
+) {
+  const { device } = surface;
+  const shadow = new VirtualShadows({
+    maxLevel: 10,
+    pageSize: 256,
+    capacity: 96,
+    maxWrites: 12,
+    snapLevel: 4,
+  });
+  const relief = scope.own(await createRelief(device, memory, scope));
+  const light =
+    options.bounce === false
+      ? undefined
+      : scope.own(await createLighting(device, memory, grid, indirect()));
+  const stage = scope.own(
+    createStage(surface, memory, {
+      sky: clear,
+      motion: { mode: options.blur === false ? "off" : "half" },
+      ...(light && { irradiance: light.volume }),
+      ...(options.local !== false && {
+        local: (probe) => {
+          const capture = new LocalReflections(device, probe, {
+            size: 128,
+            capacity: 8192,
+            memory,
+          });
+          capture.configure({ range: 62, radius: 17, strength: 0.56 });
+          return capture;
+        },
+      }),
+      grade: {
+        kelvin: 6660,
+        shadows: [-0.045, 0.065, 0.139],
+        highlights: [0.023, 0.008, -0.026],
+        saturation: 0.978,
+        toe: 0.484,
+        shoulder: 0.613,
+        bleach: 0.491,
+        vignette: 0.122,
+        grain: 0.007,
+      },
+      cloudShadows: (sky) =>
+        new CloudShadows(device, sky, {
+          memory,
+          span: 61440,
+          size: 768,
+          strength: 0.82,
+          steps: 32,
+        }),
+      fog: "volume",
+      shadow,
+      material: relief.binding,
+      resolution: options.resolution ?? "native",
+      surfaceWGSL: materials,
+    }),
+  );
+  const { renderer } = stage.view;
+  const clouds = scope.own(
+    new AerialClouds(device, stage.sky, { memory, mode: "full", steps: 56 }),
+  );
+  scope.defer(clouds.attach(stage.view));
+
+  return { stage, shadow, relief, light, clouds, renderer };
+}
+
 export function createBasin(
   surface: Pick<Surface, "device" | "format">,
   memory: Memory,
@@ -76,51 +161,15 @@ export function createBasin(
 ) {
   return ResourceScope.load(async (scope) => {
     const { device } = surface;
-    const shadow = new VirtualShadows({
-      maxLevel: 10,
-      pageSize: 256,
-      capacity: 96,
-      maxWrites: 12,
-      snapLevel: 4,
-    });
-    const relief = scope.own(await createRelief(device, memory, scope));
-    const stage = scope.own(
-      createStage(surface, memory, {
-        sky: clear,
-        grade: {
-          kelvin: 6660,
-          shadows: [-0.045, 0.065, 0.139],
-          highlights: [0.023, 0.008, -0.026],
-          saturation: 0.978,
-          toe: 0.484,
-          shoulder: 0.613,
-          bleach: 0.491,
-          vignette: 0.122,
-          grain: 0.007,
-        },
-        cloudShadows: (sky) =>
-          new CloudShadows(device, sky, {
-            memory,
-            span: 61440,
-            size: 768,
-            strength: 0.82,
-            steps: 32,
-          }),
-        fog: "volume",
-        shadow,
-        material: relief.binding,
-        resolution: options.resolution ?? "native",
-        surfaceWGSL: materials,
-      }),
+    const { stage, shadow, relief, light, clouds, renderer } = await setup(
+      surface,
+      memory,
+      scope,
+      options,
     );
-    const { renderer } = stage.view;
-    const clouds = scope.own(
-      new AerialClouds(device, stage.sky, { memory, mode: "full", steps: 56 }),
-    );
-    scope.defer(clouds.attach(stage.view));
     const scans = scope.own(
       await loadScans(device, memory, stage, desertMaterials, rockDirectory, {
-        geometry: "virtual",
+        geometry: options.geometry ?? "virtual",
         progress: (v) => options.progress?.(v * 0.42),
       }),
     );
@@ -132,9 +181,22 @@ export function createBasin(
     const flora = scope.own(createFlora(renderer, heightAt, allowsRock, memory));
     const stations = scope.own(createStations(renderer, heightAt));
     const craft = scope.own(createCraft(renderer));
+    const water = stage.local
+      ? scope.own(renderer.createMesh(plane(132, 132, [0.061, 0.244, 0.31, 1])))
+      : undefined;
+    function reflection(position: Vec3, structures: Batch[]) {
+      const batches = structures.filter(
+        (row) => row !== stations.water && !row.shadowOnly && !row.transparent,
+      );
+      const [x, y, z] = position;
+      if (water && y < 62 && heightAt(x, z) < 0)
+        batches.push({ mesh: water, instances: [{ model: transform([x, 0, z]) }] });
+      return { position, threshold: 6, batches };
+    }
     options.progress?.(1);
     const operations = [
       ...stage.operations(),
+      ...(light?.operations ?? []),
       ...(stage.cloudShadows
         ? cloudShadowOperations(stage.cloudShadows, "stage.clouds.shadow")
         : []),
@@ -152,25 +214,27 @@ export function createBasin(
       if (pose) craft.update(pose.model, { ...pose, time });
       relief.update();
       const eclipse = transit === undefined ? 0 : 1 - Math.abs(2 * transit - 1);
+      const structures = stations.update({
+        eye,
+        time,
+        active,
+        eclipse,
+        craft: pose?.position ?? [0, 6000, 0],
+        throttle: pose?.throttle ?? 0,
+        readings: shot.readings ?? {},
+      });
       const batches = [
         ...ground.update(frame, eye),
         ...rocks.update(eye),
         ...flora.update(eye, time),
-        ...stations.update({
-          eye,
-          time,
-          active,
-          eclipse,
-          craft: pose?.position ?? [0, 6000, 0],
-          throttle: pose?.throttle ?? 0,
-          readings: shot.readings ?? {},
-        }),
+        ...structures,
         ...(pose ? craft.batches : []),
       ];
       stage.render(frame, {
         time,
         camera,
         batches,
+        ...(stage.local && { reflection: reflection(pose?.position ?? eye, structures) }),
         lights: stations.lights(),
         sky: forecast(shot, eclipse),
         post: { ...post, exposure: post.exposure * (1 + 1.95 * eclipse ** 6) },
@@ -190,6 +254,8 @@ export function createBasin(
     }
     function inspect() {
       return {
+        local: stage.local?.inspect(),
+        irradiance: light?.volume.inspect(),
         map: ground.map.stats(),
         partition: districts.partition.stats(),
         stones: rocks.counts(),

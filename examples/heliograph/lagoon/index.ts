@@ -23,6 +23,7 @@ export const lagoonSurfaceWGSL = /* wgsl */ `
 `;
 
 export interface Lagoon {
+  readonly water: Batch;
   update(eye: Vec3, time: number, active: number, craft: Vec3): readonly Batch[];
   destroy(): void;
 }
@@ -57,6 +58,6 @@ export function createLagoon(renderer: Port, heightAt: HeightAt): Lagoon {
       advance(time, active);
       return batches;
     }
-    return { update };
+    return { update, water: ocean };
   });
 }

@@ -178,6 +178,7 @@ export function createStage(
       lights: grid,
       sky,
       probe,
+      local,
       reflections,
       motion,
     };
