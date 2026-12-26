@@ -115,7 +115,7 @@ export async function checkPBRLeases(device: GPUDevice) {
     verify(first?.masked && first === two.value.batches[0].pbr, "One asset produced two materials");
     one.release();
     verify(
-      memory.usage().vram.used - initial === 156 + 4 + 32,
+      memory.usage().vram.used - initial === 156 + 4 + 48,
       "Shared lease released a live material",
     );
     two.release();

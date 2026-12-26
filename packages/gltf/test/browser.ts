@@ -191,7 +191,7 @@ export async function checkPBRImport(device: GPUDevice) {
       const [a, b] = model.batches;
       verify(a.pbr?.masked && a.pbr === b.pbr, "material not shared");
       verify(
-        memory.status().vram.used - before.used === 156 + 4 + 32,
+        memory.status().vram.used - before.used === 156 + 4 + 48,
         "duplicate GPU upload for one image",
       );
       a.surface = "custom";
@@ -271,7 +271,7 @@ export async function checkPBRAttributeBudget(device: GPUDevice) {
       "mixed opaque and masked materials duplicated geometry",
     );
     verify(
-      memory.usage().vram.used - before === 156 + 60 + 32,
+      memory.usage().vram.used - before === 156 + 60 + 48,
       "mask attributes were dropped or duplicated",
     );
   } finally {

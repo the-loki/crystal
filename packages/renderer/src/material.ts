@@ -9,18 +9,28 @@ function settings(options: MaterialOptions) {
     normalScale = 1,
     occlusionStrength = 1,
     opacity = 1,
+    coat = 0,
+    coatRoughness = 0.1,
     alphaCutoff,
     emission = options.emissiveMap ? [1, 1, 1] : [0, 0, 0],
   } = options;
-  const factors = [...emission, normalScale, occlusionStrength, opacity, alphaCutoff ?? 0];
+  const factors = [
+    ...emission,
+    normalScale,
+    occlusionStrength,
+    opacity,
+    coat,
+    coatRoughness,
+    alphaCutoff ?? 0,
+  ];
   if (
     !Number.isInteger(variant) ||
     variant < 0 ||
     variant > 65535 ||
     emission.length !== 3 ||
     factors.some((n) => !Number.isFinite(n) || !Number.isFinite(Math.fround(n))) ||
-    Math.min(...emission, opacity, occlusionStrength, alphaCutoff ?? 0) < 0 ||
-    Math.max(opacity, occlusionStrength) > 1
+    Math.min(...emission, coat, coatRoughness, opacity, occlusionStrength, alphaCutoff ?? 0) < 0 ||
+    Math.max(coat, coatRoughness, opacity, occlusionStrength) > 1
   )
     throw RangeError("Invalid PBR material factors");
   // The four low bits flag textures. The upper bits select a trusted material branch.
@@ -37,6 +47,10 @@ function settings(options: MaterialOptions) {
     occlusionStrength,
     opacity,
     flags,
+    coat,
+    coatRoughness,
+    0,
+    0,
   ];
 }
 
@@ -57,10 +71,11 @@ export class MappedMaterial implements Material {
     const values = settings(options);
     this.device = device;
     this.masked = values[3] >= 0;
-    this.allocation = new Allocation(device, memory, "PBR material constants", { vram: 32 });
+    const size = values.length * Float32Array.BYTES_PER_ELEMENT;
+    this.allocation = new Allocation(device, memory, "PBR material constants", { vram: size });
     try {
       const controls = this.allocation.buffer({
-        size: 32,
+        size,
         usage: GPUBufferUsage.UNIFORM,
         mappedAtCreation: true,
       });

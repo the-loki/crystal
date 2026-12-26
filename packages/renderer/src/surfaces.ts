@@ -21,12 +21,15 @@ fn material(f:Fragment)->Surface{
   let albedoSample=textureSample(albedoMap,${variant === "plain" ? "mapSampler" : "materialSampler"},f.uv);
   let base=f.color.rgb*albedoSample.rgb;
   var s=Surface(base,unit(f.normal),f.material.x,f.material.y,
-    base*f.material.z,f.color.a);
+    base*f.material.z,f.color.a,albedoSample.a,0.,.1);
   ${
     variant === "plain"
       ? ""
       : `s=applyMaps(f,s);
-  if(!covered(f.uv,albedoSample.a${variant === "attributes" ? "*f.opacity" : ""})){discard;}`
+  s.opacity=coverageAlpha(f.uv,s.opacity${variant === "attributes" ? "*f.opacity" : ""});
+  if(s.opacity<maps.emissionCutoff.w){discard;}
+  s.coat=maps.coat.x;
+  s.coatRoughness=maps.coat.y;`
   }
   let time=frame.eye.w;
   let uv=f.uv;

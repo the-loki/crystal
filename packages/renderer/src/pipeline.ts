@@ -108,6 +108,17 @@ interface Mode {
   depthFormat: GPUTextureFormat;
 }
 
+function transparentTargets(target: GPUColorTargetState, index: number): GPUColorTargetState {
+  if (index !== 0) return { ...target, writeMask: 0 };
+  return {
+    ...target,
+    blend: {
+      color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha" },
+      alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha" },
+    },
+  };
+}
+
 function meshVariant(
   device: GPUDevice,
   kind: Variant,
@@ -139,18 +150,28 @@ function meshVariant(
     });
     return depth;
   }
-  function forward(count: number) {
-    let result = pipelines.get(count);
+  function forward(count: number, transparent = false) {
+    const key = transparent ? -count : count;
+    let result = pipelines.get(key);
     if (!result) {
       result = device.createRenderPipeline({
         label: textured ? "Forward PBR" : "Forward",
         layout,
         multisample: { count },
         vertex,
-        fragment: { module, entryPoint: "shade", targets, constants },
-        depthStencil: { format: depthFormat, depthWriteEnabled: true, depthCompare: "less" },
+        fragment: {
+          module,
+          entryPoint: "shade",
+          targets: transparent ? targets.map(transparentTargets) : targets,
+          constants: { ...constants, translucent: Number(transparent) },
+        },
+        depthStencil: {
+          format: depthFormat,
+          depthWriteEnabled: !transparent,
+          depthCompare: "less",
+        },
       });
-      pipelines.set(count, result);
+      pipelines.set(key, result);
     }
     return result;
   }
@@ -220,7 +241,6 @@ export function pipelines(
     return basic;
   }
   function compile(count: number) {
-    const forward = plain.forward(count);
     const background = device.createRenderPipeline({
       label: "Sky",
       layout: "auto",
@@ -240,7 +260,7 @@ export function pipelines(
       layout: background.getBindGroupLayout(0),
       entries: [{ binding: 0, resource: { buffer: uniform } }, ...(provider?.entries ?? [])],
     });
-    return { forward, background, environment, count };
+    return { background, environment, count };
   }
   const modes = new Map<number, ReturnType<typeof compile>>();
   function shaders(msaa = true) {
@@ -262,6 +282,7 @@ export function pipelines(
     shadow,
     caster: plain.caster(),
     mapped,
+    plain,
     maps,
     material,
     lights,

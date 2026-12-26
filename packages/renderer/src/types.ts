@@ -52,6 +52,8 @@ export interface MaterialOptions {
   emission?: Vec3;
   maskMap?: GPUTextureView;
   opacity?: number;
+  coat?: number;
+  coatRoughness?: number;
   alphaCutoff?: number;
 }
 
@@ -65,6 +67,7 @@ export interface Material {
 export interface Batch {
   pbr?: Material;
   occluder?: boolean;
+  transparent?: boolean;
   castShadow?: boolean;
   surface?: SurfaceKind;
   materialGroup?: GPUBindGroup;

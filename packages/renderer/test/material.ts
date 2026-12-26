@@ -239,6 +239,8 @@ export async function checkPBRVariant(device: GPUDevice) {
       { variant: -1 },
       { variant: 1.5 },
       { opacity: 1.1 },
+      { coat: 1.001 },
+      { coatRoughness: -0.1 },
       { alphaCutoff: -1 },
       { normalScale: Infinity },
       { emission: [1, -1, 1] as const },
@@ -279,6 +281,9 @@ export async function checkPBRStandardShadow(device: GPUDevice) {
     const lit = await paint();
     check(lit > shaded + 0.2, `Discarded fragment wrote shadow depth ${shaded} ${lit}`);
     blocker.albedoMap = texture([255, 255, 255, 255]);
+    blocker.transparent = true;
+    close(await paint(), lit);
+    blocker.transparent = false;
     blocker.mesh = renderer.createMesh({ ...quad, vertexAlpha: new Float32Array(4).fill(0.2) });
     close(await paint(), lit);
     ground.pbr = renderer.createMaterial({ occlusionMap: texture([0, 0, 0, 255]) });
@@ -321,6 +326,12 @@ export async function checkSurfaceData(device: GPUDevice) {
       },
       batches: [
         { mesh, pbr, instances: [{ model: model(0, 0.5, 0.5), roughness: 0.36, metallic: 0 }] },
+        {
+          mesh,
+          pbr: renderer.createMaterial({ opacity: 0.5, emission: [4, 0, 0] }),
+          transparent: true,
+          instances: [{ model: model(0, 0.25), roughness: 0.2, metallic: 1 }],
+        },
       ],
     };
     try {
@@ -364,7 +375,7 @@ export async function checkSurfaceData(device: GPUDevice) {
         const normal = new Uint8Array(data, 16, 4);
         check(albedo[4] > 0.55 && albedo[4] < 1, "Incorrect pre-exposed bounce");
         if (direct) check(albedo[0] > albedo[4] + 0.4, "Direct light was attenuated");
-        else close(albedo[0], albedo[4]);
+        else check(albedo[0] > 3, "Glass over opaque lost its emission");
         close(albedo[7], 0.04);
         close(normal[0] / 255, 1);
         close(normal[1] / 255, 1);
@@ -438,6 +449,69 @@ export async function materialSampler(device: GPUDevice) {
     close(b[2], 64 / 255 + 0.5);
   } finally {
     image.destroy();
+    await dispose();
+  }
+}
+
+export async function transparentGlass(device: GPUDevice) {
+  const { renderer, draw, batch, texture, dispose } = setup(
+    device,
+    "s.emission=vec3f(0.,1.,0.);s.opacity=.5;",
+  );
+  try {
+    const body = batch({ emission: [0, 0, 1] });
+    const glass = batch({ emission: [1, 0, 0], opacity: 0.5 });
+    glass.albedoMap = texture([255, 255, 255, 128]);
+    glass.instances = [{ model: model(0, 0.35) }];
+    glass.transparent = true;
+    glass.occluder = true;
+    const behind = batch({ emission: [0, 1, 0] });
+    behind.instances = [{ model: model(0, 0.8) }];
+    behind.transparent = true;
+    const [r, g, b, a] = await draw([glass, body, behind], { shadows: true });
+    close(r, 64 / 255);
+    close(g, 0);
+    close(b, 1 - 64 / 255);
+    close(a, 1);
+    check(!(await renderer.readStats()).occlusionLevels, "Glass used as an occluder");
+    const other = {
+      mesh: glass.mesh,
+      instances: [{ model: model(0, 0.2) }],
+      surface: "custom",
+      transparent: true,
+    } as const;
+    const msaa = await draw([glass, other, body], { msaa: true });
+    close(msaa[0], 32 / 255);
+    close(msaa[1], 0.5);
+    close(msaa[2], 0.5 - 32 / 255);
+    const sky = await draw([other]);
+    close(sky[1], 0.5);
+    close(sky[3], 1);
+  } finally {
+    await dispose();
+  }
+}
+
+export async function clearCoat(device: GPUDevice) {
+  const { draw, batch, dispose } = setup(device);
+  try {
+    const base = batch({ emission: [1, 0, 0] });
+    const polished = batch({ emission: [1, 0, 0], coat: 1, coatRoughness: 0.15 });
+    const satin = batch({ emission: [1, 0, 0], coat: 1, coatRoughness: 0.7 });
+    close((await draw([base]))[0], 1);
+    close((await draw([polished]))[0], 0.96);
+    const options = {
+      environment: {
+        sunDirection: [0, 0, -1],
+        sunColor: [1, 1, 1],
+        ambient: [0, 0, 0],
+        fogDensity: 0,
+      },
+    } as const;
+    const peak = (await draw([polished], options))[1];
+    const blurred = (await draw([satin], options))[1];
+    check(peak > blurred + 1, "Glossy top layer did not concentrate the solar reflection");
+  } finally {
     await dispose();
   }
 }

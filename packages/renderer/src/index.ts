@@ -110,7 +110,7 @@ function culling(occlusion?: Occlusion): Pass<Context>[] {
 }
 
 function shadows({ encoder, batches, programs, frame, uniforms }: Context) {
-  const casters = frame.batches.filter((batch) => batch.castShadow !== false);
+  const casters = frame.batches.filter((batch) => batch.castShadow !== false && !batch.transparent);
   programs.shadow.record({
     light: uniforms.subarray(44, 60),
     camera: frame.camera.position,
@@ -134,8 +134,8 @@ function shadows({ encoder, batches, programs, frame, uniforms }: Context) {
         let previous: Optional<GPURenderPipeline>;
         if (project) pass.setBindGroup(1, project, offset === undefined ? [] : [offset]);
         for (const batch of batches) {
-          const { castShadow, pbr, lightmap, albedoMap } = frame.batches[batch.index];
-          if (castShadow === false) continue;
+          const { castShadow, pbr, lightmap, albedoMap, transparent } = frame.batches[batch.index];
+          if (castShadow === false || transparent) continue;
           const pipeline = pbr?.masked
             ? programs.mapped(Boolean(batch.mesh.extra)).caster()
             : programs.caster;
@@ -151,26 +151,37 @@ function shadows({ encoder, batches, programs, frame, uniforms }: Context) {
   });
 }
 
-function forward({ encoder, batches, attachments, programs, frame }: Context) {
+function forwardMeshes(
+  { batches, programs, frame }: Context,
+  pass: GPURenderPassEncoder,
+  count: number,
+  transparent: boolean,
+) {
+  let previous: Optional<GPURenderPipeline>;
+  pass.setBindGroup(1, programs.shadow.group);
+  for (const batch of batches) {
+    const source = frame.batches[batch.index];
+    if (Boolean(source.transparent) !== transparent) continue;
+    const { lightmap, albedoMap, materialGroup, pbr } = source;
+    const variant = pbr ? programs.mapped(Boolean(batch.mesh.extra)) : programs.plain;
+    const pipeline = variant.forward(count, transparent);
+    if (previous !== pipeline) pass.setPipeline(pipeline);
+    previous = pipeline;
+    if (programs.material) pass.setBindGroup(3, materialGroup ?? programs.material.group);
+    pass.setBindGroup(2, programs.maps.get(lightmap, albedoMap, pbr));
+    batch.encode(pass);
+  }
+}
+function forward(context: Context) {
+  const { encoder, attachments, programs, frame } = context;
   const pass = encoder.beginRenderPass(timedPass(encoder, attachments));
   try {
     const mode = programs.shaders(frame.msaa);
-    let previous: Optional<GPURenderPipeline>;
-    pass.setBindGroup(1, programs.shadow.group);
-    for (const batch of batches) {
-      const { lightmap, albedoMap, materialGroup, pbr } = frame.batches[batch.index];
-      const pipeline = pbr
-        ? programs.mapped(Boolean(batch.mesh.extra)).forward(mode.count)
-        : mode.forward;
-      if (previous !== pipeline) pass.setPipeline(pipeline);
-      previous = pipeline;
-      if (programs.material) pass.setBindGroup(3, materialGroup ?? programs.material.group);
-      pass.setBindGroup(2, programs.maps.get(lightmap, albedoMap, pbr));
-      batch.encode(pass);
-    }
+    forwardMeshes(context, pass, mode.count, false);
     pass.setPipeline(mode.background);
     pass.setBindGroup(0, mode.environment);
     pass.draw(3);
+    forwardMeshes(context, pass, mode.count, true);
     frame.overlay?.(pass, frame);
   } finally {
     pass.end();
@@ -344,7 +355,10 @@ export class Renderer {
       this.uploadedBytes += this.updateBatch(index, mesh, batch);
       this.batches[index].index = source;
       this.batches[index].occluder =
-        batch.occluder === true && batch.surface !== "custom" && !batch.pbr?.masked;
+        batch.occluder === true &&
+        !batch.transparent &&
+        batch.surface !== "custom" &&
+        !batch.pbr?.masked;
       index++;
     }
     while (this.batches.length > index) this.batches.pop()?.destroy();

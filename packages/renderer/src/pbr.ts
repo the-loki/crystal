@@ -13,6 +13,7 @@ export function mappedSurface(attributes: boolean) {
 struct MapFactors {
   emissionCutoff:vec4f,
   controls:vec4f,
+  coat:vec4f,
 }
 @group(2) @binding(8) var tangentMap:texture_2d<f32>;
 @group(2) @binding(9) var packedMap:texture_2d<f32>;
@@ -22,10 +23,10 @@ struct MapFactors {
 @group(2) @binding(13) var<uniform> maps:MapFactors;
 @group(2) @binding(14) var materialSampler:sampler;
 
-fn covered(uv:vec2f,alpha:f32) -> bool {
+fn coverageAlpha(uv:vec2f,alpha:f32) -> f32 {
   var value=alpha*maps.controls.z;
   if((u32(maps.controls.w)&8u)!=0u){value*=textureSample(coverageMap,materialSampler,uv).r;}
-  return value>=maps.emissionCutoff.w;
+  return value;
 }
 
 struct MaskVertex {
@@ -37,7 +38,7 @@ struct MaskVertex {
   return MaskVertex(casterPosition(v,i),v.uv,${attributes ? "v.opacity" : "1.0"});
 }
 @fragment fn coverage(f:MaskVertex){
-  if(!covered(f.uv,textureSample(albedoMap,materialSampler,f.uv).a*f.opacity)){discard;}
+  if(coverageAlpha(f.uv,textureSample(albedoMap,materialSampler,f.uv).a*f.opacity)<maps.emissionCutoff.w){discard;}
 }
 
 fn tangentNormal(f:Fragment,n:vec3f,local:vec3f) -> vec3f {

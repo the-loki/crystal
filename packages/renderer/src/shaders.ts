@@ -217,6 +217,9 @@ struct Surface {
   metallic: f32,
   emission: vec3f,
   occlusion: f32,
+  opacity: f32,
+  coat: f32,
+  coatRoughness: f32,
 }
 `;
 }
@@ -303,6 +306,7 @@ function result(motion: boolean, extra: boolean) {
 
 function shadeSource(local: string, motion: boolean, extra: boolean) {
   return /* wgsl */ `
+override translucent:bool=false;
 fn shadow(world:vec3f,n:vec3f)->f32 {
   if(frame.sun.w==0.0){return 1.0;}
   let pos=frame.light * vec4f(world,1.0);
@@ -324,13 +328,27 @@ ${extra ? extraOutputs(motion) : ""}
   let f0=mix(vec3f(0.04),s.albedo,s.metallic);
   let baked=textureSample(lightmap,mapSampler,f.uv).rgb;
   if(dot(vec4f(f.world,1.0),frame.clipPlane)<0.0){discard;}
-  let sun=directLight(s,v,f0,nv,normalize(frame.sun.xyz),frame.radiance.rgb);
-  let indirect=bounce(f,s,v,f0,nv,baked);
-  let light=sun*shadow(f.world,s.normal)+indirect+s.emission${local ? "+localLights(f,s,v,f0,nv)" : ""};
+  let visibility=shadow(f.world,s.normal);
+  let l=normalize(frame.sun.xyz);
+  let sun=directLight(s,v,f0,nv,l,frame.radiance.rgb);
+  var indirect=bounce(f,s,v,f0,nv,baked);
+  var light=sun*visibility+indirect+s.emission${local ? "+localLights(f,s,v,f0,nv)" : ""};
+  if(s.coat>0.){
+    var layer=s;
+    layer.metallic=1.;
+    layer.roughness=clamp(s.coatRoughness,.065,1.);
+    let weight=saturate(s.coat)*fresnel(vec3f(.04),nv).x;
+    // Fresnel is already in the layer weight. Evaluate a unit reflector here.
+    let secondary=bounce(f,layer,v,vec3f(1.),nv,vec3f(0.));
+    let highlight=directLight(layer,v,vec3f(1.),nv,l,frame.radiance.rgb)*visibility;
+    let surfaceLight=highlight+secondary${local ? "+localLights(f,layer,v,vec3f(1.),nv)" : ""};
+    light=mix(light,surfaceLight,weight);
+    indirect=mix(indirect,secondary,weight);
+  }
   let density=length(toCamera)*frame.fog.a;
   let transmittance=exp(-density*density);
   let fogged=mix(light,frame.fog.rgb,1.0-transmittance);
-  let color=vec4f(display(fogged),1.0);
+  let color=vec4f(display(fogged),select(1.,saturate(s.opacity),translucent));
   return ${result(motion, extra)};
 }
 `;
