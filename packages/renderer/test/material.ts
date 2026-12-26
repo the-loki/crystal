@@ -101,6 +101,32 @@ function setup(device: GPUDevice, surfaceWGSL = "") {
   return { renderer, memory, mesh, batch, draw, texture, dispose };
 }
 
+export async function checkMaterialPrograms(device: GPUDevice) {
+  const { batch, draw, dispose } = setup(device, "s.emission=vec3f(.125,.25,.5);");
+  let compilations = 0;
+  const surfaceWGSL = () => {
+    compilations++;
+    return {
+      functions: "fn enamel()->f32 {return .75;}",
+      body: "s.emission=vec3f(enamel(),.25,.125);",
+    };
+  };
+  try {
+    const ordinary = batch({ variant: 157 }),
+      one = batch({ variant: 157, surfaceWGSL }),
+      two = batch({ variant: 158, surfaceWGSL });
+    ordinary.surface = one.surface = two.surface = "custom";
+    check(compilations === 0, "Material shader compiled before being used");
+    close((await draw([ordinary]))[0], 0.125);
+    close((await draw([one]))[0], 0.75);
+    close((await draw([two], { shadows: true }))[0], 0.75);
+    close((await draw([ordinary]))[0], 0.125);
+    check(Number(compilations) === 1, "Equivalent specialized material pipelines were rebuilt");
+  } finally {
+    await dispose();
+  }
+}
+
 export async function checkPBRChannels(device: GPUDevice) {
   const { draw, batch, texture, dispose } = setup(
     device,

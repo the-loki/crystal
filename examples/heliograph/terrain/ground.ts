@@ -1,5 +1,5 @@
 import type { GPUFrame } from "@crystal/gpu";
-import type { Renderer, Vec3 } from "@crystal/renderer";
+import { type Renderer, type SurfaceProgram, type Vec3, worldNoiseWGSL } from "@crystal/renderer";
 import { type Memory, ResourceScope } from "@crystal/resources";
 import type { Library } from "@crystal/scenery";
 import { withPackedBytes } from "@crystal/streaming";
@@ -7,6 +7,7 @@ import { clipmapOperations, terrainShadowOperations } from "@crystal/streaming/a
 import { createClipmap, heightmap } from "@crystal/streaming/clipmap";
 import { createTerrainShadows } from "@crystal/streaming/terrain-shadows";
 import { decodeRelief } from "./codec.ts";
+import { terrainBody, terrainFunctions } from "./earth.ts";
 import { plateau, side } from "./layout.ts";
 import { survey } from "./survey.ts";
 
@@ -24,6 +25,11 @@ async function loadHeight(memory: Memory, scope: ResourceScope) {
   });
 }
 
+const earth: SurfaceProgram = () => ({
+  functions: worldNoiseWGSL + terrainFunctions,
+  body: terrainBody,
+});
+
 export function createGround(device: GPUDevice, renderer: Renderer, memory: Memory, art: Library) {
   return ResourceScope.load(async (scope) => {
     const grid = await loadHeight(memory, scope);
@@ -31,6 +37,7 @@ export function createGround(device: GPUDevice, renderer: Renderer, memory: Memo
     const pbr = scope.own(
       renderer.createMaterial({
         variant: 1100,
+        surfaceWGSL: earth,
         sampler: art.sampler,
         ormMap: art.map("beds"),
         normalMap: art.map("ground-relief"),

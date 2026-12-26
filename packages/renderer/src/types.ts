@@ -42,6 +42,8 @@ export const surfaceIds = {
 };
 export type SurfaceKind = keyof typeof surfaceIds;
 export interface MaterialOptions {
+  /** Override the custom surface for this material, compiled on first use. */
+  surfaceWGSL?: SurfaceProgram;
   sampler?: GPUSampler;
   variant?: number;
   normalMap?: GPUTextureView;

@@ -5,7 +5,7 @@ import { lightmaps } from "./maps.ts";
 import { Occlusion } from "./occlusion.ts";
 import type { Variant } from "./pbr.ts";
 import { cullSource, meshSource, skySource } from "./shaders.ts";
-import type { LightPass, RendererOptions, ShadowPass } from "./types.ts";
+import type { LightPass, RendererOptions, ShadowPass, SurfaceProgram } from "./types.ts";
 
 const vertexLayout: GPUVertexBufferLayout = {
   arrayStride: 48,
@@ -211,9 +211,9 @@ export function pipelines(
     layout: device.createPipelineLayout({ bindGroupLayouts: [compute] }),
     compute: { module: device.createShaderModule({ label: "Cull", code: cullSource() }) },
   });
-  const mesh = (variant: Variant, source?: IndirectMesh["pull"]) => {
+  const mesh = (variant: Variant, source?: IndirectMesh["pull"], program = surfaceWGSL) => {
     const { functions = "", body } =
-      typeof surfaceWGSL === "function" ? surfaceWGSL(variant) : { body: surfaceWGSL };
+      typeof program === "function" ? program(variant) : { body: program };
     return device.createShaderModule({
       label: `Mesh ${variant}`,
       code: `${material?.code ?? ""}\n${functions}\n${meshSource(body, plugin, lights?.wgsl, motion, variant, indirect?.wgsl, surfaceData, source?.(variant === "attributes"), irradiance?.wgsl, sunFilter?.wgsl)}`,
@@ -235,12 +235,25 @@ export function pipelines(
   if (surfaceData) targets.push({ format: "rgba16float" }, { format: "rgba8unorm" });
   const mode: Mode = { batch, shadow, maps, material, targets, constants };
   function family(batch: GPUBindGroupLayout, source?: IndirectMesh["pull"]) {
-    const variants = new Map<Variant, ReturnType<typeof meshVariant>>();
-    function variant(mapped = false, extra = false) {
+    const defaults = new Map<Variant, ReturnType<typeof meshVariant>>();
+    const programs = new WeakMap<SurfaceProgram, typeof defaults>();
+    function variant(mapped = false, extra = false, program?: SurfaceProgram) {
+      let variants = defaults;
+      if (program && program !== surfaceWGSL) {
+        const previous = programs.get(program);
+        variants = previous ?? new Map();
+        if (!previous) programs.set(program, variants);
+      }
       const kind = mapped ? (extra ? "attributes" : "maps") : "plain";
       let shader = variants.get(kind);
       if (!shader) {
-        shader = meshVariant(device, kind, mesh(kind, source), { ...mode, batch }, !!source);
+        shader = meshVariant(
+          device,
+          kind,
+          mesh(kind, source, program),
+          { ...mode, batch },
+          !!source,
+        );
         variants.set(kind, shader);
       }
       return shader;
