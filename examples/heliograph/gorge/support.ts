@@ -1,5 +1,4 @@
 import {
-  amber,
   concrete,
   enamel,
   Frame,
@@ -54,10 +53,6 @@ function blade(f: Frame, sign: number, side: number, ground: number) {
     ],
     ivory,
   );
-  f.block([x, mount - 16, side * 30], [28, 23, 21], iron, 1.72);
-  f.block([x, mount - 8, side * 30], [33, 7, 23], orange, 1.8);
-  f.block([x, mount + 1, side * 30], [24, 11, 17], ivory, 1.36);
-  f.block([x, mount + 8, side * 30], [18, 3, 14], amber, 0.62);
 }
 
 export function towers(yard: Yard) {

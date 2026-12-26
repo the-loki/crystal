@@ -4,6 +4,7 @@ import { ResourceScope } from "@crystal/resources";
 import type { Row } from "../solar/frame.ts";
 import { model, world, type Yard } from "./alignment.ts";
 import { crossing } from "./deck.ts";
+import { gantry } from "./gantry.ts";
 import { portals } from "./portals.ts";
 import { towers } from "./support.ts";
 import { suspension } from "./suspension.ts";
@@ -47,6 +48,7 @@ export function createGorge(
       },
     };
     towers(yard);
+    gantry(yard);
     crossing(yard);
     suspension(yard);
     portals(yard);

@@ -97,3 +97,26 @@ test("Rail and road decks have separate tunnel entries tied into both hillsides"
   }
   span.destroy();
 });
+
+test("Tower access galleries, weather masts and saddle assemblies retain a clear air lane", () => {
+  const { build, points } = inspect();
+  const span = build();
+  function detail(x: number) {
+    const ends = [0, 0];
+    let highest = 0;
+    points(span.update([x, 477, 6392], 15, 1, eye), ([x, y, z]) => {
+      const u = 0.46947156 * (x + 7768) + 0.88294759 * (z - 6392);
+      const v = 0.46947156 * (z - 6392) - 0.88294759 * (x + 7768);
+      if (Math.abs(Math.abs(u) - 480) > 68 || y <= 520 || Math.abs(v) > 77) return;
+      if (y < 594) assert.ok(Math.abs(v) > 16);
+      if (y > 666) ends[Number(u > 0)]++;
+      highest = Math.max(highest, y);
+    });
+    return { ends, highest };
+  }
+  const near = detail(-7800),
+    far = detail(290);
+  assert.ok(near.highest > 728 && far.highest === near.highest);
+  for (let i = 0; i < 2; i++) assert.ok(near.ends[i] > far.ends[i] + 1000);
+  span.destroy();
+});

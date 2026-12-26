@@ -22,6 +22,14 @@ if(materialVariant()==1700u){
   s.coat=.19;
   s.coatRoughness=.27;
  }
+ if(code==4.){
+  let cell=vec2f(dot(f.world.xz,vec2f(.351,.267)),f.world.y*.376);
+  let lit=hash(floor(cell));
+  s.albedo*=.49;
+  s.roughness=.16;
+  s.metallic=.67;
+  s.emission=vec3f(.91,.61,.36)*(.19+.44*lit);
+ }
  if(code==5.){s.emission=f.color.rgb*2.54;}
  return s;
 }
