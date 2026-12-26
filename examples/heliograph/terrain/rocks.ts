@@ -4,6 +4,7 @@ import { type Cell, Partition, source } from "@crystal/partition";
 import type { Batch, Instance, Vec3 } from "@crystal/renderer";
 import type { Memory } from "@crystal/resources";
 import type { Library } from "@crystal/scenery";
+import { reconcile, type ShadowBatch } from "../casters.ts";
 import type { Collider, HeightAt } from "../flight/terrain.ts";
 
 const edge = 1024;
@@ -120,6 +121,7 @@ function boulders(cell: Cell, sample: HeightAt) {
 interface Stone extends Instance {
   motionId: number;
   distance: number;
+  margin: number;
 }
 interface District {
   key: number;
@@ -138,7 +140,8 @@ function strata(items: Stone[], eye: Vec3, cell: District) {
     const distance = Math.hypot(x - eye[0], y - eye[1], z - eye[2]);
     const far = Math.min(1740, 716 + w * 24);
     if (distance > far) continue;
-    const fade = Math.max(0, 1 - (far - distance) / 325);
+    const margin = far - distance - 325;
+    const fade = Math.max(0, -margin / 325);
     const model = transform(
       [x + Math.sin(yaw) * d * 0.15, y - h * (0.587 + fade * 1.85), z + Math.cos(yaw) * d * 0.15],
       [0.19 * Math.cos(0.39 * z), yaw, Math.sin(0.12 * x) * 0.117],
@@ -152,6 +155,7 @@ function strata(items: Stone[], eye: Vec3, cell: District) {
       roughness: 0.94,
       motionId: cell.key * 128 + i,
       distance: distance / far,
+      margin,
     });
   }
 }
@@ -182,7 +186,8 @@ function debris(large: Stone[], chips: Stone[], eye: Vec3, cell: District, at: H
       if (h < -0.07) continue;
       const distance = Math.sqrt(dx * dx + dz * dz + (h - eye[1]) ** 2) / far;
       if (distance >= 1) continue;
-      const fade = Math.max(0, (distance - 0.65) / 0.35);
+      const keep = 0.65 - distance;
+      const fade = Math.max(0, -keep / 0.35);
       const scale = chip ? height * 27 : height;
       const model = transform(
         [a, h - height * ((chip ? 0.24 : 0.28) + fade * 0.97), b],
@@ -192,7 +197,14 @@ function debris(large: Stone[], chips: Stone[], eye: Vec3, cell: District, at: H
       const c = 0.76 + 0.21 * Math.cos(phi * 2);
       const tint: Vec3 = h > 1400 ? [c, c * 0.95, c * 0.89] : [c, 0.754 * c, 0.58 * c];
       const motionId = cell.key * 16384 + 4 * k + i;
-      (chip ? chips : large).push({ model, tint, roughness, motionId, distance });
+      (chip ? chips : large).push({
+        model,
+        tint,
+        roughness,
+        motionId,
+        distance,
+        margin: far * keep,
+      });
     }
   }
 }
@@ -228,6 +240,7 @@ function breakage(items: Stone[], eye: Vec3, at: HeightAt, seeds: Stone[]) {
         roughness: 0.96,
         motionId: -1 - 32 * motionId - i,
         distance: d,
+        margin: 0,
       });
     }
   }
@@ -247,6 +260,7 @@ export function createScree(world: World, memory: Memory, sample: HeightAt) {
     byCell[index].push(box);
   }
   const observer = world.create();
+  let revision = 0;
   const partition = new Partition<District>({
     cells,
     cellSize: edge,
@@ -259,6 +273,10 @@ export function createScree(world: World, memory: Memory, sample: HeightAt) {
     },
     activate({ world, create }, data) {
       world.set(create(), district, data);
+      revision++;
+    },
+    save() {
+      revision++;
     },
   });
   const current = world.query(district);
@@ -280,22 +298,65 @@ export function createScree(world: World, memory: Memory, sample: HeightAt) {
     partition.dispose();
     world.destroy(observer);
   }
-  return { partition, follow, select, boxes, destroy };
+  return {
+    partition,
+    follow,
+    select,
+    boxes,
+    destroy,
+    get revision() {
+      return revision;
+    },
+  };
 }
 
-export function rockBatches(art: Library, scree: ReturnType<typeof createScree>) {
+function casters(source: Batch, stride: number) {
+  const batch: ShadowBatch = {
+    mesh: source.mesh,
+    shadowOnly: true,
+    castShadow: true,
+    revision: 0,
+    instances: [],
+  };
+  const desired = new Map<number, Instance>();
+  let origin: Vec3 = [Infinity, Infinity, Infinity];
+  let generation = -1;
+  function update(eye: Vec3, stones: Stone[], revision: number) {
+    const d = Math.hypot(eye[0] - origin[0], eye[1] - origin[1], eye[2] - origin[2]);
+    if (generation === revision && d < stride) return;
+    origin = [...eye];
+    generation = revision;
+    // Fading stones sink into the terrain. A full stride of headroom
+    // keeps the caster and visible transform identical until the next cut.
+    for (const { margin, model, motionId } of stones) {
+      if (margin < stride) continue;
+      const id = -1 - motionId;
+      desired.set(id, { model, motionId: id });
+    }
+    reconcile(batch, desired);
+  }
+  return { batch, update };
+}
+
+export function rockBatches(
+  art: Pick<Library, "surface" | "mesh">,
+  scree: ReturnType<typeof createScree>,
+) {
   const batches: Batch[] = ["slab", "talus", "shale"].map((name, i) => ({
     mesh: art.mesh("rocks", i),
     ...art.surface(name, { normalScale: 0.82, variant: i === 0 ? 1101 : 1102 }),
     surface: "custom",
     occluder: i === 0,
-    castShadow: i !== 2,
+    castShadow: false,
     instances: [],
   }));
+  const sun = [casters(batches[0], 64), casters(batches[1], 12)];
+  const draws = [...batches, ...sun.map((s) => s.batch)];
   function update(eye: Vec3) {
     const levels = scree.select(eye);
+    for (const [i, row] of sun.entries()) row.update(eye, levels[i], scree.revision);
     for (const [i, b] of batches.entries()) b.instances = levels[i];
-    return batches.filter((b) => b.instances.length > 0);
+    return draws.filter((b) => b.instances.length > 0);
   }
   return { update, counts: () => batches.map((b) => b.instances.length) };
 }
