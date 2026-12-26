@@ -2,14 +2,83 @@ import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
 import { once } from "node:events";
 import { existsSync } from "node:fs";
-import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
 
 const run = promisify(execFile);
+
+test("An opted-in game exports late input and sound past one minute without leaving scratch files", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "crystal-long-replay-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const scene = join(root, "examples", "trial");
+  const dir = join(root, "output");
+  await mkdir(scene, { recursive: true });
+  await mkdir(dir);
+  await cp("scripts", join(root, "scripts"), { recursive: true });
+  for (const name of ["packages", "node_modules"])
+    await symlink(resolve(name), join(root, name), "junction");
+  await writeFile(join(scene, "package.json"), "{}");
+  await writeFile(
+    join(scene, "index.html"),
+    '<canvas></canvas><script type="module" src="./main.js"></script>',
+  );
+  await writeFile(
+    join(scene, "main.ts"),
+    `
+ import {createEngine,replayOperations,schema} from "../../packages/engine/src/index.ts";
+ import {Mixer,audioPlugin,sound} from "../../packages/audio/src/index.ts";
+ const engine=await createEngine(document.querySelector("canvas"));
+ engine.resize(innerWidth,innerHeight);
+ const mixer=new Mixer({context:window.crystalOfflineMix});
+ mixer.add("impact",{kind:"impact"});
+ engine.use({
+  name:"trial",
+  operations:replayOperations(engine,{scene:"trial/v1",input:schema.enum(["impact"]),maxTicks:10800}),
+  systems:[{phase:"update",run({events,inputs}){for(const clip of inputs)events.emit(sound,{clip})}}],
+  draw({encoder,view,tick}){
+   const clearValue=[.2,tick%60/60,.4,1];
+   encoder.beginRenderPass({colorAttachments:[{view,loadOp:"clear",storeOp:"store",clearValue}]}).end();
+  }
+ }).use(audioPlugin(mixer));
+ window.crystal=engine.connect(["read","debug","write"]);
+ document.documentElement.dataset.ready="true";`,
+  );
+  const tape = join(root, "trial.json");
+  await writeFile(
+    tape,
+    JSON.stringify({
+      scene: "trial/v1",
+      hz: 60,
+      seed: 1,
+      plugins: ["trial", "audio"],
+      endTick: 3660,
+      events: [{ tick: 3601, inputs: ["impact"] }],
+    }),
+  );
+  const movie = join(dir, "test.mp4");
+  const { stdout } = await run(
+    process.execPath,
+    ["scripts/record.mjs", "trial", movie, "--tape", tape, "--audio", "--size", "32x18"],
+    { cwd: root, env: { ...process.env, TMPDIR: dir } },
+  );
+  const info = JSON.parse(stdout);
+  assert.deepEqual(
+    [info.tick, info.frames, info.duration, info.audio.samples],
+    [3660, 3660, 61, 61 * 48000],
+  );
+  const { stdout: tail } = await run(
+    "ffmpeg",
+    ["-v", "error", "-ss", "60", "-i", movie, "-map", "0:a:0", "-f", "s16le", "pipe:1"],
+    { encoding: "buffer" },
+  );
+  assert.ok(tail.some((_, i) => i % 4 === 0 && Math.abs(tail.readInt16LE(i)) > 500));
+  assert.deepEqual(await readdir(dir), ["test.mp4"]);
+});
+
 test("A real 120 Hz table produces the requested number of moving, nonblack 30 fps frames", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "crystal-video-test-"));
   t.after(() => rm(dir, { recursive: true, force: true }));

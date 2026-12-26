@@ -84,7 +84,8 @@ async function loadTape(path, name) {
       tape.hz < 1 ||
       !Number.isInteger(tape.endTick) ||
       tape.endTick < 1 ||
-      tape.endTick > 3600 ||
+      tape.endTick > 10_800 ||
+      tape.endTick > 180 * tape.hz ||
       !Array.isArray(tape.events) ||
       !Array.isArray(tape.plugins)
     )
@@ -241,7 +242,18 @@ async function encode(site, settings, target) {
 async function verify(target, { width, height, fps, frames, signal, samples }) {
   const { stdout } = await promisify(execFile)(
     "ffprobe",
-    ["-loglevel", "error", "-count_frames", "-show_streams", "-show_format", "-of", "json", target],
+    [
+      "-loglevel",
+      "error",
+      "-threads",
+      "4",
+      "-count_frames",
+      "-show_streams",
+      "-show_format",
+      "-of",
+      "json",
+      target,
+    ],
     { signal, timeout: 120000 },
   );
   const { streams, format } = JSON.parse(stdout);
