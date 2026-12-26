@@ -55,3 +55,13 @@ view.render(encoder, target, { ...scene, time, batches });
 - 按 `grove.destroy()`、`temple.destroy()`、`art.destroy()`、`view.destroy()` 顺序释放。建筑销毁时会清空批次与种植点，重复释放安全。传入的设备、纹理库与树林归宿主管理。
 
 运行 `node --conditions=crystal --test 'examples/veilward/temple/test/*.test.ts'` 检查路面覆盖、镜头净空、时间采样、预算与清理。
+
+## 穿过前殿
+
+![石阶、飞檐和前庭灯光](../../../docs/images/veilward-court.webp)
+
+门楼先写深度，层塔和时轮排在后面，后殿的大部分着色可以跳过。沿廊能看到水轮机械与反射，转身进入终殿时可以从斜侧看清环形结构、连桥与山崖。
+
+| 水轮和木栈道                                             | 时轮和侧翼                                                        |
+| -------------------------------------------------------- | ----------------------------------------------------------------- |
+| ![水轮下的栈道](../../../docs/images/veilward-mill.webp) | ![终殿的战斗场地与山崖](../../../docs/images/veilward-clock.webp) |
