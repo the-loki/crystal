@@ -253,3 +253,51 @@ test("The receiver uncovers its absorber while the array locks on, then dims whe
   assert.deepEqual([...heat.model.subarray(12, 15)], [684, 505, -9100]);
   station.destroy();
 });
+
+test("The eastern domes slew north, slide apart and expose their co-aligned solar objectives", () => {
+  const { renderer, types } = lab();
+  const station = createSolar(renderer, () => 180);
+  const rows = station.update(approach, 4, 0, 0);
+  const lenses = rows.find((row) => row.pbr && types.get(row.pbr) === 1404);
+  assert.ok(lenses);
+  assert.equal(lenses.instances.length, 2);
+  const radius = ([x, , z]: Vec3) => Math.hypot(x - 1635, z + 8463);
+  const shells = rows.filter(
+    (row) => row !== lenses && row.instances.length === 2 && row.instances[0].model[13] === 277,
+  );
+  const gap = () =>
+    shells.filter((row) => {
+      const m = row.instances[0].model;
+      return radius([m[12], m[13], m[14]]) > 12;
+    }).length;
+  assert.equal(gap(), 0);
+  station.update(approach, 4, 1, 0);
+  assert.equal(gap(), 2);
+  const length = Math.hypot(0.12, 0.24, 1);
+  for (const { model: m } of lenses.instances) {
+    const scale = Math.hypot(m[8], m[9], m[10]);
+    assert.ok(Math.abs(m[8] / scale - 0.12 / length) < 1e-5);
+    assert.ok(Math.abs(m[9] / scale - 0.24 / length) < 1e-5);
+    assert.ok(Math.abs(m[10] / scale + 1 / length) < 1e-5);
+  }
+  station.update(approach, 4, 0, 0);
+  assert.equal(gap(), 0);
+  station.destroy();
+});
+
+test("Slewing the secondary telescope keeps its counterweight above the azimuth deck", () => {
+  const { renderer, inspect, types } = lab();
+  const station = createSolar(renderer, () => 180);
+  for (const active of [0, 0.32, 0.57, 0.75, 1]) {
+    const row = station
+      .update(approach, 0, active, 0)
+      .find((row) => row.pbr && types.get(row.pbr) === 1404);
+    assert.ok(row);
+    let bottom = Infinity;
+    inspect(row, ([, y, z]) => {
+      if (z > -8700) bottom = Math.min(bottom, y);
+    });
+    assert.ok(bottom > 277);
+  }
+  station.destroy();
+});

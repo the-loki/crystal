@@ -1,6 +1,7 @@
 import { transform, type Vec3 } from "@crystal/geometry";
 import type { Material, Renderer } from "@crystal/renderer";
 import { control } from "./control.ts";
+import { domes } from "./domes.ts";
 import { field } from "./field.ts";
 import { origin, type Row, type Site } from "./frame.ts";
 import { instrument } from "./instrument.ts";
@@ -49,7 +50,7 @@ export function createSolar(
     control(site);
     pavement(site);
     plant(site);
-    const systems = [instrument(site), collector(site), field(site)];
+    const systems = [instrument(site), collector(site), domes(site), field(site)];
     function update(eye: Vec3, time: number, active: number, eclipse: number): readonly Row[] {
       if (destroyed) throw Error("Solar station destroyed");
       for (const sample of systems) sample(eye, time, active, eclipse);

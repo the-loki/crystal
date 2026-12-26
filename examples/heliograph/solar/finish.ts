@@ -1,5 +1,5 @@
 export const solarSurfaceWGSL = /* wgsl */ `
-if(materialVariant()==1400u){
+if(materialVariant()==1400u || materialVariant()==1404u){
  let code=round(f.color.a*10.);
  let grain=noise(p*1.31);
  let wear=noise(p*.079+.28*grain);
@@ -35,6 +35,11 @@ if(materialVariant()==1400u){
    s.metallic=.56;
    s.roughness=.085;
    s.coat=1.;
+   if(materialVariant()==1404u){
+     let d=uv.y;
+     s.albedo=mix(vec3f(.013,.021,.037),vec3f(.042,.217,.243),d);
+     s.emission=vec3f(.016,.042,.065)*(.841+.15*cos(28.*d));
+   }
  }else if(code==6.){
    s.roughness=.78;
    s.metallic=.03;
