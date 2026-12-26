@@ -1,11 +1,12 @@
 import { type ParticlePool, ParticleRenderer } from "@crystal/effects";
 import type { Engine, Frame, Memory, Optional, Reservation } from "@crystal/engine";
 import { camera, multiply, plane, transform } from "@crystal/geometry";
-import { compileGraph } from "@crystal/graph";
+import { compileGraph, type Pass } from "@crystal/graph";
 import { PostProcessor } from "@crystal/post";
 import { type Batch, Renderer, type Frame as View } from "@crystal/renderer";
 import { VirtualShadows } from "@crystal/shadows";
 import { createTerrain } from "@crystal/streaming";
+import { TemporalAA } from "@crystal/taa";
 import { clouds, moonlight, sunset, water } from "./atmosphere.ts";
 import { decor } from "./drift.ts";
 import { garden } from "./garden.ts";
@@ -66,6 +67,22 @@ interface RenderFrame {
   mirror: ReturnType<ReturnType<typeof mirror>["target"]>;
 }
 
+function projection(taa: TemporalAA, state: () => Progress) {
+  let last: Optional<Pick<Progress, "night" | "strength" | "eye"> & { time: number }>;
+  return (time: number) => {
+    const { night, strength, eye } = state();
+    const resetHistory =
+      !!last &&
+      (night !== last.night ||
+        strength !== last.strength ||
+        time < last.time ||
+        time - last.time > 0.125 ||
+        Math.hypot(eye[0] - last.eye[0], eye[1] - last.eye[1], eye[2] - last.eye[2]) > 2);
+    last = { night, strength, eye, time };
+    return { jitter: taa.jitter(), resetHistory };
+  };
+}
+
 function passes(
   renderer: Renderer,
   second: Renderer,
@@ -75,7 +92,21 @@ function passes(
   state: () => Progress,
   sparks: ParticleRenderer,
   particles: ParticlePool,
+  taa: Optional<TemporalAA>,
 ) {
+  const sample = taa ? projection(taa, state) : undefined;
+  const outputs = taa ? ["scene", "depth", "motion"] : ["scene"];
+  const temporal: Pass<RenderFrame>[] = taa
+    ? [
+        {
+          name: "TemporalAA",
+          reads: outputs,
+          writes: ["accumulated"],
+          run: ({ frame }) =>
+            taa.resolve(frame.encoder, post.sourceTexture(), renderer.temporalInputs()),
+        },
+      ]
+    : [];
   return compileGraph<RenderFrame>(
     [
       {
@@ -101,12 +132,13 @@ function passes(
       {
         name: "Garden",
         reads: ["mirror"],
-        writes: ["scene"],
+        writes: outputs,
         run: ({ view, frame, mirror }) => {
           tiles.update();
           lake.albedoMap = mirror.view;
           renderer.render(frame.encoder, post.source(frame.width, frame.height), {
             ...view,
+            ...sample?.(frame.time),
             occlusion: state().occlusion,
             batches: [...view.batches, lake],
           });
@@ -116,9 +148,10 @@ function passes(
           });
         },
       },
+      ...temporal,
       {
         name: "Grade",
-        reads: ["scene"],
+        reads: [taa ? "accumulated" : "scene"],
         writes: ["graded"],
         run: ({ frame }) => {
           post.render(frame.encoder, frame.view, {
@@ -150,9 +183,15 @@ function passes(
     { outputs: ["screen"] },
   );
 }
-export function scenery(engine: Engine<Input>, state: () => Progress, particles: ParticlePool) {
+export function scenery(
+  engine: Engine<Input>,
+  state: () => Progress,
+  particles: ParticlePool,
+  temporal = false,
+) {
   const { device, format } = engine.surface;
   const memory = engine.resources;
+  const taa = temporal ? new TemporalAA(device, { memory }) : undefined;
   const post = new PostProcessor(device, format, { memory, hdr: true });
   const tiles = lakeTiles(device, memory);
   const lamps = lighting();
@@ -160,6 +199,7 @@ export function scenery(engine: Engine<Input>, state: () => Progress, particles:
   const renderer = new Renderer(device, post.sceneFormat, {
     memory,
     occlusion: true,
+    motion: temporal,
     shadow,
     material: tiles.binding,
     lights: lamps.lights,
@@ -193,7 +233,7 @@ export function scenery(engine: Engine<Input>, state: () => Progress, particles:
     castShadow: false,
     revision: 0,
   };
-  const graph = passes(renderer, second, post, tiles, lake, state, sparks, particles);
+  const graph = passes(renderer, second, post, tiles, lake, state, sparks, particles, taa);
   const viewFor = (width: number, height: number) => {
     const aspect = width / height;
     const fovY = Math.max(0.699, Math.min(1.15, 0.928 / aspect));
@@ -232,6 +272,7 @@ export function scenery(engine: Engine<Input>, state: () => Progress, particles:
       occludedTriangles,
       occlusionLevels,
       uploadedBytes,
+      taa: taa ? { enabled: true, ...taa.inspect() } : { enabled: false },
       graph: graph.inspect(),
       post: post.inspect(),
       particles: particles.inspect(),
@@ -250,6 +291,7 @@ export function scenery(engine: Engine<Input>, state: () => Progress, particles:
     shadow.invalidate();
     tiles.invalidate();
     terrain.retry();
+    taa?.reset();
     return { scheduled: true };
   };
   async function warmup(width: number, height: number) {
@@ -280,10 +322,11 @@ export function scenery(engine: Engine<Input>, state: () => Progress, particles:
     tiles.destroy();
     sparks.destroy();
     terrain.destroy();
+    taa?.destroy();
     post.destroy();
     reflections.destroy();
     second.destroy();
     renderer.destroy();
   }
-  return { draw, dispose, stats, warmup, pages, refresh, viewFor };
+  return { draw, dispose, stats, warmup, pages, refresh, viewFor, taa };
 }

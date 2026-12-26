@@ -18,7 +18,7 @@ async function start() {
   const options = new URLSearchParams(location.search);
   const round = pilgrimage(engine.world, options.get("occlusion") === "1");
   const fx = createParticles<Input>(2048, 818, engine.resources);
-  const garden = scenery(engine, round.status, fx.pool);
+  const garden = scenery(engine, round.status, fx.pool, options.get("taa") === "1");
   const hud = interfaceLayer(engine);
   const controls = bind(engine, canvas, hud.ui, round.status);
   engine
