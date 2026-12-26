@@ -1,4 +1,12 @@
-import { component, event, type Optional, type Plugin, type World } from "@crystal/core";
+import {
+  type Component,
+  component,
+  event,
+  type Optional,
+  type Plugin,
+  type World,
+} from "@crystal/core";
+import type { CharacterState } from "./character.ts";
 import { pose, previousPose } from "./interpolate.ts";
 import type {
   Contact,
@@ -10,6 +18,7 @@ import type {
 } from "./types.ts";
 import type { VehicleState } from "./vehicle.ts";
 
+export const characterState = component<CharacterState>("physics.character");
 export const vehicleState = component<VehicleState>("physics.vehicle");
 export const staticBody = component<StaticCollider>("physics.staticBody");
 export { pose };
@@ -58,25 +67,38 @@ async function syncStatics(
   for (const [id, value] of add) installed.set(id, value);
 }
 
+function link<T extends { id: number }>(world: World, key: Component<T>, states: T[]) {
+  for (const state of states) {
+    if (world.has(state.id, pose)) world.set(state.id, key, state);
+    else if (world.has(state.id, key)) world.remove(state.id, key);
+  }
+}
+
+type Controls = Map<number, "drive" | "walk">;
+
+function input(commands: PhysicsCommand[], held?: Controls) {
+  let next: Optional<Controls>;
+  for (const c of commands) {
+    if (c.type !== "drive" && c.type !== "walk") continue;
+    next ??= new Map();
+    next.set(c.id, c.type);
+  }
+  if (held)
+    for (const [id, type] of held) {
+      if (next?.has(id)) continue;
+      commands.push(
+        type === "drive" ? { type, id, throttle: 0, steer: 0 } : { type, id, x: 0, z: 0 },
+      );
+    }
+  return next;
+}
+
 export function physicsSystem<Input>(solver: PhysicsWorld | PhysicsWorker): Plugin<Input> {
   let expected = 0,
     offset = 0;
   const installed = new Map<number, StaticCollider>();
   let active: Optional<World>;
-  let driven: Optional<ReadonlySet<number>>;
-
-  function input(commands: PhysicsCommand[]) {
-    let next: Optional<Set<number>>;
-    for (const c of commands)
-      if (c.type === "drive") {
-        next ??= new Set();
-        next.add(c.id);
-      }
-    if (driven)
-      for (const id of driven)
-        if (!next?.has(id)) commands.push({ type: "drive", id, throttle: 0, steer: 0 });
-    return next;
-  }
+  let held: Optional<Controls>;
 
   return {
     name: "physics",
@@ -95,17 +117,16 @@ export function physicsSystem<Input>(solver: PhysicsWorld | PhysicsWorker): Plug
           if (expected !== tick) throw Error(`Physics already advanced past game tick ${tick}`);
           await syncStatics(world, solver, installed);
           const commands = events.read(force).map((entry) => entry.value);
-          const next = input(commands);
+          const next = input(commands, held);
           const snapshot = await solver.step(1, commands);
-          driven = next;
+          held = next;
           expected = tick + 1;
           if (snapshot.tick + offset !== tick)
             throw Error(`Received physics tick ${snapshot.tick}, expected ${tick - offset}`);
           writePoses(world, snapshot, commands);
-          if (snapshot.vehicles) active = world;
-          if (snapshot.vehicles)
-            for (const state of snapshot.vehicles)
-              if (world.has(state.id, pose)) world.set(state.id, vehicleState, state);
+          if (snapshot.characters || snapshot.vehicles) active = world;
+          if (snapshot.characters) link(world, characterState, snapshot.characters);
+          if (snapshot.vehicles) link(world, vehicleState, snapshot.vehicles);
           for (const contact of snapshot.contacts)
             events.emit(collision, offset ? { ...contact, tick: contact.tick + offset } : contact);
         },
@@ -115,8 +136,11 @@ export function physicsSystem<Input>(solver: PhysicsWorld | PhysicsWorker): Plug
       installed.clear();
       const world = active;
       world?.query(vehicleState).each((id) => world.defer(() => world.remove(id, vehicleState)));
+      world
+        ?.query(characterState)
+        .each((id) => world.defer(() => world.remove(id, characterState)));
       active = undefined;
-      driven = undefined;
+      held = undefined;
       return solver.dispose();
     },
   };

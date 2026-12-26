@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import { basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
+import { verifyCharacter } from "./character.mjs";
 import { verifyTerrain } from "./terrain.mjs";
 import { verifyVehicle } from "./vehicle.mjs";
 
@@ -385,6 +386,7 @@ export async function verifyPhysicsWorker(context) {
     await simulate(page, 0);
     await verifyTerrain(page, 0);
     await verifyVehicle(page, 0);
+    await verifyCharacter(page, 0);
     await failurePaths(page);
     await lifecycle(page);
     await streamedLevel(page);
@@ -393,6 +395,7 @@ export async function verifyPhysicsWorker(context) {
     await simulate(page, 2);
     await verifyTerrain(page, 2);
     await verifyVehicle(page, 2);
+    await verifyCharacter(page, 2);
   } finally {
     await page.close();
     server.closeAllConnections();

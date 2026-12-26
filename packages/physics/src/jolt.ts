@@ -3,6 +3,7 @@ import { initialMemoryBytes } from "./memory.ts";
 import { terrain } from "./triangles.ts";
 import type { BodyOptions, Contact, PhysicsSnapshot, Shape } from "./types.ts";
 import { maxBodies } from "./validate.ts";
+import type { Character } from "./walk.ts";
 
 function modulePath(threads: number, moduleUrl?: string) {
   if (moduleUrl) return new URL(moduleUrl, import.meta.url).href;
@@ -106,6 +107,7 @@ export function addBody(J: typeof Jolt, api: Jolt.BodyInterface, def: BodyOption
 
 export function snapshot(
   bodies: ReadonlyMap<number, Jolt.Body>,
+  actors: ReadonlyMap<number, Character>,
   tick: number,
   contacts: Contact[],
 ): PhysicsSnapshot {
@@ -113,8 +115,9 @@ export function snapshot(
   const transforms = new Float32Array(ids.length * 7);
   let i = 0;
   for (const [id, body] of bodies) {
-    const p = body.GetPosition();
-    const q = body.GetRotation();
+    const source = actors.get(id)?.actor ?? body;
+    const p = source.GetPosition();
+    const q = source.GetRotation();
     const offset = i * 7;
     ids[i++] = id;
     transforms[offset] = p.GetX();

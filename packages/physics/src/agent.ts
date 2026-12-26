@@ -1,7 +1,8 @@
 import { inputCommand, inspectComponent, schema as s } from "@crystal/agent";
 import type { World } from "@crystal/core";
-import { driver } from "./controls.ts";
-import { vehicleState } from "./ecs.ts";
+import type { WalkCommand } from "./character.ts";
+import { driver, walker } from "./controls.ts";
+import { characterState, vehicleState } from "./ecs.ts";
 import type { DriveCommand } from "./vehicle.ts";
 
 const id = s.integer({ minimum: 1, maximum: 0xffffffff }),
@@ -37,6 +38,40 @@ export function controlOperations(host: { world: World; send(input: DriveCommand
       command(values) {
         if (!host.world.has(values.id, driver)) throw Error("No driver");
         return { type: "drive", ...values };
+      },
+    }),
+  ];
+}
+
+export function characterOperations(host: { world: World; send(input: WalkCommand): unknown }) {
+  return [
+    inspectComponent(host.world, characterState, {
+      id: "physics.character",
+      summary: "Read character yaw, actual velocity, floor normal and support",
+      project: ({ id, yaw, velocity, grounded, ground, groundNormal, steep }) => ({
+        id,
+        yaw,
+        velocity,
+        grounded,
+        ground,
+        groundNormal,
+        steep,
+      }),
+    }),
+    inputCommand(host, {
+      id: "physics.walk",
+      summary: "Queue world-space movement, facing and a jump pulse on a controllable character",
+      input: s.object({
+        id,
+        x: axis,
+        z: axis,
+        yaw: s.optional(s.number({ minimum: -1e6, maximum: 1e6 })),
+        pace: s.optional(s.number({ minimum: 0, maximum: 4 })),
+        jump: s.optional(s.boolean()),
+      }),
+      command(values) {
+        if (!host.world.has(values.id, walker)) throw Error("No walker");
+        return { type: "walk", ...values };
       },
     }),
   ];

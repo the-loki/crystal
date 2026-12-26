@@ -53,11 +53,13 @@ try {
 | `impulse`  | 给动态刚体施加 `impulse`，可用世界坐标 `point` 形成偏心冲量。                 |
 | `velocity` | 设置非静态刚体的线速度 `velocity`。                                           |
 | `move`     | 运动学刚体在本批正数步内移向 `position` 和可选的 `rotation`，批次结束时停止。 |
-| `teleport` | 立即设置 `position` 和可选的 `rotation`，清零线速度和角速度。                 |
+| `teleport` | 立即设置 `position` 和可选的 `rotation`，默认清零速度。                       |
+| `drive`    | 设置车辆的油门、方向盘和制动，独立求解器保留最后输入。                        |
+| `walk`     | 设置角色的世界 XZ 移动、朝向与单步起跳，独立求解器保留最后移动。              |
 
 ## 读取与释放
 
-每份快照含模拟步序号 `tick`、`Uint32Array` 类型的 `ids` 和 `Float32Array` 类型的 `transforms`。按定义顺序排列，每个初始刚体 ID 对应位置三项与四元数四项。Worker 直接转移两块独立缓冲区，调用方可保留或继续转移。`contacts` 仅包含本批次观察到的接触变化，按模拟步序号和 ID 排序，每项为 `{tick, a, b, type}`，类型为 `begin` 或 `end`。睡眠可能导致接触缓存移除，不能仅凭 `end` 判断几何分离。
+每份快照含模拟步序号 `tick`、`Uint32Array` 类型的 `ids` 和 `Float32Array` 类型的 `transforms`。先按 `bodies` 顺序列出初始刚体，再按 `characters` 顺序列出角色。每个 ID 对应位置三项与四元数四项。Worker 直接转移两块独立缓冲区，调用方可保留或继续转移。`contacts` 仅包含本批次观察到的接触变化，按模拟步序号和 ID 排序，每项为 `{tick, a, b, type}`，类型为 `begin` 或 `end`。睡眠可能导致接触缓存移除，不能仅凭 `end` 判断几何分离。
 
 `raycast(origin, direction)` 查询从 `origin` 到 `origin + direction` 的线段，返回最近命中的 `id`、`fraction`、`position` 与 `normal`，未命中返回 `null`。`inspect()` 返回模拟步序号、固定步长、刚体数量、活动数量、配置的作业线程上限及 WASM 线性内存统计。
 
@@ -69,13 +71,13 @@ try {
 
 引擎在导入 Jolt 或创建 Worker 前一次预留线性堆与 JS 估算值。额度不足会抛出 `BudgetError`，也会保留无法帮助本次分配的空闲缓存。每个求解器有独立预留。调用 `inspect()` 查看以下字节数。
 
-| 字段                 | 含义                                                                                                                   |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `initialMemoryBytes` | 支持的 Jolt 1.1.2 构建在启动前按 128 MiB 计费，单线程和多线程各有一块堆，多线程的作业线程共享同一块。                  |
-| `memoryBytes`        | 实测的 WASM 线性内存视图长度。模块加载时核对容量，当前只支持同样大小的固定堆构建。                                     |
-| `freeBytes`          | Jolt 通过 `sGetFreeMemory()` 报告的堆内可用量。它已包含在预留的线性内存里，不能抵扣应用 RAM 用量。                     |
-| `estimatedJsBytes`   | 每个运行环境估算 8 MiB，另加每个刚体 512 字节、每对监测接触 128 字节。多线程版计入主求解器和上游预建的 16 个线程环境。 |
-| `snapshotBytes`      | 每个初始刚体的 ID 与变换共 32 字节，另计可选控制器的在途遥测估算。                                                     |
+| 字段                 | 含义                                                                                                                                                   |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `initialMemoryBytes` | 支持的 Jolt 1.1.2 构建在启动前按 128 MiB 计费，单线程和多线程各有一块堆，多线程的作业线程共享同一块。                                                  |
+| `memoryBytes`        | 实测的 WASM 线性内存视图长度。模块加载时核对容量，当前只支持同样大小的固定堆构建。                                                                     |
+| `freeBytes`          | Jolt 通过 `sGetFreeMemory()` 报告的堆内可用量。它已包含在预留的线性内存里，不能抵扣应用 RAM 用量。                                                     |
+| `estimatedJsBytes`   | 每个运行环境估算 8 MiB，另加每个刚体 512 字节、每对监测接触 128 字节、每个角色或车辆控制器 4096 字节。多线程版计入主求解器和上游预建的 16 个线程环境。 |
+| `snapshotBytes`      | 每个初始刚体的 ID 与变换共 32 字节，另计每车约 1024 字节、每角色约 256 字节的在途遥测。                                                                |
 
 `resources.list` 中常驻预留的标签为 `Jolt WASM heap + JS estimate`。每次推进前另申请 `Jolt snapshot`，失败时模拟时钟不会前进。快照从 Worker 转移后归调用方所有，返回或报错时在途预算即归还。保留多帧快照时由宿主另行登记。接触事件、命令副本、编译缓存及浏览器线程开销随宿主变化，JS 估算仅供规划，不能据此推算进程物理驻留量。
 
@@ -264,3 +266,65 @@ export async function installCar(engine: Engine<DriveCommand>) {
 | `antiRoll`、`centerDrop`、`maxRoll`、`grip`         | 防倾杆刚度 3500，重心下移 0.46 米，俯仰与侧倾限制 0.5 弧度，轮胎抓地峰值 1.55，实际抓地还受路面摩擦影响。                |
 
 建议先以 60 Hz 和连续碰撞测试焊接后的低模道路，再按车重、坡度和弯道半径调整。默认值针对示例车身调校，车身过高或过窄仍可能失稳。最多 64 辆车，每辆绑定一个三维动态刚体，不能为传感器。每辆额外估算 4096 字节常驻 JS 载荷和每份快照 1024 字节轮组遥测，Jolt 内部约束开销在已有堆内。`inspect().vehicleCount` 返回车辆数量。卸载时先撤除输入模块，再卸载 `physics`，物理模块会剥离 `vehicleState` 并释放控制器，游戏负责删除自己创建的实体。参考[驾驶录像](../packages/physics/test/drive.test.ts)、[高速转向与护栏碰撞](../packages/physics/test/vehicle.test.ts)和[浏览器多车负载](../packages/physics/test/vehicle.mjs)。
+
+## 第三人称角色
+
+`characters` 为角色创建 [Jolt CharacterVirtual](https://github.com/jrouwe/JoltPhysics.js/blob/4a180925b90660a19b75ae576bd8abca6673bf71/Examples/character_virtual.html)。位置和 `pose` 都以脚底为原点，局部 +Z 朝前。角色与刚体共享 ID 空间，直接在 `characters` 填写实体 ID。每个固定步先求解角色的接地、移速、转身、跳跃和跨阶，再推进同一世界的刚体。
+
+```ts
+import type { Engine } from "@crystal/engine";
+import {
+  characterState,
+  createPhysicsWorker,
+  physicsSystem,
+  pose,
+  previousPose,
+  type WalkCommand,
+} from "@crystal/physics";
+import { characterOperations } from "@crystal/physics/agent";
+import { controlSystem, walker } from "@crystal/physics/controls";
+
+export async function installCharacter(engine: Engine<WalkCommand>) {
+  const { world } = engine;
+  const id = world.create();
+  const floor = world.create();
+  const initial = { position: [0, 0, 0], rotation: [0, 0, 0, 1] } as const;
+  const solver = await createPhysicsWorker(new URL("./physics-worker.js", import.meta.url), {
+    memory: engine.resources,
+    timeStep: 1 / engine.hz,
+    bodies: [
+      {
+        id: floor,
+        motion: "static",
+        position: [0, -0.5, 0],
+        shape: { type: "box", halfExtents: [30, 0.5, 30] },
+      },
+    ],
+    characters: [{ id, position: initial.position, speed: 5, stepHeight: 0.35 }],
+  });
+  world.set(id, pose, { ...initial }).set(id, previousPose, { ...initial });
+  world.set(id, walker, { x: 0, z: 0 });
+  engine.use(physicsSystem(solver));
+  engine.use({ ...controlSystem(), operations: characterOperations(engine) });
+  engine.send({ type: "walk", id, x: 1, z: 0, yaw: 0, pace: 1.2, jump: true });
+  return { id, solver, state: () => world.get(id, characterState) };
+}
+```
+
+`walk` 输入使用世界坐标，`x`、`z` 各在 −1 至 1 之间，合向量长度限制为 1。把摇杆方向先按相机朝向旋转到世界 XZ 平面，再用 `engine.send` 入队。松开或失焦时发送 `{ type: "walk", id, x: 0, z: 0 }`。默认面向移动方向，指定 `yaw` 弧度可面向目标侧移，零朝 +Z，正值转向 +X。`pace` 取 0 至 4，默认为 1，用于走跑切换。`jump: true` 在着地时触发一次，按键按下沿发送即可。同一步的多次 `engine.send` 采用最后一份方向和朝向，保留任意一次起跳请求，空中请求会被消费。
+
+`controlSystem()` 在 `input` 阶段读取带 `walker` 的实体。若同场有车辆，一个 `Engine<ControlInput>` 和一个控制插件即可处理两种输入，`ControlInput` 从 `@crystal/physics/controls` 导入。操作表可合并为 `[...controlOperations(engine), ...characterOperations(engine)]`。角色操作中的 `physics.walk` 需 write，只接受挂有 `walker` 的实体，参数与 `walk` 命令一致，省略 `type`。`physics.character` 需 read，用 `{ entities: [id] }` 查询。两条输入通路都使用游戏时钟和录像。游戏可自行在 `update` 逐步发送 `events.emit(force, { type: "walk", id, x, z })` 来驱动 NPC。停止发送或移除 `walker` 后，物理插件在下一步提交中性输入，角色按加速度减速。
+
+在 `late` 阶段读取 `characterState`。独立求解器提供 `frame.characters`。其中 `grounded` 表示有可行走的支撑，`steep` 表示脚下坡度过陡，`ground` 是支撑物 ID 或 `null`，`groundNormal` 在空中回退为 +Y。`velocity` 是按该步脚底实际位移计算的世界速度，包含平台运动。可用水平速度驱动[步行动画](animation.md)，贴墙停止时不会继续播放跑步。相机应跟随插值后的 `pose`，可以从角色胸口向预期相机位置发射 `raycast`，使用 `{ exclude: id }` 排除角色自身。需要查询时在异步 `late` 系统等待射线结果。
+
+| 选项                                       | 默认值与含义                                                         |
+| ------------------------------------------ | -------------------------------------------------------------------- |
+| `height`、`radius`                         | 胶囊全高 1.8 米，半径 0.35 米。高度至少为直径加 0.01 米。            |
+| `yaw`、`turnRate`                          | 初始偏航 0 弧度，沿最短弧每秒最多转 12 弧度。                        |
+| `speed`、`acceleration`、`airAcceleration` | 基础速度 5 米每秒，地面与空中加速度分别为 36 和 9 米每二次方秒。     |
+| `jumpSpeed`、`stepHeight`、`floorSnap`     | 起跳速度 5.5 米每秒，允许向上探测台阶 0.35 米、向下吸附地面 0.4 米。 |
+| `maxSlope`、`mass`、`strength`             | 最大可行走坡角 0.8 弧度，质量 75 千克，推力上限 100 牛。             |
+
+世界重力须沿 −Y。最多配置 64 个角色。每个角色占用一个内部运动学胶囊，半径比角色小 0.035 米，计入 `inspect().bodyCount` 和刚体预算，角色数量看 `inspect().characterCount`。内胶囊提供射线与刚体交互，`watchContacts` 同时观察角色主动接触。多个角色按配置顺序更新。地块使用 `staticBody` 时，支撑物增删会刷新接地状态。跨阶还需要前方和头顶的空间，跳跃、斜坡与高速移动应在最终碰撞几何上调试。
+
+角色只接受 `walk` 和 `teleport`。重生时传脚底目标位置与可选的绕 Y 轴四元数。传送清空运动和插值历史，持续按住的 `walker` 会在下一步重新发出输入。移除 `pose` 后下一步解除遥测关联。角色和车辆在创建求解器时定义，销毁 ECS 实体只解除链接，切换场景时卸载 `physics.controls` 与 `physics` 才会释放整个求解器。可参阅[坡面、跨阶和多角色测试](../packages/physics/test/character.test.ts)、[输入与回放](../packages/physics/test/walk.test.ts)和[角色推动车辆的浏览器测试](../packages/physics/test/character.mjs)。

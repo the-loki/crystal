@@ -1,3 +1,4 @@
+import { validateCharacters } from "./character.ts";
 import { meshBytes, validateMesh } from "./terrain.ts";
 import type { BodyOptions, PhysicsOptions, Shape } from "./types.ts";
 import { validateVehicles } from "./vehicle.ts";
@@ -73,7 +74,8 @@ export function validateBody(body: BodyOptions) {
 }
 
 export function validateOptions(options: PhysicsOptions) {
-  if (options.bodies.length > maxBodies) throw RangeError("Jolt body capacity exceeded");
+  if (options.bodies.length + (options.characters?.length ?? 0) > maxBodies)
+    throw RangeError("Jolt body capacity exceeded");
   if (options.timeStep !== undefined) positive(options.timeStep, "timeStep");
   if (options.gravity !== undefined) vector(options.gravity, "gravity");
   meshBytes(options.bodies);
@@ -83,6 +85,10 @@ export function validateOptions(options: PhysicsOptions) {
     validateBody(body);
     if (ids.has(body.id)) throw new Error(`Duplicate body id ${body.id}`);
     ids.add(body.id);
+  }
+  if (options.characters) {
+    validateCharacters(options.characters, ids, options.gravity);
+    for (const actor of options.characters) vector(actor.position, "character position");
   }
 }
 
