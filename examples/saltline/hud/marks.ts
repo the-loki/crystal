@@ -2,7 +2,7 @@ import type { SpriteTextures } from "@crystal/2d";
 import { iconAtlas } from "@crystal/2d/vector";
 import { courseLength, road } from "../road.ts";
 
-const logo = [
+export const logo = [
   ["M97 0H20L2 18V47L15 60H64V76H4L0 100H77L94 83V53L81 40H32V24H92Z", 100],
   ["M-5 100L26 0H72L104 100H72L67 82H30L25 100ZM37 59H60L50 22H47Z", 108],
   ["M0 0H30V75H80L73 100H0Z", 74],
@@ -69,7 +69,7 @@ export function digitSheet(textures: SpriteTextures) {
   return { texture, shapes };
 }
 
-const paths = {
+export const paths = {
   badge:
     "M.2 5.1L7.3 7.4L12 12.6L16.7 7.4L23.8 5.1L18 10.8L12 19L6 10.8ZM8.3 6L11.8 7.3L11.8 11ZM15.7 6L12.2 7.3L12.2 11Z",
   boost: "M13 1H21L14 9H21L5 23L10 14H3Z",
