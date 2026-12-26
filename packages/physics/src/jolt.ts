@@ -1,6 +1,7 @@
 import type Jolt from "jolt-physics";
 import { initialMemoryBytes } from "./memory.ts";
 import type { BodyOptions, Contact, PhysicsSnapshot, Shape } from "./types.ts";
+import { maxBodies } from "./validate.ts";
 
 function modulePath(threads: number, moduleUrl?: string) {
   if (moduleUrl) return new URL(moduleUrl, import.meta.url).href;
@@ -41,6 +42,7 @@ export function createEngine(J: typeof Jolt, threads: number) {
     pairs,
     1,
   );
+  settings.mMaxBodies = maxBodies;
   settings.mMaxWorkerThreads = threads;
   const engine = new J.JoltInterface(settings);
   J.destroy(settings);

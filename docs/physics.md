@@ -57,7 +57,7 @@ try {
 
 ## 读取与释放
 
-每份快照含模拟步序号 `tick`、`Uint32Array` 类型的 `ids` 和 `Float32Array` 类型的 `transforms`。按定义顺序排列，每个 ID 对应位置三项与四元数四项。Worker 直接转移两块独立缓冲区，调用方可保留或继续转移。`contacts` 仅包含本批次观察到的接触变化，按模拟步序号和 ID 排序，每项为 `{tick, a, b, type}`，类型为 `begin` 或 `end`。睡眠可能导致接触缓存移除，不能仅凭 `end` 判断几何分离。
+每份快照含模拟步序号 `tick`、`Uint32Array` 类型的 `ids` 和 `Float32Array` 类型的 `transforms`。按定义顺序排列，每个初始刚体 ID 对应位置三项与四元数四项。Worker 直接转移两块独立缓冲区，调用方可保留或继续转移。`contacts` 仅包含本批次观察到的接触变化，按模拟步序号和 ID 排序，每项为 `{tick, a, b, type}`，类型为 `begin` 或 `end`。睡眠可能导致接触缓存移除，不能仅凭 `end` 判断几何分离。
 
 `raycast(origin, direction)` 查询从 `origin` 到 `origin + direction` 的线段，返回最近命中的 `id`、`fraction`、`position` 与 `normal`，未命中返回 `null`。`inspect()` 返回模拟步序号、固定步长、刚体数量、活动数量、配置的作业线程上限及 WASM 线性内存统计。
 
@@ -69,13 +69,13 @@ try {
 
 引擎在导入 Jolt 或创建 Worker 前一次预留线性堆与 JS 估算值。额度不足会抛出 `BudgetError`，也会保留无法帮助本次分配的空闲缓存。每个求解器有独立预留。调用 `inspect()` 查看以下字节数。
 
-| 字段                 | 含义                                                                                                                       |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `initialMemoryBytes` | 支持的 Jolt 1.1.2 构建在启动前按 128 MiB 计费，单线程和多线程各有一块堆，多线程的作业线程共享同一块。                      |
-| `memoryBytes`        | 实测的 WASM 线性内存视图长度。模块加载时核对容量，当前只支持同样大小的固定堆构建。                                         |
-| `freeBytes`          | Jolt 通过 `sGetFreeMemory()` 报告的堆内可用量。它已包含在预留的线性内存里，不能抵扣应用 RAM 用量。                         |
-| `estimatedJsBytes`   | 每个运行环境估算 8 MiB，另加每个初始刚体 512 字节、每对监测接触 128 字节。多线程版计入主求解器和上游预建的 16 个线程环境。 |
-| `snapshotBytes`      | 每次 `step` 的两块快照缓冲合计大小，每个初始刚体 32 字节，包含一个 ID 和七个单精度分量。                                   |
+| 字段                 | 含义                                                                                                                   |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `initialMemoryBytes` | 支持的 Jolt 1.1.2 构建在启动前按 128 MiB 计费，单线程和多线程各有一块堆，多线程的作业线程共享同一块。                  |
+| `memoryBytes`        | 实测的 WASM 线性内存视图长度。模块加载时核对容量，当前只支持同样大小的固定堆构建。                                     |
+| `freeBytes`          | Jolt 通过 `sGetFreeMemory()` 报告的堆内可用量。它已包含在预留的线性内存里，不能抵扣应用 RAM 用量。                     |
+| `estimatedJsBytes`   | 每个运行环境估算 8 MiB，另加每个刚体 512 字节、每对监测接触 128 字节。多线程版计入主求解器和上游预建的 16 个线程环境。 |
+| `snapshotBytes`      | 每次 `step` 的两块快照缓冲合计大小，每个初始刚体 32 字节，包含一个 ID 和七个单精度分量。                               |
 
 `resources.list` 中常驻预留的标签为 `Jolt WASM heap + JS estimate`。每次推进前另申请 `Jolt snapshot`，失败时模拟时钟不会前进。快照从 Worker 转移后归调用方所有，返回或报错时在途预算即归还。保留多帧快照时由宿主另行登记。接触事件、命令副本、编译缓存及浏览器线程开销随宿主变化，JS 估算仅供规划，不能据此推算进程物理驻留量。
 
@@ -103,3 +103,46 @@ try {
 游戏先创建实体，用实体 ID 配置刚体，给需要同步的实体添加 `pose` 组件。随后安装 `game.use(physicsSystem(solver))`。本地与 Worker 共用同一个插件。首次推进前检查初始模拟步序号和步长。每次更新只推进一次 Jolt，由调度器等待结果。安装后交给插件独占推进与释放，不要另外对同一求解器调用 `step`。
 
 在 `input` 或 `update` 阶段调用 `events.emit(force, {type:"impulse", id, impulse:[1,0,0]})`。物理阶段验证返回的模拟步序号后，将位置与四元数写入链接的组件，并把观测到的接触通过 `collision` 事件交给 `late` 阶段。未配置 `watchContacts` 的刚体对仍会解算碰撞。完整示例见[物理与 ECS 集成测试](../packages/physics/test/ecs.test.ts)。
+
+## 运行时静态碰撞体
+
+需要随[世界分区](partition.md)切换的平台、围墙或岩石，可通过 `staticBody` 组件交给 `physicsSystem`。以下示例中的地板在单元激活后出现，玩家离开时由分区清除。
+
+```ts
+import { Game } from "@crystal/core";
+import { Partition, source } from "@crystal/partition";
+import { createPhysics, physicsSystem, staticBody } from "@crystal/physics";
+import { Memory } from "@crystal/resources";
+
+const game = new Game();
+const memory = new Memory();
+const solver = await createPhysics({ memory, bodies: [] });
+const cells = new Partition({
+  memory,
+  cellSize: 16,
+  cells: [{ id: "pier", x: 0, z: 0 }],
+  load: () => 8,
+  activate({ world, create }, halfWidth) {
+    world.set(create(), staticBody, {
+      position: [8, -0.5, 8],
+      shape: { type: "box", halfExtents: [halfWidth, 0.5, 8] },
+    });
+  },
+});
+game.use(cells).use(physicsSystem(solver));
+game.world.set(game.world.create(), source, { x: 3, z: 5, radius: 0, target: "active" });
+await game.step(2);
+console.log(await solver.raycast([2, 1, 2], [0, -5, 0])); // 命中地板
+game.world.singleton(source).x = 30;
+await game.step();
+console.log((await solver.inspect()).streamedBodies); // 0
+await game.dispose();
+```
+
+`physicsSystem` 在每个 `physics` 阶段读取实体变动，先提交差量，再推进同一步的物理模拟。实体 ID 就是刚体 ID。需要更改碰撞体时，用 `world.set` 写入新的组件对象。原地修改嵌套数组或形状不会触发同步。移除组件或销毁实体会移除碰撞体。由分区提供的形状必须使用求解器的局部坐标，不能直接使用相机每帧变化的相对位置。
+
+独立使用求解器时可直接调用 `await solver.updateStatics({ add: [{ id: 7, position: [0, 1, 0], shape: { type: "sphere", radius: 1 } }] })` 添加刚体，用 `await solver.updateStatics({ remove: [7] })` 卸载。安装 ECS 插件后统一通过组件操作，避免多个写入者。
+
+- 仅支持盒、球、胶囊的形状、位置、可选旋转、摩擦和恢复系数。新增静态体参与物理解算和射线查询。增删时会唤醒包围盒周围 5 厘米内的休眠体。静态体不占用初始刚体的快照槽，不接受运动命令，也不能动态加入 `watchContacts`。
+- `updateStatics` 不推进时钟。单次调用先检查整批参数和容量，再创建新体，最后[移除并销毁旧体](https://github.com/jrouwe/JoltPhysics.js/blob/4a180925b90660a19b75ae576bd8abca6673bf71/Examples/proper_cleanup.html)。同一 ID 可以在同一批次内先列入 `remove` 再通过 `add` 替换。重复 ID、移除初始体或未知 ID、无效形状和容量超限都会拒绝整批。初始体、当前运行时静态体及本批新增项合计不能超过 10,240，计算峰值时包括待移除项。
+- `inspect().bodyCount` 含全部刚体，`streamedBodies` 只计运行时静态体。每个运行时静态体额外预留 512 字节，标签为 `Jolt static record`，已计入 `estimatedJsBytes`。批次失败时归还临时预留。卸载时逐体释放记录，底层形状使用的堆空间归 Jolt 重用。分区清单的资产成本无需重复计入这些预留。

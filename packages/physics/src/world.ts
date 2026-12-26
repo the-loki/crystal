@@ -3,9 +3,16 @@ import type Jolt from "jolt-physics";
 import { applyCommands } from "./commands.ts";
 import { pollContacts, watch } from "./contacts.ts";
 import { addBody, createEngine, loadJolt, snapshot } from "./jolt.ts";
-import { type PhysicsBudget, reservePhysics } from "./memory.ts";
+import { bodyBytes, type PhysicsBudget, reservePhysics } from "./memory.ts";
 import { castRay } from "./ray.ts";
-import type { Contact, PhysicsCommand, PhysicsOptions, PhysicsWorld } from "./types.ts";
+import { removeBody, updateStatics } from "./statics.ts";
+import type {
+  Contact,
+  PhysicsCommand,
+  PhysicsOptions,
+  PhysicsWorld,
+  StaticChanges,
+} from "./types.ts";
 import { validateCount, validateOptions } from "./validate.ts";
 
 async function start(options: PhysicsOptions, threads: number, signal?: AbortSignal) {
@@ -20,6 +27,7 @@ async function start(options: PhysicsOptions, threads: number, signal?: AbortSig
     system,
     api,
     bodies,
+    statics: new Map<number, Jolt.Body>(),
     tick: 0,
     timeStep: options.timeStep ?? 1 / 60,
   };
@@ -40,11 +48,14 @@ async function start(options: PhysicsOptions, threads: number, signal?: AbortSig
 
 export type State = Awaited<ReturnType<typeof start>>;
 
-function stop({ J, api, bodies, engine }: Pick<State, "J" | "api" | "bodies" | "engine">) {
-  for (const body of bodies.values()) {
-    api.RemoveBody(body.GetID());
-    api.DestroyBody(body.GetID());
-  }
+function stop({
+  J,
+  api,
+  bodies,
+  statics,
+  engine,
+}: Pick<State, "J" | "api" | "bodies" | "statics" | "engine">) {
+  for (const group of [bodies, statics]) for (const body of group.values()) removeBody(api, body);
   J.destroy(engine);
 }
 
@@ -94,6 +105,9 @@ function handle(
     return state;
   }
   return {
+    updateStatics(changes) {
+      commitStatics(current(), changes, budget);
+    },
     step(count = 1, commands = []) {
       const world = current();
       validateCount(count);
@@ -114,6 +128,17 @@ function handle(
   };
 }
 
+function commitStatics(world: State, changes: StaticChanges, budget: PhysicsBudget) {
+  const finish = budget.statics(changes);
+  try {
+    updateStatics(world, changes);
+    finish?.(true);
+  } catch (error) {
+    finish?.(false);
+    throw error;
+  }
+}
+
 function advance(world: State, count: number, commands: readonly PhysicsCommand[]) {
   const finish = applyCommands(world, commands, count);
   const contacts: Contact[] = [];
@@ -126,9 +151,15 @@ function advance(world: State, count: number, commands: readonly PhysicsCommand[
   return snapshot(world.bodies, world.tick, contacts);
 }
 
-function inspect({ J, system, tick, timeStep }: State, threads: number, budget: PhysicsBudget) {
+function inspect(
+  { J, system, tick, timeStep, statics }: State,
+  threads: number,
+  budget: PhysicsBudget,
+) {
   return {
     ...budget.info,
+    estimatedJsBytes: budget.info.estimatedJsBytes + statics.size * bodyBytes,
+    streamedBodies: statics.size,
     tick,
     timeStep,
     threads,

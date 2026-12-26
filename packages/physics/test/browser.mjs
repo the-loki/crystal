@@ -57,72 +57,132 @@ async function serve() {
   return server;
 }
 
+async function createScene(threads) {
+  const { createPhysicsWorker } = await import("/physics.js");
+  const { Memory } = await import("/resources.js");
+  const memory = new Memory();
+  const world = await createPhysicsWorker("/physics-worker.js", {
+    memory,
+    threads,
+    bodies: [
+      {
+        id: 10,
+        motion: "static",
+        position: [0, -0.5, 0],
+        shape: { type: "box", halfExtents: [8, 0.5, 8] },
+      },
+      {
+        id: 25,
+        motion: "dynamic",
+        position: [0, 3, 0],
+        shape: { type: "sphere", radius: 0.5 },
+        rotation: [0, 0, 1, 0],
+      },
+    ],
+    watchContacts: [[10, 25]],
+  });
+  return { memory, world };
+}
+
+async function dropBall({ memory, world }) {
+  const base = memory.status().ram.pinned;
+  const loading = world.step(120);
+  const flight = memory.status().ram.pinned;
+  const frame = await loading;
+  const delivered = memory.status().ram.pinned;
+  const hit = await world.raycast([0, 3, 0], [0, -4, 0]);
+  const info = await world.inspect();
+  return {
+    base,
+    flight,
+    delivered,
+    ids: [...frame.ids],
+    y: frame.transforms[8],
+    zRotation: frame.transforms[12],
+    contacts: frame.contacts,
+    hit,
+    info,
+  };
+}
+
+async function moveShelf({ memory, world }) {
+  const shelf = { id: 3, position: [20, 2, 0], shape: { type: "box", halfExtents: [4, 0.5, 4] } };
+  await world.updateStatics({ add: [shelf] });
+  const added = await world.inspect();
+  const addedBytes = memory.status().ram.pinned;
+  const duplicate = await world.updateStatics({ add: [shelf] }).then(
+    () => "unexpected success",
+    (error) => error.message,
+  );
+  const afterFailure = memory.status().ram.pinned;
+  const target = await world.raycast([20, 3, 0], [0, -3, 0]);
+  await world.step(1, [{ type: "teleport", id: 25, position: [20, 4, 0] }]);
+  const supported = await world.step(180);
+  await world.updateStatics({ remove: [shelf.id] });
+  const afterRemoval = memory.status().ram.pinned;
+  const fallen = await world.step(60);
+  return {
+    target,
+    added,
+    addedBytes,
+    afterFailure,
+    afterRemoval,
+    duplicate,
+    y: supported.transforms[8],
+    ids: [...supported.ids],
+    dropped: fallen.transforms[8],
+  };
+}
+
+async function retire({ memory, world }) {
+  await Promise.all([world.dispose(), world.dispose()]);
+  await world.dispose();
+  return {
+    remaining: memory.status().count,
+    retired: await world.step().then(
+      () => false,
+      () => true,
+    ),
+  };
+}
+
+function assertStatics(result, s) {
+  assert.equal(s.added.tick, result.info.tick);
+  assert.equal(s.added.bodyCount, 3);
+  assert.equal(s.added.streamedBodies, 1);
+  assert.equal(s.addedBytes, result.base + 512);
+  assert.match(s.duplicate, /duplicate/i);
+  assert.equal(s.afterFailure, s.addedBytes);
+  assert.equal(s.afterRemoval, result.base);
+  assert.equal(s.target.id, 3);
+  assert.deepEqual(s.ids, [10, 25]);
+  assert.ok(Math.abs(s.y - 3) < 0.03 && s.dropped < 1);
+}
+
 async function simulate(page, threads) {
-  const result = await page.evaluate(async (threads) => {
-    const { createPhysicsWorker } = await import("/physics.js");
-    const { Memory } = await import("/resources.js");
-    const memory = new Memory();
-    const world = await createPhysicsWorker("/physics-worker.js", {
-      memory,
-      threads,
-      bodies: [
-        {
-          id: 10,
-          motion: "static",
-          position: [0, -0.5, 0],
-          shape: { type: "box", halfExtents: [8, 0.5, 8] },
-        },
-        {
-          id: 25,
-          motion: "dynamic",
-          position: [0, 3, 0],
-          shape: { type: "sphere", radius: 0.5 },
-          rotation: [0, 0, 1, 0],
-        },
-      ],
-      watchContacts: [[10, 25]],
-    });
-    const base = memory.status().ram.pinned;
-    const loading = world.step(120);
-    const flight = memory.status().ram.pinned;
-    const frame = await loading;
-    const delivered = memory.status().ram.pinned;
-    const hit = await world.raycast([0, 3, 0], [0, -4, 0]);
-    const info = await world.inspect();
-    await Promise.all([world.dispose(), world.dispose()]);
-    await world.dispose();
-    return {
-      base,
-      flight,
-      delivered,
-      remaining: memory.status().count,
-      ids: [...frame.ids],
-      y: frame.transforms[8],
-      zRotation: frame.transforms[12],
-      contacts: frame.contacts,
-      hit,
-      info,
-      retired: await world.step().then(
-        () => false,
-        () => true,
-      ),
-    };
-  }, threads);
-  assert.equal(result.info.initialMemoryBytes, 128 * 1024 ** 2);
-  assert.equal(result.info.memoryBytes, result.info.initialMemoryBytes);
-  assert.equal(result.info.snapshotBytes, 64);
-  assert.equal(result.base, result.info.memoryBytes + result.info.estimatedJsBytes);
-  assert.equal(result.flight, result.base + 64);
-  assert.equal(result.delivered, result.base);
-  assert.equal(result.remaining, 0);
-  assert.equal(result.info.tick, 120);
-  assert.equal(result.info.threads, threads);
-  assert.deepEqual(result.ids, [10, 25]);
-  assert.ok(Math.abs(result.y - 0.5) < 0.03);
-  assert.equal(Math.abs(result.zRotation), 1);
-  assert.equal(result.contacts[0].type, "begin");
-  assert.equal(result.hit.id, 25);
-  assert.ok(result.retired);
+  const scene = await page.evaluateHandle(createScene, threads);
+  try {
+    const result = await scene.evaluate(dropBall);
+    assertStatics(result, await scene.evaluate(moveShelf));
+    const { remaining, retired } = await scene.evaluate(retire);
+    assert.equal(result.info.initialMemoryBytes, 128 * 1024 ** 2);
+    assert.equal(result.info.memoryBytes, result.info.initialMemoryBytes);
+    assert.equal(result.info.snapshotBytes, 64);
+    assert.equal(result.base, result.info.memoryBytes + result.info.estimatedJsBytes);
+    assert.equal(result.flight, result.base + 64);
+    assert.equal(result.delivered, result.base);
+    assert.equal(remaining, 0);
+    assert.equal(result.info.tick, 120);
+    assert.equal(result.info.threads, threads);
+    assert.deepEqual(result.ids, [10, 25]);
+    assert.ok(Math.abs(result.y - 0.5) < 0.03);
+    assert.equal(Math.abs(result.zRotation), 1);
+    assert.equal(result.contacts[0].type, "begin");
+    assert.equal(result.hit.id, 25);
+    assert.ok(retired);
+  } finally {
+    await scene.dispose();
+  }
 }
 
 async function failurePaths(page) {
