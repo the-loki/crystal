@@ -75,3 +75,26 @@ test("Rendered freight columns bank around their published positions, then disap
   );
   traffic.destroy();
 });
+
+test("Opposite wing tips meet their running lights at the same height", () => {
+  const { build, paints, meshes } = inspect();
+  const traffic = build();
+  const lead = courierAt(lanes[0], 10);
+  const row = traffic
+    .update(lead.position, 10, 1, lead.position, 0)
+    .find((r) => r.pbr && paints.get(r.pbr) === 2013);
+  assert.ok(row);
+  const v = meshes.get(row.mesh)?.vertices;
+  assert.ok(v);
+  const low = [Infinity, Infinity],
+    high = [-Infinity, -Infinity];
+  for (let i = 0; i < v.length; i += 12) {
+    if (Math.abs(v[i]) < 22.9) continue;
+    const k = Number(v[i] > 0);
+    low[k] = Math.min(low[k], v[i + 1]);
+    high[k] = Math.max(high[k], v[i + 1]);
+  }
+  assert.ok(low[0] > 0.52 && high[0] < 3.44);
+  assert.ok(Math.abs(low[0] - low[1]) < 0.01 && Math.abs(high[0] - high[1]) < 0.01);
+  traffic.destroy();
+});
