@@ -1,3 +1,4 @@
+import { EventBatch, type StepEvents } from "./events.ts";
 import { randomStream, type Tape, type TapeEvent, validateTape } from "./tape.ts";
 import type { Optional } from "./types.ts";
 import { World } from "./world.ts";
@@ -7,6 +8,7 @@ export type Phase = (typeof phases)[number];
 
 export interface Step<Input> {
   readonly world: World;
+  readonly events: StepEvents;
   readonly random: () => number;
   readonly tick: number;
   readonly dt: number;
@@ -46,6 +48,7 @@ export class Game<Input = never> {
   #random: () => number;
   #events: Optional<TapeEvent<Input>[]>;
   #tick = 0;
+  #lastEvents: { name: string; count: number }[] = [];
   #stepping = false;
   #disposed = false;
   #plugins = new Map<string, Plugin<Input>>();
@@ -126,6 +129,7 @@ export class Game<Input = never> {
       paused: this.paused,
       plugins: [...this.#plugins.keys()],
       pending: this.#pending.length,
+      events: this.#lastEvents.map((item) => ({ ...item })),
     };
   }
 
@@ -172,7 +176,9 @@ export class Game<Input = never> {
       for (let i = 0; i < times; i++) {
         if (this.#events && this.#pending.length)
           this.#events.push({ tick: this.#tick + 1, inputs: structuredClone(this.#pending) });
+        const events = new EventBatch(this.#tick + 1);
         const frame = {
+          events,
           world: this.world,
           random: this.#random,
           tick: ++this.#tick,
@@ -180,7 +186,11 @@ export class Game<Input = never> {
           inputs: this.#pending,
         };
         this.#pending = [];
-        for (const system of this.#systems) system.run(frame);
+        try {
+          for (const system of this.#systems) system.run(frame);
+        } finally {
+          this.#lastEvents = events.close();
+        }
       }
     } catch (error) {
       this.paused = true;

@@ -64,3 +64,47 @@ test("Inspection identifies component names without exposing live objects", () =
   assert.deepEqual(world.inspect({ after: id }), { total: 1, entities: [] });
   assert.throws(() => world.inspect({ limit: 0 }), /limit/);
 });
+
+test("Joins follow sparse rows through replacements and unrelated structural churn", () => {
+  const world = new World();
+  const name = component<string>("name");
+  const a = world.create(),
+    b = world.create(),
+    c = world.create();
+  const selected = world.query(position, velocity, name);
+  assert.equal(selected.size, 0);
+  for (const id of [a, b, c]) world.set(id, position, { x: id * 2 });
+  for (const id of [c, a]) world.set(id, velocity, id);
+  for (const id of [b, c, a]) world.set(id, name, String(id));
+  assert.equal(selected.size, 2);
+  world.set(c, velocity, 100);
+  const values: number[] = [];
+  selected.each((id, p, v, n) => {
+    assert.equal(String(id), n);
+    values.push(p.x + v);
+  });
+  assert.deepEqual(
+    values.sort((a, b) => a - b),
+    [3, 106],
+  );
+  world.remove(a, position);
+  world.set(b, velocity, 4);
+  world.destroy(c);
+  assert.equal(selected.size, 1);
+  selected.each((id, p, v, n) => assert.deepEqual([id, p.x, v, n], [b, 4, 4, "2"]));
+});
+
+test("Game-wide state is a component with one owner, never an implicit second store", () => {
+  const world = new World();
+  const score = component<{ points: number }>("score");
+  assert.throws(() => world.singleton(score), /score.*0/);
+  const round = world.create();
+  world.set(round, score, { points: 0 });
+  world.singleton(score).points += 10;
+  assert.equal(world.get(round, score)?.points, 10);
+  const other = world.create();
+  world.set(other, score, { points: 1 });
+  assert.throws(() => world.singleton(score), /score.*2/);
+  world.destroy(round);
+  assert.equal(world.singleton(score).points, 1);
+});

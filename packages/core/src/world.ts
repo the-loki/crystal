@@ -14,6 +14,7 @@ export function component<T>(name: string): Component<T> {
 export type Entity = number;
 
 class Store<T> {
+  version = 0;
   readonly ids: Entity[] = [];
   readonly rows: T[] = [];
   readonly index = new Map<Entity, number>();
@@ -24,6 +25,7 @@ class Store<T> {
       i = this.ids.length;
       this.index.set(id, i);
       this.ids.push(id);
+      this.version++;
     }
     this.rows[i] = item;
   }
@@ -38,6 +40,7 @@ class Store<T> {
       this.rows[i] = this.rows[last];
       this.index.set(other, i);
     }
+    this.version++;
     this.ids.pop();
     this.rows.pop();
     return this.index.delete(id);
@@ -46,6 +49,7 @@ class Store<T> {
 
 type Components<Row extends unknown[]> = { [K in keyof Row]: Component<Row[K]> };
 export interface Query<Row extends unknown[]> {
+  readonly size: number;
   each(fn: (id: Entity, ...values: Row) => void): void;
 }
 
@@ -140,23 +144,81 @@ export class World {
     return i === undefined ? undefined : store.rows[i];
   }
 
+  singleton<T>(type: Component<T>): T {
+    const { rows } = this.#table(type);
+    if (rows.length !== 1)
+      throw Error(`Expected exactly one ${type.name} component, found ${rows.length}`);
+    return rows[0];
+  }
+
   query<Row extends [unknown, ...unknown[]]>(...types: Components<Row>): Query<Row> {
     const stores = types.map((type) => this.#table(type));
+    const join = new Join(stores);
     return {
-      each: (fn) =>
-        this.#visit(() => {
-          const primary = stores.reduce((a, b) => (a.ids.length <= b.ids.length ? a : b));
-          const values = [] as unknown as Row;
-          ids: for (const id of primary.ids) {
-            for (let i = 0; i < stores.length; i++) {
-              const store = stores[i];
-              const index = store.index.get(id);
-              if (index === undefined) continue ids;
-              values[i] = store.rows[index];
-            }
-            fn(id, ...values);
-          }
-        }),
+      get size() {
+        return join.refresh();
+      },
+      each: (fn) => this.#visit(() => join.each(fn as (id: Entity, ...values: unknown[]) => void)),
     };
+  }
+}
+
+// Only layout changes invalidate row indices. Values stay live across replacements.
+class Join {
+  #stores: Store<unknown>[];
+  #versions: number[] = [];
+  #indices = new Uint32Array();
+  #count = 0;
+
+  constructor(stores: Store<unknown>[]) {
+    this.#stores = stores;
+  }
+
+  refresh() {
+    const stores = this.#stores;
+    if (stores.length === 1) return stores[0].ids.length;
+    if (stores.every((s, i) => s.version === this.#versions[i])) return this.#count;
+    const base = stores.reduce((a, b) => (a.ids.length <= b.ids.length ? a : b));
+    const size = base.ids.length * stores.length;
+    if (this.#indices.length < size || this.#indices.length > size * 4)
+      this.#indices = new Uint32Array(size);
+    let count = 0;
+    ids: for (let i = 0; i < base.ids.length; i++) {
+      const id = base.ids[i];
+      for (let column = 0; column < stores.length; column++) {
+        const table = stores[column];
+        const row = table.ids[i] === id ? i : table.index.get(id);
+        if (row === undefined) continue ids;
+        this.#indices[count * stores.length + column] = row;
+      }
+      count++;
+    }
+    this.#versions = stores.map((s) => s.version);
+    this.#count = count;
+    return count;
+  }
+
+  each(fn: (id: Entity, ...values: unknown[]) => void) {
+    const n = this.refresh(),
+      stores = this.#stores,
+      first = stores[0],
+      indices = this.#indices;
+    if (stores.length === 1) {
+      for (let i = 0; i < n; i++) fn(first.ids[i], first.rows[i]);
+      return;
+    }
+    if (stores.length === 2) {
+      const second = stores[1];
+      for (let i = 0; i < n * 2; i += 2) {
+        const row = indices[i];
+        fn(first.ids[row], first.rows[row], second.rows[indices[i + 1]]);
+      }
+      return;
+    }
+    const values = [];
+    for (let i = 0; i < n * stores.length; i += stores.length) {
+      for (let j = 0; j < stores.length; j++) values[j] = stores[j].rows[indices[i + j]];
+      fn(first.ids[indices[i]], ...values);
+    }
   }
 }
