@@ -4,6 +4,7 @@ import { BudgetError, Memory } from "@crystal/resources";
 import { Atmosphere, type CloudOptions, daylight } from "@crystal/sky";
 import { AerialClouds, type AerialMode, aerialSize } from "@crystal/sky/aerial";
 import { sample } from "../src/readback.ts";
+import { plane } from "./emission.ts";
 
 function check(condition: boolean, reason: string) {
   if (!condition) throw Error(reason);
@@ -25,8 +26,9 @@ const size = { width, height };
 const near = 0.05,
   far = 100000;
 
-function fixture(device: GPUDevice, samples: number, bank: CloudOptions = clouds) {
-  const sky = new Atmosphere(device, { width: 256, noiseSize: 48 });
+function fixture(device: GPUDevice, samples: number, bank: CloudOptions = clouds, upper = 0) {
+  const layer = upper > 0 ? plane(device) : undefined;
+  const sky = new Atmosphere(device, { width: 256, noiseSize: 48, ...(layer && { layer }) });
   const memory = new Memory();
   const effect = new AerialClouds(device, sky, { mode: "half", memory });
   const hdr = device.createTexture({
@@ -79,6 +81,7 @@ function fixture(device: GPUDevice, samples: number, bank: CloudOptions = clouds
     });
     sky.update(encoder, {
       ...daylight,
+      upper,
       horizon: "planet",
       clouds: enabled ? bank : false,
       position,
@@ -117,6 +120,7 @@ function fixture(device: GPUDevice, samples: number, bank: CloudOptions = clouds
     effect.destroy();
     effect.destroy();
     sky.destroy();
+    layer?.destroy();
     hdr.destroy();
     depth.destroy();
     await device.queue.onSubmittedWorkDone();
@@ -125,6 +129,25 @@ function fixture(device: GPUDevice, samples: number, bank: CloudOptions = clouds
   return { sky, memory, effect, hdr, record, draw, destroy };
 }
 
+export async function checkAerialBlocksUpperSky(device: GPUDevice) {
+  const a = fixture(device, 1, { ...clouds, density: 3 });
+  const b = fixture(device, 1, { ...clouds, density: 3 }, 5);
+  try {
+    for (const mode of ["full", "half"] as const) {
+      const base = await a.draw(mode, 620);
+      const glow = await b.draw(mode, 620);
+      for (let y = 5; y < height; y += 5)
+        for (let i = 15; i < width; i += 2)
+          check(
+            Math.abs(glow(i, 1, y) - base(i, 1, y)) < 0.008,
+            "Aerial clouds projected the sky layer onto opaque geometry",
+          );
+    }
+  } finally {
+    await a.destroy();
+    await b.destroy();
+  }
+}
 export async function checkAerialDepth(device: GPUDevice) {
   for (const samples of [1, 4]) {
     const { draw, effect, destroy } = fixture(device, samples);

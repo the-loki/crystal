@@ -28,6 +28,12 @@ export function orbit(hour: number) {
   return {
     darkness,
     exposure: 1 + darkness * 1.1 + blue * 1.46 - 0.34 * ramp((altitude - 0.25) / 0.62),
-    sky: { sunDirection, moonDirection, moonIntensity: 0.36 * lunar, stars: 1.84 * night },
+    sky: {
+      sunDirection,
+      moonDirection,
+      moonIntensity: 0.36 * lunar,
+      upper: night,
+      stars: 1.84 * night,
+    },
   };
 }

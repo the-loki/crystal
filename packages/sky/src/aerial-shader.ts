@@ -1,5 +1,5 @@
 import { medium } from "./air.ts";
-import { cloudy, skyBackground } from "./clouds.ts";
+import { cloudy, skyBackground, upperSky } from "./clouds.ts";
 
 const single = /* wgsl */ `
 @group(0) @binding(6) var depth:texture_depth_2d;
@@ -19,7 +19,7 @@ fn surface(p:vec2i)->vec2f{
 }
 `;
 
-const projection = /* wgsl */ `
+const projection = (layer: boolean) => /* wgsl */ `
 struct Projection {
   relative:mat4x4f,
   km:f32,
@@ -54,7 +54,8 @@ fn integrate(p:vec2i,z:f32)->vec4f{
   if((!low||span.x>=limit)&&(high<=0.||high>=limit)){return vec4f(0.);}
   let coord=skyUV(d);
   let air=background(coord,d.y);
-  let column=textureSampleLevel(panorama,linear,coord,0.);
+  var column=textureSampleLevel(panorama,linear,coord,0.);
+  ${layer ? "column-=vec4f(incomingGlow(coord,d.y)*column.a,0.);" : ""}
   var value=column;
   if(limit<max(select(0.,span.y,low),high)){
     let clipped=layered(d,air,.5,min(limit,weather.profile.y),u32(camera.steps));
@@ -110,6 +111,13 @@ fn integrate(p:vec2i,z:f32)->vec4f{
 }
 `;
 
-export function aerialShader(samples: number) {
-  return medium + (samples === 1 ? single : multisampled) + cloudy + skyBackground + projection;
+export function aerialShader(samples: number, layer = false) {
+  return (
+    medium +
+    (samples === 1 ? single : multisampled) +
+    cloudy +
+    skyBackground +
+    (layer ? upperSky(9) : "") +
+    projection(layer)
+  );
 }

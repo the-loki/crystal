@@ -160,7 +160,35 @@ export async function verify(page) {
   await verifyChart(page, call);
   await verifyAssignments(page, call);
   await verifyClimate(page, call);
+  const gpu = await call("gpu.inspect");
+  assert.deepEqual(gpu.issues, []);
+  assert.ok(!gpu.lost);
+  assert.equal((await call("game.status")).lastError, "");
+  console.log("PASS HELIOGRAPH · full configuration", gpu.frame, "frames");
+  await verifyReduced(page, call);
 }
+async function verifyReduced(page, call) {
+  const url = new URL(page.url());
+  url.search = "?paused&bounce=off&reflections=sky&rain=off&aurora=off&lightning=off";
+  await page.goto(url.href, { waitUntil: "networkidle" });
+  await page.waitForFunction(
+    () => document.documentElement.dataset.ready === "true" && window.crystal,
+  );
+  await call("survey.input", { action: { type: "sun", preset: "night" } });
+  await call("survey.input", { action: { type: "weather", preset: "rain" } });
+  await call("game.step", { count: 180 });
+  await call("gpu.sample", { x: 10, y: 10 });
+  const stats = await call("survey.stats");
+  assert.ok(!("local" in stats) && !("irradiance" in stats));
+  assert.ok(!("rain" in stats.weather) && !("aurora" in stats.weather));
+  assert.ok(!("upper" in (await call("stage.sky.stats"))));
+  assert.equal((await call("stage.sky.stats")).hasLayer, false);
+  const weather = await call("survey.weather");
+  assert.equal(weather.rain, 1);
+  assert.equal(weather.hour, 0);
+  console.log("PASS HELIOGRAPH · reduced rendering configuration");
+}
+
 async function verifyClimate(page, call) {
   const step = (count) => call("game.step", { count });
   await page.keyboard.press("x");
@@ -185,6 +213,16 @@ async function verifyClimate(page, call) {
   assert.equal(atNight.strike, undefined);
   const stats = await call("survey.stats");
   assert.equal(stats.weather.rain.active, true);
+  assert.ok(stats.weather.aurora.updates > 0);
+  assert.ok((await call("stage.sky.stats")).upper > 0);
+  const frame = await call("stage.aurora.stats");
+  await call("stage.aurora.set", { steps: 32, speed: 0 });
+  await call("gpu.sample", { x: 4, y: 4 });
+  const adjusted = await call("stage.aurora.stats");
+  assert.equal(adjusted.steps, 32);
+  assert.ok(adjusted.updates > frame.updates, "A paused adjustment must redraw the aurora");
+  assert.equal((await call("stage.sky.stats")).hasLayer, true);
+  await call("stage.aurora.set", { steps: frame.steps, speed: frame.speed });
   await page.keyboard.press("x");
   await step(4);
   assert.equal((await report()).weather, "local");

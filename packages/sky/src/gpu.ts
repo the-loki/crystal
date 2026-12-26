@@ -39,7 +39,13 @@ function dispatch(
   };
 }
 
-export function images(device: GPUDevice, memory: Optional<Memory>, width: number, height: number) {
+export function images(
+  device: GPUDevice,
+  memory: Optional<Memory>,
+  width: number,
+  height: number,
+  layer?: GPUTextureView,
+) {
   const panoramaBytes = textureBytes({ width, height, format: hdr });
   const airBytes = textureBytes({ ...air, format: hdr });
   const ticket = memory?.reserve("Sky panorama and scattering", {
@@ -103,24 +109,36 @@ export function images(device: GPUDevice, memory: Optional<Memory>, width: numbe
       } else clearAir(encoder);
     }
     const build = [uniform, view, table, linear];
+    const emission = layer ? [layer] : [];
     const clear = dispatch(
       device,
-      pipeline(device, "Sky panorama", panorama(false)),
-      build,
+      pipeline(device, "Sky panorama", panorama(false, !!layer)),
+      [...build, ...emission],
       width / 8,
       height / 8,
     );
-    return { params, output, entries, scatter, clear, build, destroy, airBytes, panoramaBytes };
+    return {
+      params,
+      output,
+      entries,
+      scatter,
+      clear,
+      build,
+      emission,
+      destroy,
+      airBytes,
+      panoramaBytes,
+    };
   } catch (error) {
     destroy();
     throw error;
   }
 }
 
-export function cloudPrograms(device: GPUDevice) {
+export function cloudPrograms(device: GPUDevice, layer = false) {
   const field = pipeline(device, "Cloud noise", noise);
   const label = "Sky panorama";
-  const module = device.createShaderModule({ label, code: panorama(true) });
+  const module = device.createShaderModule({ label, code: panorama(true, layer) });
   const programs = new Map<boolean, GPUComputePipeline>();
   function clouds(enhanced: boolean) {
     let program = programs.get(enhanced);
@@ -180,7 +198,7 @@ export function volume(
         pass = dispatch(
           device,
           programs.clouds(enhanced),
-          resources,
+          [...resources, ...sky.emission],
           sky.output.width / 8,
           sky.output.height / 8,
         );

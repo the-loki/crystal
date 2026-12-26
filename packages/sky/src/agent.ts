@@ -1,5 +1,6 @@
 import { operation, schema as s } from "@crystal/agent";
 import type { AerialClouds } from "./aerial.ts";
+import type { Aurora } from "./aurora.ts";
 import type { Atmosphere, SkyOptions } from "./index.ts";
 import { pack, parameterBytes } from "./settings.ts";
 import type { CloudShadows } from "./shadows.ts";
@@ -34,6 +35,7 @@ const transit = s.object({
   inclination: s.optional(s.number({ minimum: -Math.PI, maximum: Math.PI })),
 });
 const settings = s.object({
+  upper: s.optional(intensity),
   horizon: s.optional(s.enum(["local", "planet"])),
   eclipse: s.optional(s.anyOf([s.boolean(), transit])),
   sunDirection: s.optional(direction),
@@ -82,16 +84,47 @@ export function skyOperations(
       operation({
         id: `${prefix}.set`,
         permission: "write",
-        summary: "Schedule a replacement set of weather overrides. Send {} to restore the scene.",
+        summary:
+          "Replace weather overrides. A positive upper intensity requires hasLayer. Send {} to restore the scene.",
         input: settings,
         run(options) {
           pack(new Float32Array(parameterBytes / 4), options);
+          if (options.upper && !sky.hasLayer) throw RangeError("Missing upper-sky texture");
           apply(options);
           return { scheduled: true };
         },
       }),
     );
   return ops;
+}
+
+export function auroraOperations(layer: Aurora, prefix = "sky.aurora", invalidate?: () => void) {
+  return [
+    operation({
+      id: `${prefix}.stats`,
+      permission: "read",
+      summary: "Inspect auroral direction, quality, update revisions and resident bytes",
+      input: s.object({}),
+      run: () => layer.inspect(),
+    }),
+    operation({
+      id: `${prefix}.set`,
+      permission: "write",
+      summary:
+        "Change aurora heading clockwise from north in radians, arc distance in kilometres, speed and vertical integration steps",
+      input: s.object({
+        heading: s.optional(s.number({ minimum: -Math.PI, maximum: Math.PI })),
+        offset: s.optional(s.number({ minimum: 12, maximum: 380 })),
+        steps: s.optional(s.integer({ minimum: 12, maximum: 96 })),
+        speed: s.optional(s.number({ minimum: 0, maximum: 16 })),
+      }),
+      run(options) {
+        layer.configure(options);
+        invalidate?.();
+        return layer.inspect();
+      },
+    }),
+  ];
 }
 
 export function aerialOperations(clouds: AerialClouds, prefix = "sky.aerial") {

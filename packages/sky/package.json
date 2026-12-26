@@ -20,6 +20,11 @@
       "types": "./dist/shadows.d.ts",
       "default": "./dist/shadows.js"
     },
+    "./aurora": {
+      "crystal": "./src/aurora.ts",
+      "types": "./dist/aurora.d.ts",
+      "default": "./dist/aurora.js"
+    },
     "./aerial": {
       "crystal": "./src/aerial.ts",
       "types": "./dist/aerial.d.ts",
@@ -31,6 +36,7 @@
   ],
   "dependencies": {
     "@crystal/renderer": "workspace:*",
+    "@crystal/textures": "workspace:*",
     "@crystal/core": "workspace:*",
     "@crystal/resources": "workspace:*",
     "@crystal/graph": "workspace:*",
