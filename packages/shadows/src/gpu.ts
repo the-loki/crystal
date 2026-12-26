@@ -27,7 +27,6 @@ function receiverBindings(device: GPUDevice, texture: GPUTexture, table: PageTab
   const layout = device.createBindGroupLayout({
     entries: [
       { binding: 0, visibility, texture: { sampleType: "depth", viewDimension: "2d-array" } },
-      { binding: 1, visibility, sampler: { type: "comparison" } },
       { binding: 2, visibility, buffer: { type: "read-only-storage" } },
       { binding: 3, visibility, buffer: { type: "storage" } },
     ],
@@ -37,14 +36,12 @@ function receiverBindings(device: GPUDevice, texture: GPUTexture, table: PageTab
     minFilter: "linear",
     magFilter: "linear",
   });
-  const entries = [
-    { binding: 0, resource: texture.createView({ dimension: "2d-array" }) },
-    { binding: 1, resource: sampler },
-    { binding: 2, resource: { buffer: table.table } },
-  ];
+  const pages = { binding: 0, resource: texture.createView({ dimension: "2d-array" }) };
+  const lookup = { binding: 2, resource: { buffer: table.table } };
+  const entries = [pages, { binding: 1, resource: sampler }, lookup];
   const group = device.createBindGroup({
     layout,
-    entries: [...entries, { binding: 3, resource: { buffer: table.feedback } }],
+    entries: [pages, lookup, { binding: 3, resource: { buffer: table.feedback } }],
   });
   return { layout, group, entries };
 }

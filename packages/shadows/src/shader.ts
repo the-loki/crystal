@@ -15,7 +15,6 @@ function request(maxLevel: number) {
 function pageLookup(pageSize: number, maxLevel: number, feedback: boolean) {
   return /* wgsl */ `
 @group(1) @binding(0) var shadowPages:texture_depth_2d_array;
-@group(1) @binding(1) var pageSampler:sampler_comparison;
 @group(1) @binding(2) var<storage,read> pageTable:array<u32>;
 fn pageIndex(side:u32,uv:vec2f)->u32 {
   let cell=min(vec2u(uv*f32(side)),vec2u(side-1u));
@@ -42,6 +41,7 @@ export function screenShader(pageSize: number, maxLevel: number) {
   return (
     pageLookup(pageSize, maxLevel, false) +
     /* wgsl */ `
+@group(1) @binding(1) var pageSampler:sampler_comparison;
 fn sunVisibility(uv:vec2f,z:f32)->f32 {
   let page=lookupPage(uv,z);
   return textureSampleCompareLevel(shadowPages,pageSampler,page.xy/${pageSize + 2 * guard}.0,u32(page.z),z);
@@ -66,20 +66,31 @@ fn filterShadow(uv:vec2f,depth:f32,n:vec3f)->f32 {
   let slot=u32(page.z);
   let pixels=page.xy;
   // One page texel spans 2r/resolution in world space. The sun depth spans 4r.
-  // Correct each tap to the receiver plane, reserving one texel for bilinear support.
+  // Compare at actual texel centers. One shared comparison depth for a
+  // bilinear footprint can erase contact shadows in grazing light.
   let plane=frame.light*vec4f(n,0.);
-  let slope=vec2f(-1.,1.)*plane.xy/max(8.*abs(plane.z),max(.2*length(plane.xy),1e-20));
-  let dz=page.w*slope;
-  let reference=depth+abs(dz.x)+abs(dz.y);
-  var sum=0.0;
+  let face=select(-1.,1.,plane.z>=0.);
+  let dz=face*vec2f(-1.,1.)*plane.xy*(page.w/max(8.*abs(plane.z),1e-20));
+  // Cover raster snap error without a full-texel displacement.
+  let bias=dot(abs(dz),vec2f(1./128.));
+  // Quadratic B-spline weights change continuously when the center
+  // moves to the next texel. Equal or nearer reverse Z is fully lit.
+  let sub=fract(pixels)-.5;
+  let lower=.5*(.5-sub)*(.5-sub);
+  let middle=.75-sub*sub;
+  let higher=.5*(.5+sub)*(.5+sub);
+  let wx=vec3f(lower.x,middle.x,higher.x);
+  let wy=vec3f(lower.y,middle.y,higher.y);
+  var sum=0.;
   for(var y=-1;y<=1;y++){
     for(var x=-1;x<=1;x++){
-      let tap=vec2f(f32(x),f32(y));
-      let coord=(pixels+tap)/${pageSize + 2 * guard}.0;
-      sum+=textureSampleCompareLevel(shadowPages,pageSampler,coord,slot,reference+dot(tap,dz));
+      let tap=vec2i(x,y);
+      let reference=max(0.,depth+bias+dot(vec2f(tap)-sub,dz));
+      let caster=textureLoad(shadowPages,vec2i(pixels)+tap,slot,0);
+      sum+=step(caster,reference)*wx[x+1]*wy[y+1];
     }
   }
-  return sum/9.0;
+  return sum;
 }
 `
   );
