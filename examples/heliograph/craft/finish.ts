@@ -1,3 +1,4 @@
+import { wetFlight } from "../weather/wet.ts";
 import { engraving } from "./engraving.ts";
 import { fuselage, underside } from "./hull.ts";
 import { coating, nacelle, rudder, wingPanels } from "./panels.ts";
@@ -68,6 +69,7 @@ export const craftSurfaceWGSL = /* wgsl */ `
    }
    ${coating}
    ${engraving}
+   ${wetFlight}
    return s;
  }
 }

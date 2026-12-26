@@ -5,7 +5,7 @@ import { BudgetError, Memory } from "@crystal/resources";
 import { crossing, probe, volume } from "@crystal/volumes";
 import { itinerary, stand } from "../../survey/route.ts";
 import { createClimate } from "../climate.ts";
-import { forecast, waveWind } from "../sky.ts";
+import { forecast, surfaceWeather, waveWind } from "../sky.ts";
 
 test("The aircraft samples weather in ECS and enters and leaves a bank without leaking its footprint", async () => {
   const game = new Game(),
@@ -65,6 +65,10 @@ test("Regional weather is continuous at cruise speed, permits clear air and resp
   const dust = forecast(erg, 0);
   const storm = forecast(ridge, 0);
   const totality = forecast(station(5), 1, 0.5);
+  const wet = surfaceWeather(ridge, 0.93, 18);
+  assert.deepEqual(wet, [ridge.rain, 0.93, 0, waveWind(ridge, 18)]);
+  assert.equal(surfaceWeather(erg, 0, 18)[2], erg.sand);
+  assert.deepEqual(surfaceWeather(clear, 0, 18).slice(0, 3), [0, 0, 0]);
   assert.ok(dust.sky.dustOpticalDepth > sun.sky.dustOpticalDepth * 4);
   assert.ok(storm.sky.clouds.coverage > sun.sky.clouds.coverage + 0.22);
   assert.ok(storm.sky.clouds.coverage < 0.53);

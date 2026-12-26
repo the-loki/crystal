@@ -1,3 +1,4 @@
+import { wetConcrete } from "../weather/wet.ts";
 import { marking } from "./marking.ts";
 export const ridgeSurfaceWGSL = /* wgsl */ `
 if(materialVariant()>=1800u&&materialVariant()<1900u){
@@ -79,6 +80,7 @@ if(materialVariant()>=1800u&&materialVariant()<1900u){
    s.emission=s.albedo*(.038+.049*scatter)*(1.-.88*foil);
  }
  ${marking}
+ ${wetConcrete}
  return s;
 }
 `;

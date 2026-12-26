@@ -118,6 +118,9 @@
 33. 在[七段航线](../../docs/profiling.md#飞行中的阴影与材质反馈)中比较两种阴影与材质反馈路径。复查 59 张同机位截图，尤其留意[返航穿过密集支架](../../docs/images/heliograph-return.webp)时的细阴影。
 34. 从雷达站附近看七次放电，第一版的[雷道](../../docs/images/heliograph-channel.webp)在积雨云中突然截断，落点旁的雾过亮。
 35. 用[局部发光的云层](../../docs/images/heliograph-charge.webp)衔接电弧，减低地表亮斑。复查[高速接近山脊](../../docs/images/heliograph-ridge-flash.webp)和[雷达背后的闪电](../../docs/images/heliograph-strike.webp)，关闭闪光后的 22 个飞行状态与原来相同。
+36. WebGPU 在[高速穿雨](../../docs/images/heliograph-rain.webp)时沿相对速度展开雨线，悬停时恢复为下落的斜线。用 1,537 滴的非整数组验证尾组、倒带和位移。
+37. 在 11 个固定机位对照[无水膜](../../docs/images/heliograph-dry.webp)和[首版积水](../../docs/images/heliograph-flooded.webp)。地面映出灯光，但拼缝周围有太多矩形水洼。
+38. 改用不规则积水和双层涟漪，减弱标线上的反光，复查[06 号平台](../../docs/images/heliograph-puddles.webp)、[低空悬停](../../docs/images/heliograph-liftoff.webp)和[实机扫描](../../docs/images/heliograph-squall.webp)。
 
 | 第二轮                                                               | 第三轮                                                       |
 | -------------------------------------------------------------------- | ------------------------------------------------------------ |
