@@ -56,7 +56,7 @@ export class VirtualShadows implements ShadowMap {
       record: (frame: ShadowFrame) => {
         feedback.begin();
         try {
-          if (cache.update(frame)) feedback.clear();
+          if (cache.update(frame)) feedback.reset(device, resources.table);
           const wanted = priorities(feedback.ids, this.#options.capacity - 1, frame);
           const writes = resources.table.update(wanted, this.#options.maxWrites);
           for (const page of writes) {
@@ -81,13 +81,14 @@ export class VirtualShadows implements ShadowMap {
         this.#cache = undefined;
         resources.destroy();
         this.#gpu = undefined;
-        feedback.clear();
+        feedback.destroy();
       },
     };
   }
 
   invalidate() {
     this.#cache?.invalidate();
+    this.#feedback.clear();
   }
 
   collect() {

@@ -47,12 +47,12 @@ function scene(device: GPUDevice, options: ShadowOptions) {
     size: 64 * 256,
     usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
   });
-  async function paint(
+  function submit(
     shadows = true,
     batches = [ground, obstacle],
     overrides: Partial<Environment> = {},
-    collect = true,
     msaa = false,
+    mode: "render" | "pixels" | "discard" = "render",
   ) {
     const encoder = device.createCommandEncoder();
     renderer.render(encoder, target.createView(), {
@@ -64,12 +64,22 @@ function scene(device: GPUDevice, options: ShadowOptions) {
       msaa,
       shadows,
     });
-    encoder.copyTextureToBuffer(
-      { texture: target },
-      { buffer: pixels, bytesPerRow: 256 },
-      [64, 64],
-    );
-    device.queue.submit([encoder.finish()]);
+    if (mode === "pixels")
+      encoder.copyTextureToBuffer(
+        { texture: target },
+        { buffer: pixels, bytesPerRow: 256 },
+        [64, 64],
+      );
+    if (mode !== "discard") device.queue.submit([encoder.finish()]);
+  }
+  async function paint(
+    shadows = true,
+    batches = [ground, obstacle],
+    overrides: Partial<Environment> = {},
+    collect = true,
+    msaa = false,
+  ) {
+    submit(shadows, batches, overrides, msaa, "pixels");
     if (collect) await shadow.collect();
     await pixels.mapAsync(GPUMapMode.READ);
     const data = new Uint8Array(pixels.getMappedRange().slice(0));
@@ -77,6 +87,7 @@ function scene(device: GPUDevice, options: ShadowOptions) {
     return data;
   }
   return {
+    submit,
     paint,
     shadow,
     renderer,
@@ -307,6 +318,121 @@ export async function checkShadowCasterSwitch(device: GPUDevice) {
     world.obstacle.castShadow = true;
     const again = await world.paint();
     check(lit[center] > again[center] + 75, "Re-enabled caster failed to update the page");
+  } finally {
+    await world.destroy();
+  }
+}
+
+function saturate(world: ReturnType<typeof scene>) {
+  // Three synchronous submissions keep both mappings pending when the third capture runs.
+  const skipped = world.shadow.stats().skippedReadbacks;
+  world.submit();
+  world.submit();
+  world.submit();
+  check(
+    world.shadow.stats().skippedReadbacks === skipped + 1,
+    "The test did not saturate both readback slots",
+  );
+}
+
+export async function checkShadowFeedbackPressure(device: GPUDevice) {
+  const world = scene(device, { maxLevel: 3, pageSize: 32, capacity: 16, maxWrites: 2 });
+  const { shadow, submit } = world;
+  try {
+    await shadow.collect();
+    saturate(world);
+    await shadow.collect();
+    const count = shadow.stats().feedback;
+    check(count > 1, "A skipped readback hid the last valid receiver requests");
+    submit(false);
+    await shadow.collect();
+    check(shadow.stats().feedback === count, "Disabling shadows replaced valid feedback");
+    for (let i = 0; i < 10; i++) {
+      saturate(world);
+      await shadow.collect();
+      check(shadow.stats().feedback === count, "Back-pressure interrupted detail refinement");
+    }
+    const ready = shadow.stats();
+    check(
+      ready.resident > 1 && ready.writes === 0 && ready.feedbackErrors === 0,
+      "Static shadow pool never converged",
+    );
+    submit(true, []);
+    await shadow.collect();
+    check(shadow.stats().feedback === count, "Skipped GPU requests were not retained");
+    submit(true, []);
+    await shadow.collect();
+    check(shadow.stats().feedback === 0, "A real empty receiver set must clear demand");
+  } finally {
+    await world.destroy();
+  }
+}
+
+export async function checkShadowFeedbackReset(device: GPUDevice) {
+  const world = scene(device, { maxLevel: 3, pageSize: 32, capacity: 16 });
+  const { shadow, submit } = world;
+  const newLight = { sunDirection: [-2, 0, -1] } as const;
+  try {
+    saturate(world);
+    submit(true, [], newLight);
+    await shadow.collect();
+    check(shadow.stats().feedback === 0, "Old projection completed after the light change");
+    await device.queue.onSubmittedWorkDone();
+    submit(true, [], newLight);
+    await shadow.collect();
+    check(shadow.stats().feedback === 0, "Uncopied requests survived the light change");
+    submit();
+    await shadow.collect();
+    check(shadow.stats().feedback > 0, "New projection did not request pages");
+    submit();
+    shadow.invalidate();
+    await shadow.collect();
+    check(shadow.stats().feedback === 0, "Invalidated feedback reappeared after collection");
+    saturate(world);
+    shadow.invalidate();
+    submit(true, []);
+    await shadow.collect();
+    await device.queue.onSubmittedWorkDone();
+    submit(true, []);
+    await shadow.collect();
+    check(
+      shadow.stats().feedback === 0 && shadow.stats().resident === 1,
+      "Invalidation retained old receiver demand",
+    );
+    saturate(world);
+    await shadow.collect();
+    submit(true, [], {}, false, "discard");
+    shadow.invalidate();
+    submit(true, []);
+    await shadow.collect();
+    check(
+      shadow.stats().feedback === 0,
+      "A discarded copy retained requests from the old projection",
+    );
+  } finally {
+    await world.destroy();
+  }
+}
+
+export async function checkShadowFeedbackDestroy(device: GPUDevice) {
+  const world = scene(device, { maxLevel: 3, pageSize: 32, capacity: 16 });
+  const { shadow } = world;
+  try {
+    saturate(world);
+    const pending = shadow.collect();
+    world.renderer.destroy();
+    const next = new Renderer(device, "rgba8unorm", { shadow, memory: world.memory });
+    try {
+      await pending;
+      await shadow.collect();
+      const stats = shadow.stats();
+      check(
+        stats.feedback === 0 && stats.feedbackErrors === 0 && stats.resident === 0,
+        "Detached mappings contaminated a new view",
+      );
+    } finally {
+      next.destroy();
+    }
   } finally {
     await world.destroy();
   }
