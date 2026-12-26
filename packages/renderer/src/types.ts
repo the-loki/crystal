@@ -67,7 +67,7 @@ export interface Material {
 export interface Batch {
   pbr?: Material;
   occluder?: boolean;
-  transparent?: boolean;
+  transparent?: boolean | "foreground";
   castShadow?: boolean;
   surface?: SurfaceKind;
   materialGroup?: GPUBindGroup;

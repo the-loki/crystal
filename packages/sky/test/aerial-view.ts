@@ -22,7 +22,11 @@ export async function checkAerialView(device: GPUDevice) {
     height = 91,
     format = "rgba8unorm";
   const settings = { sky, shadowSize: 16 };
-  const view = createStandardView(device, format, { ...settings, resolution: "quality" });
+  const view = createStandardView(device, format, {
+    ...settings,
+    foreground: true,
+    resolution: "quality",
+  });
   const plain = new SceneView(device, format, { ...settings, sampleDepth: true });
   const target = device.createTexture({
     format,
@@ -47,7 +51,7 @@ export async function checkAerialView(device: GPUDevice) {
     const detach = effect.attach(view);
     const plan = view.graph.inspect().passes;
     check(
-      plan.slice(-4).join() === "Height fog,Aerial clouds,TSR,Grade",
+      plan.slice(-5).join() === "Height fog,Aerial clouds,Foreground,TSR,Grade",
       "Aerial clouds were applied outside the HDR pipeline",
     );
     draw(view);

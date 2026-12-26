@@ -28,13 +28,13 @@ export function createGates(renderer: Renderer) {
     const face = kit.upload(gateFace());
     const rows = gates.map(([d, lane], i) => {
       const entry = kit.group(gateArrows(i), {
-        transparent: true,
+        transparent: "foreground",
         surface: "custom",
         pbr: pad,
         castShadow: false,
       });
       const panel = kit.group(face, {
-        transparent: true,
+        transparent: "foreground",
         surface: "custom",
         pbr: arch,
         castShadow: false,
@@ -73,50 +73,73 @@ export function createGates(renderer: Renderer) {
 
 export const gateSurfaceWGSL = /* wgsl */ `
 if(materialVariant()==9u||materialVariant()==10u){
-  let lime=vec3f(.548,1.,.008);
-  let warm=vec3f(.94,1.,.313);
+  let lime=vec3f(.55,1.,.009);
+  let flash=vec3f(1.2,1.39,.74);
+  let ink=vec3f(.004,.012,.024);
   let fade=s.emission.x;
   var alpha=0.;
   var lum=vec3f(0.);
   if(materialVariant()==9u){
     let q=vec2f(uv.x,abs(uv.y*2.-1.));
-    let a=max(.008,uvWidth.x*1.64);
-    let stripe=abs(fract(q.x*4.+q.y*.41)-.53);
-    let mark=(1.-smoothstep(.123-a,.123+a,stripe))*(1.-smoothstep(.646,.723,q.y));
-    let scan=.46+.54*smoothstep(-.35,.96,cos(q.x*11.8-time*8.4));
-    let rail=smoothstep(.88,.939,q.y)*(1.-smoothstep(.962,.997,q.y));
-    let end=smoothstep(.012,.173,q.x)*(1.-smoothstep(.958,1.,q.x));
-    alpha=(.102+.697*mark+.88*rail)*end;
-    lum=lime*(.46+scan*.98)+warm*rail;
+    let aa=max(.002,uvWidth.x+.26*uvWidth.y);
+    let lateral=max(.004,uvWidth.y*1.7);
+    let phase=q.x+.104*q.y;
+    let turn=fract(phase*4.-.18);
+    let band=abs(turn-.5)*.25;
+    let arrow=max(band-.028,(q.y-.64)*.13);
+    let edge=1.-smoothstep(.016-aa,.016+aa,arrow);
+    let solid=1.-smoothstep(-aa,aa,arrow);
+    let spine=1.-smoothstep(.002-aa,.004+aa,abs(band-.052));
+    let tick=1.-smoothstep(.648,.699,q.y);
+    let rail=abs(q.y-.88);
+    let track=1.-smoothstep(.048-lateral,.048+lateral,rail);
+    let outer=1.-smoothstep(.111-lateral,.111+lateral,rail);
+    let pulse=.5+.5*cos(q.x*10.8-time*8.7);
+    let wave=pulse*pulse*pulse;
+    let spark=1.-smoothstep(.09,.19,abs(fract(q.x*13.-time*3.3)-.5));
+    let core=1.-smoothstep(.013-lateral,.013+lateral,rail);
+    let slats=spark*(1.-smoothstep(.018-lateral,.018+lateral,abs(q.y-.739)));
+    let fill=max(solid,track)+slats*.82+spine*tick*wave;
+    let end=smoothstep(.005,.086,q.x)*(1.-smoothstep(.946,1.,q.x));
+    alpha=(.13+.87*max(max(edge,outer),fill))*end;
+    let charge=lime*(1.13+.61*wave);
+    let lamp=mix(charge,flash*1.2,saturate(core*(wave+.31)+slats+solid*wave*.54));
+    lum=mix(ink,lamp,saturate(fill)) + lime*.08*wave*(1.-edge);
   }else{
     let q=vec2f((uv.x-.5)*4.51,uv.y*4.73);
-    let dx=abs(abs(q.x)-2.05);
-    let aa=max(.008,uvWidth.x*2.4);
-    let line=(1.-smoothstep(.026-aa,.026+aa,dx))*(1.-smoothstep(.42,2.17,q.y));
-    let shine=(1.-smoothstep(0.,.41,dx))*(1.-smoothstep(0.,2.87,q.y));
-    let edge=line+shine*.61;
-    let center=q-vec2f(0.,3.09+.137*sin(time*3.72));
+    let aa=max(.006,max(uvWidth.x*2.9,uvWidth.y*3.05));
+    let dx=abs(abs(q.x)-1.994);
+    let line=1.-smoothstep(.038-aa,.038+aa,dx);
+    let trim=1.-smoothstep(.094-aa,.094+aa,dx);
+    let end=1.-smoothstep(1.32,1.76,q.y);
+    let stripe=smoothstep(.18,.28,fract(q.y*2.49-time*1.8-abs(q.x)*.89));
+    let beam=(.7+.3*stripe)*line*end;
+    let flare=exp(-8.*dx)*(1.-smoothstep(.22,2.43,q.y));
+    let center=q-vec2f(0.,3.078+.084*sin(time*3.72));
     let r=length(center);
-    let arc=abs(r-.71);
-    let ring=(1.-smoothstep(.036-aa,.036+aa,arc));
-    let dial=1.-smoothstep(.67,.73,r);
-    let p1=center*1.21;
-    let blade=p1.x-p1.y*.67;
-    let p2=select(p1,-p1,p1.y<0.);
-    let outer=max(p2.y-.56,max(blade-.16,-blade-.155));
-    let inner=max(abs(p1.y)-.075,abs(p1.x)-.337);
-    let tip=max(abs(p2.x+.055-p2.y*.54)-(.306-.48*p2.y),p2.y-.60);
-    let spark=1.-smoothstep(-aa,aa,min(inner,min(outer,tip)));
-    let glow=.42*exp(-6.*arc);
-    let dots=q*vec2f(6.,3.)-vec2f(0.,time*3.);
-    let embers=step(.896,hash(floor(dots)))*(1.-smoothstep(.045,.137,length(fract(dots)-.5)))*(1.-smoothstep(.9,2.5,q.y));
-    let shape=ring+spark+edge+embers*.89;
-    alpha=max(.66*dial,shape+glow);
-    lum=mix(vec3f(.006,.023,.011),lime,saturate(shape+glow))*(1.+shape*.77)+vec3f(.028,.034,0.)*spark;
+    let arc=abs(r-.727);
+    let ring=1.-smoothstep(.041-aa,.041+aa,arc);
+    let dial=1.-smoothstep(.862-aa,.862+aa,r);
+    let track=1.-smoothstep(.015-aa,.015+aa,abs(r-.611));
+    let sweep=abs(dot(center,vec2f(sin(time*2.7),cos(time*2.7))));
+    let marker=smoothstep(.31,.32,sweep);
+    let p1=center*1.14;
+    let tip=select(p1,-p1,p1.y<0.);
+    let blade=max(abs(tip.x-.737*tip.y+.094)-(.205-.368*tip.y),tip.y-.56);
+    let middle=max(abs(p1.x-p1.y*.83)-.296,abs(p1.y)-.068);
+    let bolt=1.-smoothstep(-aa,aa,min(middle,blade));
+    let city=abs(abs(q.x)-1.683);
+    let slash=1.-smoothstep(.023-aa,.023+aa,abs(city-.098));
+    let flag=slash*(1.-smoothstep(.5,1.,q.y))*stripe;
+    let halo=exp(-10.*arc);
+    let fill=ring+bolt+track*marker*.64+beam+flare*.27+flag*.68;
+    alpha=max(dial,max(end*trim,flag)+.58*flare+.33*halo);
+    let light=mix(lime,flash*.8,saturate(ring*(1.-marker)+beam+flag));
+    lum=mix(ink,light*(1.31+.32*bolt),saturate(fill)) + lime*.087*halo;
   }
   s.albedo=vec3f(0.);
   s.emission=lum;
-  s.opacity=alpha*fade;
+  s.opacity=saturate(alpha)*fade;
   s.roughness=1.;
   return s;
 }

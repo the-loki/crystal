@@ -22,12 +22,14 @@ export interface ViewContext {
   readonly hdr: GPUTexture;
   readonly color: GPUTextureView;
   readonly display: GPUTexture;
+  drawForeground?: Optional<() => void>;
   readonly dt: number;
   readonly reset: boolean;
 }
 
 interface Modules {
   readonly renderer: Renderer;
+  readonly foreground: boolean;
   readonly post: PostProcessor;
   readonly temporal: Optional<Temporal>;
   readonly surfaceData: boolean;
@@ -65,8 +67,10 @@ export function passes(
     {
       name: "Forward",
       writes: outputs,
-      run: ({ encoder, color, scene }) => {
-        renderer.render(encoder, color, scene);
+      run: (ctx) => {
+        const { encoder, color, scene } = ctx;
+        if (modules.foreground) ctx.drawForeground = renderer.renderLayers(encoder, color, scene);
+        else renderer.render(encoder, color, scene);
         if (contacts === "off") ao?.disable();
         if (mode !== "height" && mode !== "volume") fog?.disable();
       },
@@ -92,6 +96,15 @@ export function passes(
         fog.render(encoder, hdr, renderer.screenInputs(), { ...output.fog, mode }),
     });
     color = "fogged";
+  }
+  if (modules.foreground) {
+    items.push({
+      name: "Foreground",
+      reads: [color, "depth"],
+      writes: ["foreground"],
+      run: (ctx) => ctx.drawForeground?.(),
+    });
+    color = "foreground";
   }
   if (temporal) {
     items.push(resolve(renderer, temporal, color));

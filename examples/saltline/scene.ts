@@ -236,6 +236,7 @@ export function createScene(engine: Engine<RaceInput>, screen: Screen) {
     const params = new URLSearchParams(location.search);
     const stage = scope.own(
       createStage(engine.surface, memory, {
+        foreground: true,
         motion: { mode: blur ? "half" : "off" },
         ...coastLight(params.get("light") ?? ""),
         indirect: 1.35,

@@ -2,7 +2,9 @@ import { camera, surface, transform } from "@crystal/geometry";
 import { openGPU, readPixels, submitCommands } from "@crystal/gpu";
 import { SceneView } from "@crystal/view";
 import { circuitSurfaceWGSL } from "../circuit.ts";
+import { gateSurfaceWGSL } from "../gates.ts";
 import { bridge, laneWidth } from "../road.ts";
+import { gateContrast } from "./contrast.ts";
 
 function check(value: boolean, why: string) {
   if (!value) throw Error(why);
@@ -170,11 +172,13 @@ export async function verify() {
   const gpu = await openGPU(new OffscreenCanvas(1, 1));
   try {
     const renderer = new SceneView(gpu.device, "rgba8unorm", {
-      surfaceWGSL: circuitSurfaceWGSL,
+      surfaceWGSL: circuitSurfaceWGSL + gateSurfaceWGSL,
+      foreground: true,
       surfaceData: true,
       shadowSize: 4,
     });
     try {
+      await gateContrast(gpu, renderer);
       await checkWear(gpu, renderer);
       await checkRunoff(gpu, renderer);
       await checkMinification(gpu, renderer);
