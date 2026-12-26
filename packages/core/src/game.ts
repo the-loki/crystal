@@ -38,6 +38,7 @@ export interface SystemTiming {
 }
 
 type Trace = (timing: SystemTiming) => void;
+type Cursor<Input> = { events: TapeEvent<Input>[]; next: number };
 
 export interface Plugin<Input = never> {
   readonly name: string;
@@ -66,6 +67,8 @@ export class Game<Input = never> {
   readonly seed: number;
   #random: () => number;
   #recording: Optional<(inputs: Input[]) => Optional<(completed: boolean) => void>>;
+  #playback: Optional<Cursor<Input>>;
+  #replayEnd = -1;
   #tick = 0;
   #started = false;
   #lastEvents: { name: string; count: number }[] = [];
@@ -88,6 +91,10 @@ export class Game<Input = never> {
     return this.#tick;
   }
 
+  get replaying() {
+    return this.#playback !== undefined;
+  }
+
   #ready() {
     if (this.#disposal) throw Error("Game is disposed");
     if (this.#unloading) throw Error("A plugin unload is still pending");
@@ -102,9 +109,14 @@ export class Game<Input = never> {
     this.#systems.sort((a, b) => phases.indexOf(a.system.phase) - phases.indexOf(b.system.phase));
   }
 
-  use(plugin: Plugin<Input>) {
+  #editable() {
     this.#ready();
     if (this.#recording) throw Error("Cannot change plugins while recording");
+    if (this.#playback) throw Error("Cannot change plugins during replay");
+  }
+
+  use(plugin: Plugin<Input>) {
+    this.#editable();
     if (!plugin.name || this.#plugins.has(plugin.name))
       throw Error(`Invalid or duplicate plugin: ${plugin.name}`);
     for (const name of plugin.requires ?? []) {
@@ -116,8 +128,7 @@ export class Game<Input = never> {
   }
 
   async unuse(name: string) {
-    this.#ready();
-    if (this.#recording) throw Error("Cannot change plugins while recording");
+    this.#editable();
     for (const plugin of this.#plugins.values()) {
       if (plugin.requires?.includes(name)) throw Error(`${plugin.name} requires ${name}`);
     }
@@ -157,6 +168,8 @@ export class Game<Input = never> {
     this.#systems = [];
     this.#pending = [];
     this.#recording = undefined;
+    this.#playback = undefined;
+    this.#replayEnd = -1;
     if (errors.length) throw new AggregateError(errors, "Plugin cleanup failed");
   }
 
@@ -167,19 +180,24 @@ export class Game<Input = never> {
       paused: this.paused,
       plugins: [...this.#plugins.keys()],
       pending: this.#pending.length,
+      ...(this.#tick <= this.#replayEnd && {
+        replay: { active: this.replaying, endTick: this.#replayEnd },
+      }),
       events: this.#lastEvents.map((item) => ({ ...item })),
     };
   }
 
   send(input: Input) {
     if (this.#disposal) throw Error("Game is disposed");
+    if (this.#playback) return false;
     if (this.#running === "replay") throw Error("Cannot send live input during replay");
     this.#pending.push(structuredClone(input));
+    return true;
   }
 
   #fresh() {
     this.#ready();
-    if (this.#started || this.#pending.length || this.#recording)
+    if (this.#started || this.#pending.length || this.#recording || this.#playback)
       throw Error("A fresh game is required");
   }
 
@@ -232,25 +250,41 @@ export class Game<Input = never> {
     };
   }
 
-  async replay(tape: Tape<Input>, trace?: Trace) {
+  #cursor(tape: Tape<Input>) {
     this.#fresh();
     validateTape(tape, this.hz, this.seed, [...this.#plugins.keys()]);
-    return this.#simulate(tape.endTick, trace, structuredClone(tape.events));
+    return { events: structuredClone(tape.events), next: 0 };
+  }
+
+  loadReplay(tape: Tape<Input>) {
+    const cursor = this.#cursor(tape);
+    this.#playback = tape.endTick ? cursor : undefined;
+    this.#replayEnd = tape.endTick;
+    this.#fraction = 0;
+    this.paused = true;
+  }
+
+  async replay(tape: Tape<Input>, trace?: Trace) {
+    return this.#simulate(tape.endTick, trace, this.#cursor(tape));
   }
 
   async step(times = 1, trace?: Trace) {
     this.#ready();
     count(times, "steps");
-    return this.#simulate(times, trace);
+    return this.#simulate(this.#limit(times), trace, this.#playback);
   }
 
-  async #simulate(times: number, trace?: Trace, replay?: TapeEvent<Input>[]) {
+  #limit(steps: number) {
+    return this.#playback ? Math.min(steps, this.#replayEnd - this.#tick) : steps;
+  }
+
+  async #simulate(times: number, trace?: Trace, replay?: Cursor<Input>) {
     this.#running = replay ? "replay" : "step";
     if (times) this.#started = true;
-    let next = 0;
     try {
       for (let i = 0; i < times; i++) {
-        if (replay?.[next]?.tick === this.#tick + 1) this.#pending = replay[next++].inputs;
+        if (replay?.events[replay.next]?.tick === this.#tick + 1)
+          this.#pending = replay.events[replay.next++].inputs;
         const commit = this.#recording?.(this.#pending);
         const events = new EventBatch(this.#tick + 1);
         const frame = {
@@ -304,7 +338,14 @@ export class Game<Input = never> {
         this.#lastEvents = events.close();
         commit?.(true);
       }
+      if (this.#playback && this.#tick === this.#replayEnd) {
+        this.#playback = undefined;
+        this.#fraction = 0;
+        this.paused = true;
+      }
     } catch (error) {
+      this.#playback = undefined;
+      this.#replayEnd = -1;
       this.paused = true;
       throw error;
     } finally {
@@ -321,8 +362,9 @@ export class Game<Input = never> {
     const total = this.#fraction + elapsed;
     const whole = Math.floor(total + 1e-10);
     this.#fraction = Math.max(0, total - whole);
-    const steps = Math.min(whole, this.maxSteps);
+    const requested = this.#limit(whole);
+    const steps = Math.min(requested, this.maxSteps);
     if (steps) await this.step(steps, trace);
-    return { steps, alpha: this.#fraction, dropped: whole - steps };
+    return { steps, alpha: this.#fraction, dropped: requested - steps };
   }
 }

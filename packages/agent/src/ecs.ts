@@ -29,7 +29,7 @@ export function inspectComponent<T>(
 }
 
 export function inputCommand<Input, Args extends object, const Output extends Input>(
-  host: { send(input: Input): void },
+  host: { send(input: Input): unknown },
   {
     id,
     summary,
@@ -44,8 +44,10 @@ export function inputCommand<Input, Args extends object, const Output extends In
     permission: "write",
     input,
     run(args) {
-      host.send(command(args));
-      return { queued: true };
+      const result = host.send(command(args));
+      if (result && typeof result === "object" && "queued" in result)
+        return { queued: result.queued !== false };
+      return { queued: result !== false };
     },
   });
 }

@@ -128,6 +128,7 @@ test("Every scene operation is discoverable, authorized and exercised, including
     assert.equal(row.discovered, row.described);
     assert.equal(row.described, row.exercised);
     assert.equal(row.denied, 2 * (row.debug + row.write));
+    assert.equal(row.playbackTicks, 16);
     assert.ok(row.firstBytes > row.repeatBytes && row.repeatBytes > 0);
   }
 });

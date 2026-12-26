@@ -87,14 +87,15 @@ export function replayOperations<Input>(
     }),
     operation({
       id: "replay.play",
-      summary: "Play a checked tape in a new, matching paused scene. Render only the final frame.",
+      summary:
+        "Play a checked tape in a fresh paused scene. Default renders the final frame. Use mode 'load' to follow with game.step or game.resume until endTick.",
       permission: "write",
-      input: s.object({ tape: contract }),
-      run({ tape }) {
+      input: s.object({ tape: contract, mode: s.optional(s.enum(["load"])) }),
+      run({ tape, mode }) {
         const count = tape.events.reduce((n, e) => n + e.inputs.length, 0);
         if (count > maxInputs || bytes(tape) > maxBytes)
           throw RangeError("Replay exceeds input or byte limit");
-        return engine.replay(tape);
+        return mode === "load" ? engine.loadReplay(tape) : engine.replay(tape);
       },
     }),
   ];
