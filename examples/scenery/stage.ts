@@ -10,7 +10,7 @@ import { motionOperations } from "@crystal/motion/agent";
 import { FilmGrade, type FilmOptions } from "@crystal/post/film";
 import { Reflections } from "@crystal/reflections";
 import { reflectionOperations } from "@crystal/reflections/agent";
-import type { Batch, Irradiance, Vec3 } from "@crystal/renderer";
+import type { Batch, Irradiance, RendererOptions, Vec3 } from "@crystal/renderer";
 import { type Memory, ResourceScope } from "@crystal/resources";
 import { Atmosphere, type SkyOptions } from "@crystal/sky";
 import { skyOperations } from "@crystal/sky/agent";
@@ -20,14 +20,13 @@ import { createStandardView, type Resolution } from "@crystal/view/standard";
 
 export type { Resolution };
 
-interface StageOptions {
+interface StageOptions extends Pick<RendererOptions, "shadow" | "material" | "surfaceWGSL"> {
   foreground?: boolean;
   motion?: MotionOptions;
   sky: SkyOptions;
   irradiance?: Irradiance;
   grade?: FilmOptions;
   panorama?: number;
-  surfaceWGSL?: string;
   indirect?: number;
   local?: (probe: EnvironmentProbe) => LocalReflections;
   strength?: number;
@@ -37,6 +36,7 @@ interface StageOptions {
 }
 interface Shot extends Omit<ViewFrame, "width" | "height" | "time"> {
   time: number;
+  sky?: SkyOptions;
   lights?: readonly Light[];
   reflection?: {
     position: Vec3;
@@ -78,6 +78,8 @@ export function createStage(
         sky,
         indirect: local ?? probe,
         ...(options.irradiance && { irradiance: options.irradiance }),
+        ...(options.shadow && { shadow: options.shadow }),
+        ...(options.material && { material: options.material }),
         ...(options.grade && { grade: new FilmGrade(options.grade) }),
         shadowSize: options.shadowSize ?? 4096,
         resolution: options.resolution ?? "native",
@@ -94,6 +96,7 @@ export function createStage(
     let overrides: SkyOptions = {};
     let lamps: Optional<Light[]>;
     let skyStep = -1;
+    let coverage = 0;
     function operations() {
       return [
         ...viewOperations(view, "stage"),
@@ -115,7 +118,7 @@ export function createStage(
       ];
     }
     function render({ encoder, view: target, width, height }: GPUFrame, shot: Shot) {
-      const { time, camera, lights, reflection, ...content } = shot;
+      const { time, camera, lights, reflection, sky: conditions, ...content } = shot;
       const step = Math.floor(time * 12);
       if (step !== skyStep || shot.resetHistory || !sky.inspect().valid) {
         const position: Vec3 = [
@@ -123,8 +126,22 @@ export function createStage(
           Math.max(0, camera.position[1]),
           camera.position[2],
         ];
-        sky.update(encoder, weather(options.sky, overrides, position, step / 12));
+        sky.update(encoder, weather(conditions ?? options.sky, overrides, position, step / 12));
+        const next = sky.inspect().obscuration;
+        if (shot.resetHistory || next !== coverage) {
+          probe.invalidate();
+          local?.invalidate();
+        }
+        coverage = next;
         skyStep = step;
+      }
+      if (coverage && content.fog?.color) {
+        const [r, g, b] = content.fog.color;
+        const t = 1 - coverage;
+        content.fog = {
+          ...content.fog,
+          color: [r * (0.012 + 0.988 * t), g * (0.021 + 0.979 * t), b * (0.046 + 0.954 * t)],
+        };
       }
       const lighting = sky.environment();
       probe.update(encoder, sky.texture(), Math.floor(time * 2));

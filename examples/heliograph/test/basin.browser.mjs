@@ -2,6 +2,7 @@ import { strict as assert } from "node:assert";
 import { cp, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { build } from "esbuild";
 import { withBrowser } from "../../../scripts/browser.mjs";
 import { serve } from "../../../scripts/server.mjs";
 
@@ -25,16 +26,62 @@ async function inspectNormals() {
   });
 }
 
-export async function verifyBasin(context) {
+async function checkFlight(page) {
+  const photos = [
+    { eye: [2048, 570, 8516], look: [2048, 430, 7516] },
+    { eye: [-8420, 611, -3540], look: [-8720, 105, -5350] },
+    { eye: [1104, 356, -7950], look: [1200, 548, -8750], transit: 0.5, active: 1 },
+    { eye: [15360, 2970, -15500], look: [0, 800, -10500], sky: { clouds: false }, hide: true },
+    { eye: [15360, 2970, -15500], look: [0, 800, -10500], hide: true },
+  ];
+  const hashes = new Set();
+  let clearContrast = 0;
+  for (const shot of photos) {
+    const s = await page.evaluate((shot) => window.basin.snap(shot), shot);
+    assert.equal(s.width, 2560);
+    assert.equal(s.height, 1440);
+    if (hashes.size === photos.length - 1)
+      assert.ok(s.contrast < clearContrast, "Inside the bank the peaks should lose contrast");
+    else assert.ok(s.contrast > 120, JSON.stringify(s));
+    if (shot.sky) clearContrast = s.contrast;
+    assert.ok(s.map.levels >= 8);
+    assert.ok(s.shadows.feedback > 0, JSON.stringify(s.shadows));
+    assert.equal(s.shadows.feedbackErrors, 0);
+    assert.ok(s.relief.wanted > 0, JSON.stringify(s.relief));
+    assert.equal(s.ram.denied, 0);
+    assert.equal(s.clouds.attached, true);
+    assert.equal(s.clouds.valid, shot.sky?.clouds !== false);
+    assert.equal(s.relief.failed, 0);
+    assert.equal(s.relief.missing, 0);
+    hashes.add(s.digest);
+  }
+  assert.equal(hashes.size, photos.length);
+  console.log("PASS heliograph · 2K basin, moving clipmap, terrain feedback and sun transit");
+}
+
+export async function verifyBasin(context, review = checkFlight) {
   const root = await mkdtemp(join(tmpdir(), "crystal-basin-"));
   try {
+    await build({
+      entryPoints: ["examples/heliograph/test/flight-scene.ts"],
+      bundle: true,
+      format: "esm",
+      conditions: ["crystal"],
+      outdir: root,
+    });
     await cp("examples/heliograph/assets", join(root, "assets"), { recursive: true });
-    await writeFile(join(root, "index.html"), "<!doctype html><title>Basin</title>");
+    await writeFile(
+      join(root, "index.html"),
+      '<!doctype html><link rel="icon" href="data:,"><title>Basin</title>',
+    );
     const host = await serve(root, 0);
     try {
       const page = await context.newPage();
       try {
         await page.setViewportSize({ width: 2560, height: 1440 });
+        page.on("console", (m) => {
+          if (m.type() === "error") console.error(m.text());
+        });
         await page.goto(host.url);
         const means = await page.evaluate(inspectNormals);
         for (const { x, y, detail } of means) {
@@ -42,6 +89,13 @@ export async function verifyBasin(context) {
           assert.ok(detail > 65);
         }
         console.log("PASS heliograph · centered terrain normals");
+        await page.evaluate(async () => {
+          const { start } = await import("/flight-scene.js");
+          window.basin = await start();
+        });
+        await review(page);
+        const left = await page.evaluate(() => window.basin.close());
+        assert.equal(left.count, 0, JSON.stringify(left));
       } finally {
         await page.close();
       }

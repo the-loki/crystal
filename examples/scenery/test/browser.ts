@@ -56,10 +56,11 @@ export async function checkStage() {
     if (!result.ok) throw Error(JSON.stringify(result));
     return result.value as Record<string, unknown>;
   }
-  function paint(time: number) {
+  function paint(time: number, cut = false) {
     target.frame((frame) =>
       stage.render(frame, {
         time,
+        resetHistory: cut,
         batches: [],
         lights: [{ type: "point", position: [0, 2, 0], color: [1, 1, 1], radius: 4, intensity: 1 }],
         camera: {
@@ -93,6 +94,10 @@ export async function checkStage() {
     const reduced = stage.view.size(528, 296);
     if (reduced.width !== 352 || (await invoke("stage.lights.list")).total !== 1)
       throw Error("Scene defaults did not resume");
+    const beforeCut = stage.probe.inspect().bakes;
+    paint(1.024, true);
+    if (stage.probe.inspect().bakes !== beforeCut + 1)
+      throw Error("A camera cut retained the previous sky");
     await invoke("stage.lights.grid");
     await invoke("stage.tsr.sample", { x: 5, y: 20 });
     if (target.inspect().issues.length) throw Error(JSON.stringify(target.inspect().issues));

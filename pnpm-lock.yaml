@@ -215,12 +215,21 @@ importers:
 
   examples/heliograph:
     dependencies:
+      '@crystal/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@crystal/geometry':
         specifier: workspace:*
         version: link:../../packages/geometry
+      '@crystal/gpu':
+        specifier: workspace:*
+        version: link:../../packages/gpu
       '@crystal/pages':
         specifier: workspace:*
         version: link:../../packages/pages
+      '@crystal/physics':
+        specifier: workspace:*
+        version: link:../../packages/physics
       '@crystal/renderer':
         specifier: workspace:*
         version: link:../../packages/renderer
@@ -230,6 +239,12 @@ importers:
       '@crystal/scenery':
         specifier: workspace:*
         version: link:../scenery
+      '@crystal/shadows':
+        specifier: workspace:*
+        version: link:../../packages/shadows
+      '@crystal/sky':
+        specifier: workspace:*
+        version: link:../../packages/sky
       '@crystal/streaming':
         specifier: workspace:*
         version: link:../../packages/streaming
