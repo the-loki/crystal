@@ -4,6 +4,7 @@ import type { Cluster, View } from "./types.ts";
 export interface Resident {
   page: Cluster;
   batch: Batch;
+  triangles: number;
   children: readonly Cluster[];
 }
 
@@ -33,7 +34,25 @@ export function validate(page: Cluster) {
     throw Error(`Invalid bounds or error for page ${page.id}`);
 }
 
-function priorities({ position, height, fovY, errorPixels = 3 }: View) {
+// A rejected parent still draws so shadow and reflection views retain coarse coverage.
+function outside({ min, max }: Cluster, m: Float32Array) {
+  for (let i = 0; i < 6; i++) {
+    const axis = i >> 1,
+      sign = i % 2 === 0 ? 1 : -1;
+    const w = i === 4 ? 0 : 1;
+    let distance = w * m[15] + sign * m[axis + 12];
+    for (let k = 0; k < 3; k++) {
+      const n = w * m[4 * k + 3] + sign * m[4 * k + axis];
+      distance += n * (n >= 0 ? max[k] : min[k]);
+    }
+    if (distance < -1e-5) return true;
+  }
+  return false;
+}
+
+function priorities({ position, height, fovY, errorPixels = 3, viewProjection }: View) {
+  if (viewProjection && (viewProjection.length !== 16 || !viewProjection.every(Number.isFinite)))
+    throw RangeError("Invalid camera projection");
   if (
     ![...position, height, fovY, errorPixels].every(Number.isFinite) ||
     height <= 0 ||
@@ -45,12 +64,17 @@ function priorities({ position, height, fovY, errorPixels = 3 }: View) {
   const scale = height / (2 * Math.tan(fovY / 2));
   const queue: { item: Resident; pixels: number }[] = [];
   function add(item: Resident) {
-    if (!item.children.length) return;
+    if (!item.children.length || (viewProjection && outside(item.page, viewProjection))) return;
     const pixels = (item.page.error * scale) / distance(item.page, position);
     if (pixels <= errorPixels) return;
-    let at = queue.length;
-    while (at && queue[at - 1].pixels >= pixels) at--;
-    queue.splice(at, 0, { item, pixels });
+    let lo = 0,
+      hi = queue.length;
+    while (lo < hi) {
+      const mid = (hi + lo) >>> 1;
+      if (queue[mid].pixels < pixels) lo = mid + 1;
+      else hi = mid;
+    }
+    queue.splice(lo, 0, { item, pixels });
   }
   return { add, next: () => queue.pop()?.item };
 }

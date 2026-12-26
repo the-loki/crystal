@@ -835,6 +835,16 @@ importers:
       '@crystal/resources':
         specifier: workspace:*
         version: link:../resources
+    devDependencies:
+      '@crystal/agent':
+        specifier: workspace:*
+        version: link:../agent
+      '@crystal/geometry':
+        specifier: workspace:*
+        version: link:../geometry
+      '@crystal/gpu':
+        specifier: workspace:*
+        version: link:../gpu
 
   packages/taa:
     dependencies:

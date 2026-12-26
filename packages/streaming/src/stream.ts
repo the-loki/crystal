@@ -1,8 +1,17 @@
 import type { Optional } from "@crystal/core";
 import type { Batch, MeshData, SurfaceKind } from "@crystal/renderer";
 import { BudgetError, type Memory, type Reservation } from "@crystal/resources";
+import { payload } from "./format.ts";
+import { placement } from "./placement.ts";
 import { type Resident, select, validate } from "./select.ts";
-import type { Cluster, GeometrySource, MeshFactory, StreamOptions, View } from "./types.ts";
+import type {
+  Cluster,
+  GeometrySource,
+  MeshFactory,
+  StreamLimits,
+  StreamOptions,
+  View,
+} from "./types.ts";
 
 type Request = {
   controller: AbortController;
@@ -11,12 +20,20 @@ type Request = {
 };
 type Ready = { data: MeshData; reservation: Optional<Reservation> };
 
+export function limits(root: Cluster, { maxBytes = 8 * 1024 * 1024, maxLoads = 4 }: StreamLimits) {
+  if (!Number.isSafeInteger(maxBytes) || maxBytes < root.bytes)
+    throw RangeError("The geometry budget must cover the root page");
+  if (!Number.isSafeInteger(maxLoads) || maxLoads < 1) throw RangeError("Invalid page load limit");
+  return { maxBytes, maxLoads };
+}
 export class GeometryStream {
   private readonly renderer: MeshFactory;
   private readonly load: GeometrySource["load"];
   private readonly memory: Optional<Memory>;
-  private readonly maxBytes: number;
-  private readonly maxLoads: number;
+  private maxBytes: number;
+  private maxLoads: number;
+  private readonly placement: ReturnType<typeof placement>;
+  private readonly material: StreamOptions["batch"];
   private readonly surface: SurfaceKind;
   private readonly resident = new Map<string, Resident>();
   private readonly pending = new Map<string, Request>();
@@ -26,6 +43,7 @@ export class GeometryStream {
   private readonly failed = new Map<string, string>();
   private readonly root: Resident;
   private selected: Resident[] = [];
+  private batches: readonly Batch[] = [];
   private released = 0;
   private reserved = 0;
   private limited = 0;
@@ -34,14 +52,13 @@ export class GeometryStream {
   constructor(renderer: MeshFactory, source: GeometrySource, options: StreamOptions = {}) {
     this.renderer = renderer;
     this.load = source.load.bind(source);
-    this.maxBytes = options.maxBytes ?? 8 * 1024 * 1024;
-    this.maxLoads = options.maxLoads ?? 4;
-    this.surface = options.surface ?? "solid";
-    if (!Number.isSafeInteger(this.maxBytes) || this.maxBytes < source.root.bytes)
-      throw RangeError("The geometry budget must cover the root page");
-    if (!Number.isSafeInteger(this.maxLoads) || this.maxLoads < 1)
-      throw RangeError("Invalid page load limit");
     validate(source.root);
+    const plan = limits(source.root, options);
+    this.maxBytes = plan.maxBytes;
+    this.maxLoads = plan.maxLoads;
+    this.surface = options.surface ?? "solid";
+    this.material = options.batch;
+    this.placement = placement(options.instance);
     this.memory = options.memory;
     const reservation = this.reserve(source.root);
     try {
@@ -50,6 +67,7 @@ export class GeometryStream {
       reservation?.release();
     }
     this.selected = [this.root];
+    this.batches = [this.root.batch];
     this.reserved = source.root.bytes;
   }
 
@@ -58,17 +76,22 @@ export class GeometryStream {
   }
 
   private install(page: Cluster, data: MeshData): Resident {
-    if (data.vertices.byteLength + data.indices.byteLength !== page.bytes)
-      throw Error(`Page size mismatch for ${page.id}`);
+    if (payload(data) !== page.bytes) throw Error(`Page size mismatch for ${page.id}`);
     const children = page.children();
     for (const child of children) {
       validate(child);
       if (child.depth !== page.depth + 1) throw Error(`Invalid child depth for ${child.id}`);
     }
-    const model = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+    const world = this.placement.world(page);
     const mesh = this.renderer.createMesh(data);
-    const batch = { mesh, instances: [{ model }], revision: 0, surface: this.surface };
-    const entry = { page, batch, children };
+    const batch = {
+      ...this.material,
+      mesh,
+      instances: this.placement.instances,
+      revision: 0,
+      surface: this.surface,
+    };
+    const entry = { page: world, batch, children, triangles: data.indices.length / 3 };
     this.resident.set(page.id, entry);
     return entry;
   }
@@ -159,10 +182,11 @@ export class GeometryStream {
       !this.selected.every((item) => plan.draw.has(item))
     ) {
       this.selected = [...plan.draw].sort((a, b) => (a.page.id < b.page.id ? -1 : 1));
+      this.batches = this.selected.map((item) => item.batch);
     }
     this.reserved = plan.reserved;
     this.limited = plan.budgetLimited + throttled;
-    return this.selected.map((item) => item.batch);
+    return this.batches;
   }
 
   async settle(view: View) {
@@ -172,12 +196,34 @@ export class GeometryStream {
       if (this.pending.size)
         await Promise.all([...this.pending.values()].map((request) => request.done));
       else await Promise.race(this.canceling);
-      if (this.version !== version) return this.selected.map((item) => item.batch);
+      if (this.version !== version) return this.batches;
       batches = this.update(view);
     }
     return batches;
   }
 
+  setLimits({ maxBytes = this.maxBytes, maxLoads = this.maxLoads }: StreamLimits) {
+    if (!this.resident.size) throw Error("Geometry stream was destroyed");
+    limits(this.root.page, { maxBytes, maxLoads });
+    this.maxBytes = maxBytes;
+    this.maxLoads = maxLoads;
+  }
+  page(id: string) {
+    const item = this.resident.get(id);
+    if (!item) throw RangeError("Page is not resident");
+    const { min, max, depth, error, bytes } = item.page;
+    return {
+      id,
+      min: [...min],
+      max: [...max],
+      depth,
+      error,
+      bytes,
+      triangles: item.triangles,
+      selected: this.selected.includes(item),
+      children: item.children.map((p) => p.id),
+    };
+  }
   retry() {
     this.failed.clear();
   }
@@ -185,6 +231,10 @@ export class GeometryStream {
     let residentBytes = 0;
     for (const item of this.resident.values()) residentBytes += item.page.bytes;
     return {
+      maxBytes: this.maxBytes,
+      maxLoads: this.maxLoads,
+      selectedTriangles: this.selected.reduce((n, item) => n + item.triangles, 0),
+      selectedBytes: this.selected.reduce((n, item) => n + item.page.bytes, 0),
       resident: this.resident.size,
       residentBytes,
       reservedBytes: this.reserved,
@@ -202,6 +252,7 @@ export class GeometryStream {
     this.discard(new Map());
     this.limited = 0;
     this.selected = [];
+    this.batches = [];
     this.reserved = 0;
   }
 }
