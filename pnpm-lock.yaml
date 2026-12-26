@@ -224,6 +224,9 @@ importers:
       '@crystal/engine':
         specifier: workspace:*
         version: link:../../packages/engine
+      '@crystal/environment':
+        specifier: workspace:*
+        version: link:../../packages/environment
       '@crystal/geometry':
         specifier: workspace:*
         version: link:../../packages/geometry
@@ -233,6 +236,9 @@ importers:
       '@crystal/input':
         specifier: workspace:*
         version: link:../../packages/input
+      '@crystal/lightmap':
+        specifier: workspace:*
+        version: link:../../packages/lightmap
       '@crystal/pages':
         specifier: workspace:*
         version: link:../../packages/pages

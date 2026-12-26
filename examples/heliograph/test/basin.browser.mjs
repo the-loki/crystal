@@ -69,6 +69,7 @@ async function checkFlight(page) {
     assert.ok(s.partition.active > 0 && s.partition.active < 35);
     assert.equal(s.partition.failed + s.partition.blocked, 0);
     if (shot.eye[0] === -1340) {
+      assert.ok(s.local.triangles === 2, "Water reflections must use a local two-triangle surface");
       assert.ok(s.flora?.trees > 120 && s.flora.shadows > 100, "Missing oasis canopy or shadows");
       assert.ok(s.flora.ram > 0 && s.flora.ram < 6 * 1024 * 1024);
     }
@@ -86,7 +87,12 @@ async function checkFlight(page) {
     assert.ok(s.shadows.feedback > 0, JSON.stringify(s.shadows));
     assert.equal(s.shadows.feedbackErrors, 0);
     if (shot.fov === 0.767) assert.ok(s.lights > 0, "Unlit suspension bridge");
-    if (shot.eye[0] === 2048) assert.ok(s.lights >= 15, "Unlit launch platform");
+    if (shot.eye[0] === 2048) {
+      assert.ok(s.lights >= 15, "Unlit launch platform");
+      assert.ok(s.irradiance?.cells.length >= 9, "Missing baked airport lighting");
+      assert.ok(s.local?.valid && s.local.triangles > 0, "No local reflections near the terminal");
+      assert.equal(s.local.omitted, 0);
+    }
     if (shot.eye[0] === 12830) assert.ok(s.lights >= 12, "Unlit ridge platform");
     if (shot.eye[0] === -8386) assert.ok(s.lights > 0, "Unlit mine");
     if (shot.transit === 0.5) assert.ok(s.lights >= 20, "Unlit sun crown");
@@ -116,7 +122,10 @@ export async function verifyBasin(context, review = checkFlight) {
   const root = await mkdtemp(join(tmpdir(), "crystal-basin-"));
   try {
     await build({
-      entryPoints: ["examples/heliograph/test/flight-scene.ts"],
+      entryPoints: {
+        "flight-scene": "examples/heliograph/test/flight-scene.ts",
+        "probe-worker": "examples/scenery/probe-worker.ts",
+      },
       bundle: true,
       format: "esm",
       conditions: ["crystal"],

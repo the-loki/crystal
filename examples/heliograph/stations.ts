@@ -63,6 +63,6 @@ export function createStations(renderer: Renderer, heightAt: HeightAt) {
         ...port.lights(),
       ];
     }
-    return { update, lights };
+    return { update, lights, water: lagoon.water };
   });
 }
