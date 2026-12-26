@@ -650,6 +650,28 @@ importers:
         specifier: workspace:*
         version: link:../renderer
 
+  packages/volumes:
+    dependencies:
+      '@crystal/core':
+        specifier: workspace:*
+        version: link:../core
+      '@crystal/geometry':
+        specifier: workspace:*
+        version: link:../geometry
+      '@crystal/post':
+        specifier: workspace:*
+        version: link:../post
+      '@crystal/resources':
+        specifier: workspace:*
+        version: link:../resources
+      '@crystal/spatial':
+        specifier: workspace:*
+        version: link:../spatial
+    devDependencies:
+      '@crystal/agent':
+        specifier: workspace:*
+        version: link:../agent
+
 packages:
 
   '@biomejs/biome@2.6.12':

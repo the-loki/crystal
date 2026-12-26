@@ -134,7 +134,7 @@ export async function checkHeightValidation(device: GPUDevice) {
       } catch (e) {
         failed = e instanceof RangeError;
       }
-      if (!failed) throw Error("Invalid atmosphere was accepted " + JSON.stringify(bad));
+      if (!failed) throw Error(`Invalid atmosphere was accepted ${JSON.stringify(bad)}`);
     }
     await paint({ layers: [{ density: 0.1 }], sky: false });
     if (fog.inspect().mode !== "height" || fog.inspect().gridBytes !== 0)
