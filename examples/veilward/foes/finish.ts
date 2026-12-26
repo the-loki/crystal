@@ -46,6 +46,7 @@ if(materialVariant()>=550u && materialVariant()<600u){
  let tangent=unit(cross(vec3f(.012,.997,.031),s.normal));
  s.normal=unit(s.normal+tangent*((speckle-.5)*.12+rain.x*1.38*wet)+cross(s.normal,tangent)*rain.y*wet);
  s.roughness-=.17*wet;
- s.emission+=hit*vec3f(1.91,.83,.49)+ignition*(.048*alarm*live);
+ let glint=edge*2.1+smoothstep(.59,.89,seam)*(.21+.49*grain);
+ s.emission+=hit*vec3f(2.51,1.27,.31)*(.046+glint)+ignition*(.048*alarm*live);
 }
 `;

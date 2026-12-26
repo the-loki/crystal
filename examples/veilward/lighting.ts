@@ -4,6 +4,7 @@ import { daylight } from "@crystal/sky";
 import { type Cast, finishing } from "./cast.ts";
 import { clamp } from "./combat/path.ts";
 import type { Encounter } from "./combat/world.ts";
+import { foeSpecs } from "./foes/index.ts";
 import { skyFlash } from "./rain/index.ts";
 
 export const weather = {
@@ -84,11 +85,18 @@ export function lanterns(s: Encounter, { hero, foes }: Cast, tip: Vec3) {
   }
   if (s.tick - s.riposte < 18 || hero.action === "heal" || burst)
     lights.push(bulb([x, y + 1.56, z], burst ? teal : gold, 8.37, 5.24));
-  for (const foe of foes) {
+  for (const [i, foe] of foes.entries()) {
     if (!foe.visible || foe.dead) continue;
     const strength =
       foe.action === "storm" || foe.action === "shoot" || foe.action === "awaken" ? 7.26 : 0.91;
     const [fx, fy, fz] = foe.position;
+    if (foe.hit) {
+      const { radius, kind } = foeSpecs[i];
+      const reach = (radius + 0.34) / Math.max(0.84, Math.hypot(fx - x, fz - z));
+      const height = kind === "guard" ? 1.14 : 1.79;
+      const contact: Vec3 = [fx + (x - fx) * reach, fy + height, fz + (z - fz) * reach];
+      lights.push(bulb(contact, gold, 49 * foe.hit ** 2, 2.53 + radius));
+    }
     lights.push(
       bulb([fx, fy + 1.81, fz], foe.stage === 2 ? [1, 0.081, 0.045] : gold, strength, 3.81),
     );

@@ -15,6 +15,7 @@ interface SlotGroup {
   kind: Kind;
   bone: string;
   instances: Instance[];
+  response: number;
 }
 function charge({ action, fall, alarm }: State, bone: string) {
   if (!alarm) return -fall;
@@ -28,6 +29,15 @@ function charge({ action, fall, alarm }: State, bone: string) {
           : bone === "blade";
   return alarm * (focus ? 1 : bone === "chest" || bone === "fore" ? 0.42 : 0.19);
 }
+function contact(kind: Kind, bone: string) {
+  if (kind === "wing") return bone === "outer" ? 0.12 : bone === "vanes" ? 0.48 : 1;
+  if (kind === "warden") {
+    if (bone === "shin" || bone === "thigh") return 1;
+    return bone === "hip" || bone === "boot" || bone === "off" ? 0.59 : 0.08;
+  }
+  return bone === "chest" || bone === "hip" || bone === "off" ? 1 : 0.29;
+}
+
 export function createFoes(renderer: Pick<Renderer, "createMesh" | "createMaterial">) {
   const batches: Batch[] = [],
     groups: SlotGroup[] = [],
@@ -58,7 +68,7 @@ export function createFoes(renderer: Pick<Renderer, "createMesh" | "createMateri
           instance.motionId = slot * 32 + i;
           instance.roughness = charge(move, bone);
           instance.metallic = kind === "warden" ? move.open : 0;
-          instance.emissive = move.hit;
+          instance.emissive = move.hit * group.response;
           count++;
         }
       }
@@ -77,7 +87,7 @@ export function createFoes(renderer: Pick<Renderer, "createMesh" | "createMateri
         const instances: Instance[] = [];
         triangles[kind] += (data.indices.length / 3) * bones[bone].length;
         bytes += data.vertices.byteLength + data.indices.byteLength;
-        groups.push({ kind, bone, instances });
+        groups.push({ kind, bone, instances, response: contact(kind, bone) });
         batches.push({ pbr, mesh: renderer.createMesh(data), instances, surface: "custom" });
       }
     }
