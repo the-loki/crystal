@@ -100,14 +100,15 @@ await engine.unuse("match");
 
 构造器生成可序列化的 [JSON Schema 2020-12 子集](https://json-schema.org/draft/2020-12/json-schema-validation)。输入根节点必须是 `s.object({...})`。对象默认所有字段必填，未知字段会被拒绝。用 `s.optional(field)` 表示可省略属性。
 
-| 构造器                                  | 允许的数据                       |
-| --------------------------------------- | -------------------------------- |
-| `s.number({ minimum, maximum })`        | 有限数值，含上下界               |
-| `s.integer({ minimum, maximum })`       | JavaScript 安全整数              |
-| `s.boolean()`                           | 布尔值                           |
-| `s.string({ minLength, maxLength })`    | 按 Unicode 码点计数的字符串      |
-| `s.enum(["low", "high"])`               | 有限个不同的字符串选项           |
-| `s.array(item, { minItems, maxItems })` | 逐项校验的数组，可嵌套对象或数组 |
+| 构造器                                  | 允许的数据                                   |
+| --------------------------------------- | -------------------------------------------- |
+| `s.number({ minimum, maximum })`        | 有限数值，含上下界                           |
+| `s.integer({ minimum, maximum })`       | JavaScript 安全整数                          |
+| `s.boolean()`                           | 布尔值                                       |
+| `s.string({ minLength, maxLength })`    | 按 Unicode 码点计数的字符串                  |
+| `s.enum(["low", "high"])`               | 有限个不同的字符串选项                       |
+| `s.array(item, { minItems, maxItems })` | 逐项校验的数组，可嵌套对象或数组             |
+| `s.anyOf([variantA, variantB])`         | 至少符合一种完整的参数结构，每种结构独立检查 |
 
 各项边界均可省略。处理器可同步或异步执行，参数会复制，返回值应为 JSON 数据，无返回值按 `null` 处理。避免把 GPU 句柄、循环引用或含敏感数据的对象放入结果。
 

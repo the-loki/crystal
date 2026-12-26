@@ -293,3 +293,50 @@ test("Returned data cannot mutate live state and non-JSON results stay recoverab
     assert.equal(error.error.code, "INVALID_RESULT");
   }
 });
+
+test("A command list accepts only complete, independently checked schema variants", async () => {
+  const catalog = new Catalog();
+  const command = s.anyOf([
+    s.object({ type: s.enum(["swim"]), x: s.number({ minimum: -1, maximum: 1 }) }),
+    s.object({ type: s.enum(["dash"]) }),
+  ]);
+  type Input = { type: "swim"; x: number } | { type: "dash" };
+  const requests: Input[] = [];
+  catalog.install([
+    operation({
+      id: "commands.send",
+      permission: "write",
+      summary: "Submit commands",
+      input: s.object({ commands: s.array(command, { maxItems: 4 }) }),
+      run: ({ commands }) => requests.push(...commands),
+    }),
+  ]);
+  const agent = catalog.connect(["write"]);
+  for (const bad of [
+    { type: "other" },
+    { type: "swim" },
+    { type: "swim", x: 2 },
+    { type: "dash", x: 0 },
+  ]) {
+    const result = await agent.invoke("commands.send", { commands: [{ type: "dash" }, bad] });
+    assert.ok(!result.ok && result.error.code === "INVALID_ARGUMENT");
+    assert.equal(result.error.path, "/args/commands/1");
+  }
+  assert.deepEqual(requests, []);
+  const commands = [{ type: "swim", x: 0.75 }, { type: "dash" }];
+  assert.ok((await agent.invoke("commands.send", { commands })).ok);
+  assert.deepEqual(requests, commands);
+  assert.throws(
+    () =>
+      catalog.install([
+        operation({
+          id: "bad",
+          permission: "write",
+          summary: "Invalid variant",
+          input: s.object({ value: s.anyOf([]) }),
+          run() {},
+        }),
+      ]),
+    /Invalid/,
+  );
+});
