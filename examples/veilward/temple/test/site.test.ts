@@ -509,3 +509,69 @@ test("Broken springers at the far end of the bridge leave a gap across the centr
   assert.ok(nearest.every((x) => x > 1.31 && x < 5.61) && Math.abs(nearest[0] - nearest[1]) > 1);
   scene.destroy();
 });
+
+test("Wet boards carry the bridge between the two gates and the last court has a cut-stone dial", () => {
+  const { renderer, art, data, surfaces } = stage();
+  const scene = createTemple(renderer, art);
+  const planks = new Set<number>(),
+    rings = new Set<number>();
+  for (const { mesh, pbr, instances } of scene.batches) {
+    if (!pbr) continue;
+    const kind = surfaces.get(pbr);
+    if (kind !== 709 && kind !== 708) continue;
+    const v = data.get(mesh)?.vertices;
+    assert.ok(v);
+    for (const { model } of instances)
+      for (let i = 0; i < v.length; i += 12) {
+        const [x, y, z] = transformPoint(model, [v[i], v[i + 1], v[i + 2]]);
+        if (y <= 0.0001) continue;
+        assert.ok(y < 0.018);
+        if (kind === 709) {
+          assert.ok(Math.abs(x) < 4 && z > 16.4 && z < 34);
+          planks.add(Math.floor(z));
+        } else if (z > 42) {
+          const r = Math.hypot(x, z - 54);
+          if (r > 2.51) rings.add(Math.round(r * 10));
+        }
+      }
+  }
+  assert.ok(planks.size >= 17);
+  assert.ok(rings.size >= 8);
+  scene.destroy();
+});
+
+test("Shaded cobbles retain indirect light when the floor's occlusion channel is black", () => {
+  const { renderer, art } = stage();
+  let strength = 1;
+  const scene = createTemple(renderer, {
+    surface(name, options) {
+      if (name === "floor") strength = options?.occlusionStrength ?? 1;
+      return art.surface(name, options);
+    },
+  });
+  assert.ok(1 - strength >= 0.7);
+  scene.destroy();
+});
+
+test("Windrows of fallen leaves hug the gutters and courtyard edges below the warning rings", () => {
+  const { renderer, art, data, surfaces } = stage();
+  const scene = createTemple(renderer, art);
+  const leaves = scene.batches.find(({ pbr }) => pbr && surfaces.get(pbr) === 710);
+  assert.ok(leaves);
+  const v = data.get(leaves.mesh)?.vertices;
+  assert.ok(v);
+  const zones = new Set<string>();
+  for (const { model } of leaves.instances) {
+    for (let i = 0; i < v.length; i += 12) {
+      const [x, y, z] = transformPoint(model, [v[i], v[i + 1], v[i + 2]]);
+      assert.ok(y > 0.002 && y < 0.025);
+      assert.ok(Math.hypot(x, z) > 5.6 && Math.hypot(x, z - 54) > 10.6);
+      if (z < -16 || (z > 16 && z < 34)) {
+        assert.ok(Math.abs(x) > 1.84 && Math.abs(x) < 6.14);
+        zones.add((z < 0 ? "entry" : "bridge") + Math.sign(x));
+      } else zones.add(z < 16 ? "court" : "arena");
+    }
+  }
+  assert.equal(zones.size, 6);
+  scene.destroy();
+});

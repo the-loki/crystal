@@ -6,7 +6,7 @@ if(materialVariant()>=700u && materialVariant()<750u){
  let up=saturate(s.normal.y);
  let damp=smoothstep(.31,.616,age*.82+grain*.27);
  let near=1.-smoothstep(3.,32.,length(f.world-frame.eye.xyz));
- if(kind<=702u || kind==708u){
+ if(kind<=702u || kind==708u || kind==709u){
    let a=vec2f(p.x,f.world.y)+vec2f(f.world.z*.817,.091*p.x);
    let drip=noise(a*vec2f(3.6,.27));
    let worn=noise(p*39.7+grain);
@@ -20,6 +20,14 @@ if(materialVariant()>=700u && materialVariant()<750u){
     s.albedo=mix(s.albedo,f.color.rgb*.119,.582);
     s.albedo*=vec3f(.724,.927,1.)*(1.-.896*crack);
    }
+   if(kind==709u){
+    let streak=noise(p*vec2f(1.19,51.)+grain*1.1);
+    let fissure=abs(noise(p*vec2f(.51,11.)+streak*.12)-.43);
+    let seam=1.-smoothstep(.002,.061,fissure);
+    s.albedo=f.color.rgb*(.51+.64*streak+.19*age-.33*seam);
+    s.normal=unit(f.normal+vec3f(.024*(worn-.5),0.,.113*(streak-.5)-.073*seam));
+    tone=vec3f(1.,.952,.931);
+   }
    let moss=smoothstep(.58,.818,(grain*.48+worn*.33+age*.36)*(.762+.38*up));
    s.albedo=mix(s.albedo*tone,vec3f(.069,.118,.028)*(.47+worn),moss*.57);
    s.albedo*=.98-.38*wet;
@@ -28,7 +36,7 @@ if(materialVariant()>=700u && materialVariant()<750u){
    let stain=noise(p*142.);
    let small=vec3f(stain-.5,worn-.5,.5-stain);
    s.normal=unit(mix(s.normal,unit(f.normal),damp*up*.273)+small*.114*near);
-   if(kind==700u || kind==708u){
+   if(kind==700u || kind==708u || kind==709u){
     let puddle=noise(p*vec2f(.476,.718)+grain*.233);
     let pool=smoothstep(.597,.714,puddle+worn*.076)*smoothstep(.67,.961,up);
     let rim=1.-smoothstep(.004,.028,abs(puddle-.601));
@@ -39,6 +47,19 @@ if(materialVariant()>=700u && materialVariant()<750u){
     s.coat=.38+.572*pool;
     s.coatRoughness=.127-.083*pool;
    }
+ }else if(kind==710u){
+  let q=abs(uv.y-.5);
+  let vein=1.-smoothstep(.008,.041,min(q,abs(fract(uv.x*7.+q*1.4)-.5)));
+  let spot=noise(p*94.+uv*3.1);
+  let rim=smoothstep(.29,.5,q+.13*spot);
+  let stain=smoothstep(.48,.689,spot*.61+grain*.411+.147*uv.x);
+  s.albedo*=vec3f(.681,.56,.448)*(.38+spot*.61+.31*vein-.211*rim);
+  s.albedo=mix(s.albedo,vec3f(.057,.028,.012),.81*stain);
+  s.normal=unit(s.normal+vec3f(spot-.5,0.,grain-.5)*.37);
+  s.occlusion=.72-.29*q;
+  s.metallic=.012;
+  s.roughness=.394-.117*damp;
+  s.coat=.24;
  }else if(kind==703u){
   let code=round(f.color.a*10.);
   let weather=noise(uv*vec2f(61.,47.)+p*13.);

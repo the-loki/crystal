@@ -7,6 +7,7 @@ import type { Library } from "@crystal/scenery";
 import { causeway } from "./causeway.ts";
 import { clock } from "./clock.ts";
 import { cloister } from "./cloister.ts";
+import { drift } from "./drift.ts";
 import { falls } from "./falls.ts";
 import { gatehouse } from "./gatehouse.ts";
 import { platform } from "./ground.ts";
@@ -43,6 +44,8 @@ export function createTemple(
         ? art.surface(kind === "slate" ? "moss" : kind, {
             variant,
             normalScale: kind === "slate" ? 0.38 : 0.73,
+            // The cobble map has a nearly black red channel even on exposed stones.
+            occlusionStrength: kind === "floor" ? 0.12 : 1,
           })
         : { pbr: renderer.createMaterial({ variant }) };
     materials.set(kind, m);
@@ -60,7 +63,7 @@ export function createTemple(
         ...material(kind),
         surface: "custom" as const,
         transparent,
-        castShadow: !transparent,
+        castShadow: !transparent && kind !== "leaves",
         revision: 0,
         instances: matrices.map((model) => ({ model })),
         mesh: renderer.createMesh(data),
@@ -97,6 +100,7 @@ export function createTemple(
     falls(site);
     animated.push(waterwheel(site));
     growth(site);
+    drift(site);
     animated.push(lamps(site));
     stats.batches = batches.length;
     stats.plants = plants.length;
