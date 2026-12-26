@@ -1,6 +1,124 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { UI } from "@crystal/ui";
+import { InputMap } from "@crystal/input";
+import { damp, UI } from "@crystal/ui";
+
+test("A held pad direction moves once and a keyboard can confirm that selection", () => {
+  const ui = new UI();
+  ui.layout(
+    {
+      id: "hud",
+      direction: "row",
+      children: ["drive", "pit", "exit"].map((id) => ({ id, interactive: true })),
+    },
+    { x: 0, y: 0, width: 180, height: 50 },
+  );
+  ui.focus("drive");
+  const actions: string[] = [];
+  const input = new InputMap<string>(({ action, down }) => {
+    const id = down && ui.key(action);
+    if (id) actions.push(id);
+  }).add({
+    name: "menu",
+    bindings: [
+      { control: "button:15", action: "ArrowRight" },
+      { control: "axis:0+", action: "ArrowRight", threshold: 0.5 },
+      { control: "key:Enter", action: "Enter" },
+    ],
+  });
+  const pad = {
+    index: 1,
+    axes: [0],
+    buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: i === 15 })),
+  };
+  input.sample(0, [pad]);
+  input.sample(1, [pad]);
+  assert.equal(ui.focused, "pit");
+  input.press("key:Enter");
+  assert.deepEqual(actions, ["pit"]);
+  input.disconnect(pad.index);
+  input.sample(2, [{ ...pad, axes: [0.82], buttons: [] }]);
+  input.sample(3, [{ ...pad, axes: [0.91], buttons: [] }]);
+  assert.equal(ui.focused, "exit");
+});
+
+test("An instrument decays by the same amount across different frame intervals", () => {
+  assert.equal(damp(0, 400, 0.25, 0.25), 200);
+  assert.equal(damp(200, 400, 0.25, 0.25), damp(0, 400, 0.5, 0.25));
+  assert.equal(damp(319, 21, 0, 0.18), 319);
+  assert.throws(() => damp(0, 100, 1, 0));
+});
+
+test("Arrow and d-pad directions use visible layout positions and skip disabled controls", () => {
+  const ui = new UI();
+  const button = (id: string, x: number, y: number) => ({
+    id,
+    interactive: true,
+    x,
+    y,
+    width: 24,
+    height: 24,
+  });
+  ui.layout(
+    {
+      id: "hud",
+      direction: "overlay",
+      children: [
+        button("left", 5, 10),
+        button("down", 5, 55),
+        { ...button("locked", 33, 10), disabled: true },
+        button("right", 65, 10),
+        button("gone", 185, 0),
+      ],
+    },
+    { x: 0, y: 0, width: 100, height: 90 },
+  );
+  ui.key("ArrowDown");
+  assert.equal(ui.key("Enter"), "left");
+  ui.key("ArrowRight");
+  assert.equal(ui.key("Enter"), "right");
+  ui.key("ArrowRight");
+  assert.equal(ui.key("Enter"), "right");
+  ui.key("ArrowLeft");
+  ui.key("ArrowDown");
+  assert.equal(ui.key("Enter"), "down");
+  ui.key("ArrowUp");
+  assert.equal(ui.key("Enter"), "left");
+});
+
+test("Two contacts activate independently and retain the other control after cancellation", () => {
+  const ui = new UI();
+  const button = (id: string) => ({
+    id,
+    interactive: true,
+    fill: [1, 1, 1, 1] as const,
+    pressed: { opacity: 0.4 },
+  });
+  const viewport = { x: 0, y: 0, width: 120, height: 60 };
+  const root = {
+    id: "controls",
+    direction: "row" as const,
+    children: [button("brake"), button("throttle")],
+  };
+  ui.layout(root, viewport);
+  ui.pointer("down", 20, 5, 2);
+  ui.pointer("down", 80, 5, 7);
+  assert.deepEqual(
+    ui.sprites().map((s) => s.opacity),
+    [0.4, 0.4],
+  );
+  ui.pointer("cancel", 0, 0, 7);
+  assert.deepEqual(
+    ui.sprites().map((s) => s.opacity),
+    [0.4, 1],
+  );
+  assert.equal(ui.pointer("up", 20, 5, 2), "brake");
+  assert.equal(ui.pointer("up", 80, 5, 7), undefined);
+  ui.pointer("down", 80, 5, 7);
+  ui.layout({ id: "empty" }, viewport);
+  ui.layout(root, viewport);
+  assert.equal(ui.pointer("up", 80, 5, 7), undefined);
+});
 
 test("Nested row and column layouts divide remaining space after padding and gaps", () => {
   const ui = new UI();

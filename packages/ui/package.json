@@ -9,6 +9,11 @@
       "crystal": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./agent": {
+      "crystal": "./src/agent.ts",
+      "types": "./dist/agent.d.ts",
+      "default": "./dist/agent.js"
     }
   },
   "files": [
@@ -18,5 +23,17 @@
     "@crystal/resources": "workspace:*",
     "@crystal/core": "workspace:*",
     "@crystal/2d": "workspace:*"
+  },
+  "peerDependencies": {
+    "@crystal/agent": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@crystal/agent": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@crystal/agent": "workspace:*",
+    "@crystal/input": "workspace:*"
   }
 }

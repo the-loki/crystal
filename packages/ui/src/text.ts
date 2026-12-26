@@ -8,8 +8,36 @@ export interface TextStyle {
   weight?: number | string;
   italic?: boolean;
   letterSpacing?: number;
+  maxWidth?: number;
   color?: Color;
   align?: "left" | "center" | "right";
+}
+
+export function digits(
+  atlas: TextAtlas,
+  value: number | string,
+  x: number,
+  y: number,
+  style: Omit<TextStyle, "maxWidth"> & { cell?: number } = {},
+): Sprite[] {
+  const text = String(value);
+  if (!/^[0-9+.:,\- ]+$/.test(text))
+    throw RangeError("Expected decimal digits or clock punctuation");
+  const glyph = { ...style, align: "center" as const, letterSpacing: 0 };
+  const cell = style.cell ?? atlas.label("0", 0, 0, glyph).width;
+  const gap = style.letterSpacing ?? 0;
+  if (!(cell > 0 && Number.isFinite(cell + gap))) throw RangeError("Invalid digit spacing");
+  const width = (char: string) => (".:,".includes(char) ? cell * 0.5 : cell);
+  let span = -gap;
+  for (const ch of text) span += width(ch) + gap;
+  let left = x - (style.align === "right" ? span : style.align === "center" ? span / 2 : 0);
+  const output: Sprite[] = [];
+  for (const ch of text) {
+    const advance = width(ch);
+    if (ch !== " ") output.push(atlas.label(ch, left + advance / 2, y, glyph));
+    left += advance + gap;
+  }
+  return output;
 }
 
 export class TextAtlas {
@@ -113,9 +141,12 @@ export class TextAtlas {
 
   label(text: string, x: number, y: number, style: TextStyle = {}): Sprite {
     if (this.#destroyed) throw new Error("Text atlas was destroyed.");
+    if (style.maxWidth !== undefined && !(style.maxWidth > 0 && Number.isFinite(style.maxWidth)))
+      throw RangeError("Invalid text width");
     const source = this.#region(text, style);
-    const width = source.width / this.#density,
-      height = source.height / this.#density;
+    const natural = source.width / this.#density;
+    const width = Math.min(natural, style.maxWidth ?? natural),
+      height = (source.height / this.#density) * (width / natural);
     const offset = style.align === "right" ? width : style.align === "center" ? width / 2 : 0;
     return {
       x: x - offset,

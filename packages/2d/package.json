@@ -9,6 +9,11 @@
       "crystal": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./vector": {
+      "crystal": "./src/vector.ts",
+      "types": "./dist/vector.d.ts",
+      "default": "./dist/vector.js"
     }
   },
   "files": [
