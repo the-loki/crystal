@@ -83,3 +83,9 @@
 车辆附近的[局部反射](../../docs/environment.md#让屏幕外的物体映在车身上)包含中等精度街屋、连廊、拱门、桥和赛道。对比[只开天空与屏幕反射](http://127.0.0.1:4173/saltline/?reflections=sky)时留意车尾、格栅与车窗。沿路静态实例有独立的上传余量，`stage.local.stats` 的 `uploads` 和 `captures` 分别记录实例表刷新和立方图捕获。
 
 增压门在[独立的前景通道](../../docs/view.md#雾前的透明标记)绘制，经过雾和屏幕反射后再混合进 HDR 场景。箭头宽度按像素足迹抗锯齿，深色衬底在迎光过桥时保留轮廓。材质测试也会分别以白色强光和黑色背板检查圆标、车道箭头的对比度。
+
+| 相同的驾驶输入与桥面光照 | 路标独立合成后 |
+| --- | --- |
+| ![逆光下旧增压门](../../docs/images/saltline-gate-before.webp) | ![前景通道保留闪电图案与箭头轮廓](../../docs/images/saltline-gate-after.webp) |
+
+![出弯处的海湾与远山](../../docs/images/saltline-islands.webp)
