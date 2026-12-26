@@ -46,7 +46,12 @@ function frond(m: Model, fan: Fan) {
     m.level ? 3 : 5,
     vein,
   );
-  const count = palm ? m.count(39, 13, 6) : m.count(18, 9, 5);
+  // Fold each near palm leaflet along its spine. Two segments keep the
+  // triangle count below that of the former flat, finer ribbons.
+  const crease = palm && !m.level ? 0.88 : 0;
+  const count = palm ? m.count(25, 13, 6) : m.count(18, 9, 5);
+  const section = m.count(palm ? 2 : 3, 2, 1);
+  const width = l * (palm ? m.count(0.0156, 0.015, 0.024) : 0.026 * m.count(1, 1.61, 2.6));
   const rng = random(Math.floor(m.seed + a * 1e5));
   for (const sign of [-1, 1]) {
     for (let i = 0; i < count; i++) {
@@ -57,23 +62,28 @@ function frond(m: Model, fan: Fan) {
         side,
         feather(t) * sign * rng(0.84, 1.11),
       );
-      const width = l * (palm ? 0.0094 : 0.026) * m.count(1, 1.61, 2.6);
       const normal = unit(polar(a + sign * 0.75, 0.67 * t, 0.75));
       const tint = scale(color, rng(0.78, 1.25) * (0.9 + 0.16 * t));
-      const section = m.count(3, 2, 1);
       const flex = rng(0.72, 1.19);
-      m.strip(palm ? tile.solid : tile.leaf, tint, section, (u) => {
-        const sag = (palm ? 0.087 : 0.037) * u * u + (palm ? 0.026 : 0.04) * Math.sin(u * Math.PI);
-        const p = add(blend(base, tip, u), up, -sag * l * flex);
-        const blade = palm ? 1 - u * 0.92 : 0.76 + 0.19 * Math.sin(u * 3.14);
-        return {
-          p,
-          side: polar(a - sign * 0.29, width * blade, width * 0.25 * sign),
-          n: add(normal, side, 0.35 * u * sign),
-          ao: 0.63 + 0.35 * u,
-          light: 0.84 + 0.24 * u,
-        };
-      });
+      m.strip(
+        palm ? tile.solid : tile.leaf,
+        tint,
+        section,
+        (u) => {
+          const sag =
+            (palm ? 0.087 : 0.037) * u * u + (palm ? 0.026 : 0.04) * Math.sin(u * Math.PI);
+          const p = add(blend(base, tip, u), up, -sag * l * flex);
+          const blade = palm ? 1 - u ** 1.6 * 0.69 : 0.76 + 0.19 * Math.sin(u * 3.14);
+          return {
+            p,
+            side: polar(a - sign * 0.29, width * blade, width * 0.25 * sign),
+            n: add(normal, side, 0.35 * u * sign),
+            ao: 0.63 + 0.35 * u,
+            light: 0.84 + 0.24 * u,
+          };
+        },
+        crease,
+      );
     }
   }
 }

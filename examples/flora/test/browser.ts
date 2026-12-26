@@ -5,6 +5,7 @@ import { type Batch, Renderer, type Vec3 } from "@crystal/renderer";
 import { BudgetError, Memory } from "@crystal/resources";
 
 import { Atmosphere, daylight } from "@crystal/sky";
+import { checkPlantMotion } from "./motion.ts";
 import { site } from "./site.ts";
 
 export type Photo = (name: string, data: string) => Promise<void>;
@@ -120,6 +121,7 @@ export async function run(photo: Photo) {
     }`,
   });
   try {
+    await checkPlantMotion(device);
     await checkMask(device, renderer, memory);
     await visit(device, renderer, memory, photo, false);
     await visit(device, renderer, memory, photo, true);
