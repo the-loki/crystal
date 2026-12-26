@@ -1,0 +1,75 @@
+import { camera, type Vec3 } from "@crystal/geometry";
+import { finishing } from "./cast.ts";
+import { clamp, deltaYaw } from "./combat/path.ts";
+import type { Encounter } from "./combat/world.ts";
+import type { HeroInput } from "./hero/index.ts";
+
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+
+export function project(m: Float32Array, [x, y, z]: Vec3) {
+  const row = (i: number) => m[i] * x + m[4 + i] * y + m[8 + i] * z + m[12 + i];
+  const w = row(3);
+  if (w <= 0.05) return;
+  return { x: 0.5 + (0.5 * row(0)) / w, y: 0.5 - (0.5 * row(1)) / w };
+}
+
+function lens(position: Vec3, target: Vec3, aspect: number, fovY: number) {
+  const cam = camera({ position, target, aspect, fovY, near: 0.09, far: 740, invertedDepth: true });
+  return { camera: cam, target };
+}
+function title(aspect: number, time: number) {
+  const tall = clamp((1.27 - aspect) / 0.69);
+  const arc = 0.112 * Math.sin(time * 0.42);
+  return lens(
+    [mix(0.24, -0.34, tall) + arc, 1.19 + 0.025 * Math.sin(time * 0.51), 15.1 - tall * 0.95],
+    [mix(0, -0.44, tall), 1.39 + tall * 1.31, 22],
+    aspect,
+    0.812 + tall * 0.38,
+  );
+}
+function conclusion(s: Encounter, hero: HeroInput, aspect: number, now: number) {
+  const [x, , z] = hero.position;
+  const finish = s.phase === "victory",
+    age = Math.max(0, (now - s.ended) / 60);
+  const angle = hero.yaw + (finish ? 0.42 : -0.87) + 0.16 * Math.sin(age * 0.54);
+  const range = (finish ? 4.22 : 4.63) + 0.44 * Math.exp(-age);
+  const eye: Vec3 = [
+    x + Math.sin(angle) * range,
+    finish ? 1.24 : 2.17,
+    z + Math.cos(angle) * range,
+  ];
+  const space = clamp((aspect - 0.72) * 0.94) * (finish ? 1.47 : 1.17);
+  return lens(
+    eye,
+    [x - Math.cos(angle) * space, finish ? 1.25 : 0.72, z + Math.sin(angle) * space],
+    aspect,
+    0.76 + 0.42 * clamp(1.32 - aspect),
+  );
+}
+export function frameCamera(s: Encounter, hero: HeroInput, aspect: number, t: number) {
+  const now = s.tick + t - 1;
+  if (s.phase === "title") return title(aspect, hero.time);
+  if (s.phase !== "play" && !finishing(s)) return conclusion(s, hero, aspect, now);
+  const [x, h, z] = hero.position;
+  const yaw = s.previousYaw + deltaYaw(s.previousYaw, s.yaw) * t;
+  const pitch = mix(s.previousPitch, s.pitch, t);
+  const boss = s.stage === "warden" ? clamp((now - s.entered) / 56) : 0;
+  const tall = clamp((1.32 - aspect) / 0.69);
+  const pulse = hero.action === "burst" ? Math.sin((hero.phase ?? 0) * Math.PI) : 0;
+  const away = 4.31 + 3.57 * boss + 0.72 * tall + 0.68 * pulse;
+  const offset = -0.512 - 0.26 * boss;
+  const dx = Math.sin(yaw),
+    dz = Math.cos(yaw);
+  const climb = Math.sin(pitch) * away;
+  const eye: Vec3 = [
+    x - dx * away + dz * offset,
+    Math.max(0.87, 2.491 + 1.65 * boss + 0.38 * h + 0.32 * pulse + climb),
+    z - dz * away - dx * offset,
+  ];
+  const target: Vec3 = [
+    x + dx * 5.13,
+    1.076 + 1.39 * boss + 0.35 * h - 0.18 * climb,
+    z + dz * 5.13,
+  ];
+  return lens(eye, target, aspect, 0.878 + 0.258 * boss + 0.36 * tall + 0.047 * pulse);
+}

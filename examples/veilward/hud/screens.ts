@@ -153,7 +153,9 @@ const gestures = [
 
 function veil(p: Paint, v: View, s: HudState) {
   const { w, h } = v;
-  p.rect(0, 0, w, h, tint(ink, s.paused ? 0.658 : 0.56));
+  if (s.phase === "victory" && !s.paused && !v.portrait) {
+    p.fade(0, 0, w, h, tint(ink, 0.72), tint(ink, 0.19), "horizontal");
+  } else p.rect(0, 0, w, h, tint(ink, s.paused ? 0.658 : 0.56));
   p.glow(w / 2, h / 2, w * 0.53, h * 0.91, tint(ink, 0.88));
   if (!s.paused && s.phase === "down")
     p.fade(0, 0, w, h, tint(rose, 0), tint(rose, 0.14), "radial");

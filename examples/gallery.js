@@ -54,6 +54,19 @@ const scenes = [
       ["saltline-finish", "赛段成绩"],
     ],
   },
+  {
+    subtitle: "VEILWARD",
+    genre: "3D 动作冒险",
+    desc: "架剑弹反，破开两道青铜封印。避开落雷，斩倒展翼的守时者。",
+    tech: "关节动画 · 技能系统 · 时域超分辨率",
+    images: [
+      ["veilward", "前庭"],
+      ["veilward-bridge", "双阙"],
+      ["veilward-boss", "守时者"],
+      ["veilward-storm", "落雷"],
+      ["veilward-clear", "破晓"],
+    ],
+  },
 ];
 
 document.querySelector("#total").textContent = String(scenes.length).padStart(2, "0");
