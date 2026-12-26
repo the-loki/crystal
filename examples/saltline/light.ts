@@ -1,14 +1,40 @@
+import type { FogOptions } from "@crystal/fog";
 import { daylight } from "@crystal/sky";
+
+export const coastMist = {
+  layers: [
+    { density: 0.000472, height: 17, falloff: 0.0044 },
+    { density: 0.00021, height: 5, falloff: 0.07 },
+  ],
+  color: [0.153, 0.281, 0.403],
+  sun: 0.018,
+  anisotropy: 0.29,
+  sky: false,
+  start: 28,
+  distance: 2900,
+} as const satisfies FogOptions;
 
 const evening = {
   sky: {
     ...daylight,
-    sunDirection: [-0.76, 0.203, 0.663],
-    sunIntensity: 9.7,
+    sunDirection: [-0.674, 0.201, 0.741],
+    sunIntensity: 9.4,
+    horizon: "planet",
     sunTint: [1, 0.9, 0.79],
-    mie: 0.68,
-    ozone: 1.33,
-    clouds: { ...daylight.clouds, coverage: 0.27, scale: 1.23, density: 12.5, steps: 48 },
+    mie: 0.55,
+    ozone: 1.36,
+    clouds: {
+      ...daylight.clouds,
+      convection: 0.85,
+      cirrus: 0.11,
+      distance: 64000,
+      coverage: 0.35,
+      scale: 1.22,
+      base: 2200,
+      thickness: 1700,
+      density: 12.5,
+      steps: 48,
+    },
   },
   grade: {
     stops: 0.17,

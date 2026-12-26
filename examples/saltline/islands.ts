@@ -50,19 +50,19 @@ export const islets: Island[] = [
     [-500, 1755, 75, 150, 32],
     [-834, 1775, 130, 103, 72],
     [-1043, 1011, 182, 450, 153],
-    [-1470, 1316, 440, 970, 316],
+    [-1470, 1316, 440, 970, 355],
     [-461, 2164, 274, 146, 67],
     [-690, 2394, 407, 223, 160],
-    [-165, 2386, 455, 312, 252],
-    [183, 2166, 336, 267, 140],
-    [520, 2484, 420, 434, 416],
-    [935, 2265, 552, 720, 301],
-    [836, 1270, 559, 850, 431],
+    [-165, 2386, 455, 312, 189],
+    [183, 2166, 336, 267, 138],
+    [520, 2484, 420, 434, 238],
+    [935, 2265, 552, 720, 248],
+    [836, 1270, 559, 850, 368],
     [761, 194, 414, 699, 330],
     [344, -670, 542, 552, 342],
     [-367, -727, 597, 356, 144],
     [-1379, -484, 514, 411, 201],
-    [-930, 2733, 769, 492, 404],
+    [-930, 2733, 769, 492, 365],
     [-1550, 2720, 674, 695, 496],
     [-2118, 1972, 462, 990, 392],
   ].map(([x, z, rx, rz, height], i) => ({ x, z, rx, rz, height, seed: i + 88 })),
@@ -116,13 +116,45 @@ export function islandElevation(island: Island, x: number, z: number) {
   return y;
 }
 
-export function makeIsland(land: Island) {
+const segments = 112,
+  side = segments + 1,
+  tileBytes = side * side;
+
+export function reliefTiles(bytes: Uint8Array) {
+  const mountains = islets.filter((land) => land.height > 130);
+  if (bytes.length !== mountains.length * tileBytes) throw RangeError("Incorrect ridge atlas size");
+  return new Map(
+    mountains.map((land, i) => [land, bytes.subarray(i * tileBytes, (i + 1) * tileBytes)]),
+  );
+}
+
+function shelter(tile: Uint8Array, index: number) {
+  const height = tile[index];
+  const x = index % side,
+    z = Math.floor(index / side);
+  const edge = Math.min(x, z, segments - x, segments - z);
+  if (edge < 2) return 1;
+  let basin = 0;
+  for (const step of [2, Math.min(edge, 7)]) {
+    const row = step * side;
+    const sum = tile[index - step] + tile[index + step] + tile[index - row] + tile[index + row];
+    basin += (sum * 0.25 - height) / step;
+  }
+  return 1 - 0.46 * smooth(-1.3, 5.4, basin);
+}
+
+export function makeIsland(land: Island, tile?: Uint8Array) {
   const { x, z, rx, rz, seed } = land;
-  const density = land.height > 130 ? 110 : land === headland ? 116 : 66;
+  const density = land.height > 130 ? segments : land === headland ? 116 : 66;
   const p = surface(density, density, (u, v) => {
     const wx = x + (v - 0.5) * rx * 2.5;
     const wz = z + (u - 0.5) * rz * 2.5;
-    return [wx, islandElevation(land, wx, wz), wz];
+    const h = tile
+      ? (tile[Math.round(v * segments) * side + Math.round(u * segments)] / 255) *
+          (land.height + 3.5) -
+        3.5
+      : islandElevation(land, wx, wz);
+    return [wx, h, wz];
   });
   const { vertices: a } = p;
   for (let i = 0; i < a.length; i += 12) {
@@ -138,18 +170,19 @@ export function makeIsland(land: Island) {
     a[i + 8] = 0.64 + detail * 0.36;
     a[i + 9] = grass;
     a[i + 10] = seed * 0.002;
-    a[i + 11] = 0.62 + 0.38 * ny;
+    a[i + 11] = tile ? shelter(tile, i / 12) : 0.62 + 0.38 * ny;
   }
   return p;
 }
 
-export function createIslands(renderer: Renderer, art: Library) {
+export function createIslands(renderer: Renderer, art: Library, atlas: Uint8Array) {
+  const tiles = reliefTiles(atlas);
   const kit = new SetBuilder(renderer);
   try {
     const stone = art.surface("strata", { variant: 6, normalScale: 0.67 });
     for (const island of islets)
       kit.add(
-        makeIsland(island),
+        makeIsland(island, tiles.get(island)),
         { ...stone, surface: "custom", occluder: true },
         { model: transform(), roughness: 0.95 },
       );
@@ -194,7 +227,12 @@ if(materialVariant()==6u){
  let scree=mix(vec3f(.51,.46,.367),stone,smoothstep(.7,2.55,f.world.y));
  s.albedo=mix(scree*(.58+grain*.67),brush,f.color.g);
  s.roughness=.85;
- s.albedo*=.72+.38*noise(p*.06);
+ s.albedo*=(.76+.4*noise(p*.06))*mix(.3,1.,f.color.a);
+ let fold=smoothstep(.44,.75,noise(p*.031)+noise(p*.103)*.24);
+ let canopy=mix(vec3f(.048,.1,.037),vec3f(.108,.139,.048),fold);
+ let forest=smoothstep(.37,.87,f.color.g+fold*.14)*smoothstep(6.,26.,f.world.y);
+ let sunlit=mix(vec3f(.9,.96,1.08),vec3f(1.13,1.03,.91),fold);
+ s.albedo=mix(s.albedo*sunlit,canopy*(f.color.a*f.color.a)*(grain+.67),forest*.92);
  return s;
 }
 `;

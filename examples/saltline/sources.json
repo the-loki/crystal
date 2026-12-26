@@ -53,5 +53,10 @@
     "name": "cliff_side_arm_1k.jpg",
     "size": 551350,
     "sha256": "6ec77eadb99d00a0a0e68ae40b09e4cc4931941ada1114e5a4d9dd94e8a046dd"
+  },
+  {
+    "name": "USGS_13_n37w118.tif",
+    "size": 450656192,
+    "sha256": "c17fde79e5527071b0719261d341df08d24b262f28508be56c6508d7ede47f2f"
   }
 ]

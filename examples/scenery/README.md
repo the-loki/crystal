@@ -13,6 +13,10 @@
 | 雨幕遗庭 | blocks   | [Medieval Blocks 05](https://polyhaven.com/a/medieval_blocks_05)       |
 | 雨幕遗庭 | moss     | [Mossy Sandstone](https://polyhaven.com/a/mossy_sandstone)             |
 
+## 海岛高程
+
+风切海岸的山体由 [USGS 3DEP](https://www.usgs.gov/3d-elevation-program/about-3dep-products-services) 的[约 10 米数字高程数据](https://data.usgs.gov/datacatalog/data/USGS%3A3a81321b-c153-416f-98b7-cc8e5f0e17c3)加工而成。原始地形来自 [n37w118 瓦片](https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/n37w118/USGS_13_n37w118.tif)，长度与 SHA-256 记录在[海岸清单](../saltline/sources.json)。取 16 个不同的局部山峰，旋转、重采样并增强山脊。向岸线收低，沿边缘压到海平面下 3.5 米。每片为 113 × 113 的 8 位相对高度。游戏载入 118356 字节的 `ridges.bin.gz`，校验解压后用两个采样半径估算沟谷的环境遮蔽。网格上传后释放高度图。岛屿布局、尺寸、岸线和气候是虚构的。
+
 ## 处理与复核
 
 - 上游文件的字节数和 SHA-256 指纹保存在[海岸清单](../saltline/sources.json)及[遗迹清单](../veilward/sources.json)。下载后先比对上游给出的文件长度和摘要，再独立记录 SHA-256。上游元数据和网页图片不随包分发。

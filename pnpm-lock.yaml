@@ -362,6 +362,9 @@ importers:
       '@crystal/sky':
         specifier: workspace:*
         version: link:../../packages/sky
+      '@crystal/streaming':
+        specifier: workspace:*
+        version: link:../../packages/streaming
       '@crystal/taa':
         specifier: workspace:*
         version: link:../../packages/taa

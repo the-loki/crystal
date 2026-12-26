@@ -9,18 +9,19 @@ import { createLighting } from "@crystal/scenery/lighting";
 import type { Screen } from "@crystal/scenery/mount";
 import { loadScans, type Scans } from "@crystal/scenery/scans";
 import { createStage, type Stage } from "@crystal/scenery/stage";
+import { withPackedBytes } from "@crystal/streaming";
 import { createBeacon, islandGarden } from "./beacon.ts";
 import { arcadeLight } from "./bounce.ts";
 import { chaseView } from "./camera.ts";
 import { carSurfaceWGSL, createCar, groupCars } from "./car/index.ts";
 import { circuitSurfaceWGSL, createCircuit } from "./circuit.ts";
-import { coastAssets, coastScan } from "./content.ts";
+import { coastAssets, coastScan, ridgeAtlas } from "./content.ts";
 import { liveries, type RaceInput, race, racer } from "./field.ts";
 import { createSpeedFx, speedSurfaceWGSL } from "./fx/index.ts";
 import { createGallery, galleryLights } from "./gallery.ts";
 import { createGates, gateSurfaceWGSL } from "./gates.ts";
 import { createIslands, islandSurfaceWGSL } from "./islands.ts";
-import { coastLight } from "./light.ts";
+import { coastLight, coastMist } from "./light.ts";
 import { createMarina, marinaSurfaceWGSL } from "./marina/index.ts";
 import { createRiviera, rivieraSurfaceWGSL } from "./riviera.ts";
 import { trackPosition } from "./road.ts";
@@ -46,10 +47,16 @@ function landscape(engine: Engine<RaceInput>, stage: Stage, art: Library) {
   const { device } = engine.surface,
     memory = engine.resources,
     { renderer } = stage.view;
-  return ResourceScope.build((scope) => {
+  return ResourceScope.load(async (scope) => {
     const circuit = scope.own(createCircuit(renderer, art));
     const span = scope.own(createViaduct(renderer));
-    const islands = scope.own(createIslands(renderer, art));
+    const islands = scope.own(
+      await withPackedBytes(
+        { ...ridgeAtlas, url: new URL("./assets/ridges.bin.gz", document.baseURI) },
+        memory,
+        (bytes) => createIslands(renderer, art, bytes),
+      ),
+    );
     const beacon = scope.own(createBeacon(renderer));
     const sea = scope.own(createSea(device, stage.view, memory));
     const marina = scope.own(createMarina(renderer));
@@ -109,11 +116,11 @@ function landscape(engine: Engine<RaceInput>, stage: Stage, art: Library) {
 
 function scenery(engine: Engine<RaceInput>, scans: Scans, stage: Stage) {
   const { art } = scans;
-  return ResourceScope.build((scope) => {
+  return ResourceScope.load(async (scope) => {
     const { view } = stage,
       { renderer } = view,
       world = engine.world;
-    const land = scope.own(landscape(engine, stage, art));
+    const land = scope.own(await landscape(engine, stage, art));
     const gates = scope.own(createGates(renderer));
     const fx = createSpeedFx(renderer, engine.resources);
     scope.defer(fx.dispose);
@@ -173,15 +180,7 @@ function scenery(engine: Engine<RaceInput>, scans: Scans, stage: Stage) {
           shadowBias: 0.000085,
           exposure: 1,
         },
-        fog: {
-          layers: [{ density: 0.00076, height: 22, falloff: 0.003 }],
-          color: [0.295, 0.47, 0.665],
-          sky: false,
-          distance: 2000,
-          sun: 0.006,
-          start: 26,
-          anisotropy: 0.15,
-        },
+        fog: coastMist,
         ao: { radius: 1.12, intensity: 1.16 },
         post: {
           bloom: 0.076 + player.boost * 0.018,
@@ -259,7 +258,7 @@ export function createScene(engine: Engine<RaceInput>, screen: Screen) {
     const scans = scope.own(
       await loadScans(engine.surface.device, memory, stage, coastAssets, coastScan, screen),
     );
-    const content = scope.own(scenery(engine, scans, stage));
+    const content = scope.own(await scenery(engine, scans, stage));
     return {
       systems: content.systems,
       operations: [...stage.operations(), ...scans.operations, ...lighting.operations],
