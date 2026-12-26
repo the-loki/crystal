@@ -177,8 +177,7 @@ fn fresnel(f0:vec3f,cosine:f32)->vec3f{
   let x=1.0-cosine;
   return f0+(1.0-f0)*(x*x*x*x*x);
 }
-fn sunLight(s:Surface,v:vec3f,f0:vec3f,nv:f32) -> vec3f {
-  let l=normalize(frame.sun.xyz);
+fn directLight(s:Surface,v:vec3f,f0:vec3f,nv:f32,l:vec3f,radiance:vec3f) -> vec3f {
   let h=unit(l+v);
   let nl=saturate(dot(s.normal,l));
   let nh=saturate(dot(s.normal,h));
@@ -191,7 +190,7 @@ fn sunLight(s:Surface,v:vec3f,f0:vec3f,nv:f32) -> vec3f {
   let visibility=0.5/max(smithV+smithL,0.00001);
   let F=fresnel(f0,saturate(dot(v,h)));
   let diffuse=(1.0-F)*(1.0-s.metallic)*s.albedo*INV_PI;
-  return (diffuse+F*distribution*visibility)*frame.radiance.rgb*nl;
+  return (diffuse+F*distribution*visibility)*radiance*nl;
 }
 fn bounce(s:Surface,v:vec3f,f0:vec3f,nv:f32,baked:vec3f)->vec3f {
   let hemisphere=mix(0.48,1.0,s.normal.y*0.5+0.5);
@@ -223,7 +222,8 @@ fn filterShadow(uv:vec2f,depth:f32)->f32 {
 }
 `;
 
-const shadeSource = /* wgsl */ `
+function shadeSource(local: string) {
+  return /* wgsl */ `
 fn shadow(world:vec3f,n:vec3f)->f32 {
   if(frame.sun.w==0.0){return 1.0;}
   let pos=frame.light * vec4f(world,1.0);
@@ -244,13 +244,15 @@ fn shadow(world:vec3f,n:vec3f)->f32 {
   let f0=mix(vec3f(0.04),s.albedo,s.metallic);
   let baked=textureSample(lightmap,mapSampler,f.uv).rgb;
   if(dot(vec4f(f.world,1.0),frame.clipPlane)<0.0){discard;}
-  let light=sunLight(s,v,f0,nv)*shadow(f.world,s.normal)+bounce(s,v,f0,nv,baked)+s.emission;
+  let sun=directLight(s,v,f0,nv,normalize(frame.sun.xyz),frame.radiance.rgb);
+  let light=sun*shadow(f.world,s.normal)+bounce(s,v,f0,nv,baked)+s.emission${local ? "+localLights(f,s,v,f0,nv)" : ""};
   let density=length(toCamera)*frame.fog.a;
   let fogged=mix(light,frame.fog.rgb,1.0-exp(-density*density));
   return vec4f(display(fogged),1.0);
 }
 `;
+}
 
-export function meshSource(custom: string, shadow = standardShadow) {
-  return lighting + shadow + vertexSource + surfaces(custom) + brdf + shadeSource;
+export function meshSource(custom: string, shadow = standardShadow, local = "") {
+  return lighting + shadow + vertexSource + surfaces(custom) + brdf + local + shadeSource(local);
 }
