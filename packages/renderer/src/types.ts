@@ -29,6 +29,7 @@ export const surfaceIds = {
 };
 export type SurfaceKind = keyof typeof surfaceIds;
 export interface Batch {
+  castShadow?: boolean;
   surface?: SurfaceKind;
   materialGroup?: GPUBindGroup;
   mesh: Mesh;

@@ -60,10 +60,11 @@ function cull({ encoder, batches, programs }: Context) {
 }
 
 function shadows({ encoder, batches, programs, frame, uniforms }: Context) {
+  const casters = frame.batches.filter((batch) => batch.castShadow !== false);
   programs.shadow.record({
     light: uniforms.subarray(44, 60),
     camera: frame.camera.position,
-    batches: frame.batches,
+    batches: casters,
     bounds(mesh) {
       if (!(mesh instanceof Geometry)) throw Error("Unknown shadow mesh");
       return mesh.bounds;
@@ -81,7 +82,8 @@ function shadows({ encoder, batches, programs, frame, uniforms }: Context) {
       });
       pass.setPipeline(programs.caster);
       if (project) pass.setBindGroup(1, project, offset === undefined ? [] : [offset]);
-      for (const batch of batches) batch.encode(pass, true);
+      for (const batch of batches)
+        if (frame.batches[batch.index].castShadow !== false) batch.encode(pass, true);
       pass.end();
     },
   });

@@ -293,3 +293,21 @@ export async function checkShadowHistoryPressure(device: GPUDevice) {
     check(memory.status().count === 0, "Leaked history reservation");
   }
 }
+export async function checkShadowCasterSwitch(device: GPUDevice) {
+  const world = scene(device, { pageSize: 96, maxLevel: 0 });
+  try {
+    const dark = await world.paint();
+    world.obstacle.castShadow = false;
+    const lit = await world.paint();
+    check(lit[center] > dark[center] + 75, "Opted-out objects still cast shadows");
+    world.obstacle.instances[0].model = matrix(1.18, 0, 0.05);
+    await world.paint();
+    check(world.shadow.stats().writes === 0, "Moving a noncaster invalidated virtual pages");
+    world.obstacle.instances[0].model = matrix(1.6, 0, 0.05);
+    world.obstacle.castShadow = true;
+    const again = await world.paint();
+    check(lit[center] > again[center] + 75, "Re-enabled caster failed to update the page");
+  } finally {
+    await world.destroy();
+  }
+}
