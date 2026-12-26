@@ -133,3 +133,18 @@ test("the wheel finish turns with the spokes instead of sampling the canyon wall
     city.destroy();
   }
 });
+
+test("the terraced ward leaves a second straight flight between the northern houses", () => {
+  const hulls = relicColliders(heightAt);
+  let density = 0;
+  for (let u = 550; u <= 1170; u += 5) {
+    const route = world(u, 452, -434);
+    assert.ok(route[1] - heightAt(route[0], route[2]) > 35);
+    assert.ok(gap(hulls, route) >= 35, "blocked northern approach");
+    for (const v of [-553, -298]) {
+      const [x, , z] = world(u, 0, v);
+      if (!gap(hulls, [x, heightAt(x, z) + 34, z])) density++;
+    }
+  }
+  assert.ok(density > 77, "the former worker district needs houses along both edges");
+});

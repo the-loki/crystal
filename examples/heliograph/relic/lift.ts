@@ -1,6 +1,8 @@
 import type { Color, Vec3 } from "@crystal/geometry";
 import type { Collider, HeightAt } from "../flight/terrain.ts";
 import { crown, shoulderHulls } from "./crown.ts";
+import { embankment, inclineHulls, transfer } from "./transfer.ts";
+import { settlement } from "./ward.ts";
 import { winchHulls } from "./winch.ts";
 import {
   ash,
@@ -61,12 +63,14 @@ function intake(add: Build) {
   add([61, 189, 76], [302, 8, 156], ash);
 }
 
-function works(_heightAt: HeightAt) {
+function works(heightAt: HeightAt) {
   const pieces: Pier[] = [];
   const add: Build = (at, size, color) => pieces.push({ at, size, color });
   hoist(add);
   crown(add);
   intake(add);
+  settlement(heightAt, add);
+  transfer(heightAt, add);
   return pieces;
 }
 
@@ -74,6 +78,7 @@ export function relicColliders(heightAt: HeightAt): readonly Collider[] {
   const hulls = works(heightAt).map(({ at, size }) => ({ center: world(...at), size, yaw }));
   winchHulls(hulls);
   shoulderHulls(hulls);
+  inclineHulls(hulls);
   return hulls;
 }
 export function skyline(yard: Yard) {
@@ -92,6 +97,7 @@ export function skyline(yard: Yard) {
       );
     else f.block(at, size, color);
   }
+  embankment(f);
   yard.add(f.finish());
 }
 

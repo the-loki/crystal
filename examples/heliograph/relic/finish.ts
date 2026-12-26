@@ -72,6 +72,16 @@ if(materialVariant()>=2100u&&materialVariant()<2200u){
  let axisB=unit(cross(s.normal,along));
  let chip=.142*grain+.087*pit;
  s.normal=unit(s.normal+along*(chip+raised)+axisB*(.21*pit-.054*grain+.33*raised));
+ if(tag==6.){
+   let pane=vec2f(q.x/2.93,(q.y-.27)/5.24);
+   let shutters=hash(floor(pane));
+   let joint=1.-smoothstep(.026,.041+.33*w,abs(fract(pane.x)-.5));
+   let beam=(1.-smoothstep(.01,.04+.21*w,abs(fract(pane.y)-.5)))*detail;
+   s.albedo=vec3f(.017,.033,.041)*(.41+shutters*1.58)+vec3f(.15,.123,.09)*saturate(joint*detail+beam);
+   s.roughness=.161+.286*stain;
+   s.metallic=.75;
+   s.emission=vec3f(.94,.601,.28)*(.019+.033*shutters);
+ }
  if(tag==5.){
    s.emission=f.color.rgb*4.;
  }
