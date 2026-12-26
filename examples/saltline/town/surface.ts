@@ -204,6 +204,54 @@ if(materialVariant()==600u){
        s.albedo+=.78*ink*rows*(1.-smoothstep(-dx,dx,edge));
        if(q.y<.115||q.y>.87){s.albedo+=vec3f(.21,.182,.067);}
     }
+    case 22u:{
+      s.emission+=s.albedo*1.977;
+      s.roughness=.271;
+      s.coat=.316;
+      s.coatRoughness=.152;
+    }
+    case 23u:{
+      let hot=select(0.,1.,s.albedo.r>s.albedo.g);
+      let sea=mix(vec3f(.017,.104,.128),vec3f(.156,.018,.021),hot);
+      let dusk=mix(vec3f(.306,.693,.605),vec3f(.914,.374,.117),hot);
+      let poster=mix(sea,dusk,1.-smoothstep(.17,.956,q.y));
+      let disc=1.-smoothstep(.273,.285,length((q-vec2f(.34+.28*hot,.681))*vec2f(1.,1.718)));
+      let sun=mix(poster,vec3f(.989,.596,.111),disc);
+      let coast=.241+.137*sin(8.*q.x+hot*2.)+.035*sin(18.*q.x);
+      let ridge=1.-smoothstep(coast,coast+.009,q.y);
+      let crest=1.-smoothstep(.008,.018,abs(q.y-coast-.048));
+      s.albedo=mix(mix(sun,sea*.419,ridge),dusk,crest);
+      s.emission=s.albedo*.672;
+      s.roughness=.252;
+    }
+    case 24u:{
+      let rim=1.-saturate(dot(s.normal,unit(frame.eye.xyz-w)));
+      s.emission=s.albedo*(.064+.084*rim*rim);
+      s.roughness=.901;
+    }
+    case 25u:{
+      let letters=smoothstep(.039,.744,s.albedo.r);
+      s.albedo=mix(vec3f(.011,.019,.021),vec3f(.43,.21,.044),letters);
+      s.roughness=.812;
+      s.emission=vec3f(1.73,1.086,.419)*letters;
+    }
+    case 26u:{
+      let view=unit(frame.eye.xyz-w);
+      let rim=1.-saturate(dot(view,s.normal));
+      let sheet=mix(0.,.113,noise(w.xz*1.71));
+      let dark=smoothstep(.643,.961,q.y);
+      let x=q.x+.243*dot(view,vec3f(s.normal.z,0.,-s.normal.x));
+      let arch=length(vec2f(fract(x)-.5,(q.y-.732)*2.8));
+      let edge=1.-smoothstep(.006,.033,abs(arch-.371));
+      let bollard=1.-smoothstep(.08,.121,abs(fract(x)-.5));
+      let drape=.611+.231*sin(x*39.);
+      let flare=exp(-23.*arch*arch)+edge*.248+bollard*.166;
+      let interior=mix(vec3f(.097,.013,.007),vec3f(.641,.27,.029),flare);
+      s.albedo=vec3f(.011,.019,.024)+vec3f(.091,.167,.174)*(sheet+rim*rim);
+      s.emission=interior*(.672+dark*.238)*drape+vec3f(.613,.193,.031)*flare;
+      s.roughness=.216;
+      s.coat=.671;s.coatRoughness=.153;
+    }
     case 21u:{
        let ripple=noise(w.xz*13.+w.y*5.+frame.eye.w*.93);
        let spray=noise(w.xz*29.+w.y*14.+frame.eye.w*3.15);

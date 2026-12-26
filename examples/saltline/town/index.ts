@@ -34,7 +34,7 @@ function placement(p: Parcel, levels: Group[]) {
   const model = transform(
     position,
     [0, yaw, 0],
-    p.type === "palace" ? 1 : [width / 10, scale, depth / 9],
+    p.type === "palace" || p.type === "cinema" ? 1 : [width / 10, scale, depth / 9],
   );
   const hill = p.lane > 28;
   const t = Math.sin(p.d * 38.32) * (hill ? 0.172 : 0.076);

@@ -38,7 +38,8 @@ export const homes = [
   "villa",
   "rosa",
 ] as const;
-export type Kind = (typeof homes)[number] | "bar" | "deck" | "church" | "tower" | "palace";
+export type Kind =
+  (typeof homes)[number] | "bar" | "deck" | "church" | "tower" | "palace" | "cinema";
 export interface Parcel {
   type: Kind;
   region: number;
@@ -192,8 +193,8 @@ function street(
       rng(7.78, 9.37),
       row >= 2 ? rng(0.779, 1.34) : rng(0.93, 1.1),
     );
-    // Reserve three adjoining frontage plots without shifting the next street's seed.
-    const reserved = row === 0 && c > 1635 && c < 1676;
+    // Reserve adjoining frontage plots without shifting the next street's seed.
+    const reserved = row === 0 && ((c > 1635 && c < 1676) || (c > 6 && c < 33));
     if (!reserved) parcels.push(parcel);
     planting(reserved ? [] : plants, parcel, row, rng);
   }
@@ -208,6 +209,7 @@ export function survey() {
     for (const [a, b] of right) street(parcels, plants, region, -1, a, b);
   }
   parcels.push(
+    lot("cinema", 0, 18.8, 19.681, 22.531, 9.174),
     lot("palace", 2, 1655.2, 19.65, 35.53, 9.21),
     lot("church", 1, 990, 34.73, 19.5, 9.45),
     lot("tower", 1, 970, 19.1, 8.6, 8.35, 1.23),

@@ -23,6 +23,11 @@ export const tag = {
   menu: 19,
   shade: 20,
   water: 21,
+  marquee: 22,
+  bill: 23,
+  velvet: 24,
+  cinemaSign: 25,
+  foyer: 26,
 };
 export const ivory: Vec3 = [0.815, 0.721, 0.549];
 export const white: Vec3 = [0.947, 0.885, 0.718];
