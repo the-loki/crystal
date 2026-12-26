@@ -208,6 +208,16 @@ importers:
 
   packages/core: {}
 
+  packages/effects:
+    dependencies:
+      '@crystal/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@crystal/gpu':
+        specifier: workspace:*
+        version: link:../gpu
+
   packages/engine:
     dependencies:
       '@crystal/agent':
@@ -219,6 +229,8 @@ importers:
       '@crystal/gpu':
         specifier: workspace:*
         version: link:../gpu
+
+  packages/geometry: {}
 
   packages/gpu: {}
 
