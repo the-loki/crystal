@@ -146,7 +146,7 @@ export function createBasin(
         time,
         camera,
         batches,
-        lights: solar.lights(),
+        lights: [...solar.lights(), ...quarry.lights()],
         sky: forecast(shot, eclipse),
         post: { ...post, exposure: post.exposure * (1 + 1.95 * eclipse ** 6) },
         fog: haze,
