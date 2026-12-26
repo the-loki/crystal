@@ -122,3 +122,26 @@ test("The starting runway retains the airship silhouette without streaming every
   assert.ok(bytes < 10 * 1024 ** 2);
   traffic.destroy();
 });
+
+test("A malformed replay packet leaves the last valid frame intact", () => {
+  const { build } = inspect();
+  const traffic = build();
+  const eye = [2048, 743, 7614] as const;
+  const batch = traffic.update(eye, 16, 0.5, eye, 0);
+  const row = batch.map((r) => r.revision);
+  for (const [time, active, eclipse] of [
+    [NaN, 0, 0],
+    [1, 3.2, 0.2],
+    [20, 0.2, -0.2],
+  ]) {
+    assert.throws(() => traffic.update(eye, time, active, eye, eclipse), /traffic/i);
+  }
+  assert.throws(() => traffic.update([1, NaN, 2], 14, 0.7, eye, 0), /traffic/i);
+  assert.throws(() => traffic.update(eye, 2, 0.4, [Infinity, 0, 1], 0), /traffic/i);
+  assert.ok(row.length > 0);
+  assert.deepEqual(
+    batch.map((r) => r.revision),
+    row,
+  );
+  traffic.destroy();
+});

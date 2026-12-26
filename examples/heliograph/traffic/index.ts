@@ -93,6 +93,14 @@ export function createTraffic(
       eclipse: number,
     ): readonly Row[] {
       if (closed) throw Error("Air traffic released");
+      if (
+        !eye.every(Number.isFinite) ||
+        !craft.every(Number.isFinite) ||
+        !Number.isFinite(time) ||
+        !(active >= 0 && active <= 1) ||
+        !(eclipse >= 0 && eclipse <= 1)
+      )
+        throw RangeError("Invalid traffic state");
       layers.length = 0;
       rotate(time, active);
       unload(time, active);

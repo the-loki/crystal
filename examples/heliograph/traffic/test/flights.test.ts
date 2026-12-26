@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { transform, transformPoint } from "@crystal/geometry";
+import type { Instance } from "@crystal/renderer";
 import { allowsRock } from "../../terrain/rocks.ts";
 import { courierAt, lanes } from "../flights.ts";
 import { heightAt, inspect } from "./field.ts";
@@ -54,7 +55,7 @@ test("Rendered freight columns bank around their published positions, then disap
       (item) => item.model[12] === expected[12] && item.model[14] === expected[14],
     );
     assert.ok(n >= 0);
-    const craft = row.instances[n];
+    const craft: Instance = row.instances[n];
     assert.deepEqual(craft.model, expected);
     models.add(craft.motionId);
   }
