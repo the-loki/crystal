@@ -398,3 +398,40 @@ test("Accounting reserves one matrix per unique retained transform, including sh
   assert.equal(memory.usage().ram.used, matrices.size * 64);
   scene.destroy();
 });
+
+test("The gatehouse hides the eye of the dial until the broken court opens onto the bridge", () => {
+  const { renderer, art, data, surfaces } = stage();
+  const scene = createTemple(renderer, art);
+  const walls: Vec3[][] = [];
+  for (const { mesh, pbr, instances } of scene.batches) {
+    if (!pbr || surfaces.get(pbr) !== 702) continue;
+    const part = data.get(mesh);
+    assert.ok(part);
+    const { vertices, indices } = part;
+    for (const { model } of instances) {
+      const points = Array.from({ length: vertices.length / 12 }, (_, i) =>
+        transformPoint(model, [vertices[12 * i], vertices[12 * i + 1], vertices[12 * i + 2]]),
+      );
+      for (let i = 0; i < indices.length; i += 3) {
+        const tri = [points[indices[i]], points[indices[i + 1]], points[indices[i + 2]]];
+        if (tri.every(([x, , z]) => Math.abs(x) < 24 && z > 10 && z < 72)) walls.push(tri);
+      }
+    }
+  }
+  function hidden(eye: number) {
+    // Project the ray from the chase camera to the centre of the great dial.
+    const lift = (17.7 - 2.491) / (86 - eye);
+    return walls.some((tri) => {
+      if (tri.every(([, , z]) => z <= eye)) return false;
+      const [a, b, c] = tri.map(([x, y, z]) => [
+        x + (0.512 * (86 - z)) / (86 - eye),
+        y - 2.491 - lift * (z - eye),
+      ]);
+      const cross = (p: number[], q: number[]) => p[0] * q[1] - p[1] * q[0];
+      const sides = [cross(a, b), cross(b, c), cross(c, a)];
+      return sides.every((s) => s > 0) || sides.every((s) => s < 0);
+    });
+  }
+  assert.deepEqual([-30.31, -12.31, 20, 38].map(hidden), [true, true, false, false]);
+  scene.destroy();
+});

@@ -7,6 +7,7 @@ import type { Library } from "@crystal/scenery";
 import { causeway } from "./causeway.ts";
 import { clock } from "./clock.ts";
 import { falls } from "./falls.ts";
+import { gatehouse } from "./gatehouse.ts";
 import { platform } from "./ground.ts";
 import { growth } from "./growth.ts";
 import { engrave } from "./inlay.ts";
@@ -16,7 +17,7 @@ import { lamps } from "./lights.ts";
 import { pennants } from "./pennants.ts";
 import { sentinels } from "./sentinel.ts";
 import { shrines } from "./shrines.ts";
-import { thresholds } from "./thresholds.ts";
+import { gates, thresholds } from "./thresholds.ts";
 
 export { templeSurfaceWGSL } from "./finish.ts";
 
@@ -88,6 +89,7 @@ export function createTemple(
     animated.push(clock(site));
     sentinels(site);
     thresholds(site);
+    gatehouse(site, gates[1][0]);
     animated.push(pennants(site));
     falls(site);
     growth(site);
