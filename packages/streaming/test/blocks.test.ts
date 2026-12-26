@@ -460,3 +460,56 @@ test("Corrupt geometry references and gzip expansion overruns are rejected even 
   await assert.rejects(openBlocks(entry(), { memory }));
   assert.equal(memory.status().ram.used, 0);
 });
+
+import { withPackedBytes } from "@crystal/streaming";
+
+test("A single packed terrain tile verifies integrity and reserves compressed and expanded bytes before transfer", async (t) => {
+  const data = Buffer.from([11, 3, 47, 199, 21, 217, 9]);
+  const gzip = gzipSync(data);
+  const siteUnderTest = await site((_, res) => {
+    res.end(gzip);
+    return true;
+  });
+  t.after(siteUnderTest.close);
+  const ref = {
+    url: siteUnderTest.entry.url,
+    bytes: gzip.length,
+    unpacked: data.length,
+    sha256: hash(gzip),
+  };
+  const memory = new Memory();
+  const result = await withPackedBytes(ref, memory, async (samples) => {
+    await Promise.resolve();
+    assert.equal(memory.status().ram.used, data.length + gzip.length);
+    return samples.slice();
+  });
+  assert.deepEqual(result, Uint8Array.from(data));
+  assert.equal(memory.status().count, 0);
+  const skip = () => assert.fail("Unverified terrain was decoded");
+  await assert.rejects(withPackedBytes(ref, new Memory({ ram: gzip.length }), skip), BudgetError);
+  const stop = new AbortController();
+  stop.abort();
+  await assert.rejects(withPackedBytes(ref, memory, skip, stop.signal), { name: "AbortError" });
+  for (const bad of [
+    { url: new URL("file:///untrusted") },
+    { unpacked: -1 },
+    { unpacked: 1024 ** 3 },
+    { sha256: "bad" },
+  ])
+    await assert.rejects(withPackedBytes({ ...ref, ...bad }, memory, skip), RangeError);
+  assert.equal(siteUnderTest.requests.length, 1);
+  for (const bad of [
+    { bytes: ref.bytes + 1 },
+    { unpacked: ref.unpacked + 1 },
+    { unpacked: ref.unpacked - 1 },
+    { sha256: hash(data) },
+  ])
+    await assert.rejects(withPackedBytes({ ...ref, ...bad }, memory, skip));
+  await assert.rejects(
+    withPackedBytes(ref, memory, () => {
+      throw Error("Consumer failure");
+    }),
+    /Consumer failure/,
+  );
+  assert.equal(memory.status().count, 0);
+});

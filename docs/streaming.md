@@ -153,3 +153,23 @@ const hills = createTerrain(renderer, {
 - `createTerrain` 先为根页申请 RAM 再生成顶点。自定义源提供的 `initial` 在安装期间计费，外部长期缓存、解压工作区和网络副本需由来源自行登记。根页无法容纳时构造器抛出 `BudgetError`。
 - 子页在启动加载前按声明的 `bytes` 占用 RAM，等待安装时继续计费。上传完成、丢弃或加载失败后归还。取消中的请求即使已从 `stats().pending` 移除，也会在共享 RAM 的 `pending` 中保留到加载函数结束。忽略取消且从不结束的加载器会持续占用预算。
 - 余下 RAM 不够下一页时暂停派发，`budgetLimited` 增加一次，下一轮 `update` 再尝试。只有一页可用时也可以依次完成整组加载。网格 VRAM 只由渲染器申请，上传失败保留父页，查看 `stats().failed` 并在容量恢复后调用 `retry()`。释放的网格按 GPU 队列完成时间归还显存。
+
+## 单块地形或查询表
+
+`withPackedBytes(entry, memory, consume, signal)` 处理不需要几何索引的单个 gzip 文件。`entry` 提供同源 URL、压缩字节数 `bytes`、解压字节数 `unpacked`、压缩数据的 Base64 SHA-256 `sha256`。可选的最后一个参数是中止信号。压缩数据最多 32 MiB，展开后最多 64 MiB。加载前在共享账本预留两者之和。下载不带身份信息，不跟随重定向，校验完整性和长度。异步处理函数结束后释放临时预算，异常或中止也会释放。
+
+```ts
+import { withPackedBytes } from "@crystal/streaming";
+
+const bounds = await withPackedBytes(tile, memory, (bytes) => {
+  let low = 255,
+    high = 0;
+  for (const sample of bytes) {
+    low = Math.min(low, sample);
+    high = Math.max(high, sample);
+  }
+  return { low, high };
+});
+```
+
+回调接收到的是借用的字节数组。需要长期持有的高度场应另行登记内存，并在回调中复制或转换。多次调用不会共享请求。需要跨场景复用时可以由[资产租约](assets.md)托管结果。

@@ -200,18 +200,7 @@ class Store {
 /** Open only the integrity-checked directory. Page reads return private copies for the caller's staging budget. */
 export async function openBlocks(entry: BlockSource, options: BlockOptions = {}) {
   littleEndian();
-  const { bytes, sha256 } = entry;
-  const url = new URL(entry.url.href);
-  if (
-    !/^https?:$/.test(url.protocol) ||
-    url.username ||
-    url.password ||
-    url.hash ||
-    (globalThis.location && url.origin !== globalThis.location.origin)
-  )
-    throw RangeError("Expected a same-origin geometry URL without credentials");
-  const source = { bytes, sha256, url };
-  validateDigest(source, limits.index);
+  const source = verifiedSource(entry, limits.index);
   const signal = options.signal ?? new AbortController().signal;
   signal.throwIfAborted();
   const store = new Store(source, options);
@@ -262,4 +251,46 @@ export async function openBlocks(entry: BlockSource, options: BlockOptions = {})
     trim: () => store.trim(),
     destroy,
   };
+}
+
+function verifiedSource(entry: BlockSource, limit: number) {
+  const { bytes, sha256 } = entry;
+  const url = new URL(entry.url.href);
+  if (
+    !/^https?:$/.test(url.protocol) ||
+    url.username ||
+    url.password ||
+    url.hash ||
+    (globalThis.location && url.origin !== globalThis.location.origin)
+  )
+    throw RangeError("Expected a same-origin asset URL without credentials");
+  const source = { bytes, sha256, url };
+  validateDigest(source, limit);
+  return source;
+}
+
+export interface PackedBytes extends BlockSource {
+  readonly unpacked: number;
+}
+
+/** Reserve staging through the callback. Copy or transform data before retaining it. */
+export async function withPackedBytes<T>(
+  entry: PackedBytes,
+  memory: Memory,
+  consume: (data: Uint8Array<ArrayBuffer>) => T | Promise<T>,
+  signal: AbortSignal = new AbortController().signal,
+): Promise<T> {
+  const source = verifiedSource(entry, 32 * MiB);
+  const size = bounded(entry.unpacked, 64 * MiB);
+  signal.throwIfAborted();
+  const ticket = memory.reserve("Compressed asset staging", { ram: source.bytes + size });
+  try {
+    const bytes = await download(source.url, source, signal);
+    if (expandedSize(bytes, size) !== size) throw RangeError("Unexpected asset size");
+    const decoded = await inflate(bytes, size, signal);
+    signal.throwIfAborted();
+    return await consume(decoded);
+  } finally {
+    ticket.release();
+  }
 }
