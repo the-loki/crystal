@@ -5,15 +5,19 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { withBrowser } from "./browser.mjs";
 import { buildExamples, scenes } from "./examples.mjs";
+import { geometryMetrics, transfers, versusClassic } from "./profile-geometry.mjs";
 import { serve } from "./server.mjs";
 
 const games = ["saltline", "veilward"];
+const geometryModes = ["classic", "default", "full"];
 const frames = 120,
   warmup = 60;
 
-export function replayStart(tape) {
+export function replayStart(tape, geometryScene) {
   assert.equal(tape?.hz, 60, "Expected a 60 Hz gameplay replay");
-  const start = Math.round(tape.endTick * 0.52);
+  // Sample near clusters on the second cliff road and during the bridge encounter.
+  const ratio = geometryScene === "saltline" ? 0.63 : geometryScene === "veilward" ? 0.32 : 0.52;
+  const start = Math.round(tape.endTick * ratio);
   assert.ok(
     Number.isSafeInteger(tape.endTick) && start >= warmup && start + frames < tape.endTick,
     "Replay does not cover the sample window",
@@ -23,20 +27,43 @@ export function replayStart(tape) {
 
 export function options(args, available = scenes()) {
   const {
-    values: { profile: resolution },
+    values: { profile: resolution, geometry },
     positionals,
   } = parseArgs({
     args,
     allowPositionals: true,
-    options: { profile: { type: "string" } },
+    options: { profile: { type: "string" }, geometry: { type: "string" } },
   });
-  const defaults = resolution === undefined ? available : games;
+  const defaults = resolution === undefined && geometry === undefined ? available : games;
   const names = positionals.length ? positionals : defaults;
   if (!names.every((name) => available.includes(name))) throw Error("Unknown example");
-  if (resolution === undefined) return { names };
+  if (
+    geometry !== undefined &&
+    (![...geometryModes, "compare"].includes(geometry) ||
+      !names.every((name) => games.includes(name)))
+  )
+    throw Error("Expected --geometry classic|default|full|compare with saltline or veilward");
+  const settings = geometry ? { names, geometry } : { names };
+  if (resolution === undefined) return settings;
   if (!["native", "quality"].includes(resolution) || !names.every((name) => games.includes(name)))
     throw Error("Expected --profile native|quality with saltline or veilward");
-  return { names, resolution, viewport: { width: 2560, height: 1440 } };
+  return { ...settings, resolution, viewport: { width: 2560, height: 1440 } };
+}
+
+export function variants({ names, geometry }) {
+  if (geometry) {
+    const modes = geometry === "compare" ? geometryModes : [geometry];
+    return names.flatMap((name) => modes.map((geometry) => ({ name, geometry })));
+  }
+  const list = names.map((name) => ({ name }));
+  if (names.includes("momiji")) {
+    list.push(
+      { name: "momiji", tower: true },
+      { name: "momiji", tower: true, option: "occlusion" },
+      { name: "momiji", option: "taa" },
+    );
+  }
+  return list;
 }
 
 function times(samples) {
@@ -104,11 +131,12 @@ export function workload(name, start, end) {
     stage: [start.stage, end.stage],
     bursts: [start.bursts, end.bursts],
     parries: [start.parries, end.parries],
+    kills: [start.kills, end.kills],
   };
 }
 
 // Only the public operation connection is accessible to the workload.
-async function exercise({ name, tower, frames, warmup, tape, startTick }) {
+async function exercise({ name, tower, frames, warmup, tape, startTick, geometry }) {
   const invoke = async (id, args = {}) => {
     const result = await window.crystal.invoke(id, args);
     if (!result.ok) throw Error(`${id} ${result.error.code}`);
@@ -135,6 +163,13 @@ async function exercise({ name, tower, frames, warmup, tape, startTick }) {
   const count = hz / 60;
   const next = () => new Promise((resolve) => requestAnimationFrame(resolve));
   const game = name === "saltline" ? "race" : "ward";
+  async function snapshot(scene) {
+    if (geometry === "default") {
+      await invoke("stage.geometry.settle");
+      return invoke("stage.geometry.stats");
+    }
+    if (geometry) return (scene ?? (await invoke(`${game}.stats`))).geometry;
+  }
   if (tape) {
     const state = await invoke("replay.play", { tape, mode: "load" });
     if (!state.paused || state.tick !== 0 || !state.replay.active || count !== 1)
@@ -148,9 +183,15 @@ async function exercise({ name, tower, frames, warmup, tape, startTick }) {
     await invoke("game.step", { count: 120 });
   }
   await invoke("trace.configure", { enabled: true, gpu: true, capacity: frames });
-  let start;
+  let start, initial;
   for (let i = 0; i < warmup + frames; i++) {
-    if (tape && i === warmup) start = await invoke(`${game}.state`);
+    // Give the new view time to request deeper cuts, then leave the remaining warmup uninterrupted.
+    if (geometry === "default" && i < warmup / 2 && i % 4 === 0)
+      await invoke("stage.geometry.settle");
+    if (tape && i === warmup) {
+      start = await invoke(`${game}.state`);
+      initial = await snapshot();
+    }
     await next();
     if (name === "pinball" && (i === warmup - 16 || i === warmup))
       await invoke("pinball.input", { key: "launch", down: i < warmup });
@@ -160,7 +201,9 @@ async function exercise({ name, tower, frames, warmup, tape, startTick }) {
   const rows = await readTrace();
   const { lastError, paused, replay } = await invoke("game.status");
   const prefix = tape ? game : name === "momiji" ? "garden" : "";
-  const { visible, occluded, triangles } = prefix ? await invoke(`${prefix}.stats`) : {};
+  const scene = prefix ? await invoke(`${prefix}.stats`) : {};
+  const { visible, occluded, triangles } = scene;
+  const final = await snapshot(scene);
   let playback;
   if (tape) {
     if (!paused || !replay.active) throw Error("Playback ended during the measurement");
@@ -177,37 +220,38 @@ async function exercise({ name, tower, frames, warmup, tape, startTick }) {
   const gpu = await invoke("gpu.inspect");
   const memory = await invoke("resources.status");
   await invoke("trace.configure", { enabled: false });
-  return { rows, playback, gpu, memory, lastError, visible, occluded, triangles };
+  return { rows, playback, gpu, memory, lastError, visible, occluded, triangles, initial, final };
 }
 
-async function recording(name) {
+async function recording(name, geometry) {
   if (!games.includes(name)) return {};
   const file = new URL(`../examples/replays/${name}.json`, import.meta.url);
   const tape = JSON.parse(await readFile(file, "utf8"));
-  return { tape, startTick: replayStart(tape) };
+  return { tape, startTick: replayStart(tape, geometry ? name : undefined) };
 }
 
 async function profile(
   context,
   origin,
-  { name, tower = false, option = "" },
+  { name, tower = false, option = "", geometry },
   { viewport, resolution },
+  source,
 ) {
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   try {
     if (viewport) await page.setViewportSize(viewport);
+    if (geometry) await page.addInitScript(() => performance.setResourceTimingBufferSize(4096));
     const url = new URL(`/${name}/?paused&gpuTiming`, origin);
     if (option) url.searchParams.set(option, "1");
     if (resolution) url.searchParams.set("resolution", resolution);
+    if (geometry && geometry !== "default") url.searchParams.set("geometry", geometry);
     await page.goto(url.href, { waitUntil: "networkidle" });
     await page.waitForFunction(() => document.documentElement.dataset.ready === "true");
-    const params = { name, tower, frames, warmup, ...(await recording(name)) };
-    const { rows, gpu, memory, lastError, playback, ...scene } = await page.evaluate(
-      exercise,
-      params,
-    );
+    const params = { name, tower, frames, warmup, geometry, ...source };
+    const { rows, gpu, memory, lastError, playback, initial, final, ...scene } =
+      await page.evaluate(exercise, params);
     const { width, height, adapter, architecture, issues, lost } = gpu;
     assert.deepEqual([...errors, ...issues], []);
     assert.equal(lost, false);
@@ -228,8 +272,18 @@ async function profile(
       assert.equal(render.renderHeight, Math.round(height * scale));
       Object.assign(scene, render, workload(name, start, end));
     }
+    if (geometry) {
+      scene.geometry = geometryMetrics(geometry, initial, final);
+      scene.geometry.transfer = transfers(
+        await page.evaluate(() =>
+          performance
+            .getEntriesByType("resource")
+            .map(({ name, encodedBodySize }) => ({ name, encodedBodySize })),
+        ),
+      );
+    }
     const budget = { ram: memory.ram.limit, vram: memory.vram.limit };
-    return {
+    const row = {
       name,
       tower,
       option,
@@ -241,6 +295,7 @@ async function profile(
       ...summary,
       budget,
     };
+    return { row, playback };
   } finally {
     await page.close();
   }
@@ -254,16 +309,18 @@ async function profiles(settings) {
     const server = await serve(directory, 0);
     try {
       return await withBrowser(async (context) => {
-        const list = names.map((name) => ({ name }));
-        if (names.includes("momiji")) {
-          list.push(
-            { name: "momiji", tower: true },
-            { name: "momiji", tower: true, option: "occlusion" },
-            { name: "momiji", option: "taa" },
-          );
-        }
         const results = [];
-        for (const spec of list) results.push(await profile(context, server.url, spec, settings));
+        const sources = new Map();
+        for (const name of names) sources.set(name, await recording(name, settings.geometry));
+        let baseline;
+        for (const spec of variants(settings)) {
+          const sample = await profile(context, server.url, spec, settings, sources.get(spec.name));
+          if (settings.geometry === "compare") {
+            if (spec.geometry === "classic") baseline = sample;
+            else sample.row.vsClassic = versusClassic(baseline, sample);
+          }
+          results.push(sample.row);
+        }
         return results;
       });
     } finally {
