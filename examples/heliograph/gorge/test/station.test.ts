@@ -102,3 +102,36 @@ test("Crossing the rear bearing while acquiring a target never snaps the antenna
   }
   span.destroy();
 });
+
+test("The service apron links both survey towers to the north abutment on the upper rock shelf", () => {
+  const { build, points } = inspect();
+  const span = build();
+  let linked = 0;
+  const bins = new Set<number>();
+  points(span.update(gorgeSite, 0, 0, gorgeSite), ([x, y, z]) => {
+    const u = 0.46947156 * (x + 7768) + 0.88294759 * (z - 6392);
+    const v = 0.46947156 * (z - 6392) - 0.88294759 * (x + 7768);
+    if (u < -535 && u > -692 && v < -133 && v > -195 && y > 387 && y < 428)
+      bins.add(Math.round((u + 685) / 25));
+    if (u < -682 && u > -743 && v < -76 && v > -166 && y > 374 && y < 439) linked++;
+  });
+  assert.ok(linked > 72);
+  assert.ok(bins.size >= 5);
+  span.destroy();
+});
+
+test("Service machinery sits on the terrace with all reservoirs and top vents clear of the rock", () => {
+  const { build, points } = inspect();
+  const span = build();
+  let count = 0;
+  points(span.update(gorgeSite, 3, 1, gorgeSite), ([x, y, z]) => {
+    const u = 0.46947156 * (x + 7768) + 0.88294759 * (z - 6392);
+    const v = 0.46947156 * (z - 6392) - 0.88294759 * (x + 7768);
+    if (u < -519 && v < -201 && y > 389 && y < 418) {
+      count++;
+      assert.ok(y > heightAt(x, z) + 0.1, `Equipment embedded in rock at (${u}, ${v})`);
+    }
+  });
+  assert.ok(count > 160);
+  span.destroy();
+});

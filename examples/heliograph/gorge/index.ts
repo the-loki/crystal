@@ -9,6 +9,7 @@ import { gantry } from "./gantry.ts";
 import { lanes } from "./lanes.ts";
 import { portals } from "./portals.ts";
 import { rail } from "./rail.ts";
+import { shelf } from "./shelf.ts";
 import { towers } from "./support.ts";
 import { suspension } from "./suspension.ts";
 import { traffic } from "./traffic.ts";
@@ -60,6 +61,7 @@ export function createGorge(
     lanes(yard);
     suspension(yard);
     portals(yard);
+    shelf(yard);
     const updatePad = weather(yard);
     const wind = vanes(yard);
     const tracker = tracking(yard);
