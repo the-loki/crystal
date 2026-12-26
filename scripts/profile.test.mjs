@@ -333,3 +333,29 @@ test("Pressure, missed GPU feedback and actual pixel targets are visible alongsi
   wrong.parts[0].display = "residency";
   assert.throws(() => geometryMetrics("default", stats(1), wrong), /shaded/);
 });
+
+test("An explicit replay start needs one game, sixty warmup frames and space for a full window", () => {
+  const args = ["heliograph", "--start-tick", "19760", "--passes"];
+  const config = options(args);
+  assert.deepEqual(config, { names: ["heliograph"], startTick: 19760, passes: true });
+  const tape = { hz: 60, endTick: 21342 };
+  assert.equal(replayStart(tape, "heliograph", config.startTick), 19760);
+  assert.throws(() => replayStart(tape, "heliograph", tape.endTick - 120));
+  for (const tick of ["59", "60.5", "-1", "1e2", "", "9007199254740992"])
+    assert.throws(() => options(["heliograph", "--start-tick", tick]));
+  for (const games of [[], ["pinball"], ["veilward", "saltline"]])
+    assert.throws(() => options([...games, "--start-tick=60"]));
+});
+test("Pass percentiles add repeated slices by name per frame and skip missing pass timings", () => {
+  const a = frame(1, "ready", 2),
+    b = frame(2, "busy", null),
+    c = frame(3, "ready", 4);
+  const pass = (name, ms) => ({ name, ms });
+  a.gpuPasses = [pass("Shadow", 0.2), pass("Shadow", 0.3)];
+  b.gpuPasses = [];
+  c.gpuPasses = [pass("Shadow", 0.7), pass("Forward", 1)];
+  assert.deepEqual(summarize([a, b, c]).passes, [
+    { name: "Forward", samples: 1, p50: 1, p95: 1 },
+    { name: "Shadow", samples: 2, p50: 0.5, p95: 0.7 },
+  ]);
+});

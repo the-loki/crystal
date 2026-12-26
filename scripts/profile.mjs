@@ -13,13 +13,16 @@ const geometryModes = ["classic", "default", "full"];
 const frames = 120,
   warmup = 60;
 
-export function replayStart(tape, geometryScene) {
+export function replayStart(tape, geometryScene, startTick) {
   assert.equal(tape?.hz, 60, "Expected a 60 Hz gameplay replay");
   // Sample near the coastal cliff, during the bridge encounter and on the pass up to the ridge.
   const ratio = { saltline: 0.63, veilward: 0.32, heliograph: 0.306 }[geometryScene] ?? 0.52;
-  const start = Math.round(tape.endTick * ratio);
+  const start = startTick ?? Math.round(tape.endTick * ratio);
   assert.ok(
-    Number.isSafeInteger(tape.endTick) && start >= warmup && start + frames < tape.endTick,
+    Number.isSafeInteger(tape.endTick) &&
+      Number.isSafeInteger(start) &&
+      start >= warmup &&
+      start + frames < tape.endTick,
     "Replay does not cover the sample window",
   );
   return start;
@@ -27,12 +30,17 @@ export function replayStart(tape, geometryScene) {
 
 export function options(args, available = scenes()) {
   const {
-    values: { profile: resolution, geometry },
+    values: { profile: resolution, geometry, "start-tick": start, passes },
     positionals,
   } = parseArgs({
     args,
     allowPositionals: true,
-    options: { profile: { type: "string" }, geometry: { type: "string" } },
+    options: {
+      profile: { type: "string" },
+      geometry: { type: "string" },
+      "start-tick": { type: "string" },
+      passes: { type: "boolean" },
+    },
   });
   const defaults = resolution === undefined && geometry === undefined ? available : games;
   const names = positionals.length ? positionals : defaults;
@@ -46,6 +54,19 @@ export function options(args, available = scenes()) {
       "Expected --geometry classic|default|full|compare with saltline, veilward or heliograph",
     );
   const settings = geometry ? { names, geometry } : { names };
+  if (passes) settings.passes = true;
+  if (start !== undefined) {
+    const tick = Number(start);
+    if (
+      names.length !== 1 ||
+      !games.includes(names[0]) ||
+      !/^\d+$/.test(start) ||
+      !Number.isSafeInteger(tick) ||
+      tick < warmup
+    )
+      throw Error("Expected --start-tick of at least 60 with one game");
+    settings.startTick = tick;
+  }
   if (resolution === undefined) return settings;
   if (!["native", "quality"].includes(resolution) || !names.every((name) => games.includes(name)))
     throw Error("Expected --profile native|quality with saltline, veilward or heliograph");
@@ -79,6 +100,26 @@ function range(rows, key) {
   return { min: Math.min(...values), max: Math.max(...values), peak: rows.at(-1)[key].peak };
 }
 
+function passTimes(rows) {
+  const groups = new Map();
+  for (const row of rows) {
+    if (row.gpu.status !== "ready") continue;
+    const sums = new Map();
+    for (const { name, ms } of row.gpuPasses) {
+      if (Number.isFinite(ms)) sums.set(name, (sums.get(name) ?? 0) + ms);
+    }
+    for (const [name, ms] of sums) {
+      if (!groups.has(name)) groups.set(name, []);
+      groups.get(name).push(ms);
+    }
+  }
+  return Array.from(groups, ([name, values]) => ({
+    name,
+    samples: values.length,
+    ...times(values),
+  })).sort((a, b) => b.p50 - a.p50 || a.name.localeCompare(b.name));
+}
+
 export function summarize(rows) {
   assert.ok(rows.length, "No trace samples");
   const gpuSamples = {};
@@ -106,6 +147,7 @@ export function summarize(rows) {
     systemsMs: times(rows.map((s) => s.systemWallMs)),
     gpuMs: times(gpu),
     gpuSamples,
+    ...(rows[0].gpuPasses && { passes: passTimes(rows) }),
     ram: range(rows, "ram"),
     vram: range(rows, "vram"),
   };
@@ -151,7 +193,7 @@ export function workload(name, start, end) {
 }
 
 // Only the public operation connection is accessible to the workload.
-async function exercise({ name, tower, frames, warmup, tape, startTick, geometry }) {
+async function exercise({ name, tower, frames, warmup, tape, startTick, geometry, passes }) {
   const invoke = async (id, args = {}) => {
     const result = await window.crystal.invoke(id, args);
     if (!result.ok) throw Error(`${id} ${result.error.code}`);
@@ -234,22 +276,28 @@ async function exercise({ name, tower, frames, warmup, tape, startTick, geometry
   }
   const gpu = await invoke("gpu.inspect");
   const memory = await invoke("resources.status");
+  if (passes) {
+    for (const row of rows) {
+      const frame = await invoke("trace.frame", { sequence: row.sequence });
+      row.gpuPasses = frame.gpuPasses;
+    }
+  }
   await invoke("trace.configure", { enabled: false });
   return { rows, playback, gpu, memory, lastError, visible, occluded, triangles, initial, final };
 }
 
-async function recording(name, geometry) {
+async function recording(name, geometry, startTick) {
   if (!games.includes(name)) return {};
   const file = new URL(`../examples/replays/${name}.json`, import.meta.url);
   const tape = JSON.parse(await readFile(file, "utf8"));
-  return { tape, startTick: replayStart(tape, geometry ? name : undefined) };
+  return { tape, startTick: replayStart(tape, geometry ? name : undefined, startTick) };
 }
 
 async function profile(
   context,
   origin,
   { name, tower = false, option = "", geometry },
-  { viewport, resolution },
+  { viewport, resolution, passes },
   source,
 ) {
   const page = await context.newPage();
@@ -264,7 +312,7 @@ async function profile(
     if (geometry && geometry !== "default") url.searchParams.set("geometry", geometry);
     await page.goto(url.href, { waitUntil: "networkidle" });
     await page.waitForFunction(() => document.documentElement.dataset.ready === "true");
-    const params = { name, tower, frames, warmup, geometry, ...source };
+    const params = { name, tower, frames, warmup, geometry, passes, ...source };
     const { rows, gpu, memory, lastError, playback, initial, final, ...scene } =
       await page.evaluate(exercise, params);
     const { width, height, adapter, architecture, issues, lost } = gpu;
@@ -326,7 +374,8 @@ async function profiles(settings) {
       return await withBrowser(async (context) => {
         const results = [];
         const sources = new Map();
-        for (const name of names) sources.set(name, await recording(name, settings.geometry));
+        for (const name of names)
+          sources.set(name, await recording(name, settings.geometry, settings.startTick));
         let baseline;
         for (const spec of variants(settings)) {
           const sample = await profile(context, server.url, spec, settings, sources.get(spec.name));
