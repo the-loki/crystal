@@ -6,7 +6,7 @@ import { control } from "./control.ts";
 import { cooling } from "./cooling.ts";
 import { domes } from "./domes.ts";
 import { field } from "./field.ts";
-import { origin, type Row, type Site } from "./frame.ts";
+import { origin, type Row, type Site, type Update } from "./frame.ts";
 import { instrument } from "./instrument.ts";
 import { pavement } from "./pavement.ts";
 import { plant } from "./plant.ts";
@@ -14,6 +14,7 @@ import { collector } from "./receiver.ts";
 import { signs } from "./signs.ts";
 import { steam } from "./steam.ts";
 
+export { solarColliders } from "./collision.ts";
 export { solarSurfaceWGSL } from "./finish.ts";
 export { solarSite } from "./frame.ts";
 
@@ -22,6 +23,7 @@ export function createSolar(
   heightAt: Site["heightAt"],
 ) {
   const rows: Row[] = [],
+    systems: Update[] = [],
     materials = new Map<number, Material>();
   let destroyed = false;
   const site: Site = {
@@ -46,7 +48,11 @@ export function createSolar(
   function destroy() {
     if (destroyed) return;
     destroyed = true;
-    for (const row of rows) row.mesh.destroy();
+    systems.length = 0;
+    for (const row of rows) {
+      row.mesh.destroy();
+      row.instances.length = 0;
+    }
     rows.length = 0;
     for (const p of materials.values()) p.destroy();
     materials.clear();
@@ -57,7 +63,7 @@ export function createSolar(
     campus(site);
     apron(site);
     signs(site);
-    const systems = [
+    systems.push(
       control(site),
       instrument(site),
       collector(site),
@@ -65,7 +71,7 @@ export function createSolar(
       cooling(site),
       field(site),
       steam(site),
-    ];
+    );
     function update(eye: Vec3, time: number, active: number, eclipse: number): readonly Row[] {
       if (destroyed) throw Error("Solar station destroyed");
       for (const sample of systems) sample(eye, time, active, eclipse);

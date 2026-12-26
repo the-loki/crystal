@@ -94,8 +94,12 @@ test("Destroying the station or aborting its assembly releases every owned mesh 
     const { renderer, data, types } = lab(limit);
     if (limit === Infinity) {
       const station = createSolar(renderer, () => 180);
+      const rows = station.update(approach, 20, 1, 0);
+      const field = rows.find((row) => row.instances.length > 5000);
+      assert.ok(field);
       station.destroy();
       station.destroy();
+      assert.equal(rows.length + field.instances.length, 0);
       assert.throws(() => station.update(approach, 0, 0, 0), /destroyed/);
     } else assert.throws(() => createSolar(renderer, () => 180), /mesh budget/);
     assert.equal(data.size + types.size, 0);

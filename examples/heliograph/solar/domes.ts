@@ -23,7 +23,7 @@ import {
   zero,
 } from "./frame.ts";
 
-const instruments = [
+export const instruments = [
   { pivot: [1635, 277, -8463], scale: 1 },
   { pivot: [1698, 247.9, -8954], scale: 0.7 },
 ] as const;
