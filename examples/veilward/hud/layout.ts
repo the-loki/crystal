@@ -144,14 +144,7 @@ export function results({ w, h, portrait, compact }: View) {
   const y = h * (portrait ? 0.163 : 0.394);
   const width = portrait ? Math.min(w * 0.94, 495) : Math.min(w * 0.433, compact ? 414 : 625);
   const k = portrait ? Math.min(width / 507, h / 943, 0.81) : Math.min(width / 552, h / 731, 1.106);
-  const restart = button(
-    "restart",
-    x,
-    h * (portrait ? 0.925 : 0.824),
-    compact ? 252 : 326,
-    compact ? 54 : 68,
-  );
-  return { x, y, width, k, restart };
+  return { x, y, width, k };
 }
 function pad(action: HudAction, x: number, y: number, r: number): Button {
   return { ...button(action, x, y, r * 2, r * 2), round: true };
@@ -204,13 +197,13 @@ export function controls(v: View, s: Pick<HudState, "phase" | "hud" | "paused">)
         compact ? 56 : 72,
       ),
     ];
-  if (s.phase === "victory") return [results(v).restart];
-  if (s.phase === "down") {
+  if (s.phase === "victory" || s.phase === "down") {
+    const action = s.phase === "down" ? "retry" : "restart";
     return [
       button(
-        "retry",
-        w / 2,
-        h * (portrait ? 0.758 : 0.824),
+        action,
+        results(v).x,
+        h * (portrait ? 0.925 : 0.824),
         compact ? 252 : 326,
         compact ? 54 : 68,
       ),

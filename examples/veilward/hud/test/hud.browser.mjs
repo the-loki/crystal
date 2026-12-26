@@ -150,7 +150,7 @@ async function inspectHud(base) {
   for (const scene of [{ phase: "play", paused: true }, { phase: "down" }, { phase: "victory" }]) {
     draw(scene);
     const sample = await readPixels(device, target, {
-      x: scene.phase === "victory" ? 131 : 776,
+      x: scene.paused ? 776 : 131,
       y: 208,
       width: 1008,
       height: 774,

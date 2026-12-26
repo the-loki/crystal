@@ -1,7 +1,7 @@
 import type { Vec3 } from "@crystal/geometry";
 import type { Light } from "@crystal/lights";
 import { daylight } from "@crystal/sky";
-import { type Cast, finishing } from "./cast.ts";
+import { type Cast, portrait } from "./cast.ts";
 import { clamp } from "./combat/path.ts";
 import type { Encounter } from "./combat/world.ts";
 import { foeSpecs } from "./foes/index.ts";
@@ -38,6 +38,7 @@ export function conditions(s: Encounter, { hero, foes }: Cast) {
   const direct = 1 + pulse * 0.12;
   const flash = clamp(1 - (s.tick - s.flash) / 28);
   const title = s.phase === "title";
+  const loss = s.phase === "down" ? ease(0, 0.98, hero.phase ?? 0) : 0;
   const [x, , z] = hero.position;
   const center: Vec3 = title ? [0, 3, 21] : [x, 4, z + 7];
   const span = title ? 0 : ease(4, 21, z) * ease(43, 27, z);
@@ -71,10 +72,10 @@ export function conditions(s: Encounter, { hero, foes }: Cast) {
       threshold: 1.008,
       bloom: 0.12 + flash * 0.068,
       exposure: 1.02,
-      saturation: 1.03,
+      saturation: 1.03 - 0.339 * loss,
       contrast: 1.018,
       sharpness: 0.125,
-      vignette: title ? 0.32 : 0.23,
+      vignette: title ? 0.32 : 0.23 + 0.209 * loss,
     },
   };
 }
@@ -94,17 +95,31 @@ export function lanterns(s: Encounter, { hero, foes }: Cast, tip: Vec3) {
   }
   const burst = hero.action === "burst";
   const blade = hero.action?.startsWith("attack") ?? false;
-  if (s.phase === "victory" && !finishing(s)) {
+  if (portrait(s)) {
     const lift = hero.phase ?? 0;
-    const flare = ease(0.45, 0.67, lift) * ease(1, 0.67, lift);
-    const gleam = 0.39 + 3.8 * ease(0.17, 0.6, lift) + 12 * flare;
-    lights.push(bulb(tip, teal, gleam, 4.83));
     const angle = hero.yaw;
     const spot = (a: number, r: number, h: number): Vec3 => [
       x + r * Math.sin(a + angle),
       h,
       z + r * Math.cos(a + angle),
     ];
+    if (s.phase === "down") {
+      const flash = ease(0.89, 0.04, lift);
+      lights.push(bulb(tip, teal, 0.039 + 0.466 * flash, 2.68));
+      lights.push(
+        bulb(
+          spot(2.67, 1.66, y + 1.07 + flash * 0.937),
+          [1, 0.106, 0.049],
+          5.7 + 12.4 * flash,
+          4.86,
+        ),
+      );
+      lights.push(bulb(spot(-2.33, 1.44, y + 0.767), teal, 1.63, 3.44));
+      return lights;
+    }
+    const flare = ease(0.45, 0.67, lift) * ease(1, 0.67, lift);
+    const gleam = 0.39 + 3.8 * ease(0.17, 0.6, lift) + 12 * flare;
+    lights.push(bulb(tip, teal, gleam, 4.83));
     lights.push(bulb(spot(1.31, 1.79, 2.63), gold, 17.3, 5.28));
     lights.push(bulb(spot(-1.18, 1.53, 1.72), teal, 5.61, 5.01));
     return lights;
