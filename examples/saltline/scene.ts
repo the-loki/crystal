@@ -18,6 +18,7 @@ import { chaseView } from "./camera.ts";
 import { carSurfaceWGSL, createCar, groupCars } from "./car/index.ts";
 import { circuitSurfaceWGSL, createCircuit } from "./circuit.ts";
 import { coastAssets, coastScan, ridgeAtlas } from "./content.ts";
+import { createCrowd } from "./festival/crowd.ts";
 import { liveries, type RaceInput, race, racer } from "./field.ts";
 import { createSpeedFx, speedSurfaceWGSL } from "./fx/index.ts";
 import { createGallery, galleryLights } from "./gallery.ts";
@@ -73,6 +74,7 @@ function landscape(engine: Engine<RaceInput>, stage: Stage, art: Library) {
       }),
     );
     const gallery = scope.own(createGallery(renderer, art));
+    const crowd = scope.own(createCrowd(renderer, memory));
     const festival = scope.own(createFestival(renderer, device, memory));
     const permanent = [
       ...circuit.batches,
@@ -83,7 +85,7 @@ function landscape(engine: Engine<RaceInput>, stage: Stage, art: Library) {
       ...islands.batches,
       ...sea.batches,
     ];
-    function update(eye: Vec3, time: number) {
+    function update(eye: Vec3, time: number, d: number) {
       beacon.update(time);
       marina.update(time, eye);
       riviera.update(eye);
@@ -95,11 +97,13 @@ function landscape(engine: Engine<RaceInput>, stage: Stage, art: Library) {
         ...town.batches,
         ...grove.batches,
         ...marina.batches,
+        ...crowd.update(eye, time, d),
       ];
     }
     function stats() {
       return {
         town: town.stats,
+        spectators: crowd.count,
         grove: grove.stats,
         cliffs: riviera.levels(),
         harbor: marina.batches.reduce((n, b) => n + b.instances.length, 0),
@@ -153,7 +157,7 @@ function scenery(engine: Engine<RaceInput>, scans: Scans, stage: Stage) {
         );
       }
       const { camera: cam, distance: d } = chaseView(s, player, poses[0], width / height, lag);
-      const batches = land.update(cam.position, time);
+      const batches = land.update(cam.position, time, d);
       gates.update(d, player.lastGate);
       batches.push(
         ...(s.phase === "showcase" ? hero : grid),

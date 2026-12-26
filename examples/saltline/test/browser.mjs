@@ -21,6 +21,7 @@ export async function verify(page) {
   const probe = await call("stage.local.stats");
   assert.ok(probe.valid && probe.instances > 0 && probe.instances <= probe.capacity);
   const initial = await call("race.stats");
+  assert.ok(initial.spectators > 300 && initial.spectators < 500);
   assert.ok(initial.visible > 50 && initial.town.buildings > 490 && initial.grove.plants > 10000);
   assert.equal((await call("stage.graph.stats")).selection.resolution, "native");
   await page.keyboard.down("w");
