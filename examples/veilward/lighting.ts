@@ -6,21 +6,26 @@ import { clamp } from "./combat/path.ts";
 import type { Encounter } from "./combat/world.ts";
 import { foeSpecs } from "./foes/index.ts";
 import { skyFlash } from "./rain/index.ts";
+import { ease } from "./seals/gold.ts";
 
 export const weather = {
   ...daylight,
-  sunDirection: [-0.611, 0.943, -0.365],
+  sunDirection: [0.54, 0.748, 0.94],
   sunIntensity: 5.33,
   clouds: { ...daylight.clouds, coverage: 0.75, density: 16 },
 } as const;
-export const mist = {
+const mist = {
   layers: [
-    { density: 0.0101, falloff: 0.009 },
-    { density: 0.007, height: -9, falloff: 0.14 },
+    { density: 0.0094, falloff: 0.009 },
+    { density: 0.011, height: -0.4, falloff: 0.72 },
   ],
-  color: [0.097, 0.221, 0.229] as Vec3,
-  sun: 0.09,
-  distance: 215,
+  start: 2.6,
+  distance: 145,
+  anisotropy: 0.3,
+  lightRadius: 0.49,
+  lights: 1.2,
+  tileSize: 14,
+  slices: 56,
 };
 
 export function conditions(s: Encounter, { hero }: Cast) {
@@ -29,17 +34,29 @@ export function conditions(s: Encounter, { hero }: Cast) {
   const direct = 1 + pulse * 0.12;
   const flash = clamp(1 - (s.tick - s.flash) / 28);
   const title = s.phase === "title";
-  const center: Vec3 = title ? [0, 3, 21] : [hero.position[0], 4, hero.position[2] + 7];
+  const [x, , z] = hero.position;
+  const center: Vec3 = title ? [0, 3, 21] : [x, 4, z + 7];
+  const span = title ? 0 : ease(4, 21, z) * ease(43, 27, z);
+  const shrine = ease(31, 44, z);
+  const sunColor: Vec3 = [
+    (8.96 - 5.22 * span - 1.73 * shrine) * direct,
+    (6.39 - 1.61 * span - 1.51 * shrine) * direct,
+    (4.31 + 1.07 * span - 0.73 * shrine) * direct,
+  ];
   return {
     environment: {
-      sunColor: [4.812 * direct, 4.289 * direct, 3.651 * direct] as Vec3,
-      ambient: [0.216 * lightning, 0.311 * lightning, 0.319 * lightning] as Vec3,
+      sunColor,
+      ambient: [0.158 * lightning, 0.207 * lightning, 0.267 * lightning] as Vec3,
       shadowCenter: center,
       shadowRadius: 37.8,
       shadowBias: 0.000114,
       exposure: 0.883,
     },
-    fog: mist,
+    fog: {
+      ...mist,
+      color: [0.028, 0.075 + 0.04 * span, 0.128 + 0.057 * span] as Vec3,
+      sun: 0.45 - 0.19 * span - 0.16 * shrine,
+    },
     ao: { radius: 1.03, intensity: 1.14 },
     post: {
       threshold: 1.008,

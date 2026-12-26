@@ -25,7 +25,8 @@ if (materialVariant() >= 400u && materialVariant() < 500u) {
     let cut=smoothstep(.86,.96,engrave)*smoothstep(.42,.73,grain)*detail;
     s.roughness+=cut*.19;
     s.albedo*=1.-.23*cut;
-    s.emission+=vec3f(.092,.24,.27)*edge*.31;
+    let patina=vec3f(.12,.29,.34)*(edge*.47+.026);
+    s.emission+=patina+s.albedo*frame.ambient.rgb*(.24+.31*saturate(s.normal.y));
   }else if(finish==8){
     s.roughness=.49+.16*grain;s.metallic=.06;
     let crease=pow(1.-abs(noise(uv*vec2f(37.,78.))-.42),6.);
@@ -33,29 +34,39 @@ if (materialVariant() >= 400u && materialVariant() < 500u) {
   }else if(finish==7||finish==4){
     s.metallic=.08;
     s.roughness=.6+.14*grain-.19*wet;
-    let thread=sin(uv.x*826.)*sin(uv.y*1545.);
+    let thread=sin(uv.x*826.)*sin(uv.y*1545.)*(1.-smoothstep(.0006,.002,uvWidth.y));
     s.albedo*=.67+.19*grain+.1*detail*thread;
-    s.emission+=s.albedo*(edge*.21+.047);
+    let folds=abs(dot(unit(frame.sun.xyz),s.normal));
+    let transmission=frame.radiance.rgb*(.166+.531*folds*folds)*.191;
+    let silk=(frame.ambient.rgb*.94+transmission)*(.87+.31*pits);
+    s.emission+=s.albedo*(silk+edge*.44);
     if(finish==7 && abs(uv.x-.5)>.409 && abs(uv.x-.5)<.439){
       s.albedo=mix(s.albedo,vec3f(.63,.32,.083),.49);
+      s.emission+=vec3f(.19,.074,.014)*(.42+grain);
     }
     if(finish==4){
-      let motif=abs(uv-vec2f(.5,.545))*vec2f(.62,1.);
-      let diamond=motif.x+motif.y;
-      let frameEdge=min(min(uv.x,1.-uv.x)*.54,1.-uv.y);
-      let borderRing=abs(length((uv-vec2f(.5,.545))*vec2f(.62,1.))-.147);
-      let feather=abs(motif.x*.67+motif.y-.165);
-      let ribs=abs(fract((motif.x*.61+motif.y)*39.)-.5);
-      let wing=motif.x>.075&&motif.x<.236&&feather<.057&&ribs<.15;
-      let fillet=abs(diamond-.101)<.006||abs(diamond-.129)<.002;
-      let trim=abs(frameEdge-.023)<.004||abs(frameEdge-.036)<.0015;
-      let scallops=abs(frameEdge-.061-.011*sin(uv.y*67.+uv.x*33.))<.002;
-      let weave=abs(sin(uv.x*21.+cos(uv.y*47.))*sin(uv.y*47.-cos(uv.x*21.)));
-      s.albedo*=.63+.55*uv.y+.19*smoothstep(.64,.81,weave);
-      if(scallops){s.albedo+=vec3f(.18,.086,.017);}
-      if(trim||fillet||wing||borderRing<.004||diamond<.032){
-        s.albedo=vec3f(.83,.404,.111)*(.73+.47*grain);s.metallic=.66;s.roughness=.47;
-      }
+      let q=abs(uv-vec2f(.5,.549))*vec2f(.57,1.);
+      let aa=clamp(dot(uvWidth,vec2f(.24,.46)),.001,.028);
+      let box=min(min(uv.x,1.-uv.x)*.47,1.-uv.y);
+      let edgeLine=min(abs(box-.021)-.003,abs(box-.035)-.0016);
+      let waves=abs(box-.052-.009*sin(uv.y*43.+uv.x*27.))-.0018;
+      let jewel=q.x*1.72+q.y;
+      let inlay=min(jewel-.046,abs(jewel-.089)-.005);
+      let rim=min(abs(length(q)-.113)-.005,abs(length(q)-.13)-.0019);
+      let sun=min(inlay,rim);
+      let feathers=abs(fract((q.x*.62+q.y)*37.)-.5)*.027-.005;
+      let vane=max(max(q.x-.197,.069-q.x),abs(q.x*.78+q.y-.186)-.054);
+      let fan=max(feathers,vane);
+      let spine=max(q.x-.004,abs(q.y-.238)-.145);
+      let spear=abs(q.y-.289)+q.x*3.84-.085;
+      let crest=min(min(sun,fan),min(spine,spear));
+      let inThread=1.-smoothstep(-aa,aa,min(crest,min(edgeLine,waves)));
+      let stamped=.4+.6*smoothstep(.19,.63,pits+grain*.31);
+      let braid=inThread*stamped;
+      let gilt=vec3f(.763,.321,.064)*(.73+.43*grain);
+      s.albedo=mix(s.albedo*(.76+.55*uv.y),gilt,braid);
+      s.emission+=gilt*braid*(.286+silk*.44);
+      s.metallic+=.55*braid;s.roughness-=.19*braid;
     }
   }else if(finish==6){
     s.emission=f.color.rgb*(.84+.83*pow(abs(dot(viewDir,s.normal)),3.)+.13*sin(time*3.61));

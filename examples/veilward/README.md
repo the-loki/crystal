@@ -30,7 +30,7 @@
 
 苔岩默认用六棵[虚拟几何层级](../../docs/virtual-geometry.md#两款游戏的实测)选择相机和光源的可见簇。调用 `stage.geometry.stats` 查看驻留与下载，`stage.geometry.set` 的 `display` 可设为 `pages` 或 `shaded`。启动时使用 `?geometry=classic` 对比原有远近两档岩石，或用 `?geometry=full` 检查全精度模型。
 
-执行 `pnpm dev` 后打开[原生分辨率](http://127.0.0.1:4173/veilward/)或[质量优先的时域重建](http://127.0.0.1:4173/veilward/?resolution=quality)。加上 `motion=off` 可关闭运动模糊。画面使用反向深度，界面在场景后处理完成后由 WebGPU 绘制。
+执行 `pnpm dev` 后打开[原生分辨率](http://127.0.0.1:4173/veilward/)或[质量优先的时域重建](http://127.0.0.1:4173/veilward/?resolution=quality)。加上 `motion=off` 可关闭运动模糊。前庭的斜射阳光、桥上的冷色雾气和内殿的逆光沿路线渐变。体积雾使用太阳阴影和附近灯光，在 2560×1440 下占用约 8.2 MiB 的显存。画面使用反向深度，界面在场景后处理完成后由 WebGPU 绘制。
 
 用 `node --conditions=crystal scripts/agent.mjs veilward --write --debug` 启动暂停的浏览器。搜索 `ward.`，调用 `ward.input` 时传入 `{"action":{"type":"start"}}`，再通过 `game.step` 推进模拟。读取 `ward.state` 和 `ward.foe` 查看双方位置、动作进度与资源，`ward.threats` 返回预警和弹丸，`ward.stats` 查看场景几何、特效与灯光。其余接口可按 `ability.`、`stage.`、`gpu.` 和 `resources.` 发现。
 
