@@ -27,6 +27,7 @@ function sameMask(previous: Optional<Mask>, batch: Batch) {
 interface Snapshot {
   mask: Optional<Mask>;
   mesh: WeakRef<Mesh>;
+  meshRevision: Optional<number>;
   bounds: readonly number[];
   transforms: Float32Array;
   ticket: Optional<Reservation>;
@@ -44,6 +45,7 @@ function snapshot(batch: Batch, frame: ShadowFrame, memory?: Memory): Snapshot {
   try {
     return {
       mesh: new WeakRef(batch.mesh),
+      meshRevision: batch.mesh.revision,
       mask: mask(batch),
       bounds: frame.bounds(batch.mesh),
       transforms: new Float32Array(length),
@@ -90,29 +92,37 @@ export class Casters {
   #update(index: number, batch: Batch, frame: ShadowFrame, dirty: Dirty) {
     const last = this.#history[index];
     const match = last?.mesh.deref() === batch.mesh;
+    const deformed = match && last.meshRevision !== batch.mesh.revision;
     const maskChanged = !sameMask(last?.mask, batch);
     const count = batch.instances.length;
     const reuse = match && last.transforms.length === count * 16;
     if (
       reuse &&
       !maskChanged &&
+      !deformed &&
       batch.revision !== undefined &&
       batch.revision === last.revision &&
       batch === last.batch?.deref()
     )
       return;
+    const oldBounds = last?.bounds;
     const next = reuse ? last : snapshot(batch, frame, this.#memory);
     this.#history[index] = next;
+    if (reuse && deformed) {
+      next.meshRevision = batch.mesh.revision;
+      next.bounds = frame.bounds(batch.mesh);
+    }
     if (reuse && maskChanged) next.mask = mask(batch);
     for (let i = 0; i < count; i++) {
       const offset = 16 * i;
       const current = batch.instances[i].model;
       if (
         !match ||
+        deformed ||
         offset >= last.transforms.length ||
         !unchanged(last.transforms, offset, current)
       ) {
-        if (match && offset < last.transforms.length) dirty(last.bounds, last.transforms, offset);
+        if (match && offset < last.transforms.length) dirty(oldBounds, last.transforms, offset);
         dirty(next.bounds, current, 0);
       } else {
         if (maskChanged) dirty(next.bounds, current, 0);

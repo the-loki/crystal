@@ -17,15 +17,18 @@ export function vector(value: unknown, label: string): Vec3 {
   const [x, y, z] = numbers(value, 3, label);
   return [x, y, z];
 }
-export function quaternion(value: unknown): Quat {
+function quaternion(value: unknown): Quat {
   const [x, y, z, w] = numbers(value, 4, "rotation");
   check(Math.abs(Math.hypot(x, y, z, w) - 1) < 0.001, "invalid rotation");
   return [x, y, z, w];
 }
 
-function node(value: unknown) {
+function node(value: unknown, skins: unknown[]) {
   const n = object(value, "node");
-  check(n.skin === undefined && n.weights === undefined, "skin and morph weights not supported");
+  check(n.weights === undefined, "morph weights not supported");
+  check(n.skin === undefined || n.mesh !== undefined, "skin requires a mesh");
+  const skin = n.skin === undefined ? -1 : index(n.skin, skins, "skin");
+  const name = typeof n.name === "string" ? n.name : "";
   const position = vector(optional(n.translation, [0, 0, 0]), "translation");
   const rotation = quaternion(optional(n.rotation, [0, 0, 0, 1]));
   const scale = vector(optional(n.scale, [1, 1, 1]), "scale");
@@ -39,7 +42,17 @@ function node(value: unknown) {
     );
     check(!matrix[3] && !matrix[7] && !matrix[11] && matrix[15] === 1, "non-affine matrix");
   }
-  return { mesh: n.mesh, children, parent: -1, matrix, translation: position, rotation, scale };
+  return {
+    name,
+    skin,
+    mesh: n.mesh,
+    children,
+    parent: -1,
+    matrix,
+    translation: position,
+    rotation,
+    scale,
+  };
 }
 
 function roots(root: RecordData, requested: Optional<number>, all: number[]) {
@@ -52,7 +65,8 @@ export function tree({ root }: Document, requested: Optional<number>, live: Stor
   const values = list(root.nodes, "nodes");
   check(values.length > 0, "no nodes");
   live.allocate("node transforms", values.length * 192);
-  const nodes = values.map(node);
+  const skins = list(root.skins, "skins");
+  const nodes = values.map((value) => node(value, skins));
   for (const [id, n] of nodes.entries())
     for (const ref of n.children) {
       const child = nodes[index(ref, nodes, "child")];
@@ -73,16 +87,18 @@ export function tree({ root }: Document, requested: Optional<number>, live: Stor
     selected.add(id);
   }
   check(order.length === nodes.length, "node cycle");
-  const instances = new Map<number, number[]>();
+  const instances = new Map<number, Map<number, number[]>>();
   for (const [id, n] of nodes.entries()) {
     if (!selected.has(id) || n.mesh === undefined) continue;
     const mesh = index(n.mesh, list(root.meshes, "meshes"), "mesh");
-    const group = instances.get(mesh) ?? [];
+    const groups = instances.get(mesh) ?? new Map<number, number[]>();
+    const group = groups.get(n.skin) ?? [];
     group.push(id);
-    instances.set(mesh, group);
+    groups.set(n.skin, group);
+    instances.set(mesh, groups);
   }
   const matrices = nodes.map(() => transform());
-  return { nodes, order, instances, matrices };
+  return { nodes, order, instances, matrices, selected };
 }
 
 export type Tree = ReturnType<typeof tree>;

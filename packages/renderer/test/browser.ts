@@ -586,6 +586,7 @@ export {
   checkMotionPerspective,
   checkMotionValidation,
   checkMotionVisibility,
+  checkSkinMotion,
 } from "./motion.ts";
 
 export {

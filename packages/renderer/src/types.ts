@@ -1,3 +1,4 @@
+import type { Optional } from "@crystal/core";
 import type { Memory } from "@crystal/resources";
 export type Vec3 = readonly [number, number, number];
 export interface MeshData {
@@ -8,7 +9,15 @@ export interface MeshData {
 }
 
 export interface Mesh {
+  readonly revision?: number;
   destroy(): void;
+}
+export interface DynamicMesh extends Mesh {
+  readonly vertex: GPUBuffer;
+  readonly extra: Optional<GPUBuffer>;
+  readonly revision: number;
+  write(vertices: Float32Array<ArrayBuffer>, tangents?: Float32Array): void;
+  invalidate(min: Vec3, max: Vec3): void;
 }
 
 export interface Instance {

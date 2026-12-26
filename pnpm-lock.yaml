@@ -302,6 +302,31 @@ importers:
         specifier: workspace:*
         version: link:../core
 
+  packages/animation:
+    dependencies:
+      '@crystal/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@crystal/agent':
+        specifier: workspace:*
+        version: link:../agent
+      '@crystal/geometry':
+        specifier: workspace:*
+        version: link:../geometry
+      '@crystal/gltf':
+        specifier: workspace:*
+        version: link:../gltf
+      '@crystal/renderer':
+        specifier: workspace:*
+        version: link:../renderer
+      '@crystal/resources':
+        specifier: workspace:*
+        version: link:../resources
+      '@crystal/shadows':
+        specifier: workspace:*
+        version: link:../shadows
+
   packages/assets:
     dependencies:
       '@crystal/core':

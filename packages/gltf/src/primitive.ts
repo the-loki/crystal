@@ -1,3 +1,4 @@
+import type { Optional } from "@crystal/core";
 import type { MeshData } from "@crystal/renderer";
 import { accessor } from "./accessor.ts";
 import {
@@ -9,6 +10,7 @@ import {
   type Storage,
   uint,
 } from "./document.ts";
+import { influences, type Rig } from "./skin.ts";
 
 function flat(vertices: Float32Array, i: number) {
   const x = vertices[i + 12] - vertices[i],
@@ -46,13 +48,16 @@ function attributes(doc: Document, p: RecordData) {
   };
 }
 
-function geometry(doc: Document, p: RecordData, storage: Storage): MeshData {
+function geometry(doc: Document, p: RecordData, storage: Storage, rig: Optional<Rig>) {
   const { pos, normal, color, uv, tangent } = attributes(doc, p);
   const refs = p.indices === undefined ? undefined : accessor(doc, p.indices, "indices");
   const n = refs?.count ?? pos.count;
   check(n % 3 === 0, "incomplete triangle");
   const count = normal ? pos.count : n;
   storage.allocate("mesh staging", count * 48 + n * 4);
+  const skin = rig
+    ? influences(doc, object(p.attributes, "attributes"), pos.count, count, rig, storage)
+    : undefined;
   const vertices = new Float32Array(count * 12);
   const indices = new Uint32Array(n);
   const result: MeshData = { vertices, indices };
@@ -67,6 +72,7 @@ function geometry(doc: Document, p: RecordData, storage: Storage): MeshData {
   }
   for (let i = 0; i < count; i++) {
     const src = normal ? i : indices[i];
+    skin?.copy(src, i);
     const base = i * 12;
     for (let j = 0; j < 3; j++) {
       vertices[base + j] = pos.get(src, j);
@@ -94,21 +100,38 @@ function geometry(doc: Document, p: RecordData, storage: Storage): MeshData {
       if (i % 3 === 2) flat(vertices, base - 24);
     }
   }
-  return result;
+  return { mesh: result, skin: skin?.data };
 }
 
-export function meshCache(doc: Document, storage: Storage) {
-  const cache = new Map<string, MeshData>();
-  return (p: RecordData) => {
+export function meshCache(doc: Document, storage: Storage, retained: Storage) {
+  const cache = new Map<string, ReturnType<typeof geometry>>();
+  return (p: RecordData, rig: Optional<Rig>) => {
     check(optional(p.mode, 4) === 4, "only TRIANGLES supported");
     check(p.targets === undefined, "morph targets not supported");
     const a = object(p.attributes, "attributes");
-    const key = [a.POSITION, a.NORMAL, a.TANGENT, a.COLOR_0, a.TEXCOORD_0, p.indices]
+    if (rig)
+      check(
+        !Object.keys(a).some(
+          (key) => /^(?:JOINTS|WEIGHTS)_/.test(key) && key !== "JOINTS_0" && key !== "WEIGHTS_0",
+        ),
+        "only four joint influences supported",
+      );
+    const key = [
+      a.POSITION,
+      a.NORMAL,
+      a.TANGENT,
+      a.COLOR_0,
+      a.TEXCOORD_0,
+      p.indices,
+      rig?.index,
+      rig && a.JOINTS_0,
+      rig && a.WEIGHTS_0,
+    ]
       .map((i) => (i === undefined ? "" : uint(i, "accessor index")))
       .join("/");
     const previous = cache.get(key);
     if (previous) return previous;
-    const data = geometry(doc, p, storage);
+    const data = geometry(doc, p, rig ? retained : storage, rig);
     cache.set(key, data);
     return data;
   };

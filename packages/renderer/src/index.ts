@@ -13,6 +13,7 @@ import { type Pipelines, pipelines } from "./pipeline.ts";
 import { Targets } from "./targets.ts";
 import type {
   Batch,
+  DynamicMesh,
   Frame,
   LightPass,
   Material,
@@ -27,6 +28,7 @@ import type {
 
 export type {
   Batch,
+  DynamicMesh,
   Environment,
   Frame,
   IndirectLight,
@@ -299,6 +301,11 @@ export class Renderer {
   createMesh(data: MeshData): Mesh {
     this.active();
     return new Geometry(this.device, data, this.meshes, this.memory);
+  }
+
+  createDynamicMesh(data: MeshData, mode: "upload" | "storage" = "upload"): DynamicMesh {
+    this.active();
+    return new Geometry(this.device, data, this.meshes, this.memory, mode);
   }
 
   private updateBatch(index: number, mesh: Geometry, batch: Batch) {

@@ -54,15 +54,22 @@ export async function installModel<Input>(engine: Engine<Input>, bytes: Uint8Arr
 }
 ```
 
-调用 `await engine.unuse("exhibit")` 卸载。相机按原点附近的米制模型设置，导入保留源坐标和尺寸。动画没有内部时钟。需要让动作参与玩法时，将片段与时间存在 ECS 组件中，再读取并采样。重复绘制不会推进模拟步。
+调用 `await engine.unuse("exhibit")` 卸载。相机按原点附近的米制模型设置，导入保留源坐标和尺寸。动画没有内部时钟。需要让动作参与玩法时，使用[固定步播放器](animation.md)读取输入、推进片段、混合姿势和发送事件。重复绘制不会推进模拟步。
 
 ## 数据和生命周期
 
 - `parseGLB(bytes, { scene?, memory? })` 同步返回 `ParsedGLB`，可在 Node 中使用。每项 `primitives` 保存 [MeshData](renderer.md)、材质和使用该图元的节点编号。`matrices[node]` 是列主序世界变换。基础色贴图位于 `material.image`，保留自有压缩字节、格式和尺寸。此步只检查文件头和范围，完整解码由浏览器执行。处理完调用 `destroy()`。
-- `await loadGLB(bytes, { device, renderer, memory, scene? })` 解析并上传，返回 `LoadedGLB`。同一文件内，使用相同位置、法线、切线、首组颜色、首组 UV 与索引访问器的图元共享网格，即使材质不同。实例引用节点矩阵。相同图片编号只解码和上传一次。相同材质编号也共享 `batch.pbr`，卸载时由模型一并销毁。不同调用单独拥有资源。
+- `await loadGLB(bytes, { device, renderer, memory, scene? })` 解析并上传，返回 `LoadedGLB`。同一文件内，使用相同位置、法线、切线、首组颜色、首组 UV、索引访问器以及相同蒙皮绑定的图元共享网格，即使材质不同。刚体实例引用节点矩阵。相同图片编号只解码和上传一次。相同材质编号也共享 `batch.pbr`，卸载时由模型一并销毁。不同调用单独拥有资源。
 - 默认选择文件指定的场景，其次为场景 0。若未声明场景，使用所有根节点。传入 `scene` 可明确指定场景索引。遍历不递归，拒绝环、重复父节点和非法根。
-- 两个接口均提供 `animations`、`sample(clipIndex, seconds)`、`reset()` 和 `destroy()`。动画列表给出名称和秒数。采样从初始变换重建世界矩阵，时间超出轨道时保持端点，循环由调用者控制。重置恢复初始姿势，已上传模型同时更新批次版本。成功销毁后停止使用返回的资源与视图。
-- 传入同一个 [Memory](resources.md) 给导入器与渲染器。导入器预留 JSON 解析、动画、节点、转换后的顶点和索引、压缩图片、解码暂存与贴图。GPU 网格、材质常量和绘制缓冲由渲染器登记。加载完成后释放网格与图片暂存。失败时清理此前成功的分配。先提交使用该模型的命令，再销毁模型，GPU 预留到队列完成后出账。宿主输入、JS 对象和浏览器解码器内部开销需要另计。
+- 两个接口均提供 `animations`、`sample(clipIndex, seconds)`、`blend(from, fromSeconds, to, toSeconds, weight)`、`reset()` 和 `destroy()`。动画列表给出名称和秒数。采样从初始变换重建世界矩阵，时间超出轨道时保持端点，循环由调用者控制。重置恢复初始姿势，已上传模型同时更新批次版本。成功销毁后停止使用返回的资源与视图。
+- 传入同一个 [Memory](resources.md) 给导入器与渲染器。导入器预留 JSON 解析、动画、节点、转换后的顶点和索引、压缩图片、解码暂存与贴图。GPU 网格、材质常量和绘制缓冲由渲染器登记。加载完成后释放临时数据，CPU 蒙皮仍保留绑定网格和权重。失败时清理此前成功的分配。先提交使用该模型的命令，再销毁模型，GPU 预留到队列完成后出账。宿主输入、JS 对象和浏览器解码器内部开销需要另计。
+
+## 骨架与关键帧
+
+- 解析结果的 `primitives[i].mesh` 始终是绑定姿势的几何。带皮肤的图元另有 `skin`，包含每个顶点四个 `joints` 索引、归一化 `weights` 和共享的 `rig`。只处理 `JOINTS_0` 和 `WEIGHTS_0`，多组影响需在导出时烘焙为四个。索引使用无符号 8 或 16 位。权重使用浮点或归一化无符号 8、16 位，负值和全零会被拒绝。
+- `model.skins` 列出所选场景使用的骨架，`rig.index` 为文件中的皮肤编号。`rig.joints[j]` 指向节点，`rig.palette` 按关节顺序连续保存列主序矩阵。按 [glTF 蒙皮规则](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#skins)，每个关节取节点世界矩阵乘逆绑定矩阵，缺省逆绑定为单位矩阵。蒙皮几何忽略网格节点变换，挂件可从 `model.nodeNames` 查找节点并读取 `model.matrices[node]`，再左乘角色实体的世界矩阵。
+- 显式 `sample` 与 `blend` 都从初始姿势求值。混合权重在 0 至 1 之间，先混合节点局部平移、缩放和旋转，再传播到子节点。未写入的通道使用初始值。线性旋转和混合使用最短弧球面插值。[三次样条](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#appendix-c-interpolation)按关键帧时间差缩放输入、输出导数，旋转结果重新归一化。
+- `loadGLB` 默认在 CPU 变形，需要渲染器支持 `createDynamicMesh`。从 `@crystal/gltf/gpu` 导入 `gpuSkin` 后可传入 `skinning: gpuSkin`，详见[后端选择与预算](animation.md#选择蒙皮后端)。自定义 `SkinBackend` 从绑定几何、权重和目标设备同步创建已处于当前姿势的 `{ mesh, update, destroy }`。输入只供初始化使用，需要常驻的数据由自定义实现自行复制和预留。后续 `update()` 读取同一 `rig.palette`，每次变形应通知动态网格刷新包围盒，`destroy()` 负责销毁网格和后端资源。
 
 ## 表面材质
 
@@ -81,7 +88,7 @@ export async function installModel<Input>(engine: Engine<Input>, bytes: Uint8Arr
 | [容器与访问器](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html)                                               | GLB 2.0、JSON 和单个内嵌 BIN、常规及交错访问器、显式偏移和步长。拒绝 URI（包括 data URI）、共享内存、稀疏访问器以及不支持的必要扩展。未识别的可选扩展只取核心格式中可用的回退数据。                                                                        |
 | 几何                                                                                                                    | TRIANGLES，按顺序排列或 8、16、32 位无符号索引。位置和法线为浮点 VEC3。缺失法线时按面拆分顶点生成平面法线。TEXCOORD_0 与 COLOR_0 支持浮点或归一化无符号 8、16 位。颜色取线性 RGB，A 单独保留用于裁切，顶点遮蔽系数置 1。TANGENT 支持浮点 VEC4，手性为 ±1。 |
 | [材质](https://github.com/KhronosGroup/glTF/blob/main/specification/2.0/Specification.adoc#metallic-roughness-material) | 支持 OPAQUE 与 MASK。拒绝 BLEND 和使用其他 UV 集的贴图。按双面绘制，使用线性过滤、边缘钳制和单层 PNG 或 JPEG。忽略自定义采样器、单面剔除和纹理变换。依赖重复 UV 或半透明混合的模型需预处理。                                                               |
-| [节点与动画](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#animations)                                      | 保留矩阵或 TRS，按父节点乘局部矩阵组合。浮点关键帧支持平移、旋转、缩放，支持 STEP 和 LINEAR，旋转沿四元数最短弧插值。拒绝矩阵节点上的变换动画、三次样条、蒙皮和形变。动画只驱动节点，摄像机、灯光和碰撞体由游戏另行提供。                                  |
+| [节点与动画](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#animations)                                      | 保留矩阵或 TRS，按父节点乘局部矩阵组合。平移、缩放采用浮点关键帧，旋转另支持归一化有符号和无符号的 8、16 位数据。支持 STEP、LINEAR 和 CUBICSPLINE。拒绝矩阵节点上的变换动画和形变目标。动画只驱动节点，摄像机、灯光和碰撞体由游戏另行提供。                |
 
 ## 资源上限与测试
 
