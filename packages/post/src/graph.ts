@@ -1,5 +1,7 @@
 import { compileGraph, type Pass } from "@crystal/graph";
+import type { Memory } from "@crystal/resources";
 import { bloom, composite } from "./shaders.ts";
+import { targets } from "./targets.ts";
 
 interface Context {
   encoder: GPUCommandEncoder;
@@ -58,38 +60,53 @@ export function plan(
   scene: GPUTextureView,
   size: GPUTexture,
   enabled: boolean,
+  memory?: Memory,
 ) {
-  const textures: GPUTexture[] = [];
+  const sizes = Array.from({ length: enabled ? 4 : 0 }, (_, i) => {
+    const factor = 2 ** (i + 1);
+    return {
+      width: Math.ceil(size.width / factor),
+      height: Math.ceil(size.height / factor),
+      format: "rgba16float" as const,
+      label: `Bloom 1/${factor}`,
+    };
+  });
+  const group = targets(device, memory, "Bloom pyramid", sizes);
+  try {
+    const graph = compile(device, gpu, scene, group.textures);
+    return { enabled, run: graph.run, inspect: graph.inspect, destroy: group.destroy };
+  } catch (error) {
+    group.destroy();
+    throw error;
+  }
+}
+
+function compile(
+  device: GPUDevice,
+  gpu: ReturnType<typeof programs>,
+  scene: GPUTextureView,
+  textures: GPUTexture[],
+) {
   const steps: Pass<Context>[] = [];
   const controls = { buffer: gpu.uniform };
   const levels = [scene];
   const keys = ["scene"];
-  if (enabled) {
-    for (let i = 0; i < 4; i++) {
-      const label = `Bloom 1/${2 ** (i + 1)}`;
-      const half = (n: number) => Math.max(1, Math.ceil(n / 2 ** (i + 1)));
-      const texture = device.createTexture({
-        label,
-        format: "rgba16float",
-        size: [half(size.width), half(size.height)],
-        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT,
-      });
-      const view = texture.createView();
-      const input = [levels[i], gpu.sampler];
-      const encode =
-        i === 0 ? draw(device, gpu.extract, [...input, controls]) : draw(device, gpu.reduce, input);
-      steps.push({
-        name: label,
-        reads: [keys[i]],
-        writes: [label],
-        run: ({ encoder }) => encode(encoder, view),
-      });
-      textures.push(texture);
-      levels.push(view);
-      keys.push(label);
-    }
+  for (const [i, texture] of textures.entries()) {
+    const label = texture.label;
+    const view = texture.createView();
+    const input = [levels[i], gpu.sampler];
+    const encode =
+      i === 0 ? draw(device, gpu.extract, [...input, controls]) : draw(device, gpu.reduce, input);
+    steps.push({
+      name: label,
+      reads: [keys[i]],
+      writes: [label],
+      run: ({ encoder }) => encode(encoder, view),
+    });
+    levels.push(view);
+    keys.push(label);
   }
-  const glow = enabled ? levels.slice(2) : [scene, scene, scene];
+  const glow = textures.length ? levels.slice(2) : [scene, scene, scene];
   const encode = draw(device, gpu.display, [scene, gpu.sampler, controls, ...glow]);
   steps.push({
     name: "Display",
@@ -97,13 +114,5 @@ export function plan(
     writes: ["output"],
     run: ({ encoder, target }) => encode(encoder, target),
   });
-  const graph = compileGraph(steps, { inputs: ["scene"], outputs: ["output"] });
-  return {
-    enabled,
-    run: graph.run,
-    inspect: graph.inspect,
-    destroy() {
-      for (const tex of textures) tex.destroy();
-    },
-  };
+  return compileGraph(steps, { inputs: ["scene"], outputs: ["output"] });
 }

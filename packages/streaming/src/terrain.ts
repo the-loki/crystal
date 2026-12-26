@@ -1,35 +1,47 @@
 import type { MeshData, Vec3 } from "@crystal/renderer";
 import type { Cluster, GeometrySource, Terrain } from "./types.ts";
 
-function gridIndices(n: number, skirts: boolean) {
+function gridLayout(n: number, skirts: boolean) {
   const row = n + 1;
-  const indices = [];
-  for (let z = 0; z < n; z++) {
-    for (let x = 0; x < n; x++) {
-      const i = z * row + x;
-      indices.push(i, i + row, i + 1, i + 1, i + row, i + row + 1);
-    }
-  }
-  const border = [];
+  const border: number[] = [];
   if (skirts) {
     for (let i = 0; i < n; i++) border.push(i);
     for (let i = 0; i < n; i++) border.push(n + i * row);
     for (let i = 0; i < n; i++) border.push(row * row - 1 - i);
     for (let i = 0; i < n; i++) border.push((n - i) * row);
+  }
+  const count = (n * n + border.length) * 6;
+  function indices() {
+    const data = new Uint32Array(count);
+    let at = 0;
+    for (let z = 0; z < n; z++) {
+      for (let x = 0; x < n; x++) {
+        const i = z * row + x;
+        data.set([i, i + row, i + 1, i + 1, i + row, i + row + 1], at);
+        at += 6;
+      }
+    }
     for (let i = 0; i < border.length; i++) {
       const j = (i + 1) % border.length;
       const bottom = row * row;
-      indices.push(border[i], border[j], bottom + i, bottom + i, border[j], bottom + j);
+      data.set([border[i], border[j], bottom + i, bottom + i, border[j], bottom + j], at);
+      at += 6;
     }
+    return data;
   }
-  return { indices: new Uint32Array(indices), border, vertices: row * row + border.length };
+  return {
+    indices,
+    border,
+    vertices: row * row + border.length,
+    indexBytes: count * Uint32Array.BYTES_PER_ELEMENT,
+  };
 }
 
 function grid(options: Terrain) {
   const { center, size, height, segments = 16, maxDepth = 4, skirt = size / 64 } = options;
-  const { indices, border, vertices } = gridIndices(segments, skirt > 0);
+  const { indices, border, vertices, indexBytes } = gridLayout(segments, skirt > 0);
   const delta = size / (segments * 2 ** maxDepth);
-  const bytes = vertices * 48 + indices.byteLength;
+  const bytes = vertices * 48 + indexBytes;
   function vertex(x: number, z: number) {
     const y = height(x, z);
     const dx = height(x - delta, z) - height(x + delta, z);
@@ -54,7 +66,7 @@ function grid(options: Terrain) {
       data.copyWithin(offset, source * 12, source * 12 + 12);
       data[offset + 1] -= skirt;
     }
-    return { vertices: data, indices: indices.slice() };
+    return { vertices: data, indices: indices() };
   }
   return { generate, bytes };
 }
@@ -74,7 +86,7 @@ function validate(options: Terrain) {
     throw RangeError("Invalid terrain dimensions");
 }
 
-export function terrainSource(options: Terrain): GeometrySource {
+export function terrainPages(options: Terrain): GeometrySource {
   validate(options);
   const { center, size, height, maxDepth = 4, rootError = size / 32 } = options;
   const { generate, bytes } = grid(options);
@@ -106,11 +118,18 @@ export function terrainSource(options: Terrain): GeometrySource {
   const root = tile(0, 0, 0);
   return {
     root,
-    initial: generate(root),
+    get initial() {
+      return generate(root);
+    },
     async load(page, signal) {
       await Promise.resolve();
       signal.throwIfAborted();
       return generate(page);
     },
   };
+}
+
+export function terrainSource(options: Terrain): GeometrySource {
+  const { root, initial, load } = terrainPages(options);
+  return { root, initial, load };
 }

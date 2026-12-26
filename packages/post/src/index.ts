@@ -1,5 +1,7 @@
 import type { Optional } from "@crystal/core";
+import type { Memory, Reservation } from "@crystal/resources";
 import { plan, programs } from "./graph.ts";
+import { targets } from "./targets.ts";
 
 export interface PostOptions {
   bloom?: number;
@@ -14,7 +16,7 @@ export interface PostOptions {
   upscale?: boolean;
 }
 
-function controls(options: PostOptions) {
+function controls(options: PostOptions, values: Float32Array<ArrayBuffer>) {
   const {
     bloom = 0,
     threshold = 0.72,
@@ -27,7 +29,7 @@ function controls(options: PostOptions) {
     sharpness = 0,
     upscale = false,
   } = options;
-  const values = new Float32Array([
+  values.set([
     exposure,
     saturation,
     contrast,
@@ -56,7 +58,13 @@ function controls(options: PostOptions) {
   return values;
 }
 
-function canvas(device: GPUDevice, format: GPUTextureFormat, width: number, height: number) {
+function canvas(
+  device: GPUDevice,
+  format: GPUTextureFormat,
+  width: number,
+  height: number,
+  memory?: Memory,
+) {
   if (
     ![width, height].every(
       (n) => Number.isInteger(n) && n >= 1 && n <= device.limits.maxTextureDimension2D,
@@ -64,18 +72,22 @@ function canvas(device: GPUDevice, format: GPUTextureFormat, width: number, heig
   )
     throw RangeError("Invalid scene dimensions");
   const srgb = format.endsWith("-srgb") ? format : (`${format}-srgb` as GPUTextureFormat);
-  const texture = device.createTexture({
-    label: "Post scene",
-    size: [width, height],
-    format,
-    viewFormats: [srgb],
-    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT,
-  });
-  return {
-    texture,
-    attachment: texture.createView(),
-    sample: texture.createView({ format: srgb }),
-  };
+  const label = "Post scene";
+  const group = targets(device, memory, label, [
+    { label, width, height, format, viewFormats: [srgb] },
+  ]);
+  const texture = group.textures[0];
+  try {
+    return {
+      texture,
+      attachment: texture.createView(),
+      sample: texture.createView({ format: srgb }),
+      destroy: group.destroy,
+    };
+  } catch (error) {
+    group.destroy();
+    throw error;
+  }
 }
 
 export class PostProcessor {
@@ -85,22 +97,34 @@ export class PostProcessor {
   private graph: Optional<ReturnType<typeof plan>>;
   private scene: Optional<ReturnType<typeof canvas>>;
   private destroyed = false;
+  private readonly memory: Optional<Memory>;
+  private readonly reservation: Optional<Reservation>;
+  private readonly values: Float32Array<ArrayBuffer>;
 
-  constructor(device: GPUDevice, format: GPUTextureFormat) {
+  constructor(device: GPUDevice, format: GPUTextureFormat, options: { memory?: Memory } = {}) {
     if (!/^(bgra|rgba)8unorm(-srgb)?$/.test(format))
       throw RangeError("Expected an 8-bit RGBA or BGRA display format");
     this.device = device;
     this.format = format;
-    this.gpu = programs(device, format);
+    this.memory = options.memory;
+    this.reservation = this.memory?.reserve("Post settings", { ram: 48, vram: 48 });
+    try {
+      this.values = new Float32Array(12);
+      this.gpu = programs(device, format);
+    } catch (error) {
+      this.reservation?.release();
+      throw error;
+    }
   }
   source(width: number, height: number): GPUTextureView {
     if (this.destroyed) throw Error("Post processor was destroyed");
     const texture = this.scene?.texture;
     if (texture?.width !== width || texture.height !== height) {
-      this.scene = canvas(this.device, this.format, width, height);
+      const previous = this.scene;
+      this.scene = canvas(this.device, this.format, width, height, this.memory);
       this.graph?.destroy();
       this.graph = undefined;
-      texture?.destroy();
+      previous?.destroy();
     }
     if (!this.scene) throw Error("No scene texture");
     return this.scene.attachment;
@@ -110,11 +134,19 @@ export class PostProcessor {
     if (this.destroyed) throw Error("Post processor was destroyed");
     if (!this.scene || target === this.scene.attachment)
       throw Error("Expected separate scene and output views");
-    this.device.queue.writeBuffer(this.gpu.uniform, 0, controls(options));
+    this.device.queue.writeBuffer(this.gpu.uniform, 0, controls(options, this.values));
     const enabled = (options.bloom ?? 0) > 0;
     if (this.graph?.enabled !== enabled) {
-      this.graph?.destroy();
-      this.graph = plan(this.device, this.gpu, this.scene.sample, this.scene.texture, enabled);
+      const previous = this.graph;
+      this.graph = plan(
+        this.device,
+        this.gpu,
+        this.scene.sample,
+        this.scene.texture,
+        enabled,
+        this.memory,
+      );
+      previous?.destroy();
     }
     this.graph.run({ encoder, target });
   }
@@ -126,6 +158,7 @@ export class PostProcessor {
     this.destroyed = true;
     this.gpu.uniform.destroy();
     this.graph?.destroy();
-    this.scene?.texture.destroy();
+    this.scene?.destroy();
+    this.reservation?.release(this.device.queue.onSubmittedWorkDone());
   }
 }

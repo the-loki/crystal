@@ -45,3 +45,9 @@ function draw(frame, target) {
 `post.inspect().passes` 给出当前通道。辉光开启时，先以 1/2 尺寸提取亮部，再用帐篷滤波降到 1/4、1/8 和 1/16，在最终通道叠加三层光晕。这个步骤遵循[多尺度辉光](https://dev.epicgames.com/documentation/en-us/unreal-engine/bloom-in-unreal-engine)的思路，无法恢复色调映射前被压缩的 HDR 强度。空间缩放使用[相邻权重合并为线性采样](https://developer.nvidia.com/gpugems/gpugems2/part-iii-high-quality-rendering/chapter-20-fast-third-order-texture-filtering)的办法。边缘平滑参考 [NVIDIA 的 FXAA 亮度与边缘检测说明](https://developer.download.nvidia.com/assets/gamedev/files/sdk/11/FXAA_WhitePaper.pdf)，使用本包自己的局部滤波实现。动态场景仍可能出现亚像素闪烁。
 
 `pnpm test:gpu` 在离屏图像上检验中性色、曝光、饱和度、边缘、锐化、奇数宽高缩放、辉光开关、单像素输入以及最后叠加的 UI。此路径不调用任何厂商运行库。
+
+## 共享资源预算
+
+`new PostProcessor(device, format, { memory: engine.resources })` 可与渲染器使用同一份[共享预算](resources.md)。常量各占 48 字节 RAM 和 VRAM。场景颜色按每像素 4 字节计，辉光的四个 RGBA16F 中间目标按各级实际像素数乘 8 计，奇数边长向上取整。关闭辉光无需这些中间目标。
+
+调整尺寸或开启辉光前会先申请新目标，预算不足抛出 `BudgetError`，原有尺寸和计划继续有效。可保持原尺寸、关闭辉光重新编码。替换或销毁的纹理在 GPU 队列完成前继续计入显存。最终画布或离屏输出由调用者维护。
