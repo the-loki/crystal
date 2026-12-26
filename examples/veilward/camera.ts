@@ -1,7 +1,9 @@
 import { camera, type Vec3 } from "@crystal/geometry";
 import { finishing } from "./cast.ts";
+import { armScale, reframe } from "./clearance.ts";
 import { clamp, deltaYaw } from "./combat/path.ts";
 import type { Encounter } from "./combat/world.ts";
+import type { FoeInput } from "./foes/index.ts";
 import type { HeroInput } from "./hero/index.ts";
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -46,7 +48,13 @@ function conclusion(s: Encounter, hero: HeroInput, aspect: number, now: number) 
     0.76 + 0.42 * clamp(1.32 - aspect),
   );
 }
-export function frameCamera(s: Encounter, hero: HeroInput, aspect: number, t: number) {
+export function frameCamera(
+  s: Encounter,
+  hero: HeroInput,
+  aspect: number,
+  t: number,
+  warden?: FoeInput,
+) {
   const now = s.tick + t - 1;
   if (s.phase === "title") return title(aspect, hero.time);
   if (s.phase !== "play" && !finishing(s)) return conclusion(s, hero, aspect, now);
@@ -68,8 +76,12 @@ export function frameCamera(s: Encounter, hero: HeroInput, aspect: number, t: nu
   ];
   const target: Vec3 = [
     x + dx * 5.13,
-    1.076 + 1.39 * boss + 0.35 * h - 0.18 * climb,
+    1.076 + 1.39 * boss + 0.35 * h - 0.18 * climb - 1.9 * Math.max(0, pitch - 0.4),
     z + dz * 5.13,
   ];
-  return lens(eye, target, aspect, 0.878 + 0.258 * boss + 0.36 * tall + 0.047 * pulse);
+  const fov = 0.878 + 0.258 * boss + 0.36 * tall + 0.047 * pulse;
+  const reach = armScale(s, now, hero.position, eye, warden);
+  if (reach >= 1) return lens(eye, target, aspect, fov);
+  const shot = reframe(hero.position, eye, target, fov, boss, reach, warden);
+  return lens(shot.position, shot.aim, aspect, shot.fov);
 }
