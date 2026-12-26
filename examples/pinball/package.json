@@ -1,0 +1,14 @@
+{
+  "name": "@crystal/pinball",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@crystal/2d": "workspace:*",
+    "@crystal/effects": "workspace:*",
+    "@crystal/engine": "workspace:*",
+    "@crystal/geometry": "workspace:*",
+    "@crystal/physics": "workspace:*",
+    "@crystal/renderer": "workspace:*",
+    "@crystal/ui": "workspace:*"
+  }
+}
