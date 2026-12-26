@@ -114,6 +114,8 @@ async function checkFlight(page) {
     if (shot.transit === 0.5) assert.ok(s.lights >= 20, "Unlit sun crown");
     assert.ok(s.relief.wanted > 0, JSON.stringify(s.relief));
     assert.equal(s.ram.denied, 0);
+    assert.equal(s.atmosphere.multipleScattering, 1);
+    assert.ok(s.atmosphere.diffuseBytes > 0 && s.atmosphere.dustOpticalDepth > 0);
     assert.equal(s.clouds.attached, true);
     assert.equal(s.clouds.valid, shot.sky?.clouds !== false);
     assert.equal(s.skyShadow.enabled, shot.sky?.clouds !== false);
@@ -130,6 +132,7 @@ async function checkFlight(page) {
   assert.equal(run.failed, 0);
   assert.equal(run.denied, 0);
   assert.equal(run.frames, 144);
+  assert.equal(run.skyChanges, run.frames, "A fast flight skipped a sky update");
   console.log("PASS heliograph · high speed streaming", JSON.stringify(run));
   console.log("PASS heliograph · 2K basin, moving clipmap, terrain feedback and sun transit");
 }

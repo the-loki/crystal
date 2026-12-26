@@ -112,6 +112,7 @@ export async function start() {
       width,
       height,
       ...digest(pixels),
+      atmosphere: basin.stage.sky.inspect(),
       ...basin.inspect(),
       ram: memory.status(),
       ...(shot.photo && { image: image(pixels) }),
@@ -127,6 +128,7 @@ export async function start() {
     const at = (z: number): Vec3 => [x, Math.max(0, basin.heightAt(x, z)) + 8, z];
     basin.follow(at(z));
     await game.step(6);
+    const initialSky = basin.stage.sky.inspect().updates;
     const begin = performance.now();
     for (let i = 0; i < frames; i++) {
       const position = at(z - (i * speed) / 60);
@@ -171,6 +173,7 @@ export async function start() {
       frames,
       minActive,
       crossings: sectors.size,
+      skyChanges: basin.stage.sky.inspect().updates - initialSky,
       viewChanges: changes.size,
       failed,
       denied: ram.denied,
