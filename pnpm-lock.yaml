@@ -327,6 +327,19 @@ importers:
         specifier: workspace:*
         version: link:../resources
 
+  packages/partition:
+    dependencies:
+      '@crystal/core':
+        specifier: workspace:*
+        version: link:../core
+      '@crystal/resources':
+        specifier: workspace:*
+        version: link:../resources
+    devDependencies:
+      '@crystal/agent':
+        specifier: workspace:*
+        version: link:../agent
+
   packages/physics:
     dependencies:
       '@crystal/core':
