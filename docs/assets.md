@@ -94,7 +94,7 @@ export function installGates<Input>(engine: Engine<Input>, renderer: Renderer, b
 - `maxLoads` 默认 4。不同 ID 按请求先后顺序启动。传给 `acquire(id, signal)` 的信号只取消这名等待者，最后一人离开时才通知底层加载器。排队中的请求不预留预算。已开始的工作即使忽略取消信号，仍占用名额和预算直至结束。迟到的结果会交给 `dispose`。同一 ID 的新请求等待旧任务及回收结束。
 - 租约交付后由持有者调用 `lease.release()`，重复归还安全。托管预热、其他使用者或注册表本身都无法强制收回已交付给调用方的租约。归还后再次访问 `lease.value` 会报错。勿在租约外保留模型或数组。
 - GPU 尚在使用宿主管理的资源时，可传 `lease.release(device.queue.onSubmittedWorkDone())`。所有使用者的等待结束后才调用 `dispose(value)`。该函数可以异步释放资源，完成前驻留预留计入 `pending`。清理失败会增加 `cleanupErrors`。注册表仍会归还预算，底层对象的清理需要宿主保证。
-- 加载失败会把原始错误交给所有等待者，并释放预留。回调在抛错前创建的局部对象须自行清理。下一次 `acquire` 可重新尝试。也可用 `assets.retry(id)` 为失败项申请一次托管预热。分区自身进入失败状态时还要通过 `cells.retry(cellId)` 重新请求该格。
+- 加载失败会把原始错误交给所有等待者，并释放预留。回调在抛错前创建的局部对象须自行清理。下一次 `acquire` 可重新尝试。也可用 `assets.retry(id)` 为失败项申请一次托管预热。分区通过 `acquire` 读取时遇到 `BudgetError` 会保留远景代理，并在后续更新自动重试。分区自身进入失败状态时还要通过 `cells.retry(cellId)` 重新请求该格。
 - `assets.dispose()` 拒绝等待者，取消在途加载，释放托管租约，阻止新增请求。用 `await assets.settle()` 等待已启动的加载和清理。尚未归还的应用租约仍由各持有者负责。用 `stats()` 检查计数，用 `list({ after, limit })` 按注册顺序分页，`after` 使用上一页最后一项的 `cursor`。
 
 ## 允许 Agent 检查和预热

@@ -90,3 +90,97 @@ test("Invalid GLB bytes do not leave staging or import allocations after an expl
   assert.equal(memory.status().count, 0);
   assets.dispose();
 });
+
+test("a shared asset budget shortage recovers after a neighbor leaves without crossing the target twice", async () => {
+  const memory = new Memory({ ram: 64 }),
+    game = new Game();
+  const registry = new Assets<string>({ memory });
+  const blocks = [
+    { id: "left", x: 0, z: 0 },
+    { id: "right", x: 1, z: 0 },
+  ];
+  for (const { id } of blocks) registry.register(id, { resident: { ram: 64 }, load: () => id });
+  const occupied = component<string>("block");
+  const partition = new Partition({
+    memory,
+    cellSize: 16,
+    cells: blocks,
+    load: ({ id }, signal) => registry.acquire(id, signal),
+    activate({ world, create }, lease) {
+      world.set(create(), occupied, lease.value);
+    },
+    release(lease) {
+      lease.release();
+    },
+  });
+  const { world } = game;
+  world.set(world.create(), source, { x: 16, z: 1, radius: 0, target: "active" });
+  game.use(registry).use(partition);
+  try {
+    await game.step();
+    await partition.settle();
+    await game.step();
+    assert.equal(world.singleton(occupied), "left");
+    assert.equal(partition.stats().failed, 0);
+    assert.equal(partition.stats().blocked, 1);
+    world.singleton(source).x = 20;
+    await game.step();
+    await partition.settle();
+    await game.step();
+    assert.equal(world.singleton(occupied), "right");
+    assert.equal(memory.status().ram.used, 64);
+    assert.equal(registry.stats().leases, 1);
+  } finally {
+    await game.dispose();
+  }
+  assert.equal(memory.status().count, 0);
+});
+
+test("late results of an aborted shared cell request release staging, resident and cell RAM once", async () => {
+  const memory = new Memory({ ram: 64 }),
+    game = new Game();
+  const registry = new Assets<string>({ memory });
+  let activated = 0;
+  let finish: (value: string) => void = () => assert.fail("Loading never began");
+  const released: string[] = [];
+  registry.register("bridge", {
+    staging: { ram: 12 },
+    resident: { ram: 32 },
+    load: () =>
+      new Promise<string>((resolve) => {
+        finish = resolve;
+      }),
+    dispose(value) {
+      released.push(value);
+    },
+  });
+  const partition = new Partition({
+    memory,
+    cellSize: 16,
+    cells: [
+      { id: "left", x: 0, z: 0, ram: 10 },
+      { id: "right", x: 1, z: 0, ram: 10 },
+    ],
+    load: (_, signal) => registry.acquire("bridge", signal),
+    activate() {
+      activated++;
+    },
+    release(lease) {
+      lease.release();
+    },
+  });
+  game.world.set(game.world.create(), source, { x: 16, z: 1, radius: 0, target: "active" });
+  game.use(registry).use(partition);
+  await game.step();
+  assert.equal(memory.status().ram.used, 64);
+  await game.dispose();
+  await partition.settle();
+  assert.equal(memory.status().ram.used, 44);
+  finish("old bridge");
+  await registry.settle();
+  assert.deepEqual(released, ["old bridge"]);
+  assert.equal(activated, 0);
+  assert.equal(memory.status().count, 0);
+  assert.equal(registry.stats().registered, 0);
+  assert.equal(game.world.inspect().total, 0);
+});
