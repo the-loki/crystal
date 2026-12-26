@@ -12,13 +12,13 @@ export interface Patch extends Receiver {
   albedo: Vec3;
   irradiance: Vec3;
 }
-function dot(a: Vec3, b: Vec3) {
+export function dot(a: Vec3, b: Vec3) {
   return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 }
-function cross(a: Vec3, b: Vec3): Vec3 {
+export function cross(a: Vec3, b: Vec3): Vec3 {
   return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 }
-function offset(a: Vec3, b: Vec3): Vec3 {
+export function offset(a: Vec3, b: Vec3): Vec3 {
   return [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 }
 export function point({ origin, u, v }: Plane, x: number, y: number): Vec3 {
@@ -29,7 +29,7 @@ export function point({ origin, u, v }: Plane, x: number, y: number): Vec3 {
   ];
 }
 
-function area(plane: Plane) {
+export function area(plane: Plane) {
   const value = Math.hypot(...cross(plane.u, plane.v));
   if (!(value > 0) || !Number.isFinite(value) || !plane.origin.every(Number.isFinite))
     throw RangeError("Invalid patch area or position");
@@ -44,14 +44,17 @@ export function direction(receiver: Receiver): Vec3 {
     throw RangeError("Expected a nonzero patch normal perpendicular to both edges");
   return [normal[0] / length, normal[1] / length, normal[2] / length];
 }
-function samplePatch(patch: Patch, samples: number) {
+export function reflectedLight(patch: Patch): Vec3 {
   const { albedo, irradiance } = patch;
   if (
     albedo.some((a) => a < 0 || a > 1 || !Number.isFinite(a)) ||
     irradiance.some((i) => i < 0 || !Number.isFinite(i))
   )
     throw RangeError("Invalid albedo or irradiance");
-  const reflected = albedo.map((a, i) => a * irradiance[i]);
+  return [albedo[0] * irradiance[0], albedo[1] * irradiance[1], albedo[2] * irradiance[2]];
+}
+function samplePatch(patch: Patch, samples: number) {
+  const reflected = reflectedLight(patch);
   const normal = direction(patch);
   const weight = area(patch) / (Math.PI * samples * samples);
   const values = [];

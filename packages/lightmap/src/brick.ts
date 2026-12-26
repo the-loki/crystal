@@ -1,6 +1,7 @@
 /// <reference lib="es2025.float16" preserve="true" />
 import type { Vec3 } from "@crystal/renderer";
-import { bounce, type Patch, type Plane } from "./patch.ts";
+import type { Patch, Plane } from "./patch.ts";
+import { type Integration, integrator } from "./projected.ts";
 
 interface Bounds {
   min: Vec3;
@@ -14,6 +15,7 @@ export interface IrradianceBake extends Bounds {
   patches: readonly Patch[];
   blockers?: readonly Plane[];
   samples?: number;
+  integration?: Integration;
 }
 
 function vector(v: Vec3) {
@@ -66,10 +68,11 @@ export function bakeIrradiance({
   patches,
   blockers = [],
   samples = 4,
+  integration,
 }: IrradianceBake): IrradianceBrick {
   bounds({ min, max });
   const bytes = probeBytes(grid);
-  const indirect = bounce(patches, blockers, samples);
+  const indirect = integrator(patches, blockers, samples, integration);
   const [width, height, depth] = grid;
   const pixels = new Float16Array(bytes / 2);
   const at = (i: number, axis: number) =>

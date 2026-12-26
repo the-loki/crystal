@@ -1,8 +1,10 @@
 /// <reference lib="es2025.float16" preserve="true" />
 import type { Vec3 } from "@crystal/renderer";
-import { bounce, direction, type Patch, type Plane, point, type Receiver } from "./patch.ts";
+import { direction, type Patch, type Plane, point, type Receiver } from "./patch.ts";
+import { type Integration, integrator } from "./projected.ts";
 
 export type { Patch, Plane, Receiver } from "./patch.ts";
+export type { Integration } from "./projected.ts";
 
 export interface BakeOptions {
   width: number;
@@ -10,6 +12,7 @@ export interface BakeOptions {
   receiver: Receiver;
   patches: readonly Patch[];
   samples?: number;
+  integration?: Integration;
   blockers?: readonly Plane[];
 }
 export interface Lightmap {
@@ -25,12 +28,13 @@ export function bakeLightmap({
   receiver,
   patches,
   samples = 4,
+  integration,
   blockers = [],
 }: BakeOptions): Lightmap {
   for (const n of [width, height])
     if (!Number.isSafeInteger(n) || n < 1) throw RangeError("Invalid bake dimensions");
   const normal = direction(receiver);
-  const indirect = bounce(patches, blockers, samples);
+  const indirect = integrator(patches, blockers, samples, integration);
   const pixels = new Float16Array(width * height * 4);
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
