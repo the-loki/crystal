@@ -43,6 +43,9 @@ test("Geometry and depth comparisons retain the native 2560 by 1440 capture size
     "clusters-pages",
     "saltline-stone",
     "saltline-piers",
+    "saltline-local-before",
+    "saltline-local-after",
+    "veilward-floor",
     "saltline-depth-scene",
   ];
   for (const name of captures) {

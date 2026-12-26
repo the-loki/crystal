@@ -124,3 +124,11 @@ sky.update(encoder, { ...eclipseWeather(time), position: camera.position });
 ## 从同一片天空照亮物体
 
 将 [EnvironmentProbe](environment.md) 传给视图的 `indirect`，并将 `Atmosphere` 传给同一视图的 `sky`。每帧先运行 `sky.update(encoder, weather)`，再执行 `probe.update(encoder, sky.texture(), sky.inspect().updates)`，最后按 `sky.environment()` 绘制。静止天空会复用各级环境反射。风吹云层时全景可能每帧更新，若不需要逐帧更新反射，可将探针的版本号改用游戏维护的低频版本。
+
+### 日食相位实拍
+
+![沙丘上空的日照随遮挡改变，右下为高空机位](images/sky-eclipse.webp)
+
+![初始偏食、食既前后、食甚与生光的日冕近景](images/sky-corona.webp)
+
+取自固定相机和大气参数的 2560×1440 天空测试场景，图中各格为缩图或局部原像素。沙丘是测试地形。使用放大的天体视半径以便观察，轨迹由程序驱动。
