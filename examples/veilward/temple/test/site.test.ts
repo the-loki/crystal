@@ -455,3 +455,57 @@ test("The west gallery shelters the edge of the court while the eastern side ope
   assert.ok([-2, -1, 0, 1].every((n) => sheltered.has(n)));
   scene.destroy();
 });
+
+test("The overshot wheel keeps its axle fixed and turns down with the water on a reversible clock", () => {
+  const { renderer, art, data } = stage();
+  const scene = createTemple(renderer, art);
+  const sample = (time: number) => scene.update([0, 3, 18], time);
+  sample(0);
+  const wheel = scene.batches.find(
+    (b) =>
+      b.revision &&
+      b.instances.length === 1 &&
+      b.instances[0].model[12] > 8 &&
+      b.instances[0].model[14] < 25,
+  );
+  assert.ok(wheel);
+  const v = data.get(wheel.mesh)?.vertices;
+  assert.ok(v);
+  const model = wheel.instances[0].model;
+  const mark = () => transformPoint(model, [0, 0, 4.5]);
+  const start = mark();
+  sample(1);
+  const later = mark();
+  assert.ok(later[1] < start[1]);
+  assert.equal(start[0], later[0]);
+  const version = wheel.revision;
+  sample(1);
+  assert.equal(wheel.revision, version);
+  for (let i = 0; i < v.length; i += 12) {
+    const [x, , z] = transformPoint(model, [v[i], v[i + 1], v[i + 2]]);
+    assert.ok(x > 7.89 && z > 16 && z < 28);
+  }
+  sample(0);
+  assert.deepEqual(mark(), start);
+  scene.destroy();
+});
+
+test("Broken springers at the far end of the bridge leave a gap across the central axis", () => {
+  const { renderer, art, data, surfaces } = stage();
+  const scene = createTemple(renderer, art);
+  const nearest = [8, 8];
+  for (const { mesh, pbr, instances } of scene.batches) {
+    if (!pbr || surfaces.get(pbr) !== 701) continue;
+    const v = data.get(mesh)?.vertices;
+    assert.ok(v);
+    for (const { model } of instances)
+      for (let i = 0; i < v.length; i += 12) {
+        const [x, y, z] = transformPoint(model, [v[i], v[i + 1], v[i + 2]]);
+        if (Math.abs(z - 33.1) > 1.6 || y < 6.1 || y > 11) continue;
+        const side = Number(x > 0);
+        nearest[side] = Math.min(nearest[side], Math.abs(x));
+      }
+  }
+  assert.ok(nearest.every((x) => x > 1.31 && x < 5.61) && Math.abs(nearest[0] - nearest[1]) > 1);
+  scene.destroy();
+});

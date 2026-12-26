@@ -19,6 +19,7 @@ import { pennants } from "./pennants.ts";
 import { sentinels } from "./sentinel.ts";
 import { shrines } from "./shrines.ts";
 import { gates, thresholds } from "./thresholds.ts";
+import { waterwheel } from "./wheel.ts";
 
 export { templeSurfaceWGSL } from "./finish.ts";
 
@@ -94,6 +95,7 @@ export function createTemple(
     cloister(site);
     animated.push(pennants(site));
     falls(site);
+    animated.push(waterwheel(site));
     growth(site);
     animated.push(lamps(site));
     stats.batches = batches.length;

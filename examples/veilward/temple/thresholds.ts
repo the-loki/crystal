@@ -170,7 +170,41 @@ function crown(f: Mason) {
   f.ell([0, 12.267, 0], [0.143, 0.205, 0.143], amber);
 }
 
+// A few courses of the lost arch still project from the far pair of pylons.
+function springers(site: Site, z: number) {
+  const blocks = new Mason();
+  for (const side of [-1, 1]) {
+    const n = side < 0 ? 6 : 3;
+    for (let i = 0; i < n; i++) {
+      const w = 1.841 + 0.768 * i,
+        h = 6.314 + 0.553 * i;
+      const shift = 0.07 * Math.sin(i * 3.274 + side);
+      blocks.block(
+        [side * (span - 0.5 * w), h, shift],
+        [w, 0.632, 2.006 - shift],
+        i % 2 ? rock : chalk,
+        0.047,
+        [shift * 0.39, 0.026 * i * side, shift * 0.24],
+      );
+      const x = side * (span - w + 0.29);
+      blocks.block([x, h + 0.074, -0.981 + shift], [0.58, 0.314, 0.251], silt, 0.078, [
+        0,
+        -shift,
+        0.035 * i,
+      ]);
+      if (i < 2) continue;
+      site.plants.push({
+        kind: "ivy",
+        position: [x, h + 0.257, -1.041 + shift + z],
+        height: 0.332 + 0.327 * i,
+      });
+    }
+  }
+  site.add("moss", mapStone(blocks.finish(), 2.94), [transform([0, 0, z])]);
+}
+
 export function thresholds(site: Site) {
+  springers(site, gates[2][0]);
   const bronze = new Mason();
   crown(bronze);
   const pair: Float32Array[] = [];

@@ -89,7 +89,7 @@ test("The lower reservoir spans the canyon at y=-21 under the temple", () => {
   assert.equal(surfaces.size, 0);
   assert.throws(() => wild.update([0, 0, 0], 0));
 });
-test("Eight waterfall splash rings and spray rise over the pool directly below the temple spillways", () => {
+test("Waterfall splash rings and spray rise over the pool directly below the temple spillways", () => {
   const { renderer, art, surfaces } = stage();
   const wild = createWild(renderer, art);
   wild.update([0, 0, 0], 0);
@@ -103,6 +103,7 @@ test("Eight waterfall splash rings and spray rise over the pool directly below t
       [22, 29.9],
       [23.55, 46.3],
       [10.1, 76.5],
+      [10.97, 24.72],
     ])
       for (const sign of [-1, 1]) {
         assert.ok(
