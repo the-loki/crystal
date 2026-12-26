@@ -13,6 +13,7 @@ import { shelf } from "./shelf.ts";
 import { towers } from "./support.ts";
 import { suspension } from "./suspension.ts";
 import { traffic } from "./traffic.ts";
+import { tram } from "./tram.ts";
 import { vanes } from "./vanes.ts";
 import { weather } from "./weather.ts";
 
@@ -67,6 +68,7 @@ export function createGorge(
     const tracker = tracking(yard);
     const trains = rail(yard);
     const vehicles = traffic(yard);
+    const inspectors = tram(yard);
     function update(eye: Vec3, time: number, active: number, craft: Vec3): readonly Row[] {
       if (closed) throw Error("Gorge released");
       const d = Math.hypot(eye[0] + 7768, eye[1] - 465, eye[2] - 6392);
@@ -75,6 +77,7 @@ export function createGorge(
       wind(active);
       if (d < 5600) tracker(time, active, craft);
       if (d < 5100) trains(time);
+      if (d < 4300) inspectors(time);
       if (d < 3250) vehicles(time);
       for (const { row, range } of groups) if (d < range) visible.push(row);
       return visible;

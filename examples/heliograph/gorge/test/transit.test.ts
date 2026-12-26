@@ -90,3 +90,38 @@ test("Service convoys use separate opposing lanes and never wrap over exposed tr
   assert.deepEqual(sample(9), first);
   gorge.destroy();
 });
+
+test("Inspection gondolas ride beneath the two sagged ropes above the safe river corridor", () => {
+  const { build, paints, points } = inspect();
+  const span = build();
+  const cabins = (time: number) =>
+    span.update(eye, time, 1, eye).filter((row) => row.pbr && paints.get(row.pbr) === 1706);
+  const one = cabins(12);
+  assert.equal(one[0]?.instances.length, 2);
+  let low = Infinity;
+  points(one, ([x, y, z]) => {
+    assert.ok(Math.abs(0.46947156 * (z - 6392) - 0.88294759 * (x + 7768) - 127) < 17);
+    low = Math.min(low, y);
+  });
+  assert.ok(low > 346);
+  const first = one[0].instances[0].model.slice();
+  const second = cabins(13)[0].instances[0].model;
+  const delta = Math.hypot(first[12] - second[12], first[14] - second[14]);
+  assert.ok(delta > 7 && delta < 22);
+  assert.deepEqual(cabins(12)[0].instances[0].model, first);
+  span.destroy();
+});
+
+test("Gondolas stop above the station sill on both sides", () => {
+  const { build, paints, points } = inspect();
+  const gorge = build();
+  const parked = gorge
+    .update(eye, Math.PI / 0.046, 1, eye)
+    .filter((row) => row.pbr && paints.get(row.pbr) === 1706);
+  let bottom = Infinity;
+  points(parked, ([, y]) => {
+    bottom = Math.min(bottom, y);
+  });
+  assert.ok(bottom > 424.5 && bottom < 426.5);
+  gorge.destroy();
+});
