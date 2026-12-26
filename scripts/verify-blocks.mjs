@@ -88,9 +88,22 @@ async function verify(root, ref) {
   }
 }
 
-const [source, dir, leaf, sha256, bytes, ...extra] = process.argv.slice(2);
-if (!source || !dir || !leaf || !!sha256 !== !!bytes || extra.length)
-  throw Error("Expected <source.glb.gz> <out-dir> <leafTriangles> [<base64-sha256> <bytes>]");
+const [source, dir, leaf, ...args] = process.argv.slice(2);
+const weld = args.length === 1 || args.length === 3 ? Number(args.pop()) : 0;
+const [sha256, bytes, ...extra] = args;
+if (
+  !source ||
+  !dir ||
+  !leaf ||
+  !!sha256 !== !!bytes ||
+  extra.length ||
+  !Number.isFinite(weld) ||
+  weld < 0 ||
+  weld > 5
+)
+  throw Error(
+    "Expected <source.glb.gz> <out-dir> <leafTriangles> [<base64-sha256> <bytes>] [weldNormalDegrees]",
+  );
 const temp = await mkdtemp(join(tmpdir(), "crystal-verify-blocks-"));
 try {
   await stage(dir, temp);
@@ -100,7 +113,7 @@ try {
   assert.equal(ram.used, 0);
   let parts = 0,
     pages = 0;
-  for await (const compiled of compileSource(source, Number(leaf))) {
+  for await (const compiled of compileSource(source, Number(leaf), weld)) {
     const report = reports[parts];
     assert.deepEqual(
       report?.manifest,
