@@ -1,10 +1,43 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { parseArgs } from "node:util";
 import { withBrowser } from "./browser.mjs";
 import { buildExamples, scenes } from "./examples.mjs";
 import { serve } from "./server.mjs";
+
+const games = ["saltline", "veilward"];
+const frames = 120,
+  warmup = 60;
+
+export function replayStart(tape) {
+  assert.equal(tape?.hz, 60, "Expected a 60 Hz gameplay replay");
+  const start = Math.round(tape.endTick * 0.52);
+  assert.ok(
+    Number.isSafeInteger(tape.endTick) && start >= warmup && start + frames < tape.endTick,
+    "Replay does not cover the sample window",
+  );
+  return start;
+}
+
+export function options(args, available = scenes()) {
+  const {
+    values: { profile: resolution },
+    positionals,
+  } = parseArgs({
+    args,
+    allowPositionals: true,
+    options: { profile: { type: "string" } },
+  });
+  const defaults = resolution === undefined ? available : games;
+  const names = positionals.length ? positionals : defaults;
+  if (!names.every((name) => available.includes(name))) throw Error("Unknown example");
+  if (resolution === undefined) return { names };
+  if (!["native", "quality"].includes(resolution) || !names.every((name) => games.includes(name)))
+    throw Error("Expected --profile native|quality with saltline or veilward");
+  return { names, resolution, viewport: { width: 2560, height: 1440 } };
+}
 
 function times(samples) {
   if (!samples.length) return null;
@@ -24,7 +57,10 @@ export function summarize(rows) {
   for (const [i, row] of rows.entries()) {
     assert.equal(row.failed, false, "A frame failed");
     assert.equal(row.source, "step");
+    assert.ok(Number.isSafeInteger(row.frame), "Simulation step did not render");
+    assert.ok(row.tick > row.startTick, "Simulation did not advance");
     if (i) {
+      assert.equal(row.frame, rows[i - 1].frame + 1, "Discontinuous GPU frames");
       assert.equal(row.sequence, rows[i - 1].sequence + 1, "Missing frame");
       assert.equal(row.startTick, rows[i - 1].tick, "Missing simulation step");
     }
@@ -34,6 +70,8 @@ export function summarize(rows) {
   }
   return {
     frames: rows.length,
+    startTick: rows[0].startTick,
+    endTick: rows.at(-1).tick,
     ticks: rows.at(-1).tick - rows[0].startTick,
     cpuEncodeMs: times(rows.map((s) => s.cpuEncodeMs)),
     systemsMs: times(rows.map((s) => s.systemWallMs)),
@@ -44,93 +82,172 @@ export function summarize(rows) {
   };
 }
 
+export function workload(name, start, end) {
+  if (name === "saltline") {
+    assert.ok(start.phase === "race" && end.phase === "race", "Expected active racing");
+    const distance = [start.player.distance, end.player.distance];
+    assert.ok(distance[1] > distance[0], "The car did not advance");
+    return { workload: "race", distance };
+  }
+  assert.ok(start.phase === "play" && end.phase === "play", "Expected live combat");
+  const hit = start.opponents.some(({ id, health }) =>
+    end.opponents.some((other) => other.id === id && other.health < health),
+  );
+  assert.ok(
+    hit ||
+      start.hero.health > end.hero.health ||
+      ["bursts", "parries", "kills"].some((key) => end[key] > start[key]),
+    "No combat activity in the sampled window",
+  );
+  return {
+    workload: "combat",
+    stage: [start.stage, end.stage],
+    bursts: [start.bursts, end.bursts],
+    parries: [start.parries, end.parries],
+  };
+}
+
 // Only the public operation connection is accessible to the workload.
-async function exercise({ name, tower, frames, warmup }) {
+async function exercise({ name, tower, frames, warmup, tape, startTick }) {
   const invoke = async (id, args = {}) => {
     const result = await window.crystal.invoke(id, args);
     if (!result.ok) throw Error(`${id} ${result.error.code}`);
     return result.value;
   };
+  async function readTrace() {
+    let rows = [];
+    for (let attempt = 0; attempt < 60; attempt++) {
+      rows = [];
+      let after = 0,
+        more = true;
+      while (more) {
+        const page = await invoke("trace.frames", { after, limit: 32 });
+        rows.push(...page.items);
+        more = page.more;
+        after = rows.at(-1).sequence;
+      }
+      if (!rows.some((s) => s.gpu.status === "pending")) break;
+      await next();
+    }
+    return rows;
+  }
   const { hz } = await invoke("game.status");
   const count = hz / 60;
   const next = () => new Promise((resolve) => requestAnimationFrame(resolve));
+  const game = name === "saltline" ? "race" : "ward";
+  if (tape) {
+    const state = await invoke("replay.play", { tape, mode: "load" });
+    if (!state.paused || state.tick !== 0 || !state.replay.active || count !== 1)
+      throw Error("Expected a fresh paused replay");
+    // Seek before tracing. Only warming and measured steps render every tick.
+    for (let skip = startTick - warmup; skip > 0; skip -= 600)
+      await invoke("game.step", { count: Math.min(skip, 600) });
+  }
   if (tower) {
     await invoke("garden.focus", { site: 0 });
     await invoke("game.step", { count: 120 });
   }
   await invoke("trace.configure", { enabled: true, gpu: true, capacity: frames });
+  let start;
   for (let i = 0; i < warmup + frames; i++) {
+    if (tape && i === warmup) start = await invoke(`${game}.state`);
     await next();
     if (name === "pinball" && (i === warmup - 16 || i === warmup))
       await invoke("pinball.input", { key: "launch", down: i < warmup });
     if (name === "tidelight" && i === warmup) await invoke("tide.aim", { x: 355, y: 140 });
     await invoke("game.step", { count });
   }
-  let rows = [];
-  for (let attempt = 0; attempt < 60; attempt++) {
-    rows = [];
-    let after = 0,
-      more = true;
-    while (more) {
-      const page = await invoke("trace.frames", { after, limit: 32 });
-      rows.push(...page.items);
-      more = page.more;
-      after = rows.at(-1).sequence;
-    }
-    if (!rows.some((s) => s.gpu.status === "pending")) break;
-    await next();
+  const rows = await readTrace();
+  const { lastError, paused, replay } = await invoke("game.status");
+  const prefix = tape ? game : name === "momiji" ? "garden" : "";
+  const { visible, occluded, triangles } = prefix ? await invoke(`${prefix}.stats`) : {};
+  let playback;
+  if (tape) {
+    if (!paused || !replay.active) throw Error("Playback ended during the measurement");
+    const { selection } = await invoke("stage.graph.stats");
+    const { renderWidth, renderHeight } = await invoke("stage.tsr.stats");
+    playback = {
+      start,
+      end: await invoke(`${game}.state`),
+      resolution: selection.resolution,
+      renderWidth,
+      renderHeight,
+    };
   }
-  const { width, height, adapter, architecture, lost, issues } = await invoke("gpu.inspect");
+  const gpu = await invoke("gpu.inspect");
   const memory = await invoke("resources.status");
-  const { lastError } = await invoke("game.status");
-  const scene = name === "momiji" ? await invoke("garden.stats") : {};
   await invoke("trace.configure", { enabled: false });
-  return {
-    rows,
-    width,
-    height,
-    adapter,
-    architecture,
-    lost,
-    issues,
-    memory,
-    lastError,
-    visible: scene.visible,
-    occluded: scene.occluded,
-    triangles: scene.triangles,
-  };
+  return { rows, playback, gpu, memory, lastError, visible, occluded, triangles };
 }
 
-async function profile(context, origin, { name, tower = false, option = "" }) {
+async function recording(name) {
+  if (!games.includes(name)) return {};
+  const file = new URL(`../examples/replays/${name}.json`, import.meta.url);
+  const tape = JSON.parse(await readFile(file, "utf8"));
+  return { tape, startTick: replayStart(tape) };
+}
+
+async function profile(
+  context,
+  origin,
+  { name, tower = false, option = "" },
+  { viewport, resolution },
+) {
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  const frames = 120,
-    warmup = 60;
   try {
+    if (viewport) await page.setViewportSize(viewport);
     const url = new URL(`/${name}/?paused&gpuTiming`, origin);
     if (option) url.searchParams.set(option, "1");
+    if (resolution) url.searchParams.set("resolution", resolution);
     await page.goto(url.href, { waitUntil: "networkidle" });
     await page.waitForFunction(() => document.documentElement.dataset.ready === "true");
-    const { rows, lost, issues, memory, lastError, ...env } = await page.evaluate(exercise, {
-      name,
-      tower,
-      frames,
-      warmup,
-    });
+    const params = { name, tower, frames, warmup, ...(await recording(name)) };
+    const { rows, gpu, memory, lastError, playback, ...scene } = await page.evaluate(
+      exercise,
+      params,
+    );
+    const { width, height, adapter, architecture, issues, lost } = gpu;
     assert.deepEqual([...errors, ...issues], []);
     assert.equal(lost, false);
     assert.equal(lastError, "");
     assert.equal(memory.denied, 0);
     assert.equal(memory.errors, 0);
     assert.equal(rows.length, frames);
-    return { name, tower, option, ...env, ...summarize(rows) };
+    const summary = summarize(rows);
+    if (viewport) assert.deepEqual([width, height], [viewport.width, viewport.height]);
+    if (params.tape) {
+      assert.equal(summary.startTick, params.startTick);
+      assert.equal(summary.ticks, frames);
+      assert.equal(playback.resolution, resolution ?? "native");
+      const { start, end, ...render } = playback;
+      assert.ok(scene.visible > 0, "Empty gameplay scene");
+      const scale = playback.resolution === "native" ? 1 : 2 / 3;
+      assert.equal(render.renderWidth, Math.round(width * scale));
+      assert.equal(render.renderHeight, Math.round(height * scale));
+      Object.assign(scene, render, workload(name, start, end));
+    }
+    const budget = { ram: memory.ram.limit, vram: memory.vram.limit };
+    return {
+      name,
+      tower,
+      option,
+      width,
+      height,
+      adapter,
+      architecture,
+      ...scene,
+      ...summary,
+      budget,
+    };
   } finally {
     await page.close();
   }
 }
 
-async function profiles(names) {
+async function profiles(settings) {
+  const { names } = settings;
   const directory = await mkdtemp(join(tmpdir(), "crystal-profile-"));
   try {
     await buildExamples(directory, { names });
@@ -146,7 +263,7 @@ async function profiles(names) {
           );
         }
         const results = [];
-        for (const spec of list) results.push(await profile(context, server.url, spec));
+        for (const spec of list) results.push(await profile(context, server.url, spec, settings));
         return results;
       });
     } finally {
@@ -158,6 +275,5 @@ async function profiles(names) {
 }
 
 if (import.meta.main) {
-  const names = process.argv.slice(2);
-  console.log(JSON.stringify(await profiles(names.length ? names : scenes()), null, 2));
+  console.log(JSON.stringify(await profiles(options(process.argv.slice(2))), null, 2));
 }
