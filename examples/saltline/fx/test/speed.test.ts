@@ -264,3 +264,38 @@ test("A real rail strike throws sparks from the struck side once contact starts"
     await game.dispose();
   }
 });
+
+test("Exhaust and its denser inner cone start inside each rolled rim and taper into separate downstream tongues", () => {
+  const renderer = mock();
+  const fx = createSpeedFx(renderer);
+  try {
+    const nozzle = [...renderer.geometry.values()].find((mesh) =>
+      mesh.vertices.some((v, i) => i % 12 === 6 && v > 1.5),
+    );
+    assert.ok(nozzle);
+    const sections = [[], []] as [number[], number[]];
+    const widest = [0, 0],
+      end = [0, 0];
+    for (let i = 0; i < nozzle.vertices.length; i += 12) {
+      const v = nozzle.vertices;
+      const section = Number(v[i + 6] > 1.5);
+      const r = Math.hypot(v[i], v[i + 1] / 0.786);
+      if (Math.abs(v[i + 2]) < 0.0001) sections[section].push(r);
+      widest[section] = Math.max(widest[section], r);
+      end[section] = Math.max(end[section], -v[i + 2]);
+    }
+    assert.ok(sections[0].length >= 20 && sections[1].length >= 16);
+    assert.ok(
+      sections[0].every((r) => r < 0.0731 && r > 0.062),
+      "Exhaust covers the outer roll",
+    );
+    assert.ok(
+      sections[1].every((r) => r < 0.0541 && r > 0.046),
+      "Core covers the inner wall",
+    );
+    assert.ok(widest[0] < 0.147 && widest[1] < 0.082);
+    assert.ok(end[0] === 1 && end[1] > 0.51 && end[1] < 0.751);
+  } finally {
+    fx.dispose();
+  }
+});
