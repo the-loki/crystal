@@ -811,6 +811,75 @@ export async function checkReplayOperations() {
   }
 }
 
+export async function checkReplaySpan() {
+  const source = await createEngine<string>(new OffscreenCanvas(4, 4));
+  const player = await createEngine<string>(new OffscreenCanvas(4, 4));
+  const config = { scene: "trial/v1", input: s.enum(["left"]), maxTicks: 10800 };
+  const seen: number[] = [];
+  try {
+    for (const n of [0, -1, 1.5, NaN, Infinity, 10801]) {
+      let rejected = false;
+      try {
+        replayOperations(source, { ...config, maxTicks: n });
+      } catch (error) {
+        rejected = error instanceof RangeError;
+      }
+      expect(rejected, `Invalid replay step limit accepted: ${n}`);
+    }
+    for (const game of [source, player])
+      game.use({
+        name: "trial",
+        systems: [
+          {
+            phase: "input",
+            run({ tick, inputs }) {
+              if (inputs.length) seen.push(tick);
+            },
+          },
+        ],
+        operations: replayOperations(game, config),
+      });
+    const record = requests(source.connect(["write"]));
+    const limits = await record<{ maxTicks: number; maxInputs: number; maxBytes: number }>(
+      "replay.start",
+    );
+    expect(
+      limits.maxTicks === 10800 && limits.maxInputs === 1024 && limits.maxBytes === 131072,
+      "Unexpected replay limits",
+    );
+    await source.step(10799);
+    source.send("left");
+    await source.step(2);
+    const tape = await record<ReplayTape<string>>("replay.finish");
+    expect(
+      tape.truncated && tape.endTick === 10800 && tape.events[0]?.tick === 10800,
+      "Lost the final valid input or kept an extra tick",
+    );
+    const writer = player.connect(["write"]);
+    for (const mode of [{}, { mode: "load" }]) {
+      const reply = await writer.invoke("replay.play", {
+        ...mode,
+        tape: { ...tape, endTick: 10801 },
+      });
+      expect(
+        !reply.ok && reply.error.code === "INVALID_ARGUMENT",
+        "Accepted tape beyond the configured limit",
+      );
+    }
+    const play = requests(writer);
+    await play("replay.play", { tape, mode: "load" });
+    await player.step(10799);
+    await play("game.step", { count: 1 });
+    expect(
+      seen.join(",") === "10800,10800" && player.tick === 10800 && !player.inspect().replay?.active,
+      "The last input missed its step",
+    );
+  } finally {
+    await source.dispose();
+    await player.dispose();
+  }
+}
+
 export async function checkReplayBudget() {
   const engine = await createEngine<string>(new OffscreenCanvas(4, 4));
   const input = s.string({ maxLength: 65_536 });

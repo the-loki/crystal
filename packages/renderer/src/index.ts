@@ -97,12 +97,12 @@ function culling(occlusion?: Occlusion): Pass<Context>[] {
     {
       name: "Depth pyramid",
       reads: ["opaqueDepth"],
-      writes: ["maxDepth"],
+      writes: ["farthestDepth"],
       run: (ctx) => occlusion.build(ctx.encoder),
     },
     {
       name: "Cull candidates",
-      reads: ["maxDepth", "blockers"],
+      reads: ["farthestDepth", "blockers"],
       writes: ["visible"],
       run: (ctx) => cull(ctx, "test", occlusion),
     },
@@ -233,6 +233,7 @@ function plans(options: RendererOptions, occlusion?: Occlusion) {
 
 export class Renderer {
   private readonly programs: Pipelines;
+  private readonly shadowSize: number;
   private readonly plans: ReturnType<typeof plans>;
   private readonly occluded: Optional<ReturnType<typeof plans>>;
   private materials: Optional<Set<MappedMaterial>>;
@@ -256,6 +257,7 @@ export class Renderer {
       throw RangeError("Invalid shadow map size");
     if (options.surfaceData && format !== "rgba16float")
       throw RangeError("Surface data requires a linear RGBA16F render target");
+    this.shadowSize = options.shadow ? 0 : size;
     this.plans = plans(options);
     this.device = device;
     this.memory = options.memory;
@@ -290,6 +292,7 @@ export class Renderer {
         format,
         this.frame,
         size,
+        this.targets.mode,
         options,
         custom,
         lights,
@@ -366,6 +369,8 @@ export class Renderer {
   render(encoder: GPUCommandEncoder, target: GPUTextureView, frame: Frame): void {
     this.active();
     this.recorded = false;
+    if ((frame.camera.invertedDepth ?? false) !== this.targets.mode.inverted)
+      throw RangeError("Camera and renderer must use the same depth direction");
     for (const dimension of [frame.width, frame.height]) {
       if (
         !Number.isInteger(dimension) ||
@@ -375,7 +380,7 @@ export class Renderer {
         throw RangeError("Invalid render target size");
     }
     this.programs.maps.prepare();
-    writeFrame(this.uniforms, frame);
+    writeFrame(this.uniforms, frame, this.shadowSize);
     if (!this.programs.motion && (frame.jitter || frame.resetHistory))
       throw Error("Enable motion vectors for temporal controls");
     if (this.targets.extra && frame.msaa) throw RangeError("Surface data requires single sampling");
@@ -456,7 +461,11 @@ export class Renderer {
     return {
       depth: this.targets.depth(),
       ...this.targets.surfaces(),
-      camera: { viewProjection: u.subarray(0, 16), position: [u[16], u[17], u[18]] },
+      camera: {
+        viewProjection: u.subarray(0, 16),
+        position: [u[16], u[17], u[18]],
+        invertedDepth: this.targets.mode.inverted,
+      },
       sunDirection: [u[20], u[21], u[22]],
       sunColor: [u[24], u[25], u[26]],
       preExposure: u[27],
@@ -470,7 +479,13 @@ export class Renderer {
     this.active();
     if (!this.recorded || !this.history) throw Error("No temporal frame has been recorded");
     const { jitter, preExposure, reset } = this.history;
-    return { ...this.targets.inputs(), jitter, preExposure, reset };
+    return {
+      ...this.targets.inputs(),
+      jitter,
+      preExposure,
+      reset,
+      invertedDepth: this.targets.mode.inverted,
+    };
   }
   async readStats() {
     this.active();

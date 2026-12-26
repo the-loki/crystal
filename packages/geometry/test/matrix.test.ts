@@ -53,3 +53,26 @@ test("The camera faces local -Z, preserving Y-up and a stable overhead view", ()
   assert.throws(() => g.orthographic(-1, 1, 0, 0, 1, 10));
   assert.throws(() => g.transformPoint(g.perspective(1, 1, 1, 10), [0, 0, 0]));
 });
+
+test("Reverse depth keeps millimetre layers distinct at long range in float32", () => {
+  const near = 0.076,
+    far = 3950;
+  const projection = g.perspective(Math.PI / 2, 1, near, far, true);
+  const depth = (d: number) => Math.fround(g.transformPoint(projection, [0, 0, -d])[2]);
+  close([depth(near), depth(far)], [1, 0]);
+  for (const distance of [1, 25, 400, 1000, 3020])
+    assert.ok(depth(distance) > depth(distance + 0.002));
+  const ortho = g.orthographic(-3, 5, -2, 4, 1, 101, true);
+  close(g.transformPoint(ortho, [-3, 4, -1]), [-1, 1, 1]);
+  close(g.transformPoint(ortho, [5, -2, -101]), [1, -1, 0]);
+  const lens = g.camera({
+    position: [0, 0, 865],
+    target: [0, 0, 0],
+    aspect: 1,
+    near,
+    far,
+    invertedDepth: true,
+  });
+  assert.ok(lens.invertedDepth);
+  close([g.transformPoint(lens.viewProjection, [0, 0, 765])[2]], [depth(100)], 1e-8);
+});

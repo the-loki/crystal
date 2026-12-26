@@ -3,7 +3,15 @@
 import { Catalog } from "@crystal/agent";
 import { Fog, type FogOptions } from "@crystal/fog";
 import { fogOperations } from "@crystal/fog/agent";
-import { camera, plane, transform, type Vec3 } from "@crystal/geometry";
+import {
+  camera,
+  lookAt,
+  multiply,
+  orthographic,
+  plane,
+  transform,
+  type Vec3,
+} from "@crystal/geometry";
 import { submitCommands } from "@crystal/gpu";
 import { ForwardPlus } from "@crystal/lights";
 import { type Frame, Renderer, type RendererOptions } from "@crystal/renderer";
@@ -40,7 +48,12 @@ function fixture(device: GPUDevice, extra: RendererOptions = {}) {
   const scene = (eye: Vec3 = [0, 0, 4], target: Vec3 = [0, 0, 0]): Frame => ({
     width: 65,
     height: 65,
-    camera: camera({ position: eye, target, aspect: 1 }),
+    camera: camera({
+      position: eye,
+      target,
+      aspect: 1,
+      invertedDepth: extra.invertedDepth ?? false,
+    }),
     batches: [wall],
     msaa: false,
     shadows: false,
@@ -75,8 +88,98 @@ function fixture(device: GPUDevice, extra: RendererOptions = {}) {
   return { fog, paint, scene, destroy, color, renderer, memory };
 }
 
+export async function checkFogRemoteDepth(device: GPUDevice) {
+  const { color, fog, destroy } = fixture(device);
+  const buffer = device.createBuffer({
+    size: 8,
+    usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
+  });
+  const depth = device.createTexture({
+    size: [65, 65],
+    format: "depth32float",
+    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+  });
+  const near = 0.001,
+    far = 200000,
+    z = near / (far - near);
+  async function sample(
+    mode: "height" | "volume",
+    depthClearValue: number,
+    sky: boolean,
+    offset = 0,
+  ) {
+    const encoder = device.createCommandEncoder();
+    encoder
+      .beginRenderPass({
+        colorAttachments: [
+          { view: color.createView(), loadOp: "clear", clearValue: [1, 0, 0, 1], storeOp: "store" },
+        ],
+        depthStencilAttachment: {
+          view: depth.createView(),
+          depthLoadOp: "clear",
+          depthClearValue,
+          depthStoreOp: "store",
+        },
+      })
+      .end();
+    fog.render(
+      encoder,
+      color,
+      {
+        camera: camera({
+          position: [offset, 0, offset],
+          target: [offset - 1, 0, offset - 2],
+          aspect: 1,
+          near,
+          far,
+          invertedDepth: true,
+        }),
+        depth,
+        sunDirection: [0, 1, 0],
+        sunColor: [0, 0, 0],
+        preExposure: 1,
+        shadowBias: 0,
+        lightProjection: transform(),
+      },
+      {
+        mode,
+        sky,
+        layers: [{ density: 0.00002 }],
+        distance: 100000,
+        color: [0, 0, 0],
+        tileSize: 8,
+        slices: 64,
+      },
+    );
+    encoder.copyTextureToBuffer({ texture: color, origin: [32, 32] }, { buffer }, [1, 1]);
+    device.queue.submit([encoder.finish()]);
+    await buffer.mapAsync(GPUMapMode.READ);
+    const value = new Float16Array(buffer.getMappedRange())[0];
+    buffer.unmap();
+    return value;
+  }
+  try {
+    for (const mode of ["height", "volume"] as const) {
+      // This positive depth rounds away if converted to the forward convention first.
+      close(await sample(mode, z * (far / 50000 - 1), false), Math.exp(-1));
+      close(await sample(mode, z * (far / 50000 - 1), false, 500000), Math.exp(-1));
+      close(await sample(mode, 0, false), 1);
+      close(await sample(mode, 0, true), Math.exp(-2));
+      close(await sample(mode, 1, true), 1);
+    }
+  } finally {
+    buffer.destroy();
+    depth.destroy();
+    await destroy();
+  }
+}
+
 export async function checkHeightFog(device: GPUDevice) {
-  const { paint, scene, destroy } = fixture(device);
+  for (const inverted of [false, true]) await heightFog(device, inverted);
+}
+
+async function heightFog(device: GPUDevice, invertedDepth: boolean) {
+  const { paint, scene, destroy } = fixture(device, { invertedDepth });
   try {
     const layer = { height: 0, density: 0.25, falloff: 0.5 };
     const options: FogOptions = { mode: "height", layers: [layer], color: [0, 0, 1], sun: 0 };
@@ -92,6 +195,19 @@ export async function checkHeightFog(device: GPUDevice) {
     }
     const diagonal = await paint(options, scene([0, 3, 4]));
     close(diagonal[0], Math.exp((-1.25 * (1 - Math.exp(-1.5))) / 1.5));
+    const position: Vec3 = [0, 0, 4];
+    const parallel = {
+      position,
+      invertedDepth,
+      viewProjection: multiply(
+        orthographic(-3.25, 3.25, -3.25, 3.25, 0.1, 20, invertedDepth),
+        lookAt(position, [0, 0, 0]),
+      ),
+    };
+    close(
+      (await paint(options, { ...scene(), camera: parallel }, 22, 12))[0],
+      Math.exp(-Math.exp(-1)),
+    );
     const horizontal = await paint(options, scene([0, 0.00001, 4]));
     close(horizontal[0], Math.exp(-1));
     const layers = await paint({
@@ -153,7 +269,10 @@ export async function checkHeightValidation(device: GPUDevice) {
 }
 
 export async function checkVolumeGrid(device: GPUDevice) {
-  const { fog, paint, scene, destroy } = fixture(device);
+  for (const inverted of [false, true]) await volumeGrid(device, inverted);
+}
+async function volumeGrid(device: GPUDevice, invertedDepth: boolean) {
+  const { fog, paint, scene, destroy } = fixture(device, { invertedDepth });
   try {
     const settings: FogOptions = {
       mode: "volume",
@@ -253,9 +372,13 @@ const medium: FogOptions = {
 };
 
 export async function checkVolumeLighting(device: GPUDevice) {
+  for (const inverted of [false, true]) await volumeLighting(device, inverted);
+}
+async function volumeLighting(device: GPUDevice, invertedDepth: boolean) {
   for (const projected of [false, true]) {
     const lights = new ForwardPlus({ maxLights: 4 });
     const { paint, scene, destroy } = fixture(device, {
+      invertedDepth,
       lights,
       ...(projected ? { shadow: new VirtualShadows({ pageSize: 32, capacity: 4 }) } : {}),
     });

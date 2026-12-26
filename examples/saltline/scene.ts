@@ -6,7 +6,7 @@ import { type Library, loadScenery } from "@crystal/scenery";
 import { createStage, type Resolution, type Stage } from "@crystal/scenery/stage";
 import { daylight } from "@crystal/sky";
 import { createBeacon, islandGarden } from "./beacon.ts";
-import { raceCamera } from "./camera.ts";
+import { chaseView } from "./camera.ts";
 import { carSurfaceWGSL, createCar, groupCars } from "./car/index.ts";
 import { circuitSurfaceWGSL, createCircuit } from "./circuit.ts";
 import { coastAssets } from "./content.ts";
@@ -111,11 +111,13 @@ function scenery(engine: Engine<RaceInput>, art: Library, stage: Stage) {
     let cameraKey = "",
       previous = -1;
     function draw(frame: Frame) {
-      const { width, height, time } = frame;
+      const { width, height } = frame;
       const s = world.singleton(race);
       const drivers = s.cars.map((id) => world.require(id, racer));
       const player = drivers[0];
       const alpha = engine.inspect().paused ? 1 : frame.alpha;
+      const lag = (1 - alpha) / engine.hz;
+      const time = Math.max(0, frame.time - lag);
       const poses = s.cars.map((id) => interpolatePose(world, id, alpha));
       for (const [i, car] of cars.entries()) {
         const state = world.get(s.cars[i], vehicleState);
@@ -127,8 +129,7 @@ function scenery(engine: Engine<RaceInput>, art: Library, stage: Stage) {
           drivers[i].boost,
         );
       }
-      const cam = raceCamera(s, player, poses[0].position, width / height);
-      const d = player.distance;
+      const { camera: cam, distance: d } = chaseView(s, player, poses[0], width / height, lag);
       const batches = land.update(cam.position, time);
       gates.update(d, player.lastGate);
       batches.push(
@@ -190,6 +191,7 @@ function scenery(engine: Engine<RaceInput>, art: Library, stage: Stage) {
         effects: fx.stats,
         ...land.stats(),
         vehicles: cars.map((car) => car.triangles),
+        invertedDepth: renderer.temporalInputs().invertedDepth,
         tsr: view.temporal?.inspect(),
         lights: await stage.lights.readStats(),
       };
@@ -202,11 +204,14 @@ export function createScene(
   engine: Engine<RaceInput>,
   resolution: Resolution,
   progress: (fraction: number) => void,
+  blur = true,
 ) {
   return ResourceScope.load(async (scope) => {
     const memory = engine.resources;
     const stage = scope.own(
       createStage(engine.surface, memory, {
+        invertedDepth: true,
+        motion: { mode: blur ? "half" : "off" },
         sky: {
           ...daylight,
           sunDirection: [-0.84, 0.637, -0.427],

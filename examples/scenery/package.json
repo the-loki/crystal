@@ -15,6 +15,7 @@
     "@crystal/gltf": "workspace:*",
     "@crystal/gpu": "workspace:*",
     "@crystal/lights": "workspace:*",
+    "@crystal/motion": "workspace:*",
     "@crystal/reflections": "workspace:*",
     "@crystal/renderer": "workspace:*",
     "@crystal/resources": "workspace:*",

@@ -197,6 +197,19 @@ async function shadow({ mesh, paint, renderer }: Scene) {
   const center = 32 * 260;
   check((await renderer.readStats()).visible === 1, "Off-camera caster visible");
   check(lit[center] > occluded[center] + 80, "Off-camera object did not cast a shadow");
+  const edge = [
+    { mesh, instances: [{ model: matrix(0, 0, 0.85) }, { model: matrix(1.6, 0.015, 0.05) }] },
+  ];
+  const shift = (offset: number) =>
+    paint({
+      batches: edge,
+      shadows: true,
+      environment: { ...environment, shadowCenter: [0, (offset * 4) / 512, 0.4] },
+    });
+  const baseline = await shift(0);
+  const jittered = await shift(0.35);
+  const difference = baseline.reduce((m, v, i) => Math.max(m, Math.abs(v - jittered[i])), 0);
+  check(difference <= 1, `Shadow edge changed by ${difference} levels within one light texel`);
   const restored = await paint({ batches, environment, shadows: false });
   check(restored[center] === lit[center], "Stale shadow depth");
   return [lit[center], occluded[center], restored[center]];
@@ -590,6 +603,7 @@ export {
 } from "./motion.ts";
 
 export {
+  checkInvertedDepth,
   checkOcclusion,
   checkOcclusionBudget,
   checkOcclusionCasters,

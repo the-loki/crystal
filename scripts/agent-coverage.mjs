@@ -278,6 +278,7 @@ async function stage({ read, write, debug }) {
     ],
   });
   await write("stage.ao.set", { radius: 0.5 });
+  await write("stage.motion.set", { mode: "half", shutter: 0.27 });
   await write("stage.reflections.set", { mode: "half", steps: 24 });
   await write("stage.probe.configure", { intensity: 1.4 });
   await write("stage.probe.invalidate");
@@ -295,6 +296,11 @@ async function stage({ read, write, debug }) {
   await debug("stage.ao.sample", xy);
   await debug("stage.tsr.sample", xy);
   await debug("stage.reflections.sample", xy);
+  await write("game.step", { count: 1 });
+  const motion = await read("stage.motion.stats");
+  assert.ok(motion.valid && motion.invertedDepth);
+  assert.equal(motion.settings.shutter, 0.27);
+  await debug("stage.motion.sample", xy);
   await debug("stage.sky.sample", xy);
   await debug("stage.probe.sample", { map: "specular", ...xy });
   await debug("stage.fog.sample", { x: 1, y: 1, z: 6 });

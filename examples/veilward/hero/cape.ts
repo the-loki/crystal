@@ -1,5 +1,6 @@
 import { transformPoint } from "@crystal/geometry";
 import type { HeroInput } from "./pose.ts";
+import { phase as ramp } from "./stance.ts";
 
 const panels = [
   [32, 40],
@@ -60,11 +61,17 @@ export function cloak() {
     coat: Float32Array,
   ) {
     const turn = coat[8];
+    const spin =
+      action === "burst" ? weight * ramp(phase, 0.118, 0.369) * (1 - ramp(phase, 0.626, 0.936)) : 0;
+    const riposte =
+      action === "parry" ? weight * ramp(phase, 0.096, 0.395) * (1 - ramp(phase, 0.483, 0.889)) : 0;
     const rush = action === "dodge" ? Math.sin(Math.PI * phase) * weight : 0;
     const surge = Math.min(
       1,
       speed / 6 +
         Math.max(0, rush) +
+        spin * 0.93 +
+        riposte * 0.46 +
         (action === "run" ? weight * 0.86 : action === "walk" ? weight * 0.21 : 0),
     );
     const fall = Math.min(1, Math.max(0, (0.64 - coat[13]) / 0.43));
@@ -87,13 +94,22 @@ export function cloak() {
         const v = j / h;
         const pulse = time * 2.55 - v * 5.4 + n * 0.93;
         const delayed = phase - 0.34 * v;
-        const stroke = slash * weight * Math.sin(Math.PI * delayed) * 0.65;
+        const stroke =
+          slash * weight * Math.sin(Math.PI * delayed) * 0.65 +
+          spin * (1.3 + v * 0.33) -
+          riposte * (0.55 + v * 0.33);
         const cast = 0.15 * Math.sin(pulse) + 0.078 * Math.cos(5.88 * time - v * 9 + n);
         const side = (n ? -0.09 - 0.119 * n : 0.23) + cast + stroke * 0.88 + turn * 0.118;
         const gravity =
           (0.71 + 0.38 * v) * (1 - 0.43 * surge - 0.23 * fall) + 0.17 * v * Math.sin(pulse);
         const wind =
-          0.85 - 0.72 * v + 0.56 * surge + 0.34 * incline + cast + Math.abs(stroke) * 0.82;
+          0.85 -
+          0.72 * v +
+          0.56 * surge +
+          0.34 * incline +
+          cast +
+          Math.abs(stroke) * 0.82 -
+          spin * 1.21;
         const stride = j ? length / Math.hypot(side, gravity, wind) : 0;
         x += side * stride;
         y -= gravity * stride;

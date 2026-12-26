@@ -4,13 +4,12 @@ import type { Engine } from "./index.ts";
 
 export type ReplayTape<Input> = Tape<Input> & { scene: string };
 
-const maxTicks = 3600;
 const maxInputs = 1024;
 const maxBytes = 128 * 1024;
 const maxSeed = 0xffffffff;
 const empty = s.object({});
 
-function format<Input>(scene: string, input: Schema<Input>) {
+function format<Input>(scene: string, input: Schema<Input>, maxTicks: number) {
   const event = s.object({
     tick: s.integer({ minimum: 1, maximum: maxTicks }),
     inputs: s.array(input, { minItems: 1, maxItems: maxInputs }),
@@ -32,11 +31,13 @@ function bytes(value: unknown) {
 
 export function replayOperations<Input>(
   engine: Engine<Input>,
-  options: { scene: string; input: Schema<NoInfer<Input>> },
+  options: { scene: string; input: Schema<NoInfer<Input>>; maxTicks?: number },
 ) {
-  const { scene, input } = structuredClone(options);
+  const { scene, input, maxTicks = 3600 } = structuredClone(options);
   if (!scene.trim() || scene.length > 128) throw RangeError("Invalid replay scene identifier");
-  const contract = format(scene, input);
+  if (!Number.isSafeInteger(maxTicks) || maxTicks < 1 || maxTicks > 10_800)
+    throw RangeError("Replay maxTicks must be an integer from 1 to 10800");
+  const contract = format(scene, input, maxTicks);
   let finish: Optional<() => Tape<Input>>;
   function start() {
     const { hz, plugins } = engine.inspect();

@@ -108,8 +108,21 @@ test("Allocation failure disposes completed armor and material uploads", () => {
 test("Mantle settles below its clasp without stretching through a dash or running cycle", () => {
   const test = stage();
   const hero = createHero(test.renderer);
-  for (const action of ["dodge", "run", "jump", "attack1", "attack2", "attack3"] as const) {
-    const pose = hero.update({ position: [0, 0, 0], yaw: 0, time: 0.54, action, phase: 0.54 });
+  for (const action of [
+    "guard",
+    "parry",
+    "burst",
+    "heal",
+    "dodge",
+    "run",
+    "jump",
+    "attack1",
+    "attack2",
+    "attack3",
+  ] as const) {
+    const input = { position: [0, 0, 0] as const, yaw: 0, time: 0.54, action, phase: 0.54 };
+    const pose = hero.update(input);
+    assert.deepEqual(pose, heroSockets(input));
     const batch = hero.batches[hero.batches.length - 1];
     const cloth = test.meshes.get(batch.mesh)?.vertices;
     assert.ok(cloth);
@@ -143,4 +156,32 @@ test("Cloth vertices respect the host RAM budget even when a later upload fails"
   const failed = stage(3);
   assert.throws(() => createHero(failed.renderer, memory), /budget/);
   assert.equal(memory.status().count, 0);
+});
+
+test("Burst carries the hem outward after launch and returns to the standing cloth after landing", () => {
+  const test = stage();
+  const hero = createHero(test.renderer);
+  try {
+    const last = hero.batches.at(-1);
+    assert.ok(last);
+    const cloth = test.meshes.get(last.mesh)?.vertices;
+    assert.ok(cloth);
+    const sample = (phase: number) => {
+      const input = {
+        position: [0, 0, 0] as const,
+        yaw: 0,
+        time: 0.65,
+        action: "burst" as const,
+        phase,
+      };
+      assert.deepEqual(hero.update(input), heroSockets(input));
+      const i = (40 * 33 + 16) * 12;
+      return [cloth[i], cloth[i + 1], cloth[i + 2]] as const;
+    };
+    assert.deepEqual(sample(0), sample(1));
+    const [x, y] = sample(0.51);
+    assert.ok(x > 0.673 && y > 0.974, `Swing ${x} ${y}`);
+  } finally {
+    hero.destroy();
+  }
 });

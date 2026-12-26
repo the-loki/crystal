@@ -7,7 +7,7 @@ import {
   previousPose,
   type VehicleOptions,
 } from "@crystal/physics";
-import { courseLength, road, roadBodies, trackPosition } from "./road.ts";
+import { courseLength, distanceToRoad, road, roadBodies, station, trackPosition } from "./road.ts";
 
 export const gates = [
   [146, 3.35],
@@ -110,6 +110,14 @@ export const racer = component<Driver>("saltline.driver");
 export const cue = event<
   "start" | "count" | "finish" | "charge" | "nitro" | "bump" | "pass" | "split" | "recover"
 >("saltline.cue");
+
+export function roadPose({ position, rotation }: Pose, hint: number) {
+  const [x, y, z, w] = rotation;
+  const distance = station(position, hint);
+  const lane = distanceToRoad(position, distance);
+  const heading = Math.atan2(2 * (x * z + y * w), 1 - 2 * (x * x + y * y));
+  return { distance, lane, heading };
+}
 
 export function spawn(distance: number, lane: number): Pose {
   const { yaw } = road(distance);

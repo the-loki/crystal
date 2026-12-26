@@ -321,3 +321,157 @@ test("Sweeping lightning grounds at the attacker's floor throughout the active a
   assert.ok(Math.abs(Math.min(...ys) - 1.65) < 0.05);
   fx.destroy();
 });
+test("A sword burst pushes its jade shock front out to the chosen radius before the seal fades", () => {
+  const rig = stage();
+  const fx = createCombatFX(rig.renderer, { groundY: 0.31 });
+  const p: [number, number, number] = [1, 0.33, 4];
+  fx.step({ ...scene(1), hits: [{ kind: "burst", position: p, radius: 7.4 }] });
+  p[0] = -34;
+  function snapshot(t: number) {
+    fx.update(eye, t);
+    const v = vertices(fx, rig);
+    let edge = 0,
+      crest = 0,
+      seal = 0,
+      sky = 0;
+    for (let i = 0; i < v.length; i += 12) {
+      const d = Math.hypot(v[i] - 1, v[i + 2] - 4);
+      const type = Math.floor(v[i + 6] / 4);
+      if (type === 10) {
+        assert.ok(v[i + 1] > 0.332 && v[i + 1] < 0.405);
+        seal++;
+      }
+      if (type === 11) crest++;
+      edge = Math.max(edge, d);
+      sky = Math.max(sky, v[i + 1]);
+    }
+    assert.ok(edge <= 7.42);
+    return { edge, seal, crest, sky, v };
+  }
+  const early = snapshot(1.043),
+    mid = snapshot(1.173),
+    late = snapshot(1.331);
+  assert.ok(early.edge < mid.edge && mid.edge < late.edge && late.edge > 7.34);
+  assert.ok(mid.seal >= 144 && mid.crest >= 108 && mid.sky > 1.231);
+  assert.ok(fx.stats.quads < 620);
+  assert.deepEqual(snapshot(1.173), mid);
+  fx.step(scene(2.73));
+  fx.update(eye, 2.73);
+  assert.equal(fx.stats.quads, 0);
+  fx.destroy();
+});
+test("The wind-up follows the player and releases the seal when interrupted, discharged or reset", () => {
+  const rig = stage(),
+    fx = createCombatFX(rig.renderer);
+  function windup(t: number, x: number) {
+    const v = scene(t);
+    Object.assign(v.hero, { position: [x, 0.01, 3.1], action: "burst", phase: t });
+    fx.step(v);
+    fx.update(eye, t);
+    const coords = vertices(fx, rig).filter((_, i) => i % 12 === 0);
+    for (const c of coords) assert.ok(Math.abs(c - x) < 1.92);
+    return coords;
+  }
+  assert.ok(windup(0.126, -3).length >= 60 * 4);
+  assert.ok(windup(0.36, 2.09).length >= 60 * 4);
+  fx.step(scene(0.4));
+  fx.update(eye, 0.4);
+  assert.equal(fx.stats.quads, 0);
+  windup(0.44, 1);
+  fx.reset();
+  fx.update(eye, 0.46);
+  assert.equal(fx.stats.quads, 0);
+  assert.equal(windup(0.511, 1).length, 0);
+  fx.destroy();
+});
+test("Flask motes converge toward the supplied chest position with a soft green glow", () => {
+  const rig = stage(),
+    fx = createCombatFX(rig.renderer);
+  const p: Vec3 = [-0.35, 1.1, -1.84];
+  fx.step({ ...scene(1), hits: [{ kind: "heal", position: p }] });
+  function extent(t: number) {
+    fx.update(eye, t);
+    const v = vertices(fx, rig);
+    let far = 0,
+      green = 0;
+    for (let i = 0; i < v.length; i += 12) {
+      const d = Math.hypot(v[i] - p[0], v[i + 1] - p[1], v[i + 2] - p[2]);
+      far = Math.max(far, d);
+      if (v[i + 9] > v[i + 8] && v[i + 9] > v[i + 10]) green++;
+    }
+    assert.ok(green >= 24);
+    return far;
+  }
+  const start = extent(1.135),
+    mid = extent(1.52),
+    end = extent(1.831);
+  assert.ok(start > 1 && start > mid && mid > end && end < 0.75);
+  fx.step(scene(2.5));
+  fx.update(eye, 2.5);
+  assert.equal(fx.stats.quads, 0);
+  fx.destroy();
+});
+test("A parry splits into two gold and two jade rays in the weapon contact plane, followed by sparks", () => {
+  const rig = stage(),
+    fx = createCombatFX(rig.renderer);
+  fx.step({ ...scene(0), hits: [{ kind: "parry", position: [0, 1.15, 0], direction: [3, 0, 0] }] });
+  fx.update([4, 2, -0.1], 0.035);
+  const v = vertices(fx, rig);
+  const rays = new Set<string>();
+  for (let i = 0; i < v.length; i += 12) {
+    const dy = v[i + 1] - 1.15,
+      dz = v[i + 2];
+    if (Math.abs(v[i]) > 0.081 || Math.abs(dy) < 0.55 || Math.abs(dz) < 0.55) continue;
+    rays.add([Math.sign(dy), Math.sign(dz), v[i + 8] > v[i + 9] ? "gold" : "jade"].join("/"));
+  }
+  assert.deepEqual([...rays].sort(), ["-1/-1/gold", "-1/1/jade", "1/-1/jade", "1/1/gold"]);
+  const initial = fx.stats.quads;
+  fx.update([4, 2, -0.1], 0.311);
+  assert.ok(fx.stats.quads > 5 && fx.stats.quads < initial * 0.623);
+  fx.update(eye, 0.84);
+  assert.equal(fx.stats.quads, 0);
+  fx.destroy();
+});
+test("Six rising sword tips follow the leading edge without displacing telegraphs or exceeding the shared pool", () => {
+  const rig = stage(),
+    memory = new Memory();
+  const fx = createCombatFX(rig.renderer, { memory });
+  const budget = memory.usage().ram.used;
+  const v = scene();
+  const warnings: CombatStep["warnings"] = [
+    { kind: "lightning", position: [-4, 0, 2], radius: 2, phase: 0.41 },
+    { kind: "strike", position: [3, 0, 0], radius: 3, phase: 0.81 },
+  ];
+  const projectiles = Array.from({ length: 8 }, () => ({ position: zero, velocity: eye }));
+  fx.step({
+    ...v,
+    warnings,
+    projectiles,
+    hits: [
+      { kind: "burst", position: [0, 0.02, 0], radius: 7.4 },
+      { kind: "heal", position: [0, 1.1, 0] },
+      { kind: "parry", position: [0, 1.15, 1] },
+      ...Array.from({ length: 5 }, () => ({ kind: "hit" as const, position: eye })),
+    ],
+  });
+  for (const t of [0.121, 0.175, 0.22]) {
+    fx.update(eye, t);
+    const points = vertices(fx, rig);
+    const tips = new Set<number>();
+    let telegraphs = 0;
+    for (let i = 0; i < points.length; i += 12) {
+      const u = points[i + 6];
+      if (u === 44 && points[i + 1] > 1.04 && Math.hypot(points[i], points[i + 2]) > 4) {
+        tips.add(Math.round(100 * Math.atan2(points[i], points[i + 2])));
+      }
+      if (u >= 16 && u < 24) telegraphs++;
+    }
+    assert.equal(tips.size, 6);
+    assert.ok(telegraphs > 100);
+    assert.ok(fx.stats.quads < fx.stats.capacity);
+    assert.equal(fx.stats.discarded + fx.stats.omitted + fx.stats.rejected, 0);
+    assert.equal(memory.usage().ram.used, budget);
+  }
+  fx.destroy();
+  assert.equal(memory.usage().ram.used, 0);
+});

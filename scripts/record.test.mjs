@@ -87,6 +87,14 @@ test("A local input recording is bounded before a browser starts and existing fi
   await assert.rejects(run(target, "--tape", tape), /invalid replay/i);
   await assert.rejects(run(target, "--tape", "https://example.org/input.json"), /Usage/);
   await assert.rejects(run(target, "--frames", "9999"), /duration/);
+  const check = async (hz, endTick, error) => {
+    const data = { scene: "pinball/v1", hz, endTick, events: [], plugins: [] };
+    await writeFile(tape, JSON.stringify(data));
+    await assert.rejects(run(target, "--tape", tape, "--fps", "30", "--frames", "5401"), error);
+  };
+  await check(60, 10800, /duration/);
+  await check(120, 10801, /invalid replay/i);
+  await check(30, 5401, /invalid replay/i);
   await writeFile(target, "keep");
   await assert.rejects(run(target), /exist/i);
   assert.equal(await readFile(target, "utf8"), "keep");

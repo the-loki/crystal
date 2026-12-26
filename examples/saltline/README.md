@@ -19,6 +19,8 @@
 
 按住鼠标在画面空白处拖动，可环视自己的车。V 打开声音。触屏可以同时按住转向、踏板和增压键。在曲线入口先对准路面黄色箭头，开过增压门再按空格。赛道采用米和秒，仪表显示公里每小时。默认按画布像素渲染，另有[质量优先](http://127.0.0.1:4173/saltline/?resolution=quality)、[平衡](http://127.0.0.1:4173/saltline/?resolution=balanced)、[性能优先](http://127.0.0.1:4173/saltline/?resolution=performance)三档时域重建。
 
+默认在时域重建之后使用[运动模糊](../../docs/motion.md)。仪表在后处理完成后再绘制。可直接[关闭运动模糊试玩](http://127.0.0.1:4173/saltline/?motion=off)，也可通过 `stage.motion.set` 调整快门、采样数或关闭并释放图层。用 `stage.motion.stats` 核对实际分辨率与占用，`stage.motion.sample` 检查像素覆盖率和运动半径。
+
 | 跨海桥                                            | 山崖拱廊                                      | 港口                                              |
 | ------------------------------------------------- | --------------------------------------------- | ------------------------------------------------- |
 | ![斜拉桥增压门](../previews/saltline-bridge.webp) | ![拱廊弯道](../previews/saltline-arcade.webp) | ![驶过沿海旧港](../previews/saltline-harbor.webp) |
@@ -37,6 +39,14 @@
 ## 验证
 
 在根目录执行 `node --conditions=crystal --test 'examples/saltline/test/*.test.ts'`，包含路面射线、五车比赛、增压连击、偏离赛道、刹车和输入重放。测试使用本地 Jolt 求解器。
+
+### 旧港窗口的深度回归
+
+浏览器测试用原生 2560×1440 重放前半程，在第 1279 步刹车。车身在赛道约 864 米处缓慢移动时，连续 16 帧检查桥后商店二楼的两处暖光。运行 `node scripts/test-examples.mjs saltline` 即可复测。用 `race.stats` 核对 `invertedDepth` 和 `tsr.invertedDepth`。
+
+[![上排为修复前的四帧，下排为对应的反向深度画面](../../docs/images/saltline-depth.webp)](../../docs/images/saltline-depth-scene.webp)
+
+上图取第 1、4、5、9 帧的同一块区域，点击查看全景。在相同输入下，右窗中心 16×14 区域红通道的逐帧均值范围由 26.8–143.7 缩小至 127.5–128.5。两次取样都保留 0.076 米近裁面、3950 米远裁面和时域抖动。引擎同时对齐[反向 Z](../../docs/renderer.md#反向-z)、分层深度剔除与屏幕空间效果的深度方向。跟车相机和光照中心使用插值后的车体姿态，避免在物理更新之间跳动。
 
 ## 海面和群岛
 

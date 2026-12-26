@@ -105,6 +105,8 @@ export function packFrame(out: Float32Array, frame: ScreenInputs, options: FogOp
   out.set([...color, Number(sky)], 44);
   out.set([start, distance, frame.depth.width, frame.depth.height], 48);
   for (const [i, layer] of layers.entries()) putLayer(out, 52 + i * 4, layer);
+  out[55] = frame.camera.invertedDepth ? 1 : 0;
+  out[59] = frame.camera.invertedDepth ? 0 : 1;
   if (!out.every(Number.isFinite) || Math.hypot(...frame.sunDirection) < 1e-6)
     throw RangeError("Invalid fog frame");
 }

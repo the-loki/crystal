@@ -2,6 +2,7 @@ import type { Optional } from "@crystal/core";
 import { type Memory, textureBytes } from "@crystal/resources";
 import { Allocation } from "./allocation.ts";
 import type { DrawBatch } from "./batch.ts";
+import type { DepthMode } from "./depth.ts";
 import { reduceSource, testBounds } from "./hiz.ts";
 import { cullSource } from "./shaders.ts";
 
@@ -10,12 +11,16 @@ interface Mode {
   initial: GPUComputePipeline;
 }
 
-function reduction(device: GPUDevice, input: Parameters<typeof reduceSource>[0]) {
-  const label = `Depth maximum (${input})`;
+function reduction(
+  device: GPUDevice,
+  input: Parameters<typeof reduceSource>[0],
+  inverted: boolean,
+) {
+  const label = `Farthest depth (${input})`;
   return device.createComputePipeline({
     label,
     layout: "auto",
-    compute: { module: device.createShaderModule({ label, code: reduceSource(input) }) },
+    compute: { module: device.createShaderModule({ label, code: reduceSource(input, inverted) }) },
   });
 }
 
@@ -35,7 +40,7 @@ function resources(
   const allocation = new Allocation(device, memory, "Hierarchical depth", { vram });
   try {
     const pyramid = allocation.texture({
-      label: "Depth maxima",
+      label: "Farthest depth levels",
       size: [width, height],
       mipLevelCount,
       format,
@@ -82,6 +87,7 @@ export class Occlusion {
   readonly cull: GPUComputePipeline;
   private readonly device: GPUDevice;
   private readonly memory: Optional<Memory>;
+  private readonly mainDepth: DepthMode;
   private readonly vertex: GPUVertexState;
   private readonly layout: GPUPipelineLayout;
   private readonly reduce: GPUComputePipeline;
@@ -94,8 +100,10 @@ export class Occlusion {
     compute: GPUBindGroupLayout,
     batch: GPUBindGroupLayout,
     vertex: GPUVertexState,
+    mainDepth: DepthMode,
   ) {
     this.device = device;
+    this.mainDepth = mainDepth;
     this.memory = memory;
     this.vertex = vertex;
     this.layout = device.createPipelineLayout({ bindGroupLayouts: [batch] });
@@ -115,11 +123,11 @@ export class Occlusion {
       compute: {
         module: device.createShaderModule({
           label: "Occlusion test",
-          code: cullSource(testBounds),
+          code: cullSource(testBounds(mainDepth.inverted)),
         }),
       },
     });
-    this.reduce = reduction(device, "level");
+    this.reduce = reduction(device, "level", mainDepth.inverted);
   }
 
   private mode(depth: GPUTexture) {
@@ -131,9 +139,16 @@ export class Occlusion {
         layout: this.layout,
         vertex: this.vertex,
         multisample: { count },
-        depthStencil: { format: depth.format, depthCompare: "less", depthWriteEnabled: true },
+        depthStencil: {
+          format: depth.format,
+          depthCompare: this.mainDepth.compare,
+          depthWriteEnabled: true,
+        },
       });
-      mode = { blockers, initial: reduction(this.device, count === 1 ? "single" : "msaa") };
+      mode = {
+        blockers,
+        initial: reduction(this.device, count === 1 ? "single" : "msaa", this.mainDepth.inverted),
+      };
       this.modes.set(count, mode);
     }
     return mode;
@@ -174,7 +189,7 @@ export class Occlusion {
       depthStencilAttachment: {
         view,
         depthLoadOp: "clear",
-        depthClearValue: 1,
+        depthClearValue: this.mainDepth.far,
         depthStoreOp: "store",
       },
     });

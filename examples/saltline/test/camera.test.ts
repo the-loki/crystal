@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Vec3 } from "@crystal/geometry";
-import { raceCamera } from "../camera.ts";
-import { chassisHeight, driver, session } from "../field.ts";
+import { chaseView, raceCamera } from "../camera.ts";
+import { chassisHeight, driver, session, spawn } from "../field.ts";
 import { road, trackPosition } from "../road.ts";
 
 function screen(m: Float32Array, [x, y, z]: Vec3) {
@@ -73,4 +73,39 @@ test("the finish pan looks out to sea and keeps the car to the right of the resu
         assert.ok(u > 0.427 && u < 0.983, `corner ${u} at ${i} seconds`);
       }
   }
+});
+
+test("a display frame on the harbor bend follows the displayed chassis between physics updates", () => {
+  const s = session([1], 2),
+    p = driver(0);
+  s.phase = "race";
+  const at = spawn(994, 3);
+  p.speed = 60;
+  p.lane = 3;
+  const target = trackPosition(994 + 48, 3, 2);
+  for (s.camera = 0; s.camera < 4; s.camera++) {
+    const projected = (d: number) => {
+      p.distance = d;
+      p.heading = road(d).yaw;
+      const { camera: cam, distance } = chaseView(s, p, at, 16 / 9, 0);
+      assert.ok(Math.abs(distance - 994) < 0.001);
+      return screen(cam.viewProjection, target);
+    };
+    const [x, y] = projected(994);
+    const [u, v] = projected(995);
+    const pixels = Math.hypot((x - u) * 2560, (y - v) * 1440);
+    assert.ok(pixels < 0.05, `camera ${s.camera} jumped ${pixels}px`);
+  }
+});
+
+test("camera shake and countdown advance with sub-frame display time without mutating race state", () => {
+  const s = session([1], 2),
+    p = driver(0);
+  s.phase = "countdown";
+  s.clock = 1;
+  const at = spawn(0, 0);
+  const sample = (lag: number) => chaseView(s, p, at, 16 / 9, lag).camera.position[1];
+  assert.ok(sample(1 / 60) < sample(1 / 120));
+  assert.ok(sample(1 / 120) < sample(0));
+  assert.equal(s.clock, 1);
 });
