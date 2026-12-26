@@ -130,3 +130,27 @@ export function burst(m: Motion, t: number) {
   sword(m, land, [0.193, -0.868, -0.827], -0.464, [-0.161, -2.22, 1.023]);
   brace(m, land, [-0.692, 0.237, 1.21], -0.532);
 }
+
+export function fall(m: Motion, t: number) {
+  const sink = phase(t, 0.137, 0.787);
+  const braceHit = phase(t, 0, 0.16) * (1 - phase(t, 0.16, 0.442));
+  const rest = phase(t, 0.68, 0.972);
+  const bounce = Math.sin(Math.PI * phase(t, 0.787, 0.958));
+  torso(m, braceHit, [-0.025, 0.879, -0.04], [-0.347, -0.274, 0.18], [-0.247, 0.32, 0.13]);
+  torso(
+    m,
+    sink,
+    [-0.021, 0.198 + 0.057 * bounce, -0.664],
+    [-1.493 - 0.026 * rest, 0.06 - 0.21 * sink, 0.07],
+    [0.048 + 0.16 * rest, 0.38 + 0.14 * rest, 0.21],
+  );
+  m.belt = phase(t, 0.044, 0.586);
+  m.left.pitch = -1.27 * sink;
+  m.right.pitch = -1.064 * sink;
+  m.left.z -= 0.02 * sink;
+  m.right.z += 0.127 * sink;
+  m.left.y += 0.031 * phase(t, 0.137, 0.448) - 0.016 * rest;
+  m.right.y += 0.031 * phase(t, 0.137, 0.45) - 0.014 * rest;
+  brace(m, sink, [0.35, -0.71, 0.43], -1.872);
+  sword(m, sink, [0.182, -0.212, -1.48], -0.153, [-0.064, -1.43, 0.076]);
+}

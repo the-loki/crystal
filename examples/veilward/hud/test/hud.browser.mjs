@@ -26,7 +26,7 @@ export {openGPU,readPixels} from "../../packages/gpu/src/index.ts";
         : route.fulfill({ contentType: "text/html", body: "<!doctype html>" }),
     );
     await page.goto("http://127.0.0.1/");
-    const result = await page.evaluate(inspectHud);
+    const result = await page.evaluate(inspectHud, base);
     assert.equal(result.error, undefined);
     assert.ok(result.denied && result.limited === 0 && result.remaining === 0);
     assert.equal(result.cta, "start");
@@ -40,10 +40,35 @@ export {openGPU,readPixels} from "../../packages/gpu/src/index.ts";
     assert.equal(result.untouched, true, "the results veil covers the knight");
     assert.ok(result.resultDraws < 43);
     assert.equal(result.clear.sprites, 0);
+    for (const [off, active] of result.traces)
+      assert.ok(active > off + 256, JSON.stringify(result.traces));
   });
 });
 
-async function inspectHud() {
+const base = {
+  phase: "title",
+  stage: "approach",
+  hud: true,
+  paused: false,
+  touch: false,
+  time: 0,
+  elapsed: 22,
+  health: 0.64,
+  stamina: 0.74,
+  energy: 0.51,
+  combo: 4,
+  best: 8,
+  kills: 4,
+  deaths: 2,
+  flasks: 2,
+  damage: 0,
+  parry: 0,
+  flash: 0,
+  message: "",
+  targets: [],
+};
+
+async function inspectHud(base) {
   const { createWardHud, Memory, openGPU, readPixels } = await import("/hud.js");
   const surface = await openGPU(new OffscreenCanvas(1, 1));
   const { device } = surface;
@@ -63,28 +88,6 @@ async function inspectHud() {
     size: [2560, 1440],
     usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
   });
-  const base = {
-    phase: "title",
-    stage: "approach",
-    hud: true,
-    paused: false,
-    touch: false,
-    time: 0,
-    elapsed: 22,
-    health: 0.64,
-    stamina: 0.74,
-    energy: 0.51,
-    combo: 4,
-    best: 8,
-    kills: 4,
-    deaths: 2,
-    flasks: 2,
-    damage: 0,
-    parry: 0,
-    flash: 0,
-    message: "",
-    targets: [],
-  };
   const draw = (extra = {}, width = 2560, height = 1440) => {
     const encoder = device.createCommandEncoder();
     const view = target.createView();
@@ -120,11 +123,34 @@ async function inspectHud() {
     if (r > 140 && r > g * 1.8) vermilion++;
     if (g > 145 && g > r * 1.4 && b > 120) jade++;
   }
+  const traces = [];
+  for (const [touch, x, y] of [
+    [false, 2296, 1294],
+    [true, 2070, 1029],
+  ]) {
+    const trace = [];
+    for (const action of [undefined, { button: "parry", progress: 0.17, window: true }]) {
+      draw({ phase: "play", touch, action });
+      const sample = await readPixels(device, target, {
+        x: x - 57,
+        y: y - 57,
+        width: 114,
+        height: 114,
+      });
+      let count = 0;
+      for (let i = 0; i < sample.data.length; i += 4) {
+        const [r, g, b] = sample.data.subarray(i, i + 3);
+        if (g > 136 && g > r * 1.4 && b > 120) count++;
+      }
+      trace.push(count);
+    }
+    traces.push(trace);
+  }
   const screens = [];
   for (const scene of [{ phase: "play", paused: true }, { phase: "down" }, { phase: "victory" }]) {
     draw(scene);
     const sample = await readPixels(device, target, {
-      x: scene.phase === "victory" ? 131 : 776,
+      x: scene.paused ? 776 : 131,
       y: 208,
       width: 1008,
       height: 774,
@@ -165,6 +191,7 @@ async function inspectHud() {
   surface.destroy();
   return {
     screens,
+    traces,
     untouched,
     resultDraws: victory.drawCalls,
     jade,

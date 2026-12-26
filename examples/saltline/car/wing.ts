@@ -21,6 +21,67 @@ function aerofoil(u: number, v: number, lower = 0): Vec3 {
   return [x, y - lower * (0.017 + 0.014 * Math.sin(v * Math.PI)), z];
 }
 
+function swept(kit: Kit) {
+  // Open tips sweep up and forward, leaving the center struts interchangeable.
+  const foil = (u: number, v: number, lower = 0): Vec3 => {
+    const [x, y, z] = aerofoil(u, v, lower);
+    const rake = Math.max(0, (u - 0.63) / 0.37) ** 2;
+    return [x, y + 0.086 * rake, z + 0.094 * rake];
+  };
+  const span = 13 / 16;
+  for (const region of [0, 1]) {
+    const sample = (u: number) => (region ? mix(span, 1, u) : u * span);
+    kit.patch(
+      region ? "paint" : "carbon",
+      region ? 9 : 39,
+      12,
+      (u, v) => foil(sample(u), v),
+      region ? [1, 1, 1] : carbon,
+    );
+  }
+  kit.patch("carbon", 48, 12, (u, v) => foil(u, v, 1), dark);
+  for (const v of [0, 1]) {
+    kit.strip(
+      "carbon",
+      path(16, (u) => foil(u, v)),
+      path(16, (u) => foil(u, v, 1)),
+      carbon,
+    );
+  }
+  kit.strip(
+    "carbon",
+    path(4, (v) => foil(1, v)),
+    path(4, (v) => foil(1, v, 1)),
+    dark,
+  );
+  const cuff = (u: number, v: number): Vec3 => {
+    const [x, y, z] = foil(1, u);
+    return [x - 0.023 + 0.042 * v, y - 0.056 + v * (0.08 + 0.052 * u), z + 0.021 - 0.046 * v];
+  };
+  kit.patch("paint", 16, 6, cuff);
+  kit.line(
+    "carbon",
+    path(10, (t) => cuff(t, 1)),
+    0.009,
+    dark,
+  );
+  kit.line(
+    "rear",
+    path(10, (t) => cuff(1, t)),
+    0.005,
+    [0.604, 0.004, 0.001],
+  );
+  kit.line(
+    "rear",
+    path(16, (t) => {
+      const [x, y, z] = foil(t * 0.207, 1);
+      return [x, y - 0.008, z - 0.003];
+    }),
+    0.006,
+    [1, 0.002, 0.001],
+  );
+}
+
 function fin(kit: Kit) {
   const out = (u: number, v: number): Vec3 => [
     0.891 + 0.019 * v,
@@ -125,11 +186,39 @@ function vent(kit: Kit) {
     dark,
   );
 }
+// Consecutive stations describe the pigment and the narrow return to carbon.
+// Rake the stations themselves so diagonal seams cannot step between grid rows.
+const vermilion: Color = [0.91, 0.178, 0.018];
+const stripe: readonly [number, Color][] = [
+  [0.779, carbon],
+  [0.782, gold],
+  [0.796, gold],
+  [0.799, carbon],
+  [0.819, carbon],
+  [0.822, vermilion],
+  [0.867, vermilion],
+  [0.87, carbon],
+  [0.89, carbon],
+  [0.893, gold],
+  [0.907, gold],
+  [0.91, carbon],
+];
+function span(u: number, v: number) {
+  const station = stripe[Math.round(u * 48) - 34];
+  return station ? station[0] - 0.045 * v : u;
+}
 export function spoiler(kit: Kit) {
   kit.both(() => {
     vent(kit);
     supports(kit);
-    kit.patch("carbon", 36, 14, (u, v) => aerofoil(u, v), carbon);
+    if (!kit.hero) return swept(kit);
+    kit.patch(
+      "carbon",
+      48,
+      14,
+      (u, v) => aerofoil(span(u, v), v),
+      (u) => stripe[Math.round(u * 48) - 34]?.[1] ?? carbon,
+    );
     kit.patch("carbon", 32, 12, (u, v) => aerofoil(u, v, 1), dark);
     for (const t of [0, 1]) {
       kit.strip(

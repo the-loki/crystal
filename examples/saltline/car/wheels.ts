@@ -14,7 +14,7 @@ import {
 } from "./kit.ts";
 import { letters } from "./type.ts";
 
-const sidewall: Color = [0.019, 0.021, 0.025];
+const sidewall: Color = [0.031, 0.033, 0.037];
 const anthracite: Color = [0.108, 0.111, 0.12];
 const drilled: Color = [0.002, 0.002, 0.002, 0.21];
 const roll: Vec3 = [0, 0, -half];
@@ -38,66 +38,45 @@ function tire(kit: Kit) {
         [0.35, x + 0.006],
       ])
     : [];
-  ring(
-    kit,
-    "tire",
-    [
-      [0.245, -0.108],
-      [0.256, -0.12],
-      [0.302, -0.124],
-      [0.332, -0.115],
-      [0.349, -0.092],
-      ...bands,
-      [0.35, 0.091],
-      [0.348, 0.1],
-      [0.342, 0.109],
-      [0.334, 0.116],
-      [0.302, 0.125],
-      [0.285, 0.126],
-      [0.266, 0.122],
-      [0.248, 0.119],
-    ],
-    sidewall,
-    kit.detail(132, 36),
-  );
-  if (!kit.hero) return;
-  for (const rad of [0.307, 0.29, 0.264]) {
-    ring(
-      kit,
-      "tire",
-      [
-        [rad + 0.001, 0.124],
-        [rad, 0.127],
-        [rad - 0.001, 0.124],
-      ],
-      [0.029, 0.033, 0.037],
-    );
-  }
-  for (let i = 0; i < 48; i++) {
-    for (const d of [-1, 1]) {
-      kit.patch(
-        "tire",
-        6,
-        1,
-        (u, v) => {
-          const x = d * (0.023 + 0.087 * u);
-          const a = ((i + 0.6 * u + 0.156 * v + d * 0.05) * tau) / 48;
-          return polar(x, 0.3503 - 0.0098 * smooth(0.78, 1, u), a);
-        },
-        ink,
-      );
+  const profile: Vec2[] = [
+    [0.245, -0.108],
+    [0.256, -0.12],
+    [0.302, -0.124],
+    [0.332, -0.115],
+    [0.349, -0.092],
+    ...bands,
+    [0.35, 0.091],
+    [0.348, 0.1],
+    [0.342, 0.109],
+    [0.334, 0.116],
+  ];
+  if (kit.hero) {
+    for (const [r, x] of [
+      [0.307, 0.124],
+      [0.29, 0.126],
+      [0.264, 0.122],
+    ]) {
+      profile.push([r + 0.001, x], [r, x + 0.003], [r - 0.001, x]);
     }
-    const a = (i * tau) / 48;
-    kit.line("tire", [polar(0.124, 0.313, a), polar(0.119, 0.33, a + 0.026)], 0.0012, dark, 4);
+  } else profile.push([0.302, 0.125], [0.285, 0.126], [0.266, 0.122]);
+  profile.push([0.248, 0.119]);
+  const tire = lathe(profile, kit.detail(132, 36), (_u, _v, [, x]) =>
+    Math.abs(x) < 0.098 ? [0.044, 0.043, 0.045] : sidewall,
+  );
+  // Keep the tread on the rolling surface. Only this mesh uses axial UVs.
+  for (let i = 0; i < tire.vertices.length; i += 12) {
+    tire.vertices[i + 7] = 4 + tire.vertices[i + 1];
   }
+  kit.add("tire", tire, transform([0, 0, 0], roll));
+  if (!kit.hero) return;
   for (const a of [0, Math.PI]) {
     letters(
       kit,
       "tire",
       "SALTLINE",
-      (u, v) => polar(0.126, 0.271 + 0.013 * v, a + (u - 0.5) * 0.516),
-      0.00086,
-      [0.132, 0.127, 0.109],
+      (u, v) => polar(0.1268, 0.269 + 0.016 * v, a + (0.5 - u) * 0.609),
+      0.00151,
+      [0.579, 0.528, 0.397],
     );
   }
 }
@@ -105,7 +84,7 @@ function tire(kit: Kit) {
 function spoke(kit: Kit, angle: number, branch: number) {
   const n = kit.detail(14, 6);
   const root = 0.046,
-    tip = 0.238;
+    tip = 0.2325;
   const split = Math.floor((n * (0.184 - root)) / (tip - root)) / n;
   // Each side shares the trunk centerline until the two arms physically separate.
   const profile = (u: number, v: number, offset = 0): Vec3 => {
@@ -119,7 +98,7 @@ function spoke(kit: Kit, angle: number, branch: number) {
     const bevel = edge - 0.42 * width;
     const y = v <= 1 ? mix(inside, bevel, v) : mix(bevel, edge, v - 1);
     const centerDepth = 0.125 - 0.025 * Math.sin(((r - 0.04) * Math.PI) / 0.21);
-    const depth = mix(0.12, centerDepth, smooth(0.074, 0.102, r)) - 0.011 * smooth(0.215, tip, r);
+    const depth = mix(0.12, centerDepth, smooth(0.074, 0.102, r)) - 0.018 * smooth(0.212, tip, r);
     const ridge = 1 - Math.abs(y - fork) / width;
     return polar(depth + offset + 0.007 * ridge, r, center + (branch * y) / r);
   };
@@ -145,41 +124,28 @@ function spoke(kit: Kit, angle: number, branch: number) {
 }
 
 function alloy(kit: Kit) {
-  ring(
-    kit,
-    "rim",
-    [
-      [0.249, -0.117],
-      [0.251, 0.114],
-      [0.248, 0.124],
-      [0.241, 0.126],
-      [0.23, 0.116],
-      [0.229, 0.081],
-      [0.225, -0.105],
-    ],
-    anthracite,
-  );
-  ring(
-    kit,
-    "rim",
-    [
-      [0.247, 0.122],
-      [0.246, 0.126],
-      [0.242, 0.126],
-      [0.24, 0.124],
-    ],
-    steel,
-  );
-  ring(
-    kit,
-    "rim",
-    [
-      [0.234, 0.121],
-      [0.232, 0.124],
-      [0.23, 0.121],
-    ],
-    gold,
-  );
+  const profile: Vec2[] = [
+    [0.249, -0.117],
+    [0.251, 0.114],
+    [0.248, 0.124],
+    [0.246, 0.126],
+    [0.242, 0.126],
+    [0.24, 0.124],
+    [0.238, 0.122],
+    [0.235, 0.121],
+    [0.233, 0.124],
+    [0.231, 0.124],
+    [0.23, 0.121],
+    [0.229, 0.081],
+    [0.225, -0.105],
+  ];
+  const lip = lathe(profile, kit.detail(88, 32), (_, v) => {
+    const row = Math.round(v * (profile.length - 1));
+    if (row >= 2 && row <= 4) return steel;
+    if (row === 8 || row === 9) return gold;
+    return anthracite;
+  });
+  kit.add("rim", lip, transform([0, 0, 0], roll));
   const sides = kit.detail(36, 16);
   disc(kit, "rim", [0.104, 0, 0], 0.071, 0.024, anthracite, sides);
   disc(kit, "rim", [0.122, 0, 0], 0.049, 0.014, [0.044, 0.043, 0.04], sides);

@@ -143,3 +143,55 @@ test("camera shake and countdown advance with sub-frame display time without mut
   assert.ok(sample(1 / 120) < sample(0));
   assert.equal(s.clock, 1);
 });
+
+test("At race speed the chase views lead the apex without dragging the bumper off center", () => {
+  const s = session([1], 2),
+    p = driver(0);
+  s.phase = "race";
+  p.speed = 59;
+  for (const camera of [0, 1]) {
+    s.camera = camera;
+    for (const aspect of [16 / 9, 9 / 19.5]) {
+      let turns = 0,
+        total = 0;
+      for (let d = 20; d < 1800; d += 5) {
+        const track = road(d);
+        if (Math.abs(track.bend) < 0.004) continue;
+        p.distance = d;
+        p.heading = track.yaw;
+        const m = raceCamera(s, p, spawn(d, 0).position, aspect).viewProjection;
+        const [x] = screen(m, trackPosition(d + 46, 0, 0.66));
+        const [rear] = screen(m, trackPosition(d - 2.21, 0, 0.34));
+        assert.ok(Math.abs(0.5 - rear) < 0.054);
+        total += Math.abs(0.5 - x);
+        turns++;
+      }
+      assert.ok(
+        turns > 20 && total / turns < (aspect > 1 ? 0.046 : 0.105),
+        `heading lag ${total / turns}`,
+      );
+    }
+  }
+});
+
+test("Cutting boost on the brakes keeps the chase shot continuous at the same speed", () => {
+  const s = session([1], 2),
+    p = driver(0);
+  s.phase = "race";
+  s.clock = 23;
+  p.distance = 520;
+  p.speed = 62;
+  p.heading = road(p.distance).yaw;
+  const at = spawn(520, 0).position;
+  for (const camera of [0, 1, 2, 3]) {
+    s.camera = camera;
+    const sample = (boost: number) => {
+      p.boost = boost;
+      const { viewProjection } = raceCamera(s, p, at, 16 / 9);
+      return screen(viewProjection, trackPosition(520 + (camera === 3 ? -22 : 22), 6, 0.52));
+    };
+    const [x, y] = sample(1),
+      [u, v] = sample(0);
+    assert.ok(Math.hypot((x - u) * 2560, (y - v) * 1440) < 5, `view ${camera} snaps`);
+  }
+});

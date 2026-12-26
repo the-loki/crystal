@@ -12,22 +12,31 @@ if(materialVariant()>=30u&&materialVariant()<=38u){
  switch kind{
    case 30u:{
      let v=uv.y;
-     let angle=uv.x*6.28318;
-     let facing=saturate(abs(dot(unit(frame.eye.xyz-f.world),s.normal))*1.18);
-     let fizzle=noise(vec2f(cos(angle)*3.66+sin(angle)*1.35,v*4.45-time*10.));
-     let grain=noise(vec2f(sin(angle)*8.12,v*13.-time*29.+fizzle));
-     let plume=noise(vec2f(sin(angle)*6.+cos(angle)*6.3,v*1.45-time*3.61));
-     let spike=.192*fizzle+.149*grain+.46*plume;
-     let diamond=pow(saturate(.5+.5*cos(v*25.-time*14.+spike*2.)),2.);
-     let hot=1.-smoothstep(.043,.314,v+.264*spike);
+     let phase=1.87*tint.x;
+     let angle=uv.x*6.283185+phase;
+     let facing=saturate(abs(dot(unit(frame.eye.xyz-f.world),s.normal))*1.47);
+     let radial=vec2f(cos(angle),sin(angle));
+     let advection=vec2f(dot(radial,vec2f(4.31,1.162)),v*3.68-time*8.8+phase);
+     let billow=noise(advection);
+     let grain=noise(vec2f(radial.y*9.64,v*14.5-time*32.61+billow));
+     let braid=noise(vec2f(dot(radial,vec2f(4.34,5.1)),v*1.924-time*4.45+phase));
+     let wake=.372*billow+.316*grain+.312*braid;
+     let cells=cos(v*(22.+v*7.)-2.14+1.27*billow);
+     let diamond=pow(saturate(.5+.5*cells),4.);
+     let seed=1.-smoothstep(.068,.322,v+.083*grain);
      if(uv.x>1.5){
-       light=mix(vec3f(.009,.396,3.26),vec3f(.789,1.749,4.125),hot);
-       light+=vec3f(.13,.64,1.277)*diamond;
-       alpha=facing*(1.-smoothstep(.096,.736,v-.266*spike))*(.38+spike*.769);
+       let hot=vec3f(2.09,1.263,.746);
+       let edge=mix(vec3f(.031,.722,2.691),vec3f(.077,.247,1.384),smoothstep(.35,.87,v));
+       light=mix(edge,hot,seed)+vec3f(.396,.724,1.328)*diamond;
+       let falloff=1.-smoothstep(.153,.873,v+.392*(wake-.5));
+       alpha=(.18+.82*facing)*falloff*(.441+wake*.374+diamond*.325);
      }else{
-       light=mix(vec3f(.013,.131,1.63),vec3f(.614,.019,1.342),smoothstep(.11,.764,v-spike*.27));
-       let tongues=1.-smoothstep(.038,.457,v-spike*1.081);
-       alpha=facing*tongues*(.064+grain*.383+.226*diamond);
+       let tip=smoothstep(.223,.891,v-.492*(wake-.51));
+       let hot=mix(vec3f(.041,.517,1.609),vec3f(.658,.089,1.263),tip);
+       light=mix(hot,vec3f(1.491,.45,.178),seed*.637)+vec3f(.14,.341,.42)*diamond;
+       let tongues=1.-smoothstep(.179,.832,v-(wake-.461)*1.237);
+       let ridge=pow(saturate(.5+.5*cos(angle*7.+v*6.+billow*3.6)),2.);
+       alpha=facing*tongues*(.069+grain*.231+.327*ridge);
      }
    }
    case 31u:{
@@ -47,8 +56,10 @@ if(materialVariant()>=30u&&materialVariant()<=38u){
    }
    case 32u:{
      let base=1.-smoothstep(.61,.992,length(q));
-     alpha=.162*exp(-dot(q,q)*3.69)*base*(.64+noise(p*38.)*.74);
-     light=vec3f(.023,.131,1.447);
+     let axis=vec2f((abs(q.x)-.104)*4.63,q.y*2.19);
+     let gleam=exp(-dot(axis,axis));
+     alpha=(.057*exp(-dot(q,q)*4.11)+.068*gleam)*base*(.76+noise(p*38.)*.48);
+     light=mix(vec3f(.031,.117,.82),vec3f(.175,.426,1.297),gleam);
    }
    case 34u,35u,36u:{
      let width=exp(-q.x*q.x*6.);

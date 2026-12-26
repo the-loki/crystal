@@ -27,7 +27,9 @@ function lab(device: GPUDevice, memory: Memory) {
         }),
       }),
     );
-    const lagoon = scope.own(createLagoon(renderer, () => -24));
+    const lagoon = scope.own(
+      createLagoon(renderer, (x) => (x > 6700 && x < 8200 ? 0.032 * (x - 7620) - 0.34 : -24)),
+    );
     const image = scope.own(
       device.createTexture({
         size: [size, size],
@@ -130,6 +132,41 @@ async function checkGusts({ frame }: ReturnType<typeof lab>) {
   if (changed < size * size * 0.05) throw Error("No wind variation on sunlit water");
 }
 
+async function checkRegions({ frame }: ReturnType<typeof lab>) {
+  async function sample(eye: Vec3) {
+    const data = await frame(eye, [0, 1200, 0], 18, 0, 0.34);
+    const rgb = [0, 0, 0];
+    for (let i = 0; i < data.length; i += 4) for (let c = 0; c < 3; c++) rgb[c] += data[i + c];
+    return rgb.map((value) => value / (size * size));
+  }
+  const river = await sample([-5190, 20, 5296]);
+  const outlet = await sample([32, 20, 4901]);
+  const lake = await sample([3410, 20, 4900]);
+  const shore = await sample([7600, 16, 5000]);
+  const tint = (v: number[]) => v[1] - v[2];
+  if (
+    tint(river) < 4 ||
+    tint(lake) > -4 ||
+    tint(outlet) >= tint(river) ||
+    tint(outlet) <= tint(lake)
+  )
+    throw Error(`River plume is missing or discontinuous: ${[river, outlet, lake].map(tint)}`);
+  if (shore[0] < lake[0] + 12 || shore[1] < lake[1] + 25)
+    throw Error("The shallow salt bed is opaque");
+}
+
+async function checkSwash({ frame }: ReturnType<typeof lab>) {
+  const eye: Vec3 = [7618, 4, 5000];
+  const wet = await frame(eye, [0, 800, 0], 18, 0, 0.84);
+  const repeat = await frame(eye, [0, 800, 0], 18, 0, 0.84);
+  let fine = 0;
+  for (let i = 4; i < wet.length; i += 4) {
+    if (wet[i] !== repeat[i]) throw Error("Repeated shoreline frame changed");
+    if (i % (size * 4) && Math.abs(wet[i] - wet[i - 4]) > 10) fine++;
+  }
+  if (fine < size * size * 0.005) throw Error(`No broken edge on shoreline foam: ${fine}`);
+}
+
 export async function verify() {
   const request = () => navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
   let adapter = await request();
@@ -147,6 +184,8 @@ export async function verify() {
       await wake(test);
       await scan(test);
       await checkGusts(test);
+      await checkRegions(test);
+      await checkSwash(test);
     } finally {
       test.destroy();
     }

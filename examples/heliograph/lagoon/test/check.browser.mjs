@@ -24,4 +24,6 @@ await withBrowser(async (context) => {
   await page.goto("http://127.0.0.1/");
   await page.evaluate(async () => (await import("/check.js")).verify());
 });
-console.log("PASS Lagoon with virtual texture, far wake, scan response and teardown");
+console.log(
+  "PASS Lagoon with virtual texture, far wake, scanning, wind, river plume, surf and teardown",
+);

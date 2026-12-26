@@ -8,6 +8,8 @@ import { distanceToRoad, road, station } from "../road.ts";
 import type { Layers } from "./layers.ts";
 
 const white: Vec3 = [1, 1, 1];
+const left: Vec3 = [1, 1, 1],
+  right: Vec3 = [0, 1, 1];
 const socket = (base: Float32Array, sign: number) =>
   transformPoint(base, [sign * 0.105, 0.254 - carRestHeight, -2.34]);
 
@@ -30,10 +32,10 @@ export function jetParticles(world: World, fx: Layers, random: () => number) {
             base[10] * speed + base[2] * transverse,
           ],
           life: 0.043 + random() * 0.074,
-          size: 0.034 + random() * 0.046,
+          size: 0.022 + random() * 0.029,
           endSize: 0.004,
           opacity: r.boost,
-          color: random() > 0.4 ? [0.025, 0.474, 1] : [0.338, 0.053, 1],
+          color: random() > 0.19 ? [0.214, 0.621, 1] : [1, 0.312, 0.043],
         },
         1,
       );
@@ -53,12 +55,12 @@ export function boost(world: World, fx: Layers, time: number, alpha: number) {
         0.97 +
         0.083 * Math.sin(time * 67 + sign * 2.47) +
         0.057 * Math.sin(time * 97 - sign * 0.46);
-      const length = (0.19 + 1.269 * r.boost) * pulse;
-      const nozzle = fx.flames.draw(white, r.boost);
+      const length = (0.136 + 1.158 * r.boost) * pulse;
+      const nozzle = fx.flames.draw(sign > 0 ? left : right, r.boost);
       nozzle.set(base);
       nozzle.set(origin, 12);
       for (let k = 0; k < 3; k++) {
-        nozzle[k + 8] = (base[k + 8] - base[k] * sign * 0.101) * length;
+        nozzle[k + 8] = (base[k + 8] - base[k] * sign * 0.067) * length;
       }
     }
     const glow = fx.glow.draw(white, r.boost);

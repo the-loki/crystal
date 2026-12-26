@@ -1,5 +1,5 @@
 import type { Motion } from "./pose.ts";
-import { burst, guard, heal, parry } from "./stance.ts";
+import { burst, fall, guard, heal, parry } from "./stance.ts";
 
 type Strike = "attack1" | "attack2" | "attack3";
 export type HeroAction =
@@ -151,21 +151,9 @@ export function act(m: Motion, action: Act, t: number) {
       m.leftBend = -1.26 * force;
       m.blade = [-0.36, -1.54, 0.59];
       break;
-    case "down": {
-      const k = ease(Math.min(1, t * 1.25));
-      m.height -= 0.746 * k;
-      m.offset = -0.68 * k;
-      m.spine = [-1.5 * k, 0.06 - 0.21 * k, 0.092 * k];
-      m.head = [0.02 + 0.19 * k, 0.42 * k, 0.19 * k];
-      m.leftArm = [-0.17, -0.22, 0.27 + 0.91 * k];
-      m.leftBend = -0.25;
-      m.rightArm = [0.09, -0.16, -0.21 - 1.26 * k];
-      m.rightBend = -0.17;
-      m.blade = [-0.41 + 0.42 * k, -1.88, 0.56];
-      m.left.pitch = -1.07 * k;
-      m.right.pitch = -1.12 * k;
+    case "down":
+      fall(m, t);
       break;
-    }
     case "victory": {
       const k = ease(Math.min(1, t * 1.52));
       m.spine = [-0.09 * k, 0.28 * k, -0.01];

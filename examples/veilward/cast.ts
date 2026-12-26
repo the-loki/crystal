@@ -1,7 +1,7 @@
 import { hasTag } from "@crystal/abilities";
 import type { World } from "@crystal/core";
 import type { Vec3 } from "@crystal/geometry";
-import { clamp, deltaYaw } from "./combat/path.ts";
+import { clamp, confine, deltaYaw } from "./combat/path.ts";
 import {
   type Actor,
   active,
@@ -31,12 +31,34 @@ export const finale = 76;
 export function finishing(s: Encounter) {
   return s.phase === "victory" && s.tick - s.ended < finale;
 }
+export function portrait(s: Encounter) {
+  return s.phase === "down" || (s.phase === "victory" && !finishing(s));
+}
+function fallenYaw(s: Encounter, { x, z, yaw }: Actor) {
+  // Keep the sword arm and camera on the open side of a railing or locked seal.
+  const room = { x, z };
+  confine(room, 3.95);
+  if (s.courtClear < 0) room.z = Math.min(room.z, 12.15);
+  else if (s.spanClear < 0) room.z = Math.min(room.z, 28.85);
+  if (room.x === x && room.z === z) return yaw;
+  return Math.atan2(room.x - x, room.z - z) + 1.48;
+}
 function knight(s: Encounter, hero: Combatant, time: number, t: number): HeroInput {
   if (s.phase === "title") return { time, position: [-0.33, 0, 16.91], yaw: 2.36 };
   const p = hero.body,
     base = smooth(p, time, t);
   const tick = s.tick - 1 + t;
-  if (s.phase === "down") return { ...base, action: "down", phase: clamp((tick - s.ended) / 63) };
+  if (s.phase === "down") {
+    const age = Math.max(0, tick - s.ended);
+    const [x, y, z] = base.position;
+    return {
+      ...base,
+      yaw: fallenYaw(s, p),
+      position: [x, Math.max(0, y - 8 * (age / 60) ** 2), z],
+      action: "down",
+      phase: clamp(age / 63),
+    };
+  }
   if (s.phase === "victory" && !finishing(s)) {
     // The portrait faces back into the open court as the knight nears a wall.
     const [x, , z] = base.position;
@@ -63,10 +85,7 @@ function opponent(s: Encounter, foe: Combatant, time: number, t: number): FoeInp
   const p = foe.body;
   const now = s.tick - 1 + t;
   const hit = 0.37 * clamp(1 - (now - p.hurt) / 11);
-  const visible =
-    s.phase !== "title" &&
-    (s.phase !== "victory" || finishing(s)) &&
-    (p.dead < 0 || now - p.dead < 109);
+  const visible = s.phase !== "title" && !portrait(s) && (p.dead < 0 || now - p.dead < 109);
   const state: FoeInput = {
     ...smooth(p, time, t),
     hit,

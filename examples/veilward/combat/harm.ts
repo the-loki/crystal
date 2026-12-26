@@ -12,6 +12,13 @@ import {
 } from "./world.ts";
 
 export type Hazard = "strike" | "bolt" | "slam" | "sweep" | "lightning";
+const counter: Record<Hazard, string> = {
+  strike: "Parry as the sword comes down",
+  bolt: "Face the bolt and parry on contact",
+  slam: "Jump as the axe hits the ground",
+  sweep: "Jump over the sweeping blade",
+  lightning: "Roll clear of the lightning marks",
+};
 const values = { strike: 16, bolt: 13, slam: 33, sweep: 24, lightning: 26 };
 
 export function receive(step: Turn, s: Encounter, hero: Combatant, enemy: Combatant, kind: Hazard) {
@@ -56,4 +63,5 @@ export function receive(step: Turn, s: Encounter, hero: Combatant, enemy: Combat
     step.events.emit(impact, { kind: "hurt", position: location, direction, power: cost / 22 });
     sound(step, "hurt");
   }
+  if (kit.resources.health <= 0) announce(s, counter[kind]);
 }

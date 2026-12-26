@@ -376,3 +376,198 @@ test("Brake wear bands are part of the rotor surface", () => {
     car.destroy();
   }
 });
+
+test("Livery coordinates follow both sides of the curved shell without another decal mesh", () => {
+  for (const lod of ["hero", "rival"] as const) {
+    const device = recorder(),
+      car = createCar(device, { lod });
+    try {
+      const data = device.meshes[device.variants.indexOf(300)].vertices;
+      const sides = [0, 0],
+        top = [0, 0];
+      for (let i = 0; i < data.length; i += 12) {
+        const x = data[i],
+          y = data[i + 1],
+          z = data[i + 2];
+        const u = data[i + 6],
+          v = data[i + 7];
+        if (v < 3) continue;
+        const panel = v > 6 ? top : sides;
+        assert.ok(Math.abs(u - (lod === "hero" ? 5 : 12) - z) < 0.00001);
+        assert.ok(Math.abs(v - (v > 6 ? 8 + Math.abs(x) : 4 + y)) < 0.00001);
+        if (Math.abs(x) > 0.001) panel[Number(x > 0)]++;
+      }
+      assert.ok(sides.every((n) => n > 300) && top.every((n) => n > 500));
+      assert.equal(car.batches.length, lod === "hero" ? 13 : 10);
+    } finally {
+      car.destroy();
+    }
+  }
+});
+
+test("Two separate rows of brake diodes light both rear vents while a single tow eye stays clear of the exhaust", () => {
+  const device = recorder(),
+    car = createCar(device);
+  try {
+    const lights = device.meshes[device.variants.indexOf(306)].vertices;
+    const bars = new Set<string>();
+    for (let i = 0; i < lights.length; i += 12) {
+      const x = lights[i],
+        y = lights[i + 1],
+        z = lights[i + 2];
+      if (Math.abs(x) < 0.49 || Math.abs(x) > 0.745 || y < 0.647 || y > 0.684 || z > -2.172)
+        continue;
+      if (lights[i + 8] > 0.42) continue;
+      bars.add([Math.sign(x), Math.floor(y * 75)].join("/"));
+    }
+    assert.ok(bars.size >= 4, "The brake matrix is missing");
+    const trim = device.meshes[device.variants.indexOf(302)].vertices;
+    let eye = 0;
+    for (let i = 0; i < trim.length; i += 12) {
+      if (
+        trim[i + 2] > -2.335 ||
+        trim[i + 1] > 0.527 ||
+        trim[i + 1] < 0.341 ||
+        trim[i + 8] < 0.7 ||
+        trim[i + 9] > 0.1
+      )
+        continue;
+      assert.ok(trim[i] > 0.31 && trim[i] < 0.531, "Tow eye crosses a tailpipe or is mirrored");
+      eye++;
+    }
+    assert.ok(eye > 50);
+  } finally {
+    car.destroy();
+  }
+});
+
+test("Polished rim, gold keyline and diagonal tread never compete with an underlying face", () => {
+  for (const lod of ["hero", "rival"] as const) {
+    const device = recorder(),
+      car = createCar(device, { lod });
+    try {
+      const rim = device.meshes[device.variants.indexOf(310)];
+      for (const a of [0.197, 0.539, 1.01, 2.441]) {
+        for (const radius of [0.232, 0.242, 0.243, 0.244, 0.245]) {
+          assert.equal(crossings(rim, radius, a, 0.112), 1, `${lod} rim r=${radius} angle=${a}`);
+        }
+      }
+      const tire = device.meshes[device.variants.indexOf(309)];
+      for (const x of [-0.076, 0.047, 0.058, 0.074]) {
+        for (let i = 0; i < 120; i++) {
+          const z = (0.152 * (i + 0.5)) / 120;
+          assert.equal(
+            hits(tire, 1, z, x).filter((y) => y > 0.283).length,
+            1,
+            `${lod} tread x=${x} z=${z}`,
+          );
+        }
+      }
+    } finally {
+      car.destroy();
+    }
+  }
+});
+
+test("Both rolling assemblies use a proper rotation so tire lettering stays legible, without moving the calipers forward", () => {
+  const device = recorder(),
+    car = createCar(device);
+  try {
+    for (const [index, batch] of car.batches.entries()) {
+      if (batch.instances.length !== 4) continue;
+      for (const { model: m } of batch.instances) {
+        if (device.variants[index] === 312) {
+          assert.equal(m[10], 1);
+          continue;
+        }
+        assert.ok(m[0] * m[5] * m[10] > 0.999, "Mirrored wheel reverses its tread lettering");
+        assert.equal(m[0], Math.sign(m[12]));
+      }
+    }
+  } finally {
+    car.destroy();
+  }
+});
+
+test("The carbon roof replaces the central metal skin and an air dam seals the gap above the splitter", () => {
+  for (const lod of ["hero", "rival"] as const) {
+    const device = recorder(),
+      car = createCar(device, { lod });
+    try {
+      const carbon = device.meshes[device.variants.indexOf(301)],
+        paint = device.meshes[device.variants.indexOf(300)];
+      // Above the helmet crown, which shares carbon on the simplified model.
+      for (const x of [-0.293, -0.122, 0.148, 0.337]) {
+        assert.equal(hits(carbon, 1, -0.15, x).filter((y) => y > 1.14).length, 1);
+        assert.equal(
+          hits(paint, 1, -0.15, x).filter((y) => y > 1.14).length,
+          0,
+          "Underlying paint surface overlaps the carbon roof",
+        );
+      }
+      for (const x of [0.036, 0.291, 0.489, 0.608]) {
+        assert.ok(
+          hits(carbon, 2, x, 0.148).some((z) => z > 2.1 && z < 2.259),
+          "Open gap beneath grille",
+        );
+      }
+    } finally {
+      car.destroy();
+    }
+  }
+});
+
+test("Rivals retain a helmet and a swept rear foil visible over the tail at racing distance", () => {
+  const device = recorder(),
+    car = createCar(device, { lod: "rival" });
+  try {
+    const carbon = device.meshes[device.variants.indexOf(301)].vertices;
+    let helmet = 0;
+    for (let i = 0; i < carbon.length; i += 12) {
+      const [x, y, z] = carbon.subarray(i, i + 3);
+      if (x > 0.2 && x < 0.45 && y > 1.055 && z > -0.241 && z < 0.08 && carbon[i + 8] > 0.7)
+        helmet++;
+    }
+    assert.ok(helmet > 10, "Empty cockpit");
+    const shell = device.meshes[device.variants.indexOf(300)].vertices;
+    let tips = 0;
+    for (let i = 0; i < shell.length; i += 12) {
+      if (Math.abs(shell[i]) > 0.713 && shell[i + 1] > 1.081 && shell[i + 2] < -1.876) tips++;
+    }
+    assert.ok(tips > 4, "Painted winglets missing");
+    assert.ok(car.triangles < 60000);
+    assert.equal(car.batches.length, 10);
+  } finally {
+    car.destroy();
+  }
+});
+
+test("The vermilion stripe follows straight raked stations all the way along the foil", () => {
+  const device = recorder(),
+    car = createCar(device);
+  try {
+    const carbon = device.meshes[device.variants.indexOf(301)].vertices;
+    const left = new Map<number, number>();
+    for (let i = 0; i < carbon.length; i += 12) {
+      if (
+        carbon[i] < 0.55 ||
+        carbon[i + 1] < 0.989 ||
+        carbon[i + 2] > -1.85 ||
+        carbon[i + 8] < 0.8 ||
+        carbon[i + 9] > 0.283
+      )
+        continue;
+      const v = carbon[i + 7];
+      const x = carbon[i] / (0.878 + 0.028 * v);
+      left.set(v, Math.min(left.get(v) ?? 1, x));
+    }
+    assert.ok(left.size > 10);
+    const origin = left.get(0),
+      end = left.get(1);
+    assert.ok(origin && end && origin - end > 0.027);
+    for (const [t, x] of left)
+      assert.ok(Math.abs(origin + t * (end - origin) - x) < 0.0005, "Jagged stripe edge");
+  } finally {
+    car.destroy();
+  }
+});

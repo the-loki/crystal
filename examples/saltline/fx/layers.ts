@@ -58,17 +58,18 @@ function layer(
 }
 
 function flame() {
-  const plume = surface(20, 26, (u, v) => {
+  const plume = surface(24, 32, (u, v) => {
     const a = u * Math.PI * 2;
-    const width = 0.073 + 0.058 * Math.sin(v * Math.PI * 1.182);
-    const cloud = 0.036 * Math.sin(3 * a + v * 7) + 0.012 * Math.sin(8 * a - v * 6);
-    const r = 0.006 + (width + cloud * v ** 0.66) * (1 - v ** 3);
-    return [Math.sin(a) * r, Math.cos(a) * r * 0.839 + v * v * 0.094, -v];
+    const grow = Math.sin(Math.PI * v);
+    const cloud = 0.021 * Math.sin(3 * a + v * 8) + 0.009 * Math.sin(7 * a - v * 9);
+    const r = (0.068 + (0.045 + cloud) * grow) * (1 - v ** 2.58) + 0.0015;
+    return [Math.sin(a) * r + 0.019 * v * v, Math.cos(a) * r * 0.786 + 0.036 * v * v, -v];
   });
-  const core = surface(16, 23, (u, v) => {
+  const core = surface(20, 35, (u, v) => {
     const a = u * Math.PI * 2;
-    const r = (0.057 + 0.013 * Math.sin(v * 21)) * (1 - v ** 1.68) + 0.003;
-    return [Math.sin(a) * r, Math.cos(a) * r * 0.829 + 0.021 * v * v, -v * 0.632];
+    const shock = Math.sin(v * (22 + v * 7)) * 0.013 * (1 - v);
+    const r = (0.051 + shock) * (1 - v ** 1.83) + 0.001;
+    return [Math.sin(a) * r, Math.cos(a) * r * 0.786 + 0.012 * v * v, -v * 0.689];
   });
   for (let i = 6; i < core.vertices.length; i += 12) core.vertices[i] += 2;
   return merge([{ mesh: core }, { mesh: plume }]);

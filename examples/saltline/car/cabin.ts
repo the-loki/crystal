@@ -15,6 +15,7 @@ import {
   steel,
   type Vec3,
 } from "./kit.ts";
+import { letters } from "./type.ts";
 
 const tint: Color = [0.037, 0.083, 0.111];
 const black: Color = [0.012, 0.016, 0.021];
@@ -49,18 +50,10 @@ function side(u: number, v: number) {
 function frame(kit: Kit) {
   const n = kit.detail(46, 18);
   kit.both(() => {
-    kit.patch("paint", 38, 28, (u, v) => roof(u, v));
-    kit.patch(
-      "carbon",
-      22,
-      26,
-      (u, v) => {
-        const [x, y, z] = roof(u * 0.808, v);
-        return [x, y + 0.002, z];
-      },
-      black,
-    );
-    kit.patch("glass", 38, 28, front, tint);
+    kit.patch("paint", 12, 28, (u, v) => roof(mix(0.808, 1, u), v));
+    kit.patch("carbon", 30, 28, (u, v) => roof(0.808 * u, v), black);
+    kit.patch("glass", 38, 24, (u, v) => front(u, v * 0.834), tint);
+    kit.patch("trim", 38, 6, (u, v) => front(u, 0.834 + v * 0.166), [0.009, 0.019, 0.024]);
     kit.patch("glass", 30, 16, side, tint);
     kit.patch("glass", 30, 16, aft, tint);
     kit.patch("paint", 21, 24, (u, v) => {
@@ -147,6 +140,46 @@ function frame(kit: Kit) {
   });
 }
 
+function telemetry(kit: Kit) {
+  const mark = (t: number, v: number): Vec3 => {
+    const sign = Math.sign(t);
+    const [x, y, z] = front(Math.abs(t), v);
+    return [sign * x, y + 0.003, z + 0.002];
+  };
+  letters(
+    kit,
+    "trim",
+    "NOVA 07",
+    (u, v) => mark((u - 0.5) * 0.806 + 0.028 * (v - 0.5), 0.875 + 0.083 * v),
+    0.0056,
+    [0.987, 0.845, 0.629],
+    3,
+  );
+  kit.both(() => {
+    for (const t of [0.517, 0.589]) {
+      kit.line("gold", [mark(t, 0.869), mark(t + 0.047, 0.956)], 0.009, gold);
+    }
+    kit.patch(
+      "trim",
+      18,
+      8,
+      (u, v) => {
+        const z = mix(-0.581, -0.244, u);
+        const arch = Math.sin(u * Math.PI) ** 0.7;
+        const y = roof(0, (z + 0.642) / 0.856)[1];
+        return [
+          0.038 * arch * Math.cos(v * half),
+          y - 0.004 + 0.086 * (1.272 - u) * arch * Math.sin(v * half),
+          z,
+        ];
+      },
+      black,
+    );
+  });
+  kit.oval("trim", [0, 1.18, -0.446], [0.043, 0.017, 0.143], black, [-0.082, 0, 0]);
+  kit.block("rear", [0, 1.211, -0.547], [0.017, 0.006, 0.012], [0.117, 0.002, 0.001]);
+}
+
 function seats(kit: Kit) {
   const angle: Vec3 = [-0.22, 0, 0];
   kit.both(() => {
@@ -211,15 +244,15 @@ function cockpit(kit: Kit) {
   });
   seats(kit);
   powertrain(kit);
-  if (!kit.hero) return;
   driver(kit);
   kit.add(
     "trim",
-    torus(0.123, 0.016, 40, 10),
+    torus(0.123, 0.016, kit.detail(40, 16), kit.detail(10, 4)),
     transform([0.327, 0.831, 0.273], [half + 0.28, 0, 0]),
     dark,
   );
   kit.block("trim", [0.327, 0.827, 0.285], [0.202, 0.052, 0.061], black, 0.02);
+  if (!kit.hero) return;
   kit.block("gold", [0.327, 0.831, 0.246], [0.047, 0.018, 0.012], gold, 0.006);
   kit.oval("trim", [0.326, 0.744, 0.484], [0.202, 0.09, 0.123], black);
   kit.block("metal", [0, 0.735, 0.442], [0.198, 0.08, 0.022], ink, 0.009);
@@ -236,5 +269,6 @@ function cockpit(kit: Kit) {
 }
 export function cabin(kit: Kit) {
   frame(kit);
+  if (kit.hero) telemetry(kit);
   cockpit(kit);
 }

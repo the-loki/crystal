@@ -31,9 +31,11 @@ function showroom(aspect: number, clock: number): Rig {
 function follow(s: Session, p: Driver, aspect: number): Rig {
   const tall = smooth(1.23, 0.72, aspect);
   const speed = smooth(4, 62, p.speed);
-  const thrust = p.boost;
-  const widen = 0.057 * speed + 0.076 * thrust;
-  const vibration = 0.008 * thrust * Math.sin(s.clock * 77);
+  // Brake input cuts boost instantly. Keep the optics bound to road speed so
+  // the image stays continuous when the driver lifts at corner entry.
+  const fast = smooth(30, 64, p.speed);
+  const widen = 0.044 * speed + 0.083 * fast;
+  const vibration = 0.004 * fast * Math.sin(s.clock * 53);
   const shake = s.crash * Math.cos(s.clock * 63) * 0.115;
   const h = shake + vibration;
   if (s.camera === 1)
@@ -55,8 +57,8 @@ function follow(s: Session, p: Driver, aspect: number): Rig {
       fov: 0.76 + widen + tall * 0.44,
     };
   return {
-    eye: [shake, 2.36 + 0.09 * speed + h, -6.81 - 0.23 * thrust - 0.29 * tall],
-    target: [0, 1.097 + 0.057 * speed - 0.237 * tall, 3.28],
+    eye: [shake, 2.36 - 0.159 * fast + h, -6.81 + 0.286 * fast - 0.29 * tall],
+    target: [0, 1.097 + 0.047 * speed - 0.237 * tall, 3.28 + 0.641 * fast],
     fov: 0.828 + widen + tall * 0.361,
   };
 }
@@ -101,7 +103,10 @@ export function raceCamera(s: Session, p: Driver, origin: Vec3, aspect: number) 
   const grade = segment.grade;
   const yaw = segment.yaw;
   const drift = clamp(Math.sin(p.heading - yaw), -0.51, 0.51);
-  const heading = yaw + drift * (s.camera === 2 ? 1 : 0.26) + spin;
+  const pace = s.phase === "race" && s.camera < 2 ? smooth(12, 54, p.speed) : 0;
+  const ahead = pace ? road(p.distance + Math.min(23, p.speed * 0.36)).yaw - yaw : 0;
+  const lead = pace * 0.414 * ahead * Math.cos(spin * 0.5) ** 2;
+  const heading = yaw + drift * (s.camera === 2 ? 1 : 0.26) + spin + lead;
   const sin = Math.sin(heading),
     cos = Math.cos(heading);
   const bank = segment.bank;
@@ -109,9 +114,11 @@ export function raceCamera(s: Session, p: Driver, origin: Vec3, aspect: number) 
     cz = origin[2];
   const cy = origin[1] - chassisHeight;
   function project([x, y, z]: Vec3, isEye: boolean): Vec3 {
-    const height = y + grade * z + bank * x;
-    const across = x * cos + z * sin,
-      along = z * cos - x * sin;
+    // Orbit about the rear axle so the near bumper stays central on phones.
+    const lateral = x + 1.4 * lead;
+    const height = y + grade * z + bank * lateral;
+    const across = lateral * cos + z * sin,
+      along = z * cos - lateral * sin;
     const lane = p.lane + across * Math.cos(yaw) - along * Math.sin(yaw);
     const move = isEye ? clamp(lane, -7.46, 7.46) - lane : 0;
     const extra = isEye ? (Math.abs(z) + 2.4) * Math.sin(elevation) : 0;
@@ -122,7 +129,7 @@ export function raceCamera(s: Session, p: Driver, origin: Vec3, aspect: number) 
     const posY = isEye ? clamp(cy + height + extra, floor + 0.72, floor + 6.51) : cy + height;
     return [cx + across + move * Math.cos(yaw), posY, cz + along - move * Math.sin(yaw)];
   }
-  const tilt = 0.32 * bank;
+  const tilt = (0.32 + 0.093 * pace) * bank;
   return camera({
     position: project(config.eye, true),
     target: project(config.target, false),

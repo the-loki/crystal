@@ -23,6 +23,8 @@ export function toward(yaw: number): Vec3 {
   return [Math.sin(yaw), 0, Math.cos(yaw)];
 }
 
+export const comboSteps = 130;
+
 export function wound(
   step: Turn,
   s: Encounter,
@@ -37,7 +39,7 @@ export function wound(
   p.hurt = step.tick;
   const boss = p.slot === 5;
   const location = position(p, boss ? 1.72 : 1.12);
-  if (step.tick - s.lastHit > 129) s.combo = 0;
+  if (step.tick - s.lastHit >= comboSteps) s.combo = 0;
   s.best = Math.max(++s.combo, s.best);
   s.lastHit = step.tick;
   if (gain) adjust(hero.kit, "energy", gain + (dead ? 12 : 0));
@@ -73,7 +75,7 @@ const swings = [
   { power: 48, reach: 2.55, angle: 1.98 },
 ] as const;
 export function bladeContacts(step: Turn, s: Encounter, hero: Combatant) {
-  if (step.tick - s.lastHit > 129) s.combo = 0;
+  if (step.tick - s.lastHit >= comboSteps) s.combo = 0;
   if (!hasTag(hero.kit, "impact")) return;
   const skill = active(hero)?.skill;
   const p = hero.body;

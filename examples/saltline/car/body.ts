@@ -99,7 +99,7 @@ function flanks(kit: Kit) {
     [-0.995, 0.995, 102],
     [1.805, front, 36],
   ]) {
-    kit.patch("paint", n, 32, (u, v) => {
+    kit.painted("flank", n, 32, (u, v) => {
       const z = mix(a, b, u);
       return side(z, mix(0.155, profile(z, 4), Math.sin(v * half)));
     });
@@ -170,7 +170,7 @@ function end(kit: Kit, z: number) {
 
 export function shell(kit: Kit) {
   kit.both(() => {
-    kit.patch("paint", 226, 64, (u, v) => {
+    kit.painted("top", 226, 64, (u, v) => {
       const t = topU(v);
       return deck(mix(rear, front, u), t);
     });
