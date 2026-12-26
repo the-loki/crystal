@@ -435,3 +435,23 @@ test("The gatehouse hides the eye of the dial until the broken court opens onto 
   assert.deepEqual([-30.31, -12.31, 20, 38].map(hidden), [true, true, false, false]);
   scene.destroy();
 });
+
+test("The west gallery shelters the edge of the court while the eastern side opens to the sky", () => {
+  const { renderer, art, data, surfaces } = stage();
+  const scene = createTemple(renderer, art);
+  const sheltered = new Set<number>();
+  for (const { mesh, pbr, instances } of scene.batches) {
+    if (!pbr || surfaces.get(pbr) !== 704) continue;
+    const v = data.get(mesh)?.vertices;
+    assert.ok(v);
+    for (const { model } of instances)
+      for (let i = 0; i < v.length; i += 12) {
+        const [x, y, z] = transformPoint(model, [v[i], v[i + 1], v[i + 2]]);
+        if (Math.abs(z) > 9 || Math.hypot(x, z) > 14.5) continue;
+        assert.ok(x < 0 && y > 6.15);
+        if (y < 11) sheltered.add(Math.floor(z / 4));
+      }
+  }
+  assert.ok([-2, -1, 0, 1].every((n) => sheltered.has(n)));
+  scene.destroy();
+});

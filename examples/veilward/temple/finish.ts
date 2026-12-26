@@ -59,7 +59,11 @@ if(materialVariant()>=700u && materialVariant()<750u){
     s.metallic=.05;s.roughness=.461-.26*damp;
     s.albedo*=.624+.416*weather;
   }else{
-    s.roughness=.67;s.metallic=.1;
+    let streak = noise(vec2f(p.x+p.y,.17*f.world.y)*18.+grain*.41);
+    let worn = smoothstep(.49,.69,streak*.48+grain*.26+age*.18+weather*.17);
+    s.albedo = mix(s.albedo,vec3f(.071,.042,.019)*(.47+streak),worn*.77);
+    s.roughness=.31+.29*worn-.117*damp;s.metallic=.05;
+    s.coat=.426*(1.-worn);s.coatRoughness=.133;
   }
   s.occlusion=.98;
  }else if(kind==704u){

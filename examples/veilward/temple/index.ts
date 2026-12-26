@@ -6,6 +6,7 @@ import type { Memory, Reservation } from "@crystal/resources";
 import type { Library } from "@crystal/scenery";
 import { causeway } from "./causeway.ts";
 import { clock } from "./clock.ts";
+import { cloister } from "./cloister.ts";
 import { falls } from "./falls.ts";
 import { gatehouse } from "./gatehouse.ts";
 import { platform } from "./ground.ts";
@@ -90,6 +91,7 @@ export function createTemple(
     sentinels(site);
     thresholds(site);
     gatehouse(site, gates[1][0]);
+    cloister(site);
     animated.push(pennants(site));
     falls(site);
     growth(site);
