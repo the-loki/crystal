@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 
-export async function withBrowser(run) {
+export async function withBrowser(run, signal) {
+  signal?.throwIfAborted();
   const dir = await mkdtemp(join(tmpdir(), "crystal-browser-"));
   const args =
     process.platform === "linux"
@@ -19,15 +20,28 @@ export async function withBrowser(run) {
     const context = await chromium.launchPersistentContext(dir, {
       executablePath: process.env.CHROMIUM_PATH ?? chromium.executablePath(),
       headless: true,
+      // Let an interruptible caller finish cleanup before its process exits.
+      ...(signal && {
+        handleSIGINT: false,
+        handleSIGTERM: false,
+        handleSIGHUP: false,
+      }),
       serviceWorkers: "block",
       args,
       viewport: { width: 1440, height: 900 },
       deviceScaleFactor: 1,
     });
+    let closing;
+    const cancel = () => {
+      closing = context.close().catch(() => {});
+    };
     try {
+      signal?.throwIfAborted();
+      signal?.addEventListener("abort", cancel, { once: true });
       return await run(context);
     } finally {
-      await context.close();
+      signal?.removeEventListener("abort", cancel);
+      await (closing ?? context.close());
     }
   } finally {
     await rm(dir, { recursive: true, force: true });
