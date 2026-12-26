@@ -30,6 +30,9 @@ export function inspect(limit = Infinity) {
     createMaterial({ variant = 0 } = {}) {
       assert.ok(variant >= 1700 && variant < 1800);
       const key = {
+        masked: false,
+        maskRevision: 0,
+        invalidateMask() {},
         destroy() {
           paints.delete(key);
         },

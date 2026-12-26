@@ -151,3 +151,24 @@ test("Both rail beds, the road median and edge balustrades run between the abutm
   assert.ok(edge.size > 25);
   span.destroy();
 });
+
+test("The surveyed crossing stays within its mesh budget and gives a repeatable antenna pose from a distant approach", () => {
+  const { build, meshes, paints } = inspect();
+  const span = build();
+  const raw = [...meshes.values()].reduce(
+    (sum, mesh) => sum + mesh.vertices.byteLength + mesh.indices.byteLength,
+    0,
+  );
+  assert.ok(raw < 6 * 1024 ** 2);
+  const shot = (x: number, z: number) => {
+    const rows = span.update([x, 411, z], 22, 0.79, eye);
+    const dish = rows.find((row) => row.pbr && paints.get(row.pbr) === 1705);
+    assert.ok(dish);
+    return { size: rows.length, m: dish.instances[0].model.slice() };
+  };
+  const far = shot(101, 6392),
+    near = shot(-7710, 6361);
+  assert.ok(far.size < near.size && near.size <= 40);
+  assert.deepEqual(far.m, near.m);
+  span.destroy();
+});

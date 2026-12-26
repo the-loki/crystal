@@ -18,6 +18,7 @@ import { tram } from "./tram.ts";
 import { vanes } from "./vanes.ts";
 import { weather } from "./weather.ts";
 
+export { gorgeColliders } from "./collision.ts";
 export { gorgeSurfaceWGSL } from "./finish.ts";
 export { gorgeSite } from "./weather.ts";
 export function createGorge(
@@ -77,11 +78,15 @@ export function createGorge(
       if (closed) throw Error("Gorge released");
       const d = Math.hypot(eye[0] + 7768, eye[1] - 465, eye[2] - 6392);
       visible.length = 0;
+      if (d >= 15500) {
+        lamps = [];
+        return visible;
+      }
       lamps = illuminate(d, active);
       updatePad(active);
       guide(active);
       wind(active);
-      if (d < 5600) tracker(time, active, craft);
+      tracker(time, active, craft);
       if (d < 5100) trains(time);
       if (d < 4300) inspectors(time);
       if (d < 3250) vehicles(time);
