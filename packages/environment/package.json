@@ -14,6 +14,11 @@
       "crystal": "./src/agent.ts",
       "types": "./dist/agent.d.ts",
       "default": "./dist/agent.js"
+    },
+    "./local": {
+      "crystal": "./src/local.ts",
+      "types": "./dist/local.d.ts",
+      "default": "./dist/local.js"
     }
   },
   "files": [

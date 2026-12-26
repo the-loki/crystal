@@ -19,7 +19,9 @@ export function bindings(maps: Maps, controls: GPUBuffer): GPUBindGroupEntry[] {
   ];
 }
 
-export const lighting = /* wgsl */ `
+export function illumination(overlay = "") {
+  return /* wgsl */ `
+${overlay}
 struct Probe {
   rotation: vec2f,
   intensity:f32,
@@ -52,7 +54,8 @@ fn bounce(f:Fragment,s:Surface,v:vec3f,f0:vec3f,nv:f32,baked:vec3f)->vec3f {
   let r=environmentDirection(probeRay(f.world,reflect(-v,s.normal)));
   let mip=s.roughness*f32(textureNumLevels(probeRadiance)-1u);
   let lambert=textureSampleLevel(probeDiffuse,mapSampler,n,0.).rgb*probe.intensity;
-  let spec=textureSampleLevel(probeRadiance,mapSampler,r,mip).rgb*probe.intensity;
+  let distant=textureSampleLevel(probeRadiance,mapSampler,r,mip).rgb*probe.intensity;
+  let spec=${overlay ? "localSpecular(distant,f.world,reflect(-v,s.normal),s.roughness)" : "distant"};
   let ab=textureSampleLevel(probeDfg,mapSampler,vec2f(nv,s.roughness),0.).rg;
   let single=f0*ab.x+ab.y;
   let missing=saturate(1.-ab.x-ab.y);
@@ -63,3 +66,5 @@ fn bounce(f:Fragment,s:Surface,v:vec3f,f0:vec3f,nv:f32,baked:vec3f)->vec3f {
   return (diffuse+spec*single+lambert*extra)*s.occlusion;
 }
 `;
+}
+export const lighting = illumination();

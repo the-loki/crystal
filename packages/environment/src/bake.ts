@@ -54,30 +54,14 @@ export function convolution(device: GPUDevice, maps: Maps, { levels, samples }: 
     layout: brdf.getBindGroupLayout(0),
     entries: [{ binding: 4, resource: maps.brdf.createView() }],
   });
-  function convolve(
-    pipeline: GPUComputePipeline,
-    source: GPUTextureView,
-    dest: GPUTexture,
-    mip = 0,
-  ) {
-    const group = device.createBindGroup({
-      layout: pipeline.getBindGroupLayout(0),
-      entries: [
-        { binding: 0, resource: storage(dest, mip) },
-        { binding: 1, resource: sampler },
-        { binding: 3, resource: source },
-      ],
-    });
-    return (encoder: GPUCommandEncoder) => dispatch(encoder, pipeline, group, dest.width >> mip, 6);
-  }
   const schedule: ReturnType<typeof convolve>[] = [];
   const texture = maps.specular;
   for (let i = 1; i < levels; i++)
-    schedule.push(convolve(shrink, cube(texture, 1, i - 1), texture, i));
-  schedule.push(convolve(diffuse, cube(texture), maps.diffuse));
+    schedule.push(convolve(device, sampler, shrink, cube(texture, 1, i - 1), texture, i));
+  schedule.push(convolve(device, sampler, diffuse, cube(texture), maps.diffuse));
   // Replace the widest footprints first, limiting each sampled view to untouched levels.
   for (let i = levels - 1; i > 0; i--)
-    schedule.push(convolve(specular, cube(texture, i), texture, i));
+    schedule.push(convolve(device, sampler, specular, cube(texture, i), texture, i));
   return (encoder: GPUCommandEncoder, source: GPUTexture, first: boolean) => {
     if (first) dispatch(encoder, brdf, coefficients, maps.brdf.width, 1);
     const group = device.createBindGroup({
@@ -91,4 +75,23 @@ export function convolution(device: GPUDevice, maps: Maps, { levels, samples }: 
     dispatch(encoder, project, group, texture.width, 6);
     for (const record of schedule) record(encoder);
   };
+}
+
+export function convolve(
+  device: GPUDevice,
+  sampler: GPUSampler,
+  pipeline: GPUComputePipeline,
+  source: GPUTextureView,
+  dest: GPUTexture,
+  mip = 0,
+) {
+  const group = device.createBindGroup({
+    layout: pipeline.getBindGroupLayout(0),
+    entries: [
+      { binding: 0, resource: storage(dest, mip) },
+      { binding: 1, resource: sampler },
+      { binding: 3, resource: source },
+    ],
+  });
+  return (encoder: GPUCommandEncoder) => dispatch(encoder, pipeline, group, dest.width >> mip, 6);
 }

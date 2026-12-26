@@ -91,7 +91,7 @@ export async function probeConstantLighting(device: GPUDevice) {
   }
 }
 
-import { camera, plane, transform } from "@crystal/geometry";
+import { box, camera, plane, transform } from "@crystal/geometry";
 import { ForwardPlus } from "@crystal/lights";
 import { Renderer } from "@crystal/renderer";
 
@@ -105,12 +105,15 @@ function direction(u: number, v: number) {
   ];
 }
 
-function scene(device: GPUDevice) {
+function scene(device: GPUDevice, closeUp = false) {
   const memory = new Memory();
   const probe = new EnvironmentProbe(device, { ...options, memory, samples: 256 });
+  const local = closeUp
+    ? new LocalReflections(device, probe, { size: 32, capacity: 8, memory })
+    : undefined;
   const renderer = new Renderer(device, "rgba16float", {
     memory,
-    indirect: probe,
+    indirect: local ?? probe,
     lights: new ForwardPlus(),
     shadowSize: 64,
     motion: true,
@@ -147,12 +150,13 @@ function scene(device: GPUDevice) {
   }
   async function destroy() {
     renderer.destroy();
+    local?.destroy();
     probe.destroy();
     target.destroy();
     readback.destroy();
     await clear(device, memory);
   }
-  return { probe, draw, record, destroy };
+  return { probe, draw, record, destroy, renderer, local };
 }
 
 export async function probeOrientationAndRoughness(device: GPUDevice) {
@@ -270,6 +274,170 @@ export async function probeWhiteFurnace(device: GPUDevice) {
   } finally {
     white.destroy();
     high.destroy();
+    await destroy();
+  }
+}
+
+import { LocalReflections, localReflectionSize } from "@crystal/environment/local";
+
+export async function localReflectionsCaptureSixDirectionsAndComposite(device: GPUDevice) {
+  const { probe, local, renderer, draw, destroy } = scene(device, true);
+  check(local, "Missing local capture");
+  const texture = source(device, () => [0.1, 0.04, 0.5]);
+  const mesh = renderer.createMesh(box([1, 1, 1]));
+  const instances = Array.from({ length: 6 }, (_, i) => {
+    const p: [number, number, number] = [0, 0, 0];
+    p[i >> 1] = i % 2 ? -4 : 4;
+    return { model: transform(p), tint: [0.2 * (i + 1), 0.08, 0.01] as const };
+  });
+  const frame = {
+    position: [0, 0, 0] as const,
+    batches: [{ mesh, instances }],
+    lighting: {
+      ambient: [1, 1, 1] as const,
+      sunDirection: [0, 1, 0] as const,
+      sunColor: [0, 0, 0] as const,
+    },
+  };
+  try {
+    rejected(() => local.bindings());
+    const memory = new Memory({ vram: localReflectionSize(options).vram - 1 });
+    rejected(() => new LocalReflections(device, probe, { size: 32, memory }), BudgetError);
+    submitCommands(device, (e) => {
+      probe.update(e, texture);
+      local.capture(e, frame);
+    });
+    for (let i = 0; i < 6; i++) {
+      const pixel = await local.sample({ face: i, x: 16, y: 16 });
+      close(pixel[0], 0.2 * (i + 1));
+      close(pixel[3], 1);
+      close((await local.sample({ face: i, x: 0, y: 0 }))[3], 0);
+      close((await local.sample({ face: i, mip: 1, x: 8, y: 8 }))[0], pixel[0]);
+    }
+    const car = await draw(0.09, 1, true);
+    check(
+      car[0] > 0.8 && car[2] < 0.08,
+      `Local reflection did not reach the coated surface ${car}`,
+    );
+    submitCommands(device, (e) => local.capture(e, { ...frame, batches: [] }));
+    const sky = await draw(0.09, 1, true);
+    check(sky[2] > 0.35 && sky[0] < 0.16, "Transparent capture hid the sky");
+    check(local.inspect().captures === 2, "Capture count mismatch");
+  } finally {
+    texture.destroy();
+    await destroy();
+  }
+}
+
+import { localReflectionOperations } from "@crystal/environment/agent";
+
+export async function localReflectionsBoundUploadsAndRecover(device: GPUDevice) {
+  const { local, renderer, destroy } = scene(device, true);
+  check(local, "Missing local reflection capture");
+  const mesh = renderer.createMesh(box());
+  const catalog = new Catalog();
+  const remove = catalog.install(localReflectionOperations(local, "arc"));
+  const operator = catalog.connect(["read", "write", "debug"]),
+    observer = catalog.connect(["read"]);
+  const lighting = { ambient: [1, 1, 1], sunDirection: [0, 1, 0], sunColor: [0, 0, 0] } as const;
+  const here = { model: transform([0, 0, 4]) };
+  const far = { model: transform([1000, 0, 0]) };
+  const snap = (count: number) => ({
+    position: [0, 0, 0] as const,
+    lighting,
+    batches: [{ mesh, instances: [...Array(count).fill(here), far] }],
+  });
+  const pixel = { x: 16, y: 16, face: 4 };
+  try {
+    check(await observer.invoke("arc.stats", {}).then((r) => r.ok), "Missing reflection stats");
+    for (const [id, args] of [
+      ["arc.sample", pixel],
+      ["arc.configure", {}],
+      ["arc.invalidate", {}],
+    ] as const)
+      check(!(await observer.invoke(id, args)).ok, "Missing reflection permission check");
+    check(!(await operator.invoke("arc.sample", pixel)).ok, "Uninitialized read");
+    check(!(await operator.invoke("arc.configure", { range: 0 })).ok, "Invalid radius");
+    check(
+      (await operator.invoke("arc.configure", { strength: 0.62 })).ok,
+      "Missing reflection controls",
+    );
+
+    rejected(() =>
+      submitCommands(device, (e) => {
+        local.capture(e, snap(8));
+        throw Error("cancel");
+      }),
+    );
+    check(!local.inspect().valid && local.inspect().captures === 0, "Canceled capture committed");
+    submitCommands(device, (e) => local.capture(e, snap(8)));
+    check(
+      local.inspect().instances === 8 && local.inspect().settings.strength === 0.62,
+      "Incorrect proxy budget",
+    );
+    check(
+      !local.needsCapture([0.1, 0, 0], 0.2) && local.needsCapture([0.2, 0, 0], 0.2),
+      "Travel threshold ignored",
+    );
+    check((await operator.invoke("arc.sample", pixel)).ok, "Missing readback");
+    check(!(await operator.invoke("arc.sample", { ...pixel, mip: 5 })).ok, "Invalid pixel");
+    check(
+      (await operator.invoke("arc.invalidate", {})).ok && local.needsCapture([0, 0, 0], 0.2),
+      "Invalidation ignored",
+    );
+    const excess = { mesh, instances: [{ model: transform([0, 0, 1]), tint: [0, 1, 0] as const }] };
+    submitCommands(device, (e) =>
+      local.capture(e, { ...snap(8), batches: [...snap(8).batches, excess] }),
+    );
+    check(
+      local.inspect().omitted === 1 && local.inspect().instances === 8,
+      "Reflection capacity not enforced",
+    );
+    close((await local.sample(pixel))[0], 1);
+    mesh.destroy();
+    rejected(() => submitCommands(device, (e) => local.capture(e, snap(1))));
+  } finally {
+    remove();
+    await destroy();
+  }
+}
+
+export async function staticReflectionSetsReuseUploadsInsideAMotionMargin(device: GPUDevice) {
+  const { local, renderer, destroy } = scene(device, true);
+  check(local, "Expected local reflections");
+  const mesh = renderer.createMesh(box([2, 2, 2]));
+  const lighting = { ambient: [1, 1, 1], sunDirection: [0, 1, 0], sunColor: [0, 0, 0] } as const;
+  const batches = [{ mesh, instances: [{ model: transform([0, 0, 4]) }] }];
+  const snap = (z: number, revision?: number, scale = 1) =>
+    submitCommands(device, (e) =>
+      local.capture(e, {
+        position: [0, 0, z],
+        batches,
+        lighting: { ...lighting, ambient: [scale, scale, scale] },
+        ...(revision === undefined ? {} : { staticRevision: revision }),
+      }),
+    );
+  const read = async () => (await local.sample({ face: 4, x: 16, y: 16 }))[0];
+  try {
+    snap(0, 0);
+    close(await read(), 1);
+    snap(0.2, 0, 0.5);
+    close(await read(), 0.5);
+    check(local.inspect().uploads === 1, "Static geometry was uploaded twice");
+    snap(18, 0);
+    check(local.inspect().uploads === 2, "Capture moved outside the cached bounds");
+    close(await read(), 0);
+    batches[0].instances[0].model = transform([0, 0, 22]);
+    snap(18, 1);
+    close(await read(), 1);
+    local.configure({ range: 12 });
+    snap(18, 1);
+    check(local.inspect().uploads === 4, "Changed bounds did not revalidate instances");
+    snap(18);
+    snap(18);
+    check(local.inspect().uploads === 6, "Dynamic instances used static buffers");
+    rejected(() => snap(18, -1), RangeError);
+  } finally {
     await destroy();
   }
 }

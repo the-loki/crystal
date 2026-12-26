@@ -215,6 +215,10 @@ async function play(name, { write, read, debug }) {
     assert.ok(run.player.speed > 12 && run.camera === 1);
     assert.equal((await debug("race.car", { index: 0 })).telemetry.wheels.length, 4);
     assert.ok((await debug("race.stats")).visible > 0);
+    assert.ok((await read("stage.local.stats")).valid);
+    assert.equal((await debug("stage.local.sample", { face: 3, x: 8, y: 8 })).rgba.length, 4);
+    assert.equal((await write("stage.local.configure", { strength: 0.8 })).strength, 0.8);
+    assert.ok((await write("stage.local.invalidate")).scheduled);
     await stage({ read, write, debug });
   } else if (name === "pinball") {
     assert.ok((await read("pinball.state")).power > 0);

@@ -79,6 +79,7 @@ export function createTown(renderer: Factory, { device, memory }: TownOptions = 
   const roads: Group[] = [];
   const entries: Address[] = [];
   const batches: Batch[] = [];
+  const reflections: Batch[] = [];
   const owned: { destroy(): void }[] = [];
   const root: Instance = { model: transform() };
   let demolished = false;
@@ -95,6 +96,7 @@ export function createTown(renderer: Factory, { device, memory }: TownOptions = 
       g.instances.length = 0;
       g.batch.mesh.destroy();
     }
+    reflections.length = 0;
     groups.length =
       entries.length =
       roads.length =
@@ -136,6 +138,11 @@ export function createTown(renderer: Factory, { device, memory }: TownOptions = 
       }
       entries.push(placement(parcel, family));
     }
+    for (const family of library.values()) {
+      const group = family[1];
+      const instances = entries.filter((p) => p.levels[1] === group).map((p) => p.instance);
+      reflections.push({ mesh: group.batch.mesh, instances });
+    }
     for (let i = 0; i < 3; i++) roads.push(add(streets(i)));
   } catch (error) {
     destroy();
@@ -165,6 +172,7 @@ export function createTown(renderer: Factory, { device, memory }: TownOptions = 
   }
   return {
     plants,
+    reflections,
     update,
     destroy,
     get batches(): readonly Batch[] {

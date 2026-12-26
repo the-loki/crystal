@@ -51,15 +51,17 @@ export interface ProbeSample {
   y: number;
 }
 
-export async function read(
+export async function read(device: GPUDevice, maps: Maps, point: ProbeSample, memory?: Memory) {
+  if (!Object.hasOwn(maps, point.map)) throw RangeError("Probe sample out of bounds");
+  return readPixel(device, maps[point.map], point, memory);
+}
+export async function readPixel(
   device: GPUDevice,
-  maps: Maps,
-  { map, face = 0, mip = 0, x, y }: ProbeSample,
+  texture: GPUTexture,
+  { face = 0, mip = 0, x, y }: Omit<ProbeSample, "map">,
   memory?: Memory,
 ) {
-  const texture = maps[map];
   if (
-    !Object.hasOwn(maps, map) ||
     ![face, mip, x, y].every((v) => Number.isInteger(v) && v >= 0) ||
     face >= texture.depthOrArrayLayers ||
     mip >= texture.mipLevelCount ||

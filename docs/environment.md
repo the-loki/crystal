@@ -58,3 +58,54 @@ probe.configure({
 也可以实现 `IndirectLight`。在绑定组 2 使用 16–19 号槽位，`layout` 在管线创建前确定，`bindings()` 在绘制前提供绑定数组。资源改变时换数组以刷新缓存。`wgsl` 注册 `fn bounce(f: Fragment, s: Surface, v: vec3f, f0: vec3f, nv: f32, baked: vec3f) -> vec3f`，返回遮蔽后的线性间接亮度。烘焙值是辐照度。自定义 WGSL 只来自应用代码。
 
 [浏览器验收](../packages/environment/test/browser.ts)用带方向的全景检查六面朝向、材质粗糙度和墙面视差。白炉测试在均匀白色环境中对照不同粗糙度的白色金属和电介质输出，检查能量损失。还覆盖高亮输入、空探针、权限、预算拒绝、取消重算与释放。运行 `pnpm test:gpu` 复验。
+
+## 让屏幕外的物体映在车身上
+
+`@crystal/environment/local` 的 `LocalReflections` 用一张有透明度的局部立方图覆盖天空镜面光。空像素继续采用天空。漫反射保留原环境与烘焙探针。[屏幕反射](reflections.md)仍可利用当前画面补充更精细的材质细节。
+
+| 只有天空探针和屏幕反射                         | 额外捕获附近建筑和护栏                        |
+| ---------------------------------------------- | --------------------------------------------- |
+| ![原生反射](images/saltline-local-before.webp) | ![局部反射](images/saltline-local-after.webp) |
+
+[风切海岸](../examples/saltline/)的第 70 步，2560×1440。观察尾翼、蜂窝格栅、轮眉和双排气管。启动时添加 `?reflections=sky` 可以省去局部图。
+
+```ts
+import { LocalReflections } from "@crystal/environment/local";
+import { localReflectionOperations } from "@crystal/environment/agent";
+
+const local = new LocalReflections(device, probe, { memory, size: 128, capacity: 4096 });
+local.configure({ range: 54, radius: 10, projection: 14, strength: 0.67 });
+const view = new SceneView(device, format, { memory, indirect: local });
+const operations = localReflectionOperations(local, "stage.local");
+```
+
+在上面的创建顺序里，`probe` 是现有的天空探针。`operations` 和其他调试操作一起注册。在每次绘制之前更新天空，再按需录制局部反射。下面的 `position` 是车辆上方的世界坐标，`lighting` 含 `ambient`、`sunDirection` 和 `sunColor`，`scenery` 是剔除了车辆自身的环境批次。
+
+```ts
+probe.update(encoder, panorama, skyRevision);
+if (local.needsCapture(position, 0.2)) {
+  local.capture(encoder, { position, lighting, batches: scenery, staticRevision: 0 });
+}
+view.render(encoder, output, frame);
+```
+
+- `range` 是采集距离，`radius` 是影响半径。`projection` 以固定距离近似反射物的深度，适合相机附近的小型物体。强度 `strength` 在 0 至 1 之间。光照改变或相机瞬移可直接调用 `invalidate()`。每次捕获和对应绘制要在下一次捕获前提交。
+- 静态批次表可以提供非负整数 `staticRevision`。在同一个数组和版本下，捕获点各坐标轴移动不超过 `min(6, range / 8)` 时复用实例缓冲。光照、视点和六个方向仍重新渲染。变换、颜色、次序、包围盒或网格改变时递增版本。动态集合省略该值，每次捕获重建实例列表。需要原地更新动态画面时用零移动阈值。
+- 提供附近的普通索引网格。采集读取线性顶点色、实例色、自发光、太阳和环境光。天空留空，跳过透明物体。贴图、精细阴影、骨骼与间接几何可以另给轻量代理。引擎按传入顺序保留容量内的候选，优先把关键场景传进来。筛选包含移动余量。超过上限的实例记入 `omitted`，不影响主视图。
+- 采集用六个反向 Z 方向复用一张深度图。各方向写入独立的[纹理视图](https://www.w3.org/TR/webgpu/#texture-views)，滤波从不同的子资源读取前一层。[显式层级采样](https://www.w3.org/TR/WGSL/#texturesamplelevel)按粗糙度降低清晰度。局部图只做低通滤波，高粗糙度逐渐退回原有 GGX 天空反射。一个捕获点无法表达大型物体上所有视角间的遮挡变化。
+- `stage.local.stats` 查看候选、超限数、上传次数和重新捕获次数。`stage.local.sample` 读取预乘光色和覆盖率，面号依次为 +X、−X、+Y、−Y、+Z、−Z。`configure` 整体替换设置，`invalidate` 要求重拍。先销毁使用它的视图，再分别销毁 `local` 和 `probe`。它们借用场景几何。
+
+### 采集成本
+
+`localReflectionSize` 在创建前计算预算。以上配置保留 327,744 字节 RAM 和 1,441,840 字节显存，含实例表、控制数据、128² 六面 RGBA16F 的全部层级和一张 depth32float 深度面。另计主视图已有的几何、驱动对齐与 JS 容器。未选择该子入口时无需额外纹理和采集着色器。
+
+在 [41070aa 的赛道](https://github.com/the-loki/crystal/tree/41070aa/examples/saltline)上加局部反射，使用与 `scripts/profile.mjs --profile native saltline` 相同的回放输入和 Chromium、NVIDIA Blackwell 原生 2560×1440 画布。临时将采样起点设为下表各步，交替使用 `?reflections=sky` 和默认设置。每次预热 60 帧，采样 120 帧。表中为三次运行各自中位数的中位数，单位为毫秒。GPU 时间是整个场景和界面，CPU 是编码时间，二者有重叠。
+
+| 起始步 | 关闭 GPU | 开启 GPU | 关闭 CPU | 开启 CPU |
+| -----: | -------: | -------: | -------: | -------: |
+|    380 |    4.626 |    4.800 |    2.440 |    2.655 |
+|   1040 |    3.923 |    3.935 |    2.255 |    2.340 |
+|   1799 |    4.353 |    4.497 |    2.570 |    2.685 |
+|   2070 |    4.324 |    4.478 |    2.540 |    2.710 |
+
+桥上第 1040 步这一段，逐帧重传时的 CPU 编码中位数为 2.905 毫秒，对照组为 2.190 毫秒。缓存复用后差距缩小。短时间样本容易受同时运行的其他负载影响，实际项目应重测。

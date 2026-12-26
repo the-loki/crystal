@@ -57,3 +57,56 @@ export function environmentOperations(probe: EnvironmentProbe, prefix = "environ
     }),
   ];
 }
+
+import type { LocalReflections } from "./local.ts";
+
+export function localReflectionOperations(local: LocalReflections, prefix = "localReflections") {
+  const distance = s.optional(s.number({ minimum: 0.01, maximum: 1e8 }));
+  return [
+    operation({
+      id: `${prefix}.stats`,
+      permission: "read",
+      summary: "Inspect the local specular capture, proxy counts and memory budget",
+      input: s.object({}),
+      run: () => local.inspect(),
+    }),
+    operation({
+      id: `${prefix}.sample`,
+      permission: "debug",
+      summary: "Read premultiplied HDR radiance and coverage on a cube face",
+      input: s.object({
+        face: s.integer({ minimum: 0, maximum: 5 }),
+        mip: s.optional(index),
+        x: index,
+        y: index,
+      }),
+      run: async (point) => ({ rgba: await local.sample(point) }),
+    }),
+    operation({
+      id: `${prefix}.configure`,
+      permission: "write",
+      summary:
+        "Replace capture range, influence radius, projection distance and reflection strength",
+      input: s.object({
+        range: s.optional(s.number({ minimum: 0.1, maximum: 1e8 })),
+        radius: distance,
+        projection: distance,
+        strength: s.optional(s.number({ minimum: 0, maximum: 1 })),
+      }),
+      run(settings) {
+        local.configure(settings);
+        return local.inspect().settings;
+      },
+    }),
+    operation({
+      id: `${prefix}.invalidate`,
+      permission: "write",
+      summary: "Request a fresh local reflection at the next draw",
+      input: s.object({}),
+      run() {
+        local.invalidate();
+        return { scheduled: true };
+      },
+    }),
+  ];
+}
