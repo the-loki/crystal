@@ -27,6 +27,11 @@ export async function verify(page) {
   await step(21);
   await page.keyboard.up("a");
   await step(34);
+  await step(1);
+  const motion = await call("stage.motion.stats");
+  assert.ok(motion.valid && motion.invertedDepth && motion.layerBytes > 0);
+  await call("stage.motion.set", { mode: "off" });
+  assert.equal((await call("stage.motion.stats")).layerBytes, 0);
   const jets = (await call("race.stats")).effects;
   assert.ok(jets.flames > 0 || jets.embers > 0);
   assert.equal(jets.dropped, 0);
@@ -65,8 +70,11 @@ export async function verify(page) {
 
 async function verifyHarbor(page, call, step) {
   await page.setViewportSize({ width: 2560, height: 1440 });
-  await page.reload({ waitUntil: "networkidle" });
+  const harbor = new URL(page.url());
+  harbor.searchParams.set("motion", "off");
+  await page.goto(harbor.href, { waitUntil: "networkidle" });
   await page.waitForFunction(() => document.documentElement.dataset.ready === "true");
+  assert.equal((await call("stage.motion.stats")).settings.mode, "off");
   const tape = JSON.parse(
     await readFile(new URL("../../replays/saltline.json", import.meta.url), "utf8"),
   );

@@ -18,6 +18,7 @@ async function install(
   engine: Engine<RaceInput>,
   canvas: HTMLCanvasElement,
   resolution: Resolution,
+  blur: boolean,
 ) {
   const grid = startGrid(engine.world);
   const solver = await createPhysicsWorker(new URL("./physics-worker.js", import.meta.url), {
@@ -27,7 +28,7 @@ async function install(
   engine.use(physicsSystem(solver)).use(driving);
   const audio = createRaceAudio(engine);
   engine.use(audio);
-  const scene = await createScene(engine, resolution, progress);
+  const scene = await createScene(engine, resolution, progress, blur);
   engine.use({
     name: "saltline.scenery",
     systems: scene.systems,
@@ -78,6 +79,7 @@ async function main() {
       engine,
       canvas,
       level === "quality" || level === "balanced" || level === "performance" ? level : "native",
+      params.get("motion") !== "off",
     );
     await engine.render();
     Object.assign(window, { crystal: engine.connect(["read", "write", "debug"]) });

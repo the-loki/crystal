@@ -401,6 +401,9 @@ importers:
       '@crystal/lights':
         specifier: workspace:*
         version: link:../../packages/lights
+      '@crystal/motion':
+        specifier: workspace:*
+        version: link:../../packages/motion
       '@crystal/reflections':
         specifier: workspace:*
         version: link:../../packages/reflections

@@ -7,7 +7,7 @@
 - [场景视图](view.md)组合可扩展的主通道、雾、时域处理和 HDR 后处理。示例见[千灯山的 2K 同机位对照](../examples/momiji/README.md#同机位实测)。
 - [材质](renderer.md)使用法线、ORM、遮罩和发光贴图。新增[共享大气](sky.md)与[环境探针](environment.md)在 GPU 上生成全景、漫反射、粗糙度反射层和 BRDF 表。[动画](animation.md)的 CPU 与计算着色器蒙皮共用同一几何和阴影。
 - [空间体积](volumes.md)驱动局部参数和相机过渡。[高度雾与体积雾](fog.md)可采样相机深度、太阳阴影和局部灯。[自动曝光](post.md)用 HDR 亮度直方图测光。
-- [TAA](taa.md)和 [TSR](tsr.md)在 WebGPU 上运行。原生 FSR、DLSS、XeSS 需应用主机按[时域契约](temporal.md)接入。
+- [TAA](taa.md)和 [TSR](tsr.md)在 WebGPU 上运行。可插拔的[运动模糊](motion.md)在时域重建之后读取速度和可见深度。原生 FSR、DLSS、XeSS 需应用主机按[时域契约](temporal.md)接入。
 - [可选表面信息](renderer.md#让通道读取表面信息)提供遮蔽与反射的输入。[屏幕空间环境光遮蔽](ao.md)与[反射](reflections.md)已接入，并与高度雾一起支持[反向 Z](renderer.md#反向-z)。平面反射已在千灯山的镜像视图中运行。
 
 ## 依赖关系

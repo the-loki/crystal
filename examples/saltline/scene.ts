@@ -204,12 +204,14 @@ export function createScene(
   engine: Engine<RaceInput>,
   resolution: Resolution,
   progress: (fraction: number) => void,
+  blur = true,
 ) {
   return ResourceScope.load(async (scope) => {
     const memory = engine.resources;
     const stage = scope.own(
       createStage(engine.surface, memory, {
         invertedDepth: true,
+        motion: { mode: blur ? "half" : "off" },
         sky: {
           ...daylight,
           sunDirection: [-0.84, 0.637, -0.427],

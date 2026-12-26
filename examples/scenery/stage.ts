@@ -6,6 +6,8 @@ import { Fog } from "@crystal/fog";
 import type { GPUFrame, Surface } from "@crystal/gpu";
 import { ForwardPlus, type Light } from "@crystal/lights";
 import { lightOperations } from "@crystal/lights/agent";
+import { MotionBlur, type MotionOptions } from "@crystal/motion";
+import { motionOperations } from "@crystal/motion/agent";
 import { Reflections } from "@crystal/reflections";
 import { reflectionOperations } from "@crystal/reflections/agent";
 import type { Vec3 } from "@crystal/renderer";
@@ -19,6 +21,7 @@ import { viewOperations } from "@crystal/view/agent";
 export type Resolution = "native" | "quality" | "balanced" | "performance";
 interface StageOptions {
   invertedDepth?: boolean;
+  motion?: MotionOptions;
   sky: SkyOptions;
   panorama?: number;
   surfaceWGSL?: string;
@@ -89,6 +92,8 @@ export function createStage(
       new Reflections(device, { memory, steps: 58, strength: options.strength ?? 0.54 }),
     );
     scope.defer(reflections.attach(view));
+    const motion = scope.own(new MotionBlur(device, { memory, ...options.motion }));
+    scope.defer(motion.attach(view));
     view.graph.select({ resolution: options.resolution ?? "native", fog: options.fog ?? "height" });
     let overrides: SkyOptions = {};
     let lamps: Optional<Light[]>;
@@ -104,6 +109,7 @@ export function createStage(
           view.reset();
         }),
         ...reflectionOperations(reflections, "stage.reflections"),
+        ...motionOperations(motion, "stage.motion"),
         ...lightOperations(grid, "stage.lights", (next) => {
           lamps = next;
           view.reset();
@@ -137,7 +143,7 @@ export function createStage(
         environment.sunDirection = lighting.sunDirection;
       view.render(encoder, target, { ...content, camera, time, width, height, environment });
     }
-    return { view, operations, render, lights: grid, sky, probe, reflections };
+    return { view, operations, render, lights: grid, sky, probe, reflections, motion };
   });
 }
 export type Stage = ReturnType<typeof createStage>;
