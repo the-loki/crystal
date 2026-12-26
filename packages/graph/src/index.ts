@@ -1,4 +1,8 @@
 import { allocate, lifetimes } from "./slots.ts";
+import { currentPass } from "./timing.ts";
+
+export { type PassClock, type PassTiming, timedPass, tracePasses } from "./timing.ts";
+
 export interface Pass<T> {
   readonly name: string;
   readonly reads?: readonly string[];
@@ -10,28 +14,6 @@ export interface Pass<T> {
 export interface GraphOptions {
   readonly inputs?: readonly string[];
   readonly outputs: readonly string[];
-}
-
-export interface PassTiming {
-  id: number;
-  parent: number;
-  name: string;
-  cpuEncodeMs: number;
-  cpuSelfMs: number;
-  failed: boolean;
-}
-
-type Observer = (timing: PassTiming) => void;
-const observers: { observe: Observer; next: number; parent: number; childrenMs: number }[] = [];
-
-// Encoding is synchronous. Never carry an observer across a promise or another frame.
-export function tracePasses(observe: Observer, encode: () => void) {
-  observers.push({ observe, next: 0, parent: 0, childrenMs: 0 });
-  try {
-    encode();
-  } finally {
-    observers.pop();
-  }
 }
 
 function indexPasses<T>(passes: readonly Pass<T>[], inputs: Set<string>) {
@@ -83,7 +65,7 @@ export function compileGraph<T>(passes: readonly Pass<T>[], options: GraphOption
   return {
     slots: (formats: Readonly<Record<string, string>>) => allocate(ranges, formats),
     run(context: T) {
-      const scope = observers.at(-1);
+      const scope = currentPass();
       if (!scope) {
         for (const pass of ordered) pass.run(context);
         return;

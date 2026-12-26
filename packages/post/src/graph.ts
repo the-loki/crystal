@@ -1,4 +1,4 @@
-import { compileGraph, type Pass } from "@crystal/graph";
+import { compileGraph, type Pass, timedPass } from "@crystal/graph";
 import type { Memory } from "@crystal/resources";
 import { bloom, composite } from "./shaders.ts";
 import { targets } from "./targets.ts";
@@ -46,10 +46,12 @@ function draw(device: GPUDevice, pipeline: GPURenderPipeline, inputs: GPUBinding
     entries: inputs.map((resource, binding) => ({ binding, resource })),
   });
   return (encoder: GPUCommandEncoder, target: GPUTextureView) => {
-    const pass = encoder.beginRenderPass({
-      label: pipeline.label,
-      colorAttachments: [{ view: target, loadOp: "clear", storeOp: "store" }],
-    });
+    const pass = encoder.beginRenderPass(
+      timedPass(encoder, {
+        label: pipeline.label,
+        colorAttachments: [{ view: target, loadOp: "clear", storeOp: "store" }],
+      }),
+    );
     pass.setPipeline(pipeline);
     pass.setBindGroup(0, group);
     pass.draw(3);

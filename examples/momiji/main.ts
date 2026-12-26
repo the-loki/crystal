@@ -9,7 +9,8 @@ import { scenery } from "./scene.ts";
 async function start() {
   const canvas = document.querySelector("canvas");
   if (!canvas) throw Error("No surface");
-  const engine = await createEngine<Input>(canvas, { seed: 51 });
+  const query = new URLSearchParams(location.search);
+  const engine = await createEngine<Input>(canvas, { seed: 51, gpuTiming: query.has("gpuTiming") });
   engine.resize(
     innerWidth,
     innerHeight,
@@ -40,7 +41,7 @@ async function start() {
   Object.assign(window, { crystal: engine.connect(["read", "debug", "write"]) });
   await garden.warmup(canvas.width, canvas.height);
   await engine.render();
-  if (!new URLSearchParams(location.search).has("paused")) engine.start();
+  if (!query.has("paused")) engine.start();
   document.documentElement.dataset.ready = "true";
 }
 start().catch((error) => {

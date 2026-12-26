@@ -76,14 +76,38 @@ export async function checkDeviceStartup() {
     value: async (options: GPURequestAdapterOptions) => {
       attempts++;
       if (attempts === 1) return null;
-      return original(options);
+      const adapter = await original(options);
+      if (adapter) Object.defineProperty(adapter, "features", { value: new Set() });
+      return adapter;
     },
   });
   try {
-    const surface = await openGPU(new OffscreenCanvas(2, 2));
+    const surface = await openGPU(new OffscreenCanvas(2, 2), { gpuTiming: true });
     surface.destroy();
     if (attempts !== 2) throw Error("Transient adapter failure was not handled");
+    if (surface.gpuTiming !== "unsupported")
+      throw Error("Missing fallback for adapters without timestamps");
   } finally {
     Reflect.deleteProperty(gpu, "requestAdapter");
+  }
+}
+
+export async function checkOptionalTimestamps() {
+  const canvas = new OffscreenCanvas(4, 4);
+  const normal = await openGPU(canvas);
+  try {
+    if (normal.gpuTiming !== "not-requested" || normal.device.features.has("timestamp-query"))
+      throw Error("Timestamp feature requested by default");
+  } finally {
+    normal.destroy();
+  }
+  const timed = await openGPU(canvas, { gpuTiming: true });
+  try {
+    const supported = timed.device.features.has("timestamp-query");
+    if (timed.gpuTiming !== (supported ? "available" : "unsupported"))
+      throw Error("Incorrect timestamp feature status");
+    timed.frame(paint);
+  } finally {
+    timed.destroy();
   }
 }

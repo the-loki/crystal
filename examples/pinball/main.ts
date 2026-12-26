@@ -76,11 +76,17 @@ async function install(engine: Engine<Input>, canvas: HTMLCanvasElement) {
 async function main() {
   const canvas = document.querySelector("canvas");
   if (!canvas) throw Error("No game surface");
-  const engine = await createEngine<Input>(canvas, { hz, maxSteps: 12, seed: 76 });
+  const query = new URLSearchParams(location.search);
+  const engine = await createEngine<Input>(canvas, {
+    hz,
+    maxSteps: 12,
+    seed: 76,
+    gpuTiming: query.has("gpuTiming"),
+  });
   try {
     await install(engine, canvas);
     expose(engine);
-    if (new URLSearchParams(location.search).has("paused")) await engine.render();
+    if (query.has("paused")) await engine.render();
     else engine.start();
     document.documentElement.dataset.ready = "true";
   } catch (error) {

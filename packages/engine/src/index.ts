@@ -22,11 +22,13 @@ export {
   schema,
 } from "@crystal/agent";
 export * from "@crystal/core";
+export { timedPass } from "@crystal/graph";
 export * from "@crystal/resources";
 export { type ReplayTape, replayOperations } from "./replay.ts";
 export type { FrameSource, TraceFrame, TracePage } from "./trace.ts";
 export interface EngineOptions extends GameOptions {
   memory?: MemoryOptions;
+  gpuTiming?: boolean;
 }
 
 export interface Frame extends GPUFrame {
@@ -46,7 +48,10 @@ export async function createEngine<Input = never>(
 ) {
   const game = new Game<Input>(options);
   const memory = new Memory(options.memory);
-  const surface = await openGPU(canvas);
+  const surface = await openGPU(canvas, {
+    powerPreference: "high-performance",
+    gpuTiming: options.gpuTiming ?? false,
+  });
   return new Engine(game, surface, memory);
 }
 
@@ -55,7 +60,7 @@ export class Engine<Input = never> {
   readonly resources: Memory;
   #game: Game<Input>;
   #catalog = new Catalog();
-  #trace = new FrameTrace();
+  #trace: FrameTrace;
   #draws = new Map<string, (frame: Frame) => void>();
   #unregister: () => void;
   #tail: Promise<void> = Promise.resolve();
@@ -73,6 +78,7 @@ export class Engine<Input = never> {
     this.#game = game;
     this.#game.paused = true;
     this.surface = surface;
+    this.#trace = new FrameTrace(surface, memory);
     this.#unregister = this.#catalog.install([
       ...controls(this, () => this.#catalog.history()),
       ...this.#trace.operations(),
@@ -153,8 +159,9 @@ export class Engine<Input = never> {
     if (!sample) {
       for (const draw of this.#draws.values()) draw(current);
     } else {
-      sample.frame = frame.frame;
+      sample.begin(frame);
       for (const [plugin, draw] of this.#draws) sample.draw(plugin, draw, current);
+      sample.end();
     }
   };
 

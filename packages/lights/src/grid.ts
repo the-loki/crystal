@@ -1,4 +1,5 @@
 import type { Optional } from "@crystal/core";
+import { timedPass } from "@crystal/graph";
 import type { LightFrame, LightPass } from "@crystal/renderer";
 import type { Memory } from "@crystal/resources";
 import { fixed, read, tileBuffer, upload } from "./buffers.ts";
@@ -76,7 +77,9 @@ export function createGrid(
       }
       buffers.update(frame, grid.columns, lights.length);
       encoder.clearBuffer(buffers.counts);
-      const compute = encoder.beginComputePass({ label: "Forward+ light culling" });
+      const compute = encoder.beginComputePass(
+        timedPass(encoder, { label: "Forward+ light culling" }),
+      );
       compute.setPipeline(pipeline);
       compute.setBindGroup(0, lists.group);
       compute.dispatchWorkgroups(grid.columns, grid.rows);

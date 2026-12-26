@@ -66,7 +66,12 @@ async function launch() {
   const canvas = document.querySelector("canvas");
   const home = document.querySelector("a");
   if (!canvas || !home) throw new Error("Missing game surface.");
-  const engine = await createEngine<Input>(canvas, { hz: 60, seed: 11 });
+  const query = new URLSearchParams(location.search);
+  const engine = await createEngine<Input>(canvas, {
+    hz: 60,
+    seed: 11,
+    gpuTiming: query.has("gpuTiming"),
+  });
   try {
     const scene = dive(engine.world);
     const ui = new UI();
@@ -110,7 +115,7 @@ async function launch() {
     );
     Object.assign(window, { crystal: engine.connect(["read", "debug", "write"]) });
     await engine.render();
-    if (!new URLSearchParams(location.search).has("paused")) engine.start();
+    if (!query.has("paused")) engine.start();
     document.documentElement.dataset.ready = "true";
   } catch (error) {
     await engine.dispose();

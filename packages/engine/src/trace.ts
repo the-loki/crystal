@@ -1,8 +1,16 @@
 import { operation, schema as s } from "@crystal/agent";
 import type { Nullable, Optional, SystemTiming } from "@crystal/core";
+import type { GPUFrame, Surface } from "@crystal/gpu";
 import { type PassTiming, tracePasses } from "@crystal/graph";
 import type { Memory } from "@crystal/resources";
 import type { Frame } from "./index.ts";
+import {
+  type GPUSummary,
+  GPUTimer,
+  type Measurement,
+  type TimedPass,
+  type TimingMode,
+} from "./timestamps.ts";
 
 export type FrameSource = "clock" | "step" | "render" | "capture" | "replay";
 type Host = { readonly tick: number; readonly resources: Memory };
@@ -20,7 +28,30 @@ class Sample {
   #draws: DrawTiming[] = [];
   #passes: (PassTiming & { plugin: string })[] = [];
   #totals = { events: 0, systems: 0, draws: 0, passes: 0, systemWallMs: 0, cpuEncodeMs: 0 };
-  frame: Nullable<number> = null;
+  #frame: Nullable<number> = null;
+  #gpu: GPUSummary;
+  #gpuPasses: TimedPass[] = [];
+  #timer: Optional<GPUTimer>;
+  #measurement: Optional<Measurement>;
+
+  constructor(mode: TimingMode, timer?: GPUTimer) {
+    this.#gpu = {
+      status: mode === "available" ? "no-frame" : mode,
+      ms: null,
+      passes: 0,
+      skipped: 0,
+    };
+    this.#timer = timer;
+  }
+
+  begin(frame: GPUFrame) {
+    this.#frame = frame.frame;
+    this.#measurement = this.#timer?.begin(frame, this.#gpu, this.#gpuPasses);
+  }
+
+  end() {
+    this.#measurement?.end();
+  }
 
   system = (timing: SystemTiming) => {
     this.#totals.events += timing.events;
@@ -32,6 +63,7 @@ class Sample {
 
   draw(name: string, draw: Draw, frame: Frame) {
     const plugin = name.slice(0, 128);
+    if (this.#measurement) this.#measurement.plugin = plugin;
     const start = performance.now();
     let failed = true;
     try {
@@ -41,6 +73,7 @@ class Sample {
           retain(this.#passes, { ...timing, name: timing.name.slice(0, 128), plugin });
         },
         () => draw(frame),
+        this.#measurement,
       );
       failed = false;
     } finally {
@@ -52,10 +85,12 @@ class Sample {
   }
 
   finish(sequence: number, source: FrameSource, startTick: number, host: Host, failed: boolean) {
+    this.#measurement?.cancel();
     const summary = {
       sequence,
       source,
-      frame: this.frame,
+      frame: this.#frame,
+      gpu: this.#gpu,
       startTick,
       tick: host.tick,
       failed,
@@ -64,10 +99,17 @@ class Sample {
       truncated:
         this.#totals.systems > this.#systems.length ||
         this.#totals.draws > this.#draws.length ||
-        this.#totals.passes > this.#passes.length,
+        this.#totals.passes > this.#passes.length ||
+        this.#gpu.skipped > 0,
       ...host.resources.usage(),
     };
-    return { summary, systems: this.#systems, draws: this.#draws, passes: this.#passes };
+    return {
+      summary,
+      systems: this.#systems,
+      draws: this.#draws,
+      passes: this.#passes,
+      gpuPasses: this.#gpuPasses,
+    };
   }
 }
 
@@ -82,6 +124,21 @@ export class FrameTrace {
   #capacity = 60;
   #every = 1;
   #frames: TraceFrame[] = [];
+  #device: GPUDevice;
+  #capability: TimingMode;
+  #memory: Memory;
+  #gpu: TimingMode = "disabled";
+  #timer: Optional<GPUTimer>;
+
+  constructor(surface: Surface, memory: Memory) {
+    this.#device = surface.device;
+    this.#capability = surface.gpuTiming;
+    this.#memory = memory;
+    this.#device.lost.then(() => {
+      this.#capability = "lost";
+      if (this.#gpu !== "disabled") this.#configureGPU(true);
+    });
+  }
 
   #slot(sequence: number) {
     return (sequence - this.#base - 1) % this.#capacity;
@@ -90,7 +147,7 @@ export class FrameTrace {
   async measure<T>(source: FrameSource, host: Host, run: () => T | Promise<T>): Promise<T> {
     if (!this.enabled || this.#counter++ % this.#every) return run();
     const tick = host.tick;
-    const sample = new Sample();
+    const sample = new Sample(this.#gpu, this.#timer);
     this.current = sample;
     let failed = true;
     try {
@@ -106,7 +163,7 @@ export class FrameTrace {
     }
   }
 
-  configure({ enabled = false, every = 1, capacity = 60 } = {}) {
+  configure({ enabled = false, every = 1, capacity = 60, gpu = false } = {}) {
     this.enabled = enabled;
     this.current = undefined;
     this.#frames = [];
@@ -114,7 +171,17 @@ export class FrameTrace {
     this.#counter = 0;
     this.#capacity = capacity;
     this.#every = every;
-    return { enabled, every, capacity };
+    this.#configureGPU(enabled && gpu);
+    return { enabled, every, capacity, gpu: this.#gpu };
+  }
+
+  #configureGPU(enabled: boolean) {
+    this.#gpu = enabled ? this.#capability : "disabled";
+    if (this.#gpu === "available") this.#timer ??= new GPUTimer(this.#device, this.#memory);
+    else {
+      this.#timer?.dispose();
+      this.#timer = undefined;
+    }
   }
 
   frames({ after, limit = 8 }: { after?: number; limit?: number }) {
@@ -127,6 +194,7 @@ export class FrameTrace {
     }
     return {
       enabled: this.enabled,
+      gpu: this.#gpu,
       capacity: this.#capacity,
       every: this.#every,
       count,
@@ -141,10 +209,11 @@ export class FrameTrace {
       operation({
         id: "trace.configure",
         summary:
-          "Clear local CPU history. Sample the next frame and every Nth afterwards (default every 1, capacity 60)",
+          "Reset trace. Sample CPU and optionally GPU timestamps (gpu: true requires gpuTiming at startup) every Nth frame, starting next frame",
         permission: "debug",
         input: s.object({
           enabled: s.boolean(),
+          gpu: s.optional(s.boolean()),
           every: s.optional(s.integer({ minimum: 1, maximum: 600 })),
           capacity: s.optional(s.integer({ minimum: 1, maximum: 120 })),
         }),
@@ -153,7 +222,7 @@ export class FrameTrace {
       operation({
         id: "trace.frames",
         summary:
-          "Read recent CPU frame summaries and lifetime memory peaks. Set after to page forward from a sequence",
+          "Read recent frame CPU, optional GPU timestamps and memory peaks. Set after to page forward from a sequence",
         permission: "debug",
         input: s.object({
           after: s.optional(s.integer({ minimum: 0 })),
@@ -164,7 +233,7 @@ export class FrameTrace {
       operation({
         id: "trace.frame",
         summary:
-          "Read systems (wall time includes awaits), draws and pass CPU encoding. No GPU timings. Expired frames return null",
+          "Read systems, draws, CPU encoding and optional GPU pass durations. Retry the same sequence for pending GPU results. Expired frames return null",
         permission: "debug",
         input: s.object({ sequence: s.integer({ minimum: 1 }) }),
         run: ({ sequence }) => {

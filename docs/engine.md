@@ -126,7 +126,7 @@ try {
 
 - `trace.configure` 必填 `enabled`。开启后采下一帧，随后每 `every` 帧采一次，间隔为 1 至 600，默认 1。环形缓存保存最近 `capacity` 个样本，容量为 1 至 120，默认 60。关闭、重新配置和销毁引擎都会释放历史。未采样的帧不做逐系统、逐通道计时或分配计时记录。
 - `trace.frames` 返回设置、当前数量 `count`、最早可用序号 `oldest` 和按序排列的摘要 `items`。默认取最近 8 条，可指定 `limit` 为 1 至 32。给定 `after` 时从该序号之后按序号递增读取。首次可传 0，若 `more` 为真，传入本页最后一条的 `sequence` 继续。若下一条序号比 `oldest` 小，说明已有样本被覆盖。
-- `trace.frame` 以 `sequence` 查询明细，序号过期或不存在时返回 `null`。序号在引擎生命周期中单调增加，重新配置也不会复用。每类最多保留 256 条，超出后保留前 255 条和最后一条，摘要 `truncated` 为真。名称最多 128 个 UTF-16 码元。总数和累计时间覆盖全部调用，记录不包含输入、事件载荷、组件数据或异常文本。
+- `trace.frame` 以 `sequence` 查询明细，序号过期或不存在时返回 `null`。序号在引擎生命周期中单调增加，重新配置也不会复用。系统、绘制与渲染图记录每类最多保留 256 条，超出后保留前 255 条和最后一条，摘要 `truncated` 为真。名称最多 128 个 UTF-16 码元。总数和累计时间覆盖全部调用，记录不包含输入、事件载荷、组件数据或异常文本。
 
 ### 读懂一次采样
 
@@ -142,6 +142,59 @@ try {
 
 在同一帧的一个绘制插件内，渲染图通道按开始顺序分配 `id`，按结束顺序写入明细。`parent` 为上层通道 ID，0 代表顶层。可以按 `plugin`、`parent` 区分水面倒影和主场景各自的同名通道。`cpuEncodeMs` 包含子通道，`cpuSelfMs` 扣除了直接子通道的时长。统计多层合计时请将自身耗时相加，避免重复计算。
 
-这些计时无法推断 GPU 执行时间或 Worker 的纯计算时间。物理系统的 `wallMs` 包含线程通信、任务排队和等待结果的时间。采样本身也有开销，短通道可能因浏览器时钟精度而显示为零。
+上述 CPU 计时无法推断 GPU 执行时间或 Worker 的纯计算时间。物理系统的 `wallMs` 包含线程通信、任务排队和等待结果的时间。采样本身也有开销，短通道可能因浏览器时钟精度而显示为零。
 
 独立使用 `Game` 时可向 `step(times, observe)` 或 `advance(seconds, observe)` 传入同步回调，逐条接收 `SystemTiming`。`@crystal/graph` 的 `tracePasses(observe, encode)` 只观察同步执行 `encode()` 期间运行的图。嵌套调用优先通知最内层，返回或抛错即恢复原观察者。观察者应避免抛错或修改玩法状态。
+
+### 按需测量 GPU 耗时
+
+设备创建与采样分开控制。默认不请求 `timestamp-query`。给 `createEngine` 或 `openGPU` 传入 `{ gpuTiming: true }` 后，适配器支持时才会申请该特性。仅持有 `debug` 权限的连接也可以配置采样并读取数据。
+
+```ts
+import { createEngine, type TraceFrame, type TracePage } from "@crystal/engine";
+
+const engine = await createEngine(canvas, { gpuTiming: true });
+const agent = engine.connect(["debug"]);
+await agent.invoke("trace.configure", { enabled: true, gpu: true, every: 4 });
+try {
+  await engine.render();
+  const page = await agent.invoke("trace.frames", { limit: 1 });
+  if (!page.ok) throw Error(page.error.message);
+  const item = (page.value as TracePage).items.at(-1);
+  if (item) {
+    const { sequence } = item;
+    const read = () => agent.invoke("trace.frame", { sequence });
+    let reply = await read();
+    for (let i = 0; i < 10 && reply.ok && reply.value; i++) {
+      if ((reply.value as TraceFrame).summary.gpu.status !== "pending") break;
+      await new Promise((resolve) => setTimeout(resolve, 16));
+      reply = await read();
+    }
+    if (reply.ok && reply.value) {
+      const { summary, gpuPasses } = reply.value as TraceFrame;
+      console.log(summary.gpu.status, summary.gpu.ms);
+      console.table(gpuPasses);
+    }
+  }
+} finally {
+  await agent.invoke("trace.configure", { enabled: false });
+}
+```
+
+- `trace.configure` 和 `trace.frames` 返回的 `gpu` 为 `disabled`、`not-requested`、`unsupported`、`available` 或 `lost`。这些状态依次表示未开启 GPU 采样、创建设备时未请求、适配器不支持、可以测量或设备已丢失。未请求特性或适配器不支持时可继续采集 CPU 计时。未请求特性或已丢失设备时需重建设备才能测量 GPU。设备丢失会释放查询资源，已有采样仍可查阅。
+- 摘要中的 `gpu.status` 会标明未采样原因，或显示 `pending`、`ready`、`busy`、`budget`、`no-frame`、`invalid`、`failed`。遇到 `pending` 时稍后以**相同序号**重查明细。槽位繁忙或预算不足时只跳过本次测量。模拟失败且尚未绘制时为 `no-frame`。异常计数差为 `invalid`。创建、提交前绘制或读回失败时为 `failed`。
+- `gpu.ms` 随 `ready` 返回。单位为毫秒，覆盖同一帧编码器上首尾两个空计算通道之间的所有绘制命令，包括未单独标记的通道。提交前的 CPU 工作、队列中更早的任务、结果读回和浏览器呈现均在测量区间外。时间戳与标记本身有成本。短通道可能显示为零。[WebGPU 规范](https://www.w3.org/TR/webgpu/#timestamp)允许计数器重置，负差或超出安全整数范围的纳秒差会产生 `null`。
+- 明细 `gpuPasses` 按编码顺序列出 `kind`、`name`、`plugin`、`parent` 和 `ms`。用同一插件的 `passes[].id` 匹配 `parent`，0 代表通道在图之外。内置标记涵盖精灵、粒子、Forward+ 灯光剔除、前向绘制、Bloom 和合成。每帧最多保留 64 个已标记的实际 GPU 通道，`gpu.passes` 给出记录数，超额计入 `gpu.skipped` 并使 `truncated` 为真。部分通道没有标记，通道时间相加不代表整帧时间。
+- 最多按需分配 3 个读回槽，每槽为 130 个查询结果、解析缓冲和读回缓冲登记约 3,120 字节显存及 1,040 字节映射内存，驱动额外开销未知。帧提交后异步映射，绘制循环不会等待。关闭采样或销毁引擎时释放资源，有在途工作的槽位等队列完成后退还预算。
+
+自定义通道可从 `@crystal/graph` 或 `@crystal/engine` 导入 `timedPass`。传入当前帧的编码器和描述符。辅助函数保留已有的 `timestampWrites`。每次调用 `beginRenderPass` 或 `beginComputePass` 前重新构造本次提交的计时描述符，不跨通道或帧缓存返回值。
+
+```ts
+const pass = encoder.beginRenderPass(
+  timedPass(encoder, {
+    label: "Water",
+    colorAttachments: [{ view, loadOp: "load", storeOp: "store" }],
+  }),
+);
+pass.end();
+```

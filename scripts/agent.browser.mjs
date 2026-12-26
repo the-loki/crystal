@@ -98,6 +98,36 @@ test("Debug access returns one bounded PNG and cannot move the game clock", asyn
   assert.equal(result.game.structuredContent.value.tick, 0);
 });
 
+test("GPU timing uses explicit debug access and links real scene passes without advancing the game", async (t) => {
+  const result = await launch(
+    t,
+    ["--debug", "--gpu-timing"],
+    [
+      call("configure", "invoke", {
+        id: "trace.configure",
+        args: { enabled: true, gpu: true, every: 2 },
+      }),
+      call("sample", "invoke", { id: "gpu.sample", args: { x: 0, y: 0 } }),
+      call("write", "invoke", { id: "game.step" }),
+      call("preview", "invoke", { id: "gpu.preview", args: { maxWidth: 8, maxHeight: 8 } }),
+      call("detail", "invoke", { id: "trace.frame", args: { sequence: 1 } }),
+      call("disable", "invoke", { id: "trace.configure", args: { enabled: false } }),
+    ],
+  );
+  const mode = result.configure.structuredContent.value.gpu;
+  assert.equal(result.write.structuredContent.error.code, "NOT_FOUND");
+  assert.equal(result.disable.structuredContent.value.gpu, "disabled");
+  const { summary, gpuPasses } = result.detail.structuredContent.value;
+  assert.equal(summary.tick, 0);
+  if (mode === "unsupported") {
+    assert.equal(summary.gpu.status, mode);
+    return;
+  }
+  assert.equal(mode, "available");
+  assert.equal(summary.gpu.status, "ready");
+  assert.ok(gpuPasses.some((p) => p.name === "2d sprites" && typeof p.ms === "number"));
+});
+
 test("Write access can collect a shell using the real ECS without debug access", async (t) => {
   const result = await launch(
     t,

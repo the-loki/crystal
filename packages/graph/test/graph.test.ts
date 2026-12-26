@@ -1,10 +1,56 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { compileGraph, type Pass, type PassTiming, tracePasses } from "../src/index.ts";
+import { compileGraph, type Pass, type PassTiming, timedPass, tracePasses } from "../src/index.ts";
 
 function pass(name: string, reads: string[], writes: string[], sideEffect = false): Pass<string[]> {
   return { name, reads, writes, sideEffect, run: (log) => log.push(name) };
 }
+
+test("Only the active frame encoder receives timestamp writes, linked to the current graph pass", () => {
+  const encoder = {} as GPUCommandEncoder;
+  const querySet = {} as GPUQuerySet;
+  const render: GPURenderPassDescriptor = { label: "Trees", colorAttachments: [] };
+  const compute: GPUComputePassDescriptor = { label: "Cull" };
+  const custom = { ...render, timestampWrites: { querySet, endOfPassWriteIndex: 1 } };
+  const log: unknown[] = [];
+  const plan = compileGraph(
+    [
+      {
+        name: "Forest",
+        sideEffect: true,
+        run() {
+          assert.equal(timedPass({} as GPUCommandEncoder, render), render);
+          assert.equal(timedPass(encoder, custom), custom);
+          assert.equal(timedPass(encoder, render).timestampWrites?.querySet, querySet);
+          assert.equal(render.timestampWrites, undefined);
+        },
+      },
+    ],
+    { outputs: [] },
+  );
+  assert.equal(timedPass(encoder, render), render);
+  tracePasses(
+    () => {},
+    () => {
+      plan.run(undefined);
+      assert.equal(timedPass(encoder, compute), compute);
+    },
+    {
+      encoder,
+      write(name, kind, parent) {
+        log.push([name, kind, parent]);
+        return parent
+          ? { querySet, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1 }
+          : undefined;
+      },
+    },
+  );
+  assert.deepEqual(log, [
+    ["Trees", "render", 1],
+    ["Cull", "compute", 0],
+  ]);
+  assert.equal(timedPass(encoder, render), render);
+});
 
 test("The presentation dependency chain and requested readbacks survive culling", () => {
   const plan = compileGraph(
