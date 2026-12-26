@@ -21,6 +21,7 @@ export async function exercise(coast: boolean, broken: boolean) {
     try {
       content.mesh(coast ? "cliff" : "rocks");
       content.surface(coast ? "asphalt" : "moss");
+      if (!coast) await checkPavement();
       bytes = content.stats.bytes;
       accepted = true;
     } finally {
@@ -103,4 +104,33 @@ export async function checkStage() {
     target.destroy();
   }
   if (memory.status().count) throw Error("Stage retained allocations");
+}
+
+async function checkPavement() {
+  const map = templeAssets["floor-orm.webp"];
+  const response = await fetch("./assets/floor-orm.webp", { integrity: `sha256-${map.sha256}` });
+  const image = await createImageBitmap(await response.blob(), { colorSpaceConversion: "none" });
+  try {
+    const ctx = new OffscreenCanvas(map.width, map.height).getContext("2d");
+    if (!ctx) throw Error("Expected a texture readback canvas");
+    ctx.drawImage(image, 0, 0);
+    const { data } = ctx.getImageData(0, 0, map.width, map.height);
+    let light = 0,
+      dark = 0,
+      rough = 0,
+      metal = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i] > 220) light++;
+      if (data[i] < 165) dark++;
+      rough += data[i + 1];
+      metal += data[i + 2];
+    }
+    const count = map.width * map.height;
+    if (light < count * 0.45 || dark < count * 0.005)
+      throw Error("Stone tops and seams need distinct ambient visibility");
+    if (Math.abs(rough / count - 172) > 2 || metal / count > 3)
+      throw Error("Unexpected stone roughness or metallic surface");
+  } finally {
+    image.close();
+  }
 }
