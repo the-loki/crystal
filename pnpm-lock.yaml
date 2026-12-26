@@ -449,6 +449,12 @@ importers:
       '@crystal/2d':
         specifier: workspace:*
         version: link:../../packages/2d
+      '@crystal/abilities':
+        specifier: workspace:*
+        version: link:../../packages/abilities
+      '@crystal/agent':
+        specifier: workspace:*
+        version: link:../../packages/agent
       '@crystal/ao':
         specifier: workspace:*
         version: link:../../packages/ao

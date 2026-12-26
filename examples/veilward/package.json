@@ -4,6 +4,8 @@
   "type": "module",
   "dependencies": {
     "@crystal/2d": "workspace:*",
+    "@crystal/abilities": "workspace:*",
+    "@crystal/agent": "workspace:*",
     "@crystal/ao": "workspace:*",
     "@crystal/audio": "workspace:*",
     "@crystal/core": "workspace:*",
