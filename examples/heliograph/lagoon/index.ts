@@ -1,0 +1,62 @@
+import { transform } from "@crystal/geometry";
+import type { Batch, Instance, Vec3 } from "@crystal/renderer";
+import { ResourceScope } from "@crystal/resources";
+import { finish } from "./finish.ts";
+import { sea } from "./sea.ts";
+import { type Port, station } from "./station.ts";
+import { bed, type HeightAt, Wake } from "./water.ts";
+
+export { lagoonColliders } from "./colliders.ts";
+export { lagoonSite } from "./parts.ts";
+export const lagoonSurfaceWGSL = /* wgsl */ `
+{
+ let kind=materialVariant();
+ if(kind==1500u) {
+  ${sea}
+  return s;
+ }
+ if(kind>=1501u && kind<=1510u) {
+  ${finish}
+  return s;
+ }
+}
+`;
+
+export interface Lagoon {
+  update(eye: Vec3, time: number, active: number, craft: Vec3): readonly Batch[];
+  destroy(): void;
+}
+
+export function createLagoon(renderer: Port, heightAt: HeightAt): Lagoon {
+  return ResourceScope.build((scope) => {
+    const mesh = scope.own(renderer.createMesh(bed(heightAt)));
+    const pbr = scope.own(renderer.createMaterial({ variant: 1500 }));
+    const instance: Instance = { model: transform() };
+    const ocean: Batch = { mesh, pbr, surface: "custom", castShadow: false, instances: [instance] };
+    const batches = [ocean];
+    const advance = station(renderer, scope, batches);
+    const wake = new Wake();
+    let closed = false;
+    scope.defer(() => {
+      closed = true;
+    });
+    function update(eye: Vec3, time: number, active: number, craft: Vec3) {
+      if (closed) throw Error("Lagoon released");
+      if (
+        !eye.every(Number.isFinite) ||
+        !craft.every(Number.isFinite) ||
+        !Number.isFinite(time) ||
+        !(active >= 0 && active <= 1)
+      )
+        throw RangeError("Invalid lagoon state");
+      const [x, y, z] = craft;
+      const { heading, strength } = wake.advance(craft, time, y < 26 && heightAt(x, z) < 0);
+      instance.tint = [0.5 + x / 131072, 0.5 + z / 131072, strength];
+      instance.roughness = heading;
+      instance.emissive = active;
+      advance(time, active);
+      return batches;
+    }
+    return { update };
+  });
+}

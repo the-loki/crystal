@@ -1,0 +1,54 @@
+import { merge } from "@crystal/geometry";
+import type { Batch, Instance, Material, Renderer } from "@crystal/renderer";
+import type { ResourceScope } from "@crystal/resources";
+import { channel } from "./channel.ts";
+import { dock } from "./dock.ts";
+import { observatory } from "./observatory.ts";
+import { pans } from "./pans.ts";
+import { type Finish, finishes, type Place } from "./parts.ts";
+import { works } from "./works.ts";
+
+export type Port = Pick<Renderer, "createMesh" | "createMaterial">;
+
+export function station(renderer: Port, scope: ResourceScope, batches: Batch[]) {
+  const coatings = new Map<Finish, Material>();
+  const lamps: Instance[] = [];
+  const place: Place = (id, parts, models, moving = false) => {
+    for (const [finish, pieces] of parts.sections) {
+      let pbr = coatings.get(finish);
+      if (!pbr) {
+        pbr = scope.own(renderer.createMaterial({ variant: finishes[finish] }));
+        coatings.set(finish, pbr);
+      }
+      const mesh = scope.own(renderer.createMesh(merge(pieces)));
+      const instances: Instance[] = models.map((model, i) => ({
+        model,
+        motionId: `lagoon/${id}/${finish}/${i}`,
+      }));
+      const lamp = finish === "lamp";
+      if (lamp) lamps.push(...instances);
+      const fixed = !moving && !lamp;
+      const batch: Batch = {
+        mesh,
+        pbr,
+        surface: "custom",
+        instances,
+        castShadow: fixed && (finish === "enamel" || finish === "alloy"),
+      };
+      if (fixed) batch.revision = 0;
+      batches.push(batch);
+    }
+  };
+  dock(place);
+  pans(place);
+  const drift = channel(place);
+  const swing = observatory(place);
+  const lift = works(place);
+  return (time: number, active: number) => {
+    swing(time, active);
+    drift(time);
+    lift(time, active);
+    const intensity = 1.42 + active * (6 + Math.sin(time * 3) * 1.68);
+    for (const lamp of lamps) lamp.emissive = intensity;
+  };
+}
