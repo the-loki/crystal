@@ -226,3 +226,27 @@ test("paired channel marks heave around their moorings and leave a sixty metre r
   }
   lagoon.destroy();
 });
+
+test("wind reuses the water batch and preserves the current flight when rejected", () => {
+  const port = recorder();
+  const lagoon = createLagoon(port, water);
+  try {
+    const batches = lagoon.update(eye, 0, 0, eye);
+    const uploads = port.meshes.size;
+    const tile = lagoon.water.instances[0];
+    assert.equal(tile.metallic ?? 0, 0);
+    const surface = lagoon.update(eye, 0.1, 0.82, eye, 0.36);
+    assert.equal(surface, batches);
+    assert.equal(tile.metallic, 0.36);
+    assert.equal(tile.emissive, 0.82);
+    for (const invalid of [-0.05, 1.1, Number.NaN]) {
+      assert.throws(() => lagoon.update(eye, 1, 0, eye, invalid), RangeError);
+      assert.equal(tile.metallic, 0.36);
+    }
+    lagoon.update(eye, 0.2, 0, eye);
+    assert.equal(tile.metallic ?? 0, 0);
+    assert.equal(port.meshes.size, uploads);
+  } finally {
+    lagoon.destroy();
+  }
+});

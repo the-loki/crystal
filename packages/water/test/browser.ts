@@ -118,3 +118,12 @@ export async function checkWaterCrestNormals(device: GPUDevice) {
   }
   check(Math.sqrt(error / power) < 0.04, "Crest normals do not follow the wave height");
 }
+
+export async function checkWaterSmallRipples(device: GPUDevice) {
+  const [sharp, reduced] = await sample(device, [
+    "waterWaves(p,x,y,t,wind)-waterWaves(p+2.*x,x,y,t,wind)",
+    "waterWaves(p,x*7.,y*7.,t,wind)-waterWaves(p+2.*x,x*7.,y*7.,t,wind)",
+  ]);
+  check(rms(sharp, 0) > 1.2 * rms(reduced, 0), "Sub-decimetre ripples survived minification");
+  check(rms(sharp, 0) < 0.018, "Fine ripples became discontinuous at large coordinates");
+}
