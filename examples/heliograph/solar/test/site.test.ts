@@ -203,3 +203,27 @@ test("Field service details follow a low pass without moving the mirror pivots",
   assert.equal(count(), distant);
   station.destroy();
 });
+
+test("The paved runway ends inside the flat basin and leaves each mirror pier on solid ground", () => {
+  const { renderer, inspect, types, data } = lab();
+  const station = createSolar(renderer, () => 180);
+  const rows = station.update(approach, 0, 1, 0);
+  const rings = new Set<number>();
+  let shoulders = 0;
+  for (const row of rows) {
+    if (!row.pbr || types.get(row.pbr) !== 1402) continue;
+    assert.equal(row.castShadow, false);
+    const mesh = data.get(row.mesh);
+    assert.ok(mesh);
+    for (let i = 4; i < mesh.vertices.length; i += 12) assert.ok(mesh.vertices[i] > 0.85);
+    inspect(row, ([x, y, z]) => {
+      const r = Math.hypot(x - 1200, z + 8750);
+      assert.ok(y >= 179 && y < 181.5 && r < 2830);
+      if (y > 180.1 && r > 700) rings.add(Math.round(r));
+      if (y > 180.1 && z > -6900 && Math.abs(x - 1200) < 36) shoulders++;
+    });
+  }
+  assert.ok(shoulders >= 8);
+  assert.ok([775, 1354, 2048, 2736].every((r) => rings.has(r - 12) && rings.has(r + 12)));
+  station.destroy();
+});

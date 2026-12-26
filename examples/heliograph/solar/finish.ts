@@ -61,5 +61,44 @@ if(materialVariant()==1400u){
    s.albedo=mix(s.albedo,vec3f(.759,.113,.022),shaft);
    s.albedo*=1.-.57*truss;
  }
+}else if(materialVariant()==1402u){
+ let q=f.world.xz;
+ let age=noise(q*.043);
+ let grit=noise(q*1.23);
+ let pigment=noise(q*.012+age*.26);
+ let distance=length(f.world-frame.eye.xyz);
+ let fine=1.-smoothstep(121.,1412.,distance);
+ s.roughness=.83;
+ s.metallic=.018;
+ if(f.color.a>.9){
+   let d=abs(uv.x);
+   let w=clamp(uvWidth.x*.65,.027,1.8);
+   let trim=(1.-smoothstep(.0,w,abs(d-8.91)))*min(1.,.323/w);
+   let dash=abs(fract(uv.y/18.)-.5);
+   let line=(1.-smoothstep(.08,.36+w,abs(d-.323)))*min(1.,.271/w);
+   let gritLine=1.-smoothstep(.2,.44,abs(fract(uv.y*.0976)-.5));
+   let paint=1.-smoothstep(.334,.673,age*grit*.954);
+   let beacon=(1.-smoothstep(.18,.57+w,abs(d-11.57)))*gritLine;
+   let tar=vec3f(.041,.046,.047)*(.68+.46*age+.36*grit);
+   let tire=1.-smoothstep(.38,1.44,abs(abs(d-4.3)-1.24));
+   s.albedo=tar*(1.-.244*tire);
+   s.albedo=mix(s.albedo,vec3f(.184,.161,.143),smoothstep(9.7,11.,d));
+   s.albedo+=vec3f(.807,.718,.569)*trim*paint;
+   s.albedo+=vec3f(.842,.483,.126)*(line*step(.169,dash)+beacon)*paint;
+ }else if(f.color.a>.6){
+   let slab=q/13.5;
+   let seam=abs(fract(slab)-.5);
+   let divider=1.-smoothstep(.002,.012,.5-max(seam.x,seam.y));
+   let panel=hash(floor(slab));
+   let tire=abs(length(q-vec2f(1200.,-8750.))-628.);
+   let ring=1.-smoothstep(7.87,8.21,tire);
+   let concrete=f.color.rgb*(.48+.22*pigment+.14*grit+.15*panel-.42*fine*divider);
+   s.albedo=mix(concrete,vec3f(.077,.078,.083),ring);
+   s.albedo+=vec3f(.773,.503,.184)*(1.-smoothstep(.121,.487,abs(tire-6.033)));
+ }else{
+   let worn=noise(q*.21);
+   let streak=noise(q*vec2f(.083,.011));
+   s.albedo=f.color.rgb*(.63+.23*grit+.19*pigment+.11*streak-.25*worn);
+ }
 }
 `;
