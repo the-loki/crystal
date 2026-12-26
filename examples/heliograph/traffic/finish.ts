@@ -104,7 +104,7 @@ if(materialVariant()==2004u){
  s.roughness=.54-.125*flake;
  return s;
 }
-if(materialVariant()==2001u||materialVariant()==2003u||materialVariant()==2005u){
+if(materialVariant()==2001u||materialVariant()==2003u||materialVariant()==2005u||materialVariant()==2006u){
  let code=round(f.color.a*10.);
  let fleck=noise(p*2.37);
  let fade=noise(p*.211);
@@ -112,6 +112,20 @@ if(materialVariant()==2001u||materialVariant()==2003u||materialVariant()==2005u)
  s.metallic=select(.21,.77,code==8.);
  s.roughness=.281+.193*fade;
  s.occlusion=.977;
+ if(code==3.){
+  let groove=abs(fract(uv.x*16.)-.5);
+  let depth=smoothstep(.15,.35,groove)*(1.-smoothstep(.014,.053,uvWidth.x));
+  s.albedo*=.89-.29*depth;
+  s.metallic=.48;
+ }
+ if(code==6.){
+  let face=select(vec2f(dot(f.world.xz,vec2f(s.normal.z,-s.normal.x)),f.world.y),f.world.xz,abs(s.normal.y)>.7);
+  let cut=abs(fract(face*.143)-.5);
+  let panel=1.-smoothstep(.451,.492,max(cut.x,cut.y));
+  s.albedo*=.73+.129*fleck+.24*panel;
+  s.metallic=.128;
+  s.roughness=.766;
+ }
  if(code==5.){s.emission=f.color.rgb*3.84;}
  if(code==7.||code==4.){
   s.albedo*=.59;

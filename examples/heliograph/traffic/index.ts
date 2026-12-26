@@ -4,6 +4,7 @@ import { ResourceScope } from "@crystal/resources";
 import type { HeightAt } from "../flight/terrain.ts";
 import type { Row } from "../solar/frame.ts";
 import { freight } from "./cargo.ts";
+import { marina } from "./depot.ts";
 import { dock } from "./dock.ts";
 import { engines } from "./engines.ts";
 import { gondola } from "./keel.ts";
@@ -56,6 +57,7 @@ export function createTraffic(
     freight(yard);
     const rotate = engines(yard);
     const unload = dock(yard);
+    marina(yard);
     function update(
       eye: Vec3,
       time: number,
