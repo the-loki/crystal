@@ -1,4 +1,4 @@
-import type { Frame, IndirectBindings, IndirectDraw } from "@crystal/renderer";
+import type { Frame, IndirectBindings, IndirectDraw, IndirectOcclusion } from "@crystal/renderer";
 import { ResourceScope } from "@crystal/resources";
 import { ClusterFeedback } from "./cluster-feedback.ts";
 import { reserve, selectors } from "./cluster-gpu.ts";
@@ -84,7 +84,12 @@ export function bindDraw(input: IndirectBindings, source: Tables): IndirectDraw 
       pixels.set([x, y, shadow, mode]);
       device.queue.writeBuffer(limits, 0, pixels);
     }
-    function record(encoder: GPUCommandEncoder, view: Frame, batchIndex: number) {
+    function record(
+      encoder: GPUCommandEncoder,
+      view: Frame,
+      batchIndex: number,
+      occlusion?: IndirectOcclusion,
+    ) {
       const batch = view.batches[batchIndex];
       if (batch.instances.length > Math.min(65535, device.limits.maxComputeWorkgroupsPerDimension))
         throw RangeError("Split this indirect batch into fewer instances");
@@ -98,7 +103,8 @@ export function bindDraw(input: IndirectBindings, source: Tables): IndirectDraw 
       if (shadow) encoder.copyBufferToBuffer(draw, 24, work, 16, 4);
       const pass = encoder.beginComputePass({ label: "Select visible clusters" });
       pass.setBindGroup(0, group);
-      pass.setPipeline(programs.camera);
+      if (occlusion) pass.setBindGroup(1, occlusion.group);
+      pass.setPipeline(occlusion ? programs.occluded(occlusion) : programs.camera);
       pass.dispatchWorkgroupsIndirect(work, 0);
       if (shadow) {
         pass.setPipeline(programs.shadow);

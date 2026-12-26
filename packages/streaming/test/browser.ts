@@ -251,3 +251,9 @@ export {
   checkVirtualMeshLifetime,
   checkVirtualOperations,
 } from "./virtual.ts";
+export {
+  checkClusterNearPlane,
+  checkClusterOcclusion,
+  checkClusterOcclusionEdges,
+  checkHiddenClusterDemand,
+} from "./visibility.ts";

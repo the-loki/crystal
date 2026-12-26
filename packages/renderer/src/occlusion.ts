@@ -2,7 +2,7 @@ import type { Optional } from "@crystal/core";
 import { type Memory, textureBytes } from "@crystal/resources";
 import { Allocation } from "./allocation.ts";
 import type { DrawBatch } from "./batch.ts";
-import { reduceSource, testBounds } from "./hiz.ts";
+import { reduceSource, testBounds, visibleBounds } from "./hiz.ts";
 import { cullSource } from "./shaders.ts";
 
 interface Mode {
@@ -25,7 +25,7 @@ function resources(
   depth: GPUTexture,
   mode: Mode,
   reduce: GPUComputePipeline,
-  cull: GPUComputePipeline,
+  hierarchy: GPUBindGroupLayout,
 ) {
   const width = Math.ceil(depth.width / 2);
   const height = Math.ceil(depth.height / 2);
@@ -49,7 +49,7 @@ function resources(
     new Uint32Array(size.getMappedRange()).set([depth.width, depth.height]);
     size.unmap();
     const group = device.createBindGroup({
-      layout: cull.getBindGroupLayout(1),
+      layout: hierarchy,
       entries: [
         { binding: 0, resource: pyramid.createView() },
         { binding: 1, resource: { buffer: size } },
@@ -71,7 +71,14 @@ function resources(
       const groups = (n: number) => Math.ceil(Math.max(1, n >> level) / 8);
       return { pipeline, group, x: groups(width), y: groups(height) };
     });
-    return { depth, view, mode, group, levels, allocation };
+    return {
+      depth,
+      view,
+      mode,
+      indirect: { layout: hierarchy, group, wgsl: visibleBounds },
+      levels,
+      allocation,
+    };
   } catch (error) {
     allocation.destroy();
     throw error;
@@ -84,6 +91,7 @@ export class Occlusion {
   private readonly memory: Optional<Memory>;
   private readonly vertex: GPUVertexState;
   private readonly layout: GPUPipelineLayout;
+  private readonly hierarchy: GPUBindGroupLayout;
   private readonly reduce: GPUComputePipeline;
   private readonly modes = new Map<number, Mode>();
   private current: Optional<ReturnType<typeof resources>>;
@@ -99,7 +107,7 @@ export class Occlusion {
     this.memory = memory;
     this.vertex = vertex;
     this.layout = device.createPipelineLayout({ bindGroupLayouts: [batch] });
-    const hierarchy = device.createBindGroupLayout({
+    this.hierarchy = device.createBindGroupLayout({
       entries: [
         {
           binding: 0,
@@ -111,7 +119,7 @@ export class Occlusion {
     });
     this.cull = device.createComputePipeline({
       label: "Hierarchical occlusion",
-      layout: device.createPipelineLayout({ bindGroupLayouts: [compute, hierarchy] }),
+      layout: device.createPipelineLayout({ bindGroupLayouts: [compute, this.hierarchy] }),
       compute: {
         module: device.createShaderModule({
           label: "Occlusion test",
@@ -160,8 +168,12 @@ export class Occlusion {
       depth,
       this.mode(depth),
       this.reduce,
-      this.cull,
+      this.hierarchy,
     );
+  }
+
+  get indirect() {
+    return this.ready().indirect;
   }
 
   get levels() {
@@ -202,7 +214,7 @@ export class Occlusion {
 
   bind(pass: GPUComputePassEncoder) {
     pass.setPipeline(this.cull);
-    pass.setBindGroup(1, this.ready().group);
+    pass.setBindGroup(1, this.indirect.group);
   }
 
   destroy() {
