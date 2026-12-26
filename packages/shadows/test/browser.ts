@@ -406,7 +406,7 @@ export async function checkShadowBudget(device: GPUDevice) {
 
 export async function checkShadowHistoryPressure(device: GPUDevice) {
   const shadow = new VirtualShadows({ maxLevel: 0, pageSize: 16 });
-  const memory = new Memory({ ram: 372 });
+  const memory = new Memory({ ram: 388 });
   const renderer = new Renderer(device, "rgba8unorm", { memory, shadow });
   const mesh = renderer.createMesh(quad);
   const target = device.createTexture({
@@ -428,6 +428,7 @@ export async function checkShadowHistoryPressure(device: GPUDevice) {
     device.queue.submit([encoder.finish()]);
   }
   try {
+    const baseline = memory.status().ram.used;
     let failed = false;
     try {
       draw([one, one]);
@@ -435,7 +436,10 @@ export async function checkShadowHistoryPressure(device: GPUDevice) {
       failed = error instanceof Error && error.name === "BudgetError";
     }
     check(failed, "Caster history did not obey the RAM limit");
-    check(memory.status().ram.used === 260, "Rejected frame retained incomplete caster history");
+    check(
+      memory.status().ram.used === baseline,
+      "Rejected frame retained incomplete caster history",
+    );
     draw([one]);
     await shadow.collect();
     check(shadow.stats().writes === 1, "No root page after reducing geometry");

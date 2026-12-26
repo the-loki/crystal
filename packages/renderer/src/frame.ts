@@ -44,6 +44,9 @@ export function writeFrame(
   }
   shadow?.alignProjection?.(out.subarray(44, 60));
   out.set(frame.clipPlane ?? [0, 0, 0, 1], 60);
+  const inputs = frame.surfaceParams ?? [0, 0, 0, 0];
+  if (inputs.length !== 4) throw RangeError("Expected four custom surface parameters");
+  out.set(inputs, out.length - 4);
   if (!out.every(Number.isFinite)) throw RangeError("Invalid camera or environment");
 }
 

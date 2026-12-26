@@ -74,8 +74,15 @@ export async function checkTerrain(device: GPUDevice) {
 }
 
 export async function checkTerrainBudget(device: GPUDevice) {
-  const memory = new Memory({ ram: 1360, vram: 9880 });
+  const memory = new Memory({ ram: 4096, vram: 16384 });
   const renderer = new Renderer(device, "rgba8unorm", { memory, shadowSize: 32 });
+  const page = 1104;
+  const { ram, vram } = memory.status();
+  const load = memory.reserve("Background resources", {
+    ram: ram.limit - ram.used - page,
+    vram: vram.limit - vram.used - 5 * page,
+  });
+  const baseline = memory.status().ram.used;
   const stream = createTerrain(renderer, {
     center: [0, 0],
     size: 8,
@@ -86,7 +93,7 @@ export async function checkTerrainBudget(device: GPUDevice) {
     memory,
   });
   const view = { position: [0, 1, 0], height: 128, fovY: 1 } as const;
-  const held = memory.reserve("Other mesh", { vram: 1104 });
+  const held = memory.reserve("Other mesh", { vram: page });
   try {
     if ((await stream.settle(view)).length !== 1)
       throw Error("Missing parent fallback at VRAM limit");
@@ -95,7 +102,7 @@ export async function checkTerrainBudget(device: GPUDevice) {
     held.release();
     stream.retry();
     if ((await stream.settle(view)).length !== 4) throw Error("Parent did not refine after retry");
-    if (memory.status().vram.used !== 9880 || memory.status().ram.used !== 256)
+    if (memory.status().vram.used !== vram.limit || memory.status().ram.used !== baseline)
       throw Error("Duplicate terrain charge or stale CPU pages");
     stream.update({ ...view, position: [0, 1000, 0] });
     if (memory.status().vram.pending !== 4416)
@@ -104,10 +111,11 @@ export async function checkTerrainBudget(device: GPUDevice) {
     await device.queue.onSubmittedWorkDone();
     if ((await stream.settle(view)).length !== 4 || Object.keys(stream.stats().failed).length)
       throw Error("Transient VRAM retirement permanently failed a terrain page");
-    if (memory.status().vram.used !== 9880 || memory.status().ram.used !== 256)
+    if (memory.status().vram.used !== vram.limit || memory.status().ram.used !== baseline)
       throw Error("Retried terrain upload retained CPU payloads");
   } finally {
     held.release();
+    load.release();
     stream.destroy();
     renderer.destroy();
   }

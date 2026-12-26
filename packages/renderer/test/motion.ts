@@ -304,8 +304,8 @@ export async function checkMotionBudget(device: GPUDevice) {
   const batch = { mesh, instances: [{ model: matrix(0, 0, 0.25) }], revision: 1 };
   try {
     draw([batch]);
-    check(memory.status().ram.used === 464, "Motion uniforms or history missing from RAM");
-    check(memory.status().vram.used === 34592, "Motion or depth missing from VRAM");
+    check(memory.status().ram.used === 480, "Motion uniforms or history missing from RAM");
+    check(memory.status().vram.used === 34608, "Motion or depth missing from VRAM");
     const pressure = memory.reserve("Scene load", { ram: 460 });
     try {
       const staticFrame = await read([batch], { jitter: [0.125, -0.25] });
@@ -322,7 +322,7 @@ export async function checkMotionBudget(device: GPUDevice) {
     batch.instances[0].model[12] = 0.125;
     const recovered = await read([batch]);
     recovered.pixel(36, 32, 0.25, -4, 0);
-    check(memory.status().ram.used === 464, "Failed frame retained an extra history");
+    check(memory.status().ram.used === 480, "Failed frame retained an extra history");
   } finally {
     await destroy();
   }
