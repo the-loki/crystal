@@ -17,12 +17,19 @@ test("Only known scene names and explicit local grants are accepted", () => {
     ["demo", "--external"],
     ["--write", "demo"],
     ["demo", "--write=false"],
+    ["demo", "--gpu-timing"],
+    ["demo", "--gpu-timing", "--write"],
   ])
     assert.throws(() => options(args, names));
   assert.deepEqual(options(["demo"], names), { name: "demo", grants: ["read"] });
   assert.deepEqual(options(["demo", "--write", "--debug"], names), {
     name: "demo",
     grants: ["read", "write", "debug"],
+  });
+  assert.deepEqual(options(["demo", "--debug", "--gpu-timing"], names), {
+    name: "demo",
+    grants: ["read", "debug"],
+    gpuTiming: true,
   });
 });
 

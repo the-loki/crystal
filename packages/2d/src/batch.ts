@@ -1,4 +1,5 @@
 import type { Optional } from "@crystal/core";
+import { timedPass } from "@crystal/graph";
 import type { Memory, Reservation } from "@crystal/resources";
 import { Instances } from "./instances.ts";
 import { pipeline, stride } from "./pipeline.ts";
@@ -172,17 +173,19 @@ export class SpriteBatch {
     this.#stream.begin(encoder);
     const list = ordered(sprites);
     const buffer = list.length ? this.#upload(list, width, height) : undefined;
-    const pass = encoder.beginRenderPass({
-      label: "2d sprites",
-      colorAttachments: [
-        {
-          view: target,
-          loadOp: options.clear ? "clear" : "load",
-          storeOp: "store",
-          clearValue: options.clear ? [...options.clear] : [0, 0, 0, 0],
-        },
-      ],
-    });
+    const pass = encoder.beginRenderPass(
+      timedPass(encoder, {
+        label: "2d sprites",
+        colorAttachments: [
+          {
+            view: target,
+            loadOp: options.clear ? "clear" : "load",
+            storeOp: "store",
+            clearValue: options.clear ? [...options.clear] : [0, 0, 0, 0],
+          },
+        ],
+      }),
+    );
     let drawCalls = 0;
     if (buffer) {
       pass.setVertexBuffer(0, buffer);

@@ -280,6 +280,9 @@ importers:
       '@crystal/core':
         specifier: workspace:*
         version: link:../core
+      '@crystal/graph':
+        specifier: workspace:*
+        version: link:../graph
       '@crystal/resources':
         specifier: workspace:*
         version: link:../resources
@@ -319,6 +322,9 @@ importers:
       '@crystal/core':
         specifier: workspace:*
         version: link:../core
+      '@crystal/graph':
+        specifier: workspace:*
+        version: link:../graph
       '@crystal/resources':
         specifier: workspace:*
         version: link:../resources
@@ -387,6 +393,9 @@ importers:
       '@crystal/core':
         specifier: workspace:*
         version: link:../core
+      '@crystal/graph':
+        specifier: workspace:*
+        version: link:../graph
       '@crystal/renderer':
         specifier: workspace:*
         version: link:../renderer

@@ -11,7 +11,8 @@ import {
   type TraceFrame,
   type TracePage,
 } from "@crystal/engine";
-import { compileGraph } from "@crystal/graph";
+import type { GPUFrame } from "@crystal/gpu";
+import { compileGraph, timedPass } from "@crystal/graph";
 
 function expect(test: unknown, reason: string): asserts test {
   if (!test) throw Error(reason);
@@ -687,3 +688,155 @@ export {
   checkPreviewOrientation,
   checkReadbackPitch,
 } from "./capture.ts";
+
+export async function checkTimestampTrace() {
+  const engine = await createEngine(new OffscreenCanvas(32, 32), { gpuTiming: true });
+  const call = requests(engine.connect(["debug"]));
+  const graph = compileGraph<GPUFrame>(
+    [
+      {
+        name: "Clouds",
+        sideEffect: true,
+        run({ encoder, view }) {
+          encoder.beginComputePass(timedPass(encoder, { label: "Wind" })).end();
+          encoder
+            .beginRenderPass(
+              timedPass(encoder, {
+                label: "Sky",
+                colorAttachments: [{ view, loadOp: "clear", storeOp: "store" }],
+              }),
+            )
+            .end();
+        },
+      },
+    ],
+    { outputs: [] },
+  );
+  engine.use({ name: "horizon", systems: [], draw: graph.run });
+  const frames = () => call<TracePage>("trace.frames");
+  try {
+    await call("trace.configure", { enabled: true });
+    await engine.step();
+    expect(
+      (await frames()).gpu === "disabled" && !engine.resources.status().count,
+      "Allocated disabled timer",
+    );
+    await call("trace.configure", { enabled: true, gpu: true, every: 2 });
+    await engine.render();
+    await engine.step();
+    const page = await frames();
+    const first = page.items[0];
+    expect(
+      first.frame === 2 && first.tick === 1 && page.count === 1 && first.passes === 1,
+      "Wrong frame attribution",
+    );
+    if (!engine.surface.device.features.has("timestamp-query")) {
+      expect(
+        page.gpu === "unsupported" && first.gpu.status === "unsupported",
+        "Missing CPU fallback",
+      );
+      return;
+    }
+    expect(
+      page.gpu === "available" && engine.resources.status().count === 1,
+      "Missing query budget",
+    );
+    await engine.surface.device.queue.onSubmittedWorkDone();
+    const detail = await call<TraceFrame>("trace.frame", { sequence: first.sequence });
+    expect(
+      detail.summary.gpu.status === "ready" && detail.summary.gpu.ms !== null,
+      "Unresolved GPU time",
+    );
+    expect(
+      detail.gpuPasses.length === 2 &&
+        detail.gpuPasses[0].kind === "compute" &&
+        detail.gpuPasses[1].name === "Sky",
+      "Missing passes",
+    );
+    for (const row of detail.gpuPasses)
+      expect(
+        row.plugin === "horizon" &&
+          row.parent === detail.passes[0].id &&
+          row.ms !== null &&
+          row.ms >= 0,
+        "Wrong pass attribution",
+      );
+    expect(!engine.surface.inspect().issues.length, "Timestamp query validation failure");
+    await call("trace.configure", { enabled: true, gpu: true, capacity: 1 });
+    engine.use({
+      name: "broken",
+      systems: [],
+      draw() {
+        throw Error("aborted draw");
+      },
+    });
+    try {
+      await engine.render();
+    } catch (error) {
+      expect(String(error).includes("aborted draw"), "Timing hid the original error");
+    }
+    const failure = (await frames()).items[0];
+    expect(failure.failed && failure.gpu.status === "failed", "Measured an unsubmitted frame");
+    await engine.unuse("broken");
+    await engine.render();
+    expect(engine.resources.status().count === 1, "Unsubmitted draw occupied its slot");
+    await engine.render();
+    expect(
+      (await call("trace.frame", { sequence: failure.sequence })) === null,
+      "Expired GPU frame remained in history",
+    );
+    await call("trace.configure", { enabled: false });
+    await engine.surface.device.queue.onSubmittedWorkDone();
+    expect(!engine.resources.status().count, "Stopped timer leaked buffers");
+    expect(!(await frames()).count, "Late query restored an expired frame");
+    await call("trace.configure", { enabled: true, gpu: true });
+    await engine.render();
+  } finally {
+    await engine.dispose();
+  }
+  expect(!engine.resources.status().count, "Pending queries outlived the engine");
+}
+
+export async function checkTimestampFallbacks() {
+  for (const gpuTiming of [false, true]) {
+    const engine = await createEngine(new OffscreenCanvas(4, 4), {
+      gpuTiming,
+      memory: { ram: 0, vram: 0 },
+    });
+    const call = requests(engine.connect(["debug"]));
+    try {
+      await call("trace.configure", { enabled: true, gpu: true });
+      await engine.step();
+      const page = await call<TracePage>("trace.frames");
+      const expected =
+        page.gpu === "available" ? "budget" : gpuTiming ? "unsupported" : "not-requested";
+      expect(
+        page.items[0].gpu.status === expected && page.items[0].tick === 1,
+        "Missing CPU-only sample",
+      );
+      expect(!engine.resources.status().count, "Failed allocation left a reservation");
+    } finally {
+      await engine.dispose();
+    }
+  }
+}
+
+export async function checkTimestampDeviceLoss() {
+  const engine = await createEngine(new OffscreenCanvas(4, 4), { gpuTiming: true });
+  const call = requests(engine.connect(["debug"]));
+  try {
+    await call("trace.configure", { enabled: true, gpu: true });
+    await engine.step();
+    const { device } = engine.surface;
+    await device.queue.onSubmittedWorkDone();
+    device.destroy();
+    await device.lost;
+    const page = await call<TracePage>("trace.frames");
+    expect(!engine.resources.status().count, "Lost device retained timestamp buffers");
+    expect(page.gpu === "lost" && page.items[0].tick === 1, "Device loss hid earlier samples");
+    const state = await call<TracePage>("trace.configure", { enabled: true, gpu: true });
+    expect(state.gpu === "lost", "Lost device reported usable timestamps");
+  } finally {
+    await engine.dispose();
+  }
+}

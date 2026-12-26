@@ -1,5 +1,5 @@
 import type { Optional } from "@crystal/core";
-import { compileGraph, type Pass } from "@crystal/graph";
+import { compileGraph, type Pass, timedPass } from "@crystal/graph";
 import { BudgetError, type Memory, textureBytes } from "@crystal/resources";
 import { Allocation } from "./allocation.ts";
 import { DrawBatch, drawStride, visibility } from "./batch.ts";
@@ -127,7 +127,7 @@ function shadows({ encoder, batches, programs, frame, uniforms }: Context) {
 }
 
 function forward({ encoder, batches, attachments, programs, frame }: Context) {
-  const pass = encoder.beginRenderPass(attachments);
+  const pass = encoder.beginRenderPass(timedPass(encoder, attachments));
   const mode = programs.shaders(frame.msaa);
   pass.setPipeline(mode.forward);
   pass.setBindGroup(1, programs.shadow.group);

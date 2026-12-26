@@ -20,7 +20,9 @@ type Canvas = HTMLCanvasElement | OffscreenCanvas;
 
 export async function openGPU(
   canvas: Canvas,
-  options: GPURequestAdapterOptions = { powerPreference: "high-performance" },
+  { gpuTiming = false, ...options }: GPURequestAdapterOptions & { gpuTiming?: boolean } = {
+    powerPreference: "high-performance",
+  },
 ) {
   const gpu = globalThis.navigator?.gpu;
   if (!gpu)
@@ -33,7 +35,10 @@ export async function openGPU(
     adapter = await gpu.requestAdapter(options);
   }
   if (!adapter) throw Error("No compatible WebGPU adapter");
-  const device = await adapter.requestDevice();
+  const timestamps = gpuTiming && adapter.features.has("timestamp-query");
+  const device = await adapter.requestDevice(
+    timestamps ? { requiredFeatures: ["timestamp-query"] } : undefined,
+  );
   const format = gpu.getPreferredCanvasFormat();
   context.configure({
     device,
@@ -43,7 +48,12 @@ export async function openGPU(
       GPUTextureUsage.COPY_SRC |
       GPUTextureUsage.TEXTURE_BINDING,
   });
-  return surface(canvas, context, device, format);
+  const status: "not-requested" | "available" | "unsupported" = !gpuTiming
+    ? "not-requested"
+    : timestamps
+      ? "available"
+      : "unsupported";
+  return Object.assign(surface(canvas, context, device, format), { gpuTiming: status });
 }
 
 function surface(

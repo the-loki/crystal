@@ -1,4 +1,5 @@
 import type { Optional } from "@crystal/core";
+import { timedPass } from "@crystal/graph";
 import type { Memory, Reservation } from "@crystal/resources";
 import type { ParticlePool } from "./pool.ts";
 
@@ -134,10 +135,12 @@ export class ParticleRenderer {
     this.#values[17] = height;
     this.#queue.writeBuffer(this.#uniform, 0, this.#values);
     this.#queue.writeBuffer(this.#instances, 0, this.#data, 0, written);
-    const pass = encoder.beginRenderPass({
-      label: "Particles",
-      colorAttachments: [{ view, loadOp: "load", storeOp: "store" }],
-    });
+    const pass = encoder.beginRenderPass(
+      timedPass(encoder, {
+        label: "Particles",
+        colorAttachments: [{ view, loadOp: "load", storeOp: "store" }],
+      }),
+    );
     pass.setPipeline(this.#pipeline);
     pass.setBindGroup(0, this.#group);
     pass.setVertexBuffer(0, this.#instances);

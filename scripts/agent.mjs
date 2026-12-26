@@ -10,9 +10,22 @@ import { serve } from "./server.mjs";
 
 export function options([name, ...flags], names) {
   const valid = typeof name === "string" && /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(name);
-  if (!valid || !names.includes(name) || flags.some((f) => f !== "--write" && f !== "--debug"))
-    throw Error("Usage: node --conditions=crystal scripts/agent.mjs <scene> [--write] [--debug]");
-  return { name, grants: ["read", ...flags.map((f) => f.slice(2))] };
+  const gpuTiming = flags.includes("--gpu-timing");
+  const permissions = flags.filter((f) => f !== "--gpu-timing");
+  if (
+    !valid ||
+    !names.includes(name) ||
+    (gpuTiming && !flags.includes("--debug")) ||
+    permissions.some((f) => f !== "--write" && f !== "--debug")
+  )
+    throw Error(
+      "Usage: node --conditions=crystal scripts/agent.mjs <scene> [--write] [--debug [--gpu-timing]]",
+    );
+  return {
+    name,
+    grants: ["read", ...permissions.map((f) => f.slice(2))],
+    ...(gpuTiming && { gpuTiming }),
+  };
 }
 
 export function allowedRequest(origin, name, href, method) {
@@ -74,7 +87,7 @@ function browserAgent(page) {
   };
 }
 
-async function connect(context, origin, name, grants) {
+async function connect(context, origin, { name, grants, gpuTiming }) {
   await context.route("**/*", (route) => {
     const req = route.request();
     if (!allowedRequest(origin, name, req.url(), req.method()))
@@ -84,7 +97,9 @@ async function connect(context, origin, name, grants) {
   await context.routeWebSocket("**/*", (socket) => socket.close());
   const page = await context.newPage();
   page.on("pageerror", (error) => console.error(error.message));
-  await page.goto(`${origin}/${name}/?paused`, { waitUntil: "networkidle" });
+  await page.goto(`${origin}/${name}/?paused${gpuTiming ? "&gpuTiming" : ""}`, {
+    waitUntil: "networkidle",
+  });
   await page.waitForFunction(
     () => document.documentElement.dataset.ready === "true" && !!window.crystal,
   );
@@ -93,13 +108,13 @@ async function connect(context, origin, name, grants) {
 
 async function main(argv) {
   const root = fileURLToPath(new URL("../", import.meta.url));
-  const { name, grants } = options(argv, scenes(root));
+  const settings = options(argv, scenes(root));
   const dir = await mkdtemp(join(tmpdir(), "crystal-agent-"));
   try {
-    await buildExamples(dir, { root, names: [name] });
+    await buildExamples(dir, { root, names: [settings.name] });
     const host = await serve(dir, 0);
     try {
-      await withBrowser((context) => connect(context, host.url, name, grants));
+      await withBrowser((context) => connect(context, host.url, settings));
     } finally {
       await host.close();
     }

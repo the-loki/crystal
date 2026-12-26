@@ -9,13 +9,16 @@ import { scenery } from "./scene.ts";
 async function start() {
   const canvas = document.querySelector("canvas");
   if (!canvas) throw Error("No surface");
-  const engine = await createEngine<Input>(canvas, { seed: 51 });
+  const options = new URLSearchParams(location.search);
+  const engine = await createEngine<Input>(canvas, {
+    seed: 51,
+    gpuTiming: options.has("gpuTiming"),
+  });
   engine.resize(
     innerWidth,
     innerHeight,
     Math.min(1.6, devicePixelRatio, 2160 / Math.max(innerHeight, innerWidth)),
   );
-  const options = new URLSearchParams(location.search);
   const round = pilgrimage(engine.world, options.get("occlusion") === "1");
   const fx = createParticles<Input>(2048, 818, engine.resources);
   const garden = scenery(engine, round.status, fx.pool);
