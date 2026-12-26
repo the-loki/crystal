@@ -10,6 +10,40 @@ function screen(m: Float32Array, [x, y, z]: Vec3) {
   return [0.5 + (0.5 * row(0)) / row(3), 0.5 - (0.5 * row(1)) / row(3)];
 }
 
+test("the showroom orbit keeps both bumpers and the far wheel inside the crop", () => {
+  const s = session([1], 2),
+    p = driver(0);
+  const origin = trackPosition(0, 0, chassisHeight);
+  for (const aspect of [
+    21 / 9,
+    16 / 9,
+    1.6,
+    1.5,
+    4 / 3,
+    1.2,
+    1.1,
+    1,
+    0.8,
+    9 / 16,
+    9 / 19.5,
+    0.39,
+  ]) {
+    for (let i = 0; i < 120; i++) {
+      s.clock = i * 0.3;
+      const { viewProjection } = raceCamera(s, p, origin, aspect);
+      for (const d of [-2.32, 2.28])
+        for (const lane of [-0.965, 0.965])
+          for (const h of [0.15, 0.98]) {
+            const [x, y] = screen(viewProjection, trackPosition(d, lane, h));
+            assert.ok(
+              x > 0.045 && x < 0.955 && y > 0.12 && y < 0.86,
+              `crop at ${aspect}, ${s.clock}: ${x},${y}`,
+            );
+          }
+    }
+  }
+});
+
 test("the player stays within the instruments in landscape and on tall phones, even through banked bends", () => {
   for (const aspect of [16 / 9, 4 / 3, 9 / 19.5])
     for (let d = 0; d < 1840; d += 15) {
