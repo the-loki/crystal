@@ -12,13 +12,16 @@ const vertexLayout: GPUVertexBufferLayout = {
   ],
 };
 
-function batchLayout(device: GPUDevice) {
+function batchLayout(device: GPUDevice, motion: boolean) {
   const { VERTEX, FRAGMENT } = GPUShaderStage;
   return device.createBindGroupLayout({
     entries: [
       { binding: 0, visibility: VERTEX | FRAGMENT, buffer: { type: "uniform" } },
       { binding: 1, visibility: VERTEX, buffer: { type: "read-only-storage" } },
       { binding: 2, visibility: VERTEX, buffer: { type: "read-only-storage" } },
+      ...(motion
+        ? [{ binding: 3, visibility: VERTEX, buffer: { type: "read-only-storage" as const } }]
+        : []),
     ],
   });
 }
@@ -124,7 +127,7 @@ export function pipelines(
   format: GPUTextureFormat,
   uniform: GPUBuffer,
   shadowSize: number,
-  { surfaceWGSL = "", skyWGSL, material, shadow: plugin }: RendererOptions,
+  { surfaceWGSL = "", skyWGSL, material, shadow: plugin, motion = false }: RendererOptions,
   custom?: ShadowPass,
   lights?: LightPass,
 ) {
@@ -135,10 +138,10 @@ export function pipelines(
   });
   const mesh = device.createShaderModule({
     label: "Mesh",
-    code: `${material?.code ?? ""}\n${meshSource(surfaceWGSL, plugin?.wgsl, lights?.wgsl)}`,
+    code: `${material?.code ?? ""}\n${meshSource(surfaceWGSL, plugin?.wgsl, lights?.wgsl, motion)}`,
   });
-  const sky = device.createShaderModule({ label: "Sky", code: skySource(skyWGSL) });
-  const batch = batchLayout(device);
+  const sky = device.createShaderModule({ label: "Sky", code: skySource(skyWGSL, motion) });
+  const batch = batchLayout(device, motion);
   const shadow = custom ?? shadowPass(allocation, device, shadowSize);
   const caster = device.createRenderPipeline({
     label: "Shadow casters",
@@ -157,6 +160,9 @@ export function pipelines(
     srgb: Number(format.endsWith("-srgb")),
     linearHDR: Number(format === "rgba16float"),
   };
+  const targets: GPUColorTargetState[] = [{ format }];
+  if (motion) targets.push({ format: "rg16float" });
+  const depthFormat = motion ? "depth32float" : "depth24plus";
   function compile(count: number) {
     const forward = device.createRenderPipeline({
       label: "Forward",
@@ -166,10 +172,10 @@ export function pipelines(
       fragment: {
         module: mesh,
         entryPoint: "shade",
-        targets: [{ format }],
+        targets,
         constants,
       },
-      depthStencil: { format: "depth24plus", depthWriteEnabled: true, depthCompare: "less" },
+      depthStencil: { format: depthFormat, depthWriteEnabled: true, depthCompare: "less" },
     });
     const background = device.createRenderPipeline({
       label: "Sky",
@@ -179,10 +185,10 @@ export function pipelines(
       fragment: {
         module: sky,
         entryPoint: "skyFragment",
-        targets: [{ format }],
+        targets,
         constants,
       },
-      depthStencil: { format: "depth24plus", depthWriteEnabled: false, depthCompare: "less-equal" },
+      depthStencil: { format: depthFormat, depthWriteEnabled: false, depthCompare: "less-equal" },
     });
     const environment = device.createBindGroup({
       layout: background.getBindGroupLayout(0),
@@ -200,6 +206,6 @@ export function pipelines(
     }
     return mode;
   }
-  return { cull, batch, shaders, shadow, caster, maps, material, lights };
+  return { motion, cull, batch, shaders, shadow, caster, maps, material, lights };
 }
 export type Pipelines = ReturnType<typeof pipelines>;

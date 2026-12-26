@@ -26,7 +26,7 @@ function renderViews(device: NativeDevice, host: NativeHost, frames: Iterable<Te
 
 ## 输入约定
 
-`TemporalFrame` 在色调映射和 UI 合成之前提交。现有浏览器 Renderer 的显示画面不具备这组输入。原生渲染路径需要另外输出 HDR、深度和包含物体运动的速度缓冲。
+`TemporalFrame` 在色调映射和 UI 合成之前提交。浏览器可用[渲染器的运动向量选项](renderer.md#单采样深度与运动向量)配合[线性 HDR 场景](post.md#线性-hdr)，在同一帧取得 WebGPU 格式的颜色、深度与速度，验证下表的像素约定。传给 `renderer.render` 的组合矩阵应使用未抖动的相机和投影。原生接入仍需独立提供视图及投影矩阵、资源状态、同步点和可供 SDK 使用的原生对象，浏览器的 `GPUTexture` 无法直接提交给 `TemporalSession`。
 
 | 字段                       | 约定                                                                                                                           |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
@@ -56,4 +56,4 @@ function renderViews(device: NativeDevice, host: NativeHost, frames: Iterable<Te
 3. 任一录制步骤抛错时 `cancel` 丢弃未发布的命令并恢复状态。宿主须保证抛错前没有不可撤销的提交，或自行等待已提交的失败工作。`retire(after)` 把旧上下文排入回收，等待最近成功帧的输出完成点，`undefined` 表示没有成功帧。之后再用该视图会重新初始化。
 4. 同视图重复或倒序帧会被拒绝。首帧、跳帧、显式 `reset: true` 会清空历史。质量、尺寸、曝光模式、深度方向或 XeSS 遮罩开关改变时重建上下文。`release(view)` 释放单个视图，`destroy()` 释放整组。设备丢失后由宿主清理设备相关对象，并重新探测。切换时注意 [DLSS 释放前完成已提交工作](https://github.com/NVIDIA-RTX/Streamline/blob/625db07d4bca5abc67d781c42af7e7fb0761f1b6/docs/ProgrammingGuideDLSS.md#L270-L288)和 XeSS 的 [D3D12](https://github.com/intel/xess/blob/de0fb9c1c510661c571164e1418ceca8101dab69/doc/xess_sr_developer_guide_english.md#L605-L609)、[Vulkan](https://github.com/intel/xess/blob/de0fb9c1c510661c571164e1418ceca8101dab69/doc/xess_sr_developer_guide_english.md#L785-L789) 重初始化要求。
 
-`pnpm test` 使用记录调用的宿主验证参数、视图隔离、相机矩阵、失败路径和回收顺序。`pnpm test:gpu` 验证浏览器的独立后处理。原生接入还须在目标设备上运行 SDK 与图形调试层，逐帧检查静止细线、横移、移动物体、切镜、粒子遮罩和曝光突变，验证等待、设备重建及资源释放。仓库中的测试无法证明厂商 SDK 的画质或性能。
+`pnpm test` 使用记录调用的宿主验证参数、视图隔离、相机矩阵、失败路径和回收顺序。`pnpm test:gpu` 验证浏览器中实际写出的 HDR、深度与运动向量，以及独立后处理。原生接入还须在目标设备上运行 SDK 与图形调试层，逐帧检查静止细线、横移、移动物体、切镜、粒子遮罩和曝光突变，验证等待、设备重建及资源释放。仓库中的测试无法证明厂商 SDK 的画质或性能。

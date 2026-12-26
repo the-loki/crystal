@@ -578,3 +578,12 @@ export async function checkRoughGrazing(device: GPUDevice) {
     scene.destroy();
   }
 }
+
+export {
+  checkMotion,
+  checkMotionBudget,
+  checkMotionIdentity,
+  checkMotionPerspective,
+  checkMotionValidation,
+  checkMotionVisibility,
+} from "./motion.ts";

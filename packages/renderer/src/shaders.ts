@@ -1,6 +1,7 @@
 import { surfaces } from "./surfaces.ts";
 
-const shared = /* wgsl */ `
+function shared(motion = false) {
+  return /* wgsl */ `
 struct Frame {
   camera: mat4x4f,
   eye: vec4f,
@@ -12,6 +13,7 @@ struct Frame {
   fog: vec4f,
   light: mat4x4f,
   clipPlane:vec4f,
+  ${motion ? "previousCamera:mat4x4f, pixels:vec4f," : ""}
 }
 struct Instance {
   model: mat4x4f,
@@ -21,9 +23,10 @@ struct Instance {
 @group(0) @binding(0) var<uniform> frame: Frame;
 @group(0) @binding(1) var<storage, read> instances: array<Instance>;
 `;
+}
 
 export const cullSource =
-  shared +
+  shared() +
   /* wgsl */ `
 struct Draw {
   indexCount: u32,
@@ -65,9 +68,27 @@ fn cull(@builtin(global_invocation_id) id: vec3u) {
 }
 `;
 
-const lighting =
-  shared +
-  /* wgsl */ `
+const velocity = /* wgsl */ `
+struct TemporalOutput{
+  @location(0) color:vec4f,
+  @location(1) motion:vec2f,
+}
+fn displacement(pixel:vec2f,previous:vec4f)->vec2f{
+  if(previous.w<=1e-6){return vec2f(0);}
+  let previousUV=previous.xy/previous.w*vec2f(0.5,-0.5)+0.5;
+  let unjittered=pixel-frame.pixels.zw;
+  return clamp(previousUV*frame.pixels.xy-unjittered,vec2f(-65504),vec2f(65504));
+}
+`;
+function output(motion: boolean) {
+  return motion ? "TemporalOutput" : "@location(0) vec4f";
+}
+
+function lighting(motion: boolean) {
+  return (
+    shared(motion) +
+    (motion ? velocity : "") +
+    /* wgsl */ `
 override srgb:bool;
 override linearHDR:bool;
 fn display(rgb:vec3f)->vec3f {
@@ -87,11 +108,13 @@ fn skyColor(direction:vec3f) -> vec3f {
   return sky + frame.radiance.rgb * (disk*4.0 + halo);
 }
 
-`;
+`
+  );
+}
 
-export function skySource(custom = "return sky;") {
+export function skySource(custom = "return sky;", motion = false) {
   return (
-    lighting +
+    lighting(motion) +
     /* wgsl */ `
 fn atmosphere(direction:vec3f,sky:vec3f)->vec3f {
   ${custom}
@@ -104,20 +127,23 @@ struct Sky {
   let corner = vec2f(f32((id << 1u)&2u),f32(id&2u))*2.0-1.0;
   return Sky(vec4f(corner,1,1),corner);
 }
-@fragment fn skyFragment(s: Sky)->@location(0) vec4f{
+@fragment fn skyFragment(s: Sky)->${output(motion)}{
   let rows=transpose(frame.camera);
   let axisX=rows[0].xyz-s.clip.x*rows[3].xyz;
   let axisY=rows[1].xyz-s.clip.y*rows[3].xyz;
   let d=normalize(cross(axisX,axisY));
   let forward=select(rows[3].xyz,rows[2].xyz,dot(rows[3].xyz,rows[3].xyz)<0.000001);
   let dir=select(-d,d,dot(d,forward)>0.0);
-  return vec4f(display(atmosphere(dir,skyColor(dir))),1);
+  let color=vec4f(display(atmosphere(dir,skyColor(dir))),1);
+  return ${motion ? "TemporalOutput(color,displacement(s.position.xy,frame.previousCamera*vec4f(dir,0)))" : "color"};
 }
 `
   );
 }
 
-const vertexSource = /* wgsl */ `
+function vertexSource(motion: boolean) {
+  return /* wgsl */ `
+${motion ? "@group(0) @binding(3) var<storage, read> previous:array<mat4x4f>;" : ""}
 @group(0) @binding(2) var<storage, read> visible: array<u32>;
 
 @group(2) @binding(0) var lightmap:texture_2d<f32>;
@@ -137,6 +163,7 @@ struct Fragment {
   @location(2) uv: vec2f,
   @location(3) color: vec4f,
   @location(4) @interpolate(flat) material: vec4f,
+  ${motion ? "@location(5) previousClip:vec4f," : ""}
 }
 
 fn unit(v:vec3f)->vec3f {
@@ -156,11 +183,13 @@ fn normalWorld(model:mat4x4f,n:vec3f)->vec3f {
 }
 
 @vertex fn forward(v:Vertex,@builtin(instance_index) i:u32) -> Fragment {
-  let instance=instances[visible[i*2u]];
+  let index=visible[i*2u];
+  let instance=instances[index];
   let world=instance.model*vec4f(v.position,1);
   let color=vec4f(v.color.rgb*instance.tint.rgb,v.color.a);
   let material=vec4f(instance.material.xy,instance.tint.a,instance.material.z);
-  return Fragment(frame.camera*world,world.xyz,normalWorld(instance.model,v.normal),v.uv,color,material);
+  return Fragment(frame.camera*world,world.xyz,normalWorld(instance.model,v.normal),v.uv,color,material
+    ${motion ? ",frame.previousCamera*(previous[index]*vec4f(v.position,1))" : ""});
 }
 
 struct Surface {
@@ -172,6 +201,7 @@ struct Surface {
   occlusion: f32,
 }
 `;
+}
 
 const brdf = /* wgsl */ `
 const INV_PI=0.318309886;
@@ -227,7 +257,7 @@ fn filterShadow(uv:vec2f,depth:f32)->f32 {
 }
 `;
 
-function shadeSource(local: string) {
+function shadeSource(local: string, motion: boolean) {
   return /* wgsl */ `
 fn shadow(world:vec3f,n:vec3f)->f32 {
   if(frame.sun.w==0.0){return 1.0;}
@@ -239,7 +269,7 @@ fn shadow(world:vec3f,n:vec3f)->f32 {
   let depth=pos.z-frame.ambient.w*(1.0+3.0*slope);
   return mix(filterShadow(uv,depth),1.0,smoothstep(0.92,1.0,edge));
 }
-@fragment fn shade(f:Fragment) -> @location(0) vec4f {
+@fragment fn shade(f:Fragment) -> ${output(motion)} {
   var s=material(f);
   s.roughness=clamp(s.roughness,0.065,1.0);
   s.metallic=saturate(s.metallic);
@@ -253,11 +283,20 @@ fn shadow(world:vec3f,n:vec3f)->f32 {
   let light=sun*shadow(f.world,s.normal)+bounce(s,v,f0,nv,baked)+s.emission${local ? "+localLights(f,s,v,f0,nv)" : ""};
   let density=length(toCamera)*frame.fog.a;
   let fogged=mix(light,frame.fog.rgb,1.0-exp(-density*density));
-  return vec4f(display(fogged),1.0);
+  let color=vec4f(display(fogged),1.0);
+  return ${motion ? "TemporalOutput(color,displacement(f.position.xy,f.previousClip))" : "color"};
 }
 `;
 }
 
-export function meshSource(custom: string, shadow = standardShadow, local = "") {
-  return lighting + shadow + vertexSource + surfaces(custom) + brdf + local + shadeSource(local);
+export function meshSource(custom: string, shadow = standardShadow, local = "", motion = false) {
+  return (
+    lighting(motion) +
+    shadow +
+    vertexSource(motion) +
+    surfaces(custom) +
+    brdf +
+    local +
+    shadeSource(local, motion)
+  );
 }

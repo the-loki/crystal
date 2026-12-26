@@ -63,17 +63,56 @@ function makeScene(
 
 常规绘制无需读回。提交后按需调用 `await renderer.readStats()`。
 
-| 字段             | 含义                                                     |
-| ---------------- | -------------------------------------------------------- |
-| `instances`      | 输入实例总数                                             |
-| `batches`        | 非空批次数                                               |
-| `visible`        | GPU 写入相机间接参数的实例总数，包含被其他物体遮住的实例 |
-| `visibleByBatch` | 按原始批次顺序读取的相机实例数，空批次为 0               |
-| `uploadedBytes`  | 此帧实际写入实例缓冲的字节数，不含网格、常量和间接参数   |
+| 字段             | 含义                                                         |
+| ---------------- | ------------------------------------------------------------ |
+| `instances`      | 输入实例总数                                                 |
+| `batches`        | 非空批次数                                                   |
+| `visible`        | GPU 写入相机间接参数的实例总数，包含被其他物体遮住的实例     |
+| `visibleByBatch` | 按原始批次顺序读取的相机实例数，空批次为 0                   |
+| `uploadedBytes`  | 此帧写入实例与历史变换缓冲的字节数，不含网格、常量和间接参数 |
+
+## 单采样深度与运动向量
+
+```ts
+const post = new PostProcessor(device, format, { hdr: true, memory });
+const renderer = new Renderer(device, post.sceneFormat, { motion: true, memory });
+
+function draw(frame, target, jitter, cameraCut) {
+  const encoder = device.createCommandEncoder();
+  renderer.render(encoder, post.source(frame.width, frame.height), {
+    ...frame,
+    msaa: false,
+    jitter,
+    resetHistory: cameraCut,
+  });
+  const color = post.sourceTexture();
+  const { depth, motion, jitter: applied, reset, preExposure } = renderer.temporalInputs();
+  inspectScene(encoder, { color, depth, motion, jitter: applied, reset, preExposure });
+  post.render(encoder, target, { antialias: true });
+  drawUI(encoder, target);
+  device.queue.submit([encoder.finish()]);
+}
+```
+
+这里的 `inspectScene` 为宿主可选的采样或复制操作。启用 `motion` 时，前向通道同时写颜色、深度和速度。省略 `msaa` 时自动单采样，显式开启 MSAA 会抛错。单独使用速度缓冲也可配合 SDR 目标。要准备[原生时域超分](temporal.md)所需的线性颜色，请使用 HDR 场景。浏览器仅提供 WebGPU 纹理。
+
+| 输出          | 数据含义                                                                                    |
+| ------------- | ------------------------------------------------------------------------------------------- |
+| `depth`       | `depth32float`，近面 0，远面及天空 1，保留此帧实际投影的设备深度。                          |
+| `motion`      | `rg16float`，当前可见表面投向前帧的位置减去当前位置，以渲染像素为单位，右和下为正，不扩张。 |
+| `jitter`      | 施加在当前投影上的渲染像素偏移，向右向下为正，每轴在 −0.5 至 0.5 内，默认零。               |
+| `preExposure` | 正值，取自 `environment.exposure`，默认 1。                                                 |
+| `reset`       | 首帧、渲染尺寸变化或显式 `resetHistory: true` 时为真，对应的运动向量全为零。                |
+
+传入未抖动的 `camera.viewProjection`。渲染器让剔除、光源瓦片、颜色和深度使用同一投影。速度由前帧未抖动的相机和模型矩阵计算，扣除当前抖动。天空按无限远方向处理透视相机旋转，平移时保持静止。正交天空、前帧投影在相机后方的像素以及找不到历史的实例都输出零向量。覆盖不透明刚体和仿射实例变换，未跟踪骨骼变形、程序材质动画、粒子、透明度或遮挡历史。
+
+- 默认按同一网格下的实例对象身份匹配。若每帧重建实例对象，可提供同网格内唯一的 `motionId`，使用字符串或安全整数。批次拆分、换序和空批次不会改变匹配。更换网格或缺席一帧会使该实例的历史失效。不要把刚移除实体的 ID 立即给另一个实体复用。修改实例或标识时仍应递增批次版本。
+- 切镜、跳帧或放弃已录制的命令后，在下一帧设置 `resetHistory: true`。每个视图使用独立的渲染器。仅在 `render` 成功返回后读取 `temporalInputs()`，编码失败时保留上次成功的历史。
+- 两张纹理与场景等大，可绑定采样或复制。它们归渲染器所有，下一帧会覆盖内容，改变尺寸或卸载会销毁旧纹理。纹理用作后续通道输入时，应在提交前完成相关编码。
 
 ## 光照与材质
 
-`msaa` 和 `shadows` 默认开启，分别控制 4 倍多重采样和单张平行光深度图。关闭阴影会裁掉阴影绘制，深度图保留用于再次开启。`environment` 可覆盖以下参数。
+常规路径的 `msaa` 和 `shadows` 默认开启，分别控制 4 倍多重采样和单张平行光深度图。关闭阴影会裁掉阴影绘制，深度图保留用于再次开启。`environment` 可覆盖以下参数。
 
 | 参数                                         | 调整方式                                                                                                                                        |
 | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -99,7 +138,7 @@ const renderer = new Renderer(device, format, {
 
 ## 验证
 
-`packages/renderer/test/browser.ts` 导出 `checkRenderer(device)`。在浏览器的真实 WebGPU 设备上，它读取离屏像素与间接计数，覆盖 8,193 实例单批次、画外投影、版本缓存、全剔除、空批次、抗锯齿、输出格式、灯光贴图、程序表面、生命周期和验证错误。每次读回都等待 GPU，测试耗时不代表正常渲染帧率。
+`packages/renderer/test/browser.ts` 导出 `checkRenderer(device)`。在浏览器的真实 WebGPU 设备上，它读取离屏像素与间接计数，覆盖 8,193 实例单批次、画外投影、版本缓存、全剔除、空批次、抗锯齿、输出格式、灯光贴图、程序表面、生命周期和验证错误。运动测试另行读取深度和双通道速度，验证透视相机、抖动、遮挡、批次换序、切镜与预算失败恢复。每次读回都等待 GPU，测试耗时不代表正常渲染帧率。
 
 ## 多视角和纹理
 
@@ -114,6 +153,8 @@ const renderer = new Renderer(device, format, {
 通过 `new Renderer(device, format, { memory: engine.resources })` 接入[共享预算](resources.md)。省略 `memory` 时保持原有调用方式。帧常量、阴影深度、两张默认材质图、网格、实例与间接参数、主深度和 MSAA 目标均在分配前预留容量。读回时为映射缓冲同时预留 RAM 和 VRAM。共享网格只在创建它的渲染器计费，外部目标和传入的贴图由宿主登记。这里估算载荷，不含驱动对齐或浏览器内部副本。
 
 版本缓存用弱引用识别批次，实例列表和用户贴图无需交给缓存长期持有。静态批次上传后立即归还打包暂存。动态批次复用暂存，实例数不超过容量四分之一并持续 30 帧时尝试缩容。若剩余预算无法同时容纳新旧缓冲，该轮保留旧缓冲。空批次不占绘制槽位，多余的槽位当帧释放。
+
+启用 `motion` 后，单采样深度与速度每像素合计占 8 字节 VRAM，帧常量在 RAM 和 VRAM 中各增加 80 字节。每个批次按实例容量额外计入每实例 64 字节 VRAM。相机与有效实例的快照按每个矩阵 64 字节计入 RAM，动态更新期间需要同时容纳前后两份快照。静态版本稳定且历史变换已与当前帧一致时复用快照与 GPU 缓冲。预算未估算 JavaScript 索引表开销。关闭该选项时无需速度附件和历史缓冲。
 
 尺寸或容量切换期间要为新旧资源同时留出额度。分配失败会抛出 `BudgetError`，宿主可降低分辨率、实例数或关闭 MSAA 后重新编码。已销毁的 GPU 对象仍计入 `pending`，直到队列完成。最后提交后销毁渲染器并等待 `device.queue.onSubmittedWorkDone()`，可核对预算是否回到创建前的水平。
 

@@ -71,6 +71,7 @@ function scene(device: GPUDevice, settings: LightOptions = {}, extra: RendererOp
         environment,
         msaa,
         shadows: Boolean(extra.shadow),
+        ...(extra.motion ? { jitter: [0.25, -0.25] as const } : {}),
       });
       encoder.copyTextureToBuffer({ texture: target }, { buffer: pixels, bytesPerRow: 256 }, [
         width,
@@ -279,6 +280,10 @@ export async function checkLampBudget(device: GPUDevice) {
 }
 
 export async function checkCombinedLighting(device: GPUDevice) {
+  for (const motion of [false, true]) await combinedLighting(device, motion);
+}
+
+async function combinedLighting(device: GPUDevice, motion: boolean) {
   const layout = device.createBindGroupLayout({
     entries: [{ binding: 0, visibility: GPUShaderStage.FRAGMENT, buffer: { type: "uniform" } }],
   });
@@ -296,6 +301,7 @@ export async function checkCombinedLighting(device: GPUDevice) {
     device,
     { tileSize: 8 },
     {
+      motion,
       shadow,
       material: { code: "@group(3) @binding(0) var<uniform> accent:vec4f;", layout, group },
       surfaceWGSL: "s.emission=accent.rgb;",
