@@ -16,6 +16,7 @@ import { engrave } from "./inlay.ts";
 import type { Update } from "./kit.ts";
 import { type Kind, type Site, types } from "./kit.ts";
 import { lamps } from "./lights.ts";
+import { meridian } from "./meridian.ts";
 import { pennants } from "./pennants.ts";
 import { sentinels } from "./sentinel.ts";
 import { shrines } from "./shrines.ts";
@@ -91,6 +92,7 @@ export function createTemple(
     shrines(site);
     animated.push(clock(site));
     sentinels(site);
+    meridian(site);
     thresholds(site);
     gatehouse(site, gates[1][0]);
     cloister(site);

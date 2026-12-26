@@ -562,3 +562,29 @@ test("Windrows of fallen leaves hug the gutters and courtyard edges below the wa
   assert.equal(zones.size, 6);
   scene.destroy();
 });
+
+test("Ruined meridian ribs frame the upper sanctuary and its curved steps end outside the combat floor", () => {
+  const { renderer, art, data, surfaces } = stage();
+  const scene = createTemple(renderer, art);
+  const top = [0, 0],
+    tiers = new Set<number>();
+  for (const { mesh, pbr, instances } of scene.batches) {
+    if (!pbr || surfaces.get(pbr) !== 702) continue;
+    const v = data.get(mesh)?.vertices;
+    assert.ok(v);
+    for (const { model } of instances)
+      for (let i = 0; i < v.length; i += 12) {
+        const [x, y, z] = transformPoint(model, [v[i], v[i + 1], v[i + 2]]);
+        if (z < 62 || z > 68 || Math.abs(x) > 21) continue;
+        if (y > 8) {
+          assert.ok(Math.abs(x) > 5.7);
+          const side = Number(x > 0);
+          top[side] = Math.max(top[side], y);
+        }
+        if (y > 0.1 && y < 1.9 && Math.hypot(x, z - 54) > 20.6) tiers.add(Math.floor(y * 4));
+      }
+  }
+  assert.ok(Math.min(...top) > 12 && Math.max(...top) > 17);
+  assert.ok(tiers.size >= 4);
+  scene.destroy();
+});
