@@ -9,6 +9,8 @@ import { createLighting } from "@crystal/scenery/lighting";
 import type { Screen } from "@crystal/scenery/mount";
 import { loadScans, type Scans } from "@crystal/scenery/scans";
 import { createStage, type Stage } from "@crystal/scenery/stage";
+import { cloudShadowOperations } from "@crystal/sky/agent";
+import { CloudShadows } from "@crystal/sky/shadows";
 import { withPackedBytes } from "@crystal/streaming";
 import { createBeacon, islandGarden } from "./beacon.ts";
 import { arcadeLight } from "./bounce.ts";
@@ -240,6 +242,16 @@ export function createScene(engine: Engine<RaceInput>, screen: Screen) {
         motion: { mode: blur ? "half" : "off" },
         ...coastLight(params.get("light") ?? ""),
         indirect: 1.35,
+        ...(params.get("cloudShadows") !== "off" && {
+          cloudShadows: (sky) =>
+            new CloudShadows(engine.surface.device, sky, {
+              memory,
+              span: 5952,
+              size: 384,
+              steps: 28,
+              strength: 0.382,
+            }),
+        }),
         ...(params.get("reflections") !== "sky" && {
           local: (probe) => {
             const capture = new LocalReflections(engine.surface.device, probe, {
@@ -269,7 +281,14 @@ export function createScene(engine: Engine<RaceInput>, screen: Screen) {
     const content = scope.own(await scenery(engine, scans, stage));
     return {
       systems: content.systems,
-      operations: [...stage.operations(), ...scans.operations, ...lighting.operations],
+      operations: [
+        ...stage.operations(),
+        ...scans.operations,
+        ...lighting.operations,
+        ...(stage.cloudShadows
+          ? cloudShadowOperations(stage.cloudShadows, "stage.clouds.shadow")
+          : []),
+      ],
       draw: content.draw,
       stats: content.stats,
     };
