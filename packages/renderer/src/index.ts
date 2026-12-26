@@ -47,6 +47,7 @@ export type {
   ShadowFrame,
   ShadowMap,
   ShadowPass,
+  Sky,
   SurfaceKind,
   TemporalInputs,
   Vec3,

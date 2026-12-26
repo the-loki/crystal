@@ -173,6 +173,10 @@ export interface LocalLights {
   create(device: GPUDevice, memory?: Memory): LightPass;
 }
 
+export interface Sky extends ScreenBinding {
+  check?(): void;
+}
+
 export interface IndirectLight {
   readonly layout: readonly GPUBindGroupLayoutEntry[];
   readonly wgsl: string;
@@ -182,6 +186,7 @@ export interface IndirectLight {
 export interface RendererOptions {
   surfaceData?: boolean;
   indirect?: IndirectLight;
+  sky?: Sky;
   sampleDepth?: boolean;
   occlusion?: boolean;
   motion?: boolean;

@@ -1,0 +1,71 @@
+import { operation, schema as s } from "@crystal/agent";
+import type { Atmosphere, SkyOptions } from "./index.ts";
+import { pack, parameterBytes } from "./settings.ts";
+
+const direction = s.vector(3, { minimum: -1, maximum: 1 });
+const intensity = s.number({ minimum: 0, maximum: 256 });
+const radius = s.number({ minimum: 0.0001, maximum: 0.1 });
+const clouds = s.object({
+  coverage: s.optional(s.number({ minimum: 0, maximum: 1 })),
+  base: s.optional(s.number({ minimum: 10, maximum: 32000 })),
+  thickness: s.optional(s.number({ minimum: 10, maximum: 15000 })),
+  scale: s.optional(s.number({ minimum: 0.05, maximum: 20 })),
+  density: s.optional(s.number({ minimum: 0, maximum: 100 })),
+  steps: s.optional(s.integer({ minimum: 4, maximum: 96 })),
+  wind: s.optional(s.vector(2, { minimum: -1000, maximum: 1000 })),
+});
+const settings = s.object({
+  sunDirection: s.optional(direction),
+  sunIntensity: s.optional(intensity),
+  sunTint: s.optional(s.vector(3, { minimum: 0, maximum: 8 })),
+  sunRadius: s.optional(radius),
+  moonDirection: s.optional(direction),
+  moonIntensity: s.optional(intensity),
+  moonRadius: s.optional(radius),
+  stars: s.optional(s.number({ minimum: 0, maximum: 20 })),
+  rayleigh: s.optional(s.number({ minimum: 0, maximum: 8 })),
+  mie: s.optional(s.number({ minimum: 0, maximum: 12 })),
+  ozone: s.optional(s.number({ minimum: 0, maximum: 5 })),
+  anisotropy: s.optional(s.number({ minimum: -0.95, maximum: 0.95 })),
+  ground: s.optional(s.vector(3, { minimum: 0, maximum: 1 })),
+  clouds: s.optional(s.anyOf([s.boolean(), clouds])),
+});
+
+export function skyOperations(
+  sky: Atmosphere,
+  prefix = "sky",
+  apply?: (options: SkyOptions) => void,
+) {
+  const index = s.integer({ minimum: 0 });
+  const ops = [
+    operation({
+      id: `${prefix}.stats`,
+      permission: "read",
+      summary: "Inspect the sky, cloud allocation and update counters",
+      input: s.object({}),
+      run: () => sky.inspect(),
+    }),
+    operation({
+      id: `${prefix}.sample`,
+      permission: "debug",
+      summary: "Read HDR radiance and cloud transmission at one panorama pixel",
+      input: s.object({ x: index, y: index }),
+      run: ({ x, y }) => sky.readPixel(x, y),
+    }),
+  ];
+  if (apply)
+    ops.push(
+      operation({
+        id: `${prefix}.set`,
+        permission: "write",
+        summary: "Schedule a replacement set of weather overrides. Send {} to restore the scene.",
+        input: settings,
+        run(options) {
+          pack(new Float32Array(parameterBytes / 4), options);
+          apply(options);
+          return { scheduled: true };
+        },
+      }),
+    );
+  return ops;
+}

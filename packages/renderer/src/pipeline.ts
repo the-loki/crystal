@@ -167,6 +167,7 @@ export function pipelines(
     surfaceWGSL = "",
     indirect,
     skyWGSL,
+    sky: provider,
     material,
     shadow: plugin,
     motion = false,
@@ -188,7 +189,10 @@ export function pipelines(
       label: `Mesh ${variant}`,
       code: `${material?.code ?? ""}\n${meshSource(surfaceWGSL, plugin?.wgsl, lights?.wgsl, motion, variant, indirect?.wgsl, surfaceData)}`,
     });
-  const sky = device.createShaderModule({ label: "Sky", code: skySource(skyWGSL, motion) });
+  const sky = device.createShaderModule({
+    label: "Sky",
+    code: skySource(skyWGSL, motion, provider?.wgsl),
+  });
   const batch = batchLayout(device, motion);
   const shadow = custom ?? shadowPass(allocation, device, shadowSize);
   const maps = lightmaps(device, allocation, lights, indirect);
@@ -234,12 +238,13 @@ export function pipelines(
     });
     const environment = device.createBindGroup({
       layout: background.getBindGroupLayout(0),
-      entries: [{ binding: 0, resource: { buffer: uniform } }],
+      entries: [{ binding: 0, resource: { buffer: uniform } }, ...(provider?.entries ?? [])],
     });
     return { forward, background, environment, count };
   }
   const modes = new Map<number, ReturnType<typeof compile>>();
   function shaders(msaa = true) {
+    provider?.check?.();
     const count = msaa ? 4 : 1;
     let mode = modes.get(count);
     if (!mode) {

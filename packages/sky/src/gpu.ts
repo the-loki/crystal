@@ -1,0 +1,162 @@
+import type { Optional } from "@crystal/core";
+import { timedPass } from "@crystal/graph";
+import { type Memory, textureBytes } from "@crystal/resources";
+import { scattering } from "./air.ts";
+import { panorama } from "./clouds.ts";
+import { noise } from "./noise.ts";
+import { parameterBytes } from "./settings.ts";
+
+const air = { width: 256, height: 96 };
+const hdr = "rgba16float";
+function sampled() {
+  return GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING;
+}
+
+function pipeline(device: GPUDevice, label: string, code: string) {
+  const module = device.createShaderModule({ label, code });
+  return device.createComputePipeline({ label, layout: "auto", compute: { module } });
+}
+
+function dispatch(
+  device: GPUDevice,
+  program: GPUComputePipeline,
+  resources: GPUBindingResource[],
+  x: number,
+  y: number,
+  z = 1,
+) {
+  const group = device.createBindGroup({
+    layout: program.getBindGroupLayout(0),
+    entries: resources.map((resource, binding) => ({ resource, binding })),
+  });
+  return (encoder: GPUCommandEncoder) => {
+    const pass = encoder.beginComputePass(timedPass(encoder, { label: program.label }));
+    pass.setPipeline(program);
+    pass.setBindGroup(0, group);
+    pass.dispatchWorkgroups(Math.ceil(x), Math.ceil(y), Math.ceil(z));
+    pass.end();
+  };
+}
+
+export function images(device: GPUDevice, memory: Optional<Memory>, width: number, height: number) {
+  const panoramaBytes = textureBytes({ width, height, format: hdr });
+  const airBytes = textureBytes({ ...air, format: hdr });
+  const ticket = memory?.reserve("Sky panorama and scattering", {
+    vram: panoramaBytes + airBytes + parameterBytes,
+    ram: parameterBytes * 2,
+  });
+  const resources: (GPUBuffer | GPUTexture)[] = [];
+  function destroy() {
+    for (const item of resources) item.destroy();
+    ticket?.release(resources.length ? device.queue.onSubmittedWorkDone() : undefined);
+    resources.length = 0;
+  }
+  try {
+    const params = device.createBuffer({
+      label: "Sky parameters",
+      size: parameterBytes,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    });
+    resources.push(params);
+    const lut = device.createTexture({
+      label: "Sky scattering",
+      size: air,
+      format: hdr,
+      usage: sampled(),
+    });
+    resources.push(lut);
+    const output = device.createTexture({
+      label: "Sky panorama",
+      size: { width, height },
+      format: hdr,
+      usage: sampled() | GPUTextureUsage.COPY_SRC,
+    });
+    resources.push(output);
+    const linear = device.createSampler({
+      magFilter: "linear",
+      minFilter: "linear",
+      addressModeU: "repeat",
+    });
+    const uniform = { buffer: params };
+    const table = lut.createView(),
+      view = output.createView();
+    const entries = [uniform, view, linear].map((resource, index) => ({
+      resource,
+      binding: index + 2,
+    }));
+    const scatter = dispatch(
+      device,
+      pipeline(device, "Sky scattering", scattering),
+      [uniform, table],
+      air.width / 8,
+      air.height / 8,
+    );
+    const build = [uniform, view, table, linear];
+    const clear = dispatch(
+      device,
+      pipeline(device, "Sky panorama", panorama(false)),
+      build,
+      width / 8,
+      height / 8,
+    );
+    return { params, output, entries, scatter, clear, build, destroy, airBytes, panoramaBytes };
+  } catch (error) {
+    destroy();
+    throw error;
+  }
+}
+
+export function cloudPrograms(device: GPUDevice) {
+  const field = pipeline(device, "Cloud noise", noise);
+  const clouds = pipeline(device, "Sky panorama", panorama(true));
+  const sampler = device.createSampler({
+    addressModeU: "repeat",
+    addressModeV: "repeat",
+    addressModeW: "repeat",
+    magFilter: "linear",
+    minFilter: "linear",
+  });
+  return { field, clouds, sampler };
+}
+
+export function volume(
+  device: GPUDevice,
+  memory: Optional<Memory>,
+  n: number,
+  sky: ReturnType<typeof images>,
+  programs: ReturnType<typeof cloudPrograms>,
+) {
+  const size = { width: n, height: n, depthOrArrayLayers: n };
+  const format = "rgba8unorm",
+    dimension = "3d";
+  const bytes = textureBytes({ ...size, format, dimension });
+  const ticket = memory?.reserve("Cloud noise", { vram: bytes });
+  let texture: Optional<GPUTexture>;
+  function destroy() {
+    texture?.destroy();
+    ticket?.release(texture ? device.queue.onSubmittedWorkDone() : undefined);
+  }
+  try {
+    texture = device.createTexture({
+      label: "Cloud noise",
+      size,
+      format,
+      dimension,
+      usage: sampled(),
+    });
+    const view = texture.createView();
+    const generate = dispatch(device, programs.field, [view], n / 4, n / 4, n / 4);
+    const resources = [...sky.build, view, programs.sampler];
+    const draw = dispatch(
+      device,
+      programs.clouds,
+      resources,
+      sky.output.width / 8,
+      sky.output.height / 8,
+    );
+    return { generate, draw, bytes, destroy, ready: false };
+  } catch (error) {
+    destroy();
+    throw error;
+  }
+}
