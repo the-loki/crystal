@@ -50,8 +50,8 @@ export const templeAssets = {
     kind: "data",
     width: 768,
     height: 768,
-    bytes: 85636,
-    sha256: "xdweE2rEhHxrdJsoOSkMI613RWphZPPmzFPVAPaqyxo=",
+    bytes: 381730,
+    sha256: "tEw+ARAMY2K0qnSD8iiTQ5WzqEpAtakHTT4yq3dR/lU=",
   },
   "blocks-base.webp": {
     kind: "color",

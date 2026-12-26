@@ -16,14 +16,16 @@ function showroom(aspect: number, clock: number): Rig {
   const portrait = smooth(1.32, 0.85, aspect);
   const orbit = 0.35 * Math.sin(clock * 0.38);
   const breathe = 0.127 * Math.sin(clock * 0.62);
+  const horizontal = (angle: number, width: number) =>
+    2 * Math.atan(Math.tan(angle * 0.5) * Math.max(1, width / aspect));
   return {
     eye: join(
       [-3.45 - orbit, 1.95 + breathe, -7.02 + orbit],
       [-4.21 - orbit, 2.31 + breathe, -8 + orbit],
       portrait,
     ),
-    target: join([1.467, 0.611, -1.315], [0, 0.51, -0.295], portrait),
-    fov: blend(0.565, 1.042, portrait) * Math.max(1, Math.min(1.28, 0.397 / aspect)),
+    target: join([1.38, 0.611, -1.26], [0, 0.51, -0.295], portrait),
+    fov: blend(horizontal(0.603, 16 / 9), horizontal(1.042, 0.52), portrait),
   };
 }
 function follow(s: Session, p: Driver, aspect: number): Rig {

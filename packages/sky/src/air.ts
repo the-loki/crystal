@@ -1,3 +1,5 @@
+import { corona } from "./corona.ts";
+
 export const medium = /* wgsl */ `
 struct Weather {
   sun: vec4f,
@@ -12,10 +14,30 @@ struct Weather {
   origin: vec4f,
   cloudLight: vec4f,
   key: vec4f,
+  profile: vec4f,
+  solar: vec4f,
 }
 const skyPi=3.141592654;
 const earth=6360.;
 const moonColor=vec3f(.45,.67,1.);
+
+fn tangent(h:f32)->f32 {
+  return -sqrt(h*(2.*earth+h))/(earth+h);
+}
+
+// Reserve the lower quarter of the LUT for rays hitting the ground. Pack
+// samples quadratically on either side of the tangent to resolve the limb.
+fn elevation(v:f32,h:f32)->f32 {
+  let edge=tangent(h);
+  let t=.75-v;
+  return edge+t*t*select(-(1.+edge)*16.,(1.-edge)/.5625,t>=0.);
+}
+
+fn atmosphereV(y:f32,h:f32)->f32 {
+  let edge=tangent(h);
+  if(y>=edge){return .75-.75*sqrt((y-edge)/(1.-edge));}
+  return .75+.25*sqrt((edge-y)/(1.+edge));
+}
 
 fn angularDirection(u:f32,y:f32)->vec3f {
   let angle=(u-.5)*(2.*skyPi);
@@ -71,14 +93,18 @@ fn incoming(h:f32,b:f32)->vec3f {
   return exp(-opticalDepth(path));
 }
 
-fn scatter(d:vec3f,source:vec4f,tint:vec3f)->vec3f {
-  if(source.w==0.||source.y< -.32){return vec3f(0);}
+fn scatter(d:vec3f,source:vec4f,tint:vec3f,ground:vec3f)->vec3f {
+  if((source.w==0.||source.y< -.32)&&all(ground==vec3f(0.))){return vec3f(0);}
   let h=weather.tint.w;
   let b=(earth+h)*d.y;
   let mu=clamp(dot(d,source.xyz),-1.,1.);
   let ray=vec3f(.005802,.013558,.0331)*(.75*(1.+mu*mu));
   let aerosol=.003996*cloudPhase(mu,weather.air.w);
-  let distance=atmosphereEnd(h,b);
+  var distance=atmosphereEnd(h,b);
+  if(weather.profile.x>0. && d.y<tangent(h)){
+    let delta=h*(2.*earth+h);
+    distance=delta/max(.000001,-b+sqrt(max(0.,b*b-delta)));
+  }
   var path=vec3f(0.);
   var integral=vec3f(0.);
   for(var i=0;i<24;i++){
@@ -91,7 +117,7 @@ fn scatter(d:vec3f,source:vec4f,tint:vec3f)->vec3f {
     integral+=transmission*toLight*(ray*step.x+aerosol*step.y);
     path+=step;
   }
-  return source.w*tint*integral/(4.*skyPi);
+  return source.w*tint*integral/(4.*skyPi)+ground*exp(-opticalDepth(path));
 }
 
 @compute @workgroup_size(8,8)
@@ -99,11 +125,24 @@ fn build(@builtin(global_invocation_id) id:vec3u){
   let size=textureDimensions(airMap);
   if(any(id.xy>=size)){return;}
   let uv=(vec2f(id.xy)+.5)/vec2f(size);
-  let d=angularDirection(uv.x,(1.-uv.y)*(1.-uv.y));
-  let sun=scatter(d,weather.sun,weather.tint.rgb);
-  let moon=scatter(d,weather.moon,moonColor);
+  let curved=weather.profile.x>0.;
+  let h=weather.tint.w;
+  let y=select((1.-uv.y)*(1.-uv.y),elevation(uv.y,h),curved);
+  let d=angularDirection(uv.x,y);
+  let edge=select(0.,tangent(h),curved);
+  var ground=vec3f(0.);
+  if(curved && y<edge){
+    let beam=weather.beam.rgb*max(0.,weather.sun.y)+weather.lunar.rgb*max(0.,weather.moon.y);
+    ground=weather.ground.rgb*(beam/skyPi+weather.ambient.rgb);
+  }
+  let visible=1.-weather.solar.w;
+  let sun=scatter(d,weather.sun,weather.tint.rgb*visible,ground);
+  let moon=scatter(d,weather.moon,moonColor,vec3f(0.));
   let twilight=weather.ground.w*vec3f(.002,.004,.011);
-  textureStore(airMap,id.xy,vec4f(sun+moon+twilight,1.));
+  let rim=(y-edge-.008)/.047;
+  let daylight=smoothstep(.0,.64,max(weather.solar.r,weather.solar.b));
+  let dusk=daylight*(vec3f(.20,.057,.016)*exp(-rim*rim)+vec3f(.006,.016,.044)*exp(-1.38*abs(y-edge)))*smoothstep(.87,1.,weather.solar.w);
+  textureStore(airMap,id.xy,vec4f(sun+moon+twilight+dusk,1.));
 }
 `;
 
@@ -153,6 +192,7 @@ fn moonSurface(d:vec3f,a:Weather)->f32{
   return albedo*(.09+2.85*smoothstep(-.03,.13,dot(normal,a.sun.xyz)))*(.43+.57*elevation);
 }
 
+${corona}
 fn skyRadiance(d:vec3f)->vec3f{
   let a=skyWeather;
   let sky=textureSampleLevel(skyPanorama,skySampler,skyUV(d),0.);
@@ -162,6 +202,11 @@ fn skyRadiance(d:vec3f)->vec3f{
   let moon=1.-smoothstep(a.lunar.w-halfPixel,a.lunar.w+halfPixel,length(d-a.moon.xyz));
   let glare=exp(-length(d-a.sun.xyz)/.017);
   var bodies=(18.*disk+.46*glare)*a.beam.rgb;
+  var air=sky.rgb;
+  if(a.solar.w>0.){
+    bodies=corona(d,a,disk,moon,halfPixel);
+    air*=1.-moon*sky.a*smoothstep(.82,1.,a.solar.w)*.94;
+  }
   if(a.moon.w>0.){
     let halo=.37*exp(-length(d-a.moon.xyz)/(1.65*a.lunar.w));
     bodies+=halo*a.lunar.rgb;
@@ -171,6 +216,6 @@ fn skyRadiance(d:vec3f)->vec3f{
     let field=stars(d,pixel,78.)+stars(d,pixel,157.)*.55;
     bodies+=12.*a.ambient.w*field*smoothstep(.025,.28,d.y);
   }
-  return sky.rgb+sky.a*bodies;
+  return air+sky.a*bodies;
 }
 `;

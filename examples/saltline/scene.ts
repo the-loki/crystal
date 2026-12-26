@@ -8,7 +8,6 @@ import { createLighting } from "@crystal/scenery/lighting";
 import type { Screen } from "@crystal/scenery/mount";
 import { loadScans, type Scans } from "@crystal/scenery/scans";
 import { createStage, type Stage } from "@crystal/scenery/stage";
-import { daylight } from "@crystal/sky";
 import { createBeacon, islandGarden } from "./beacon.ts";
 import { arcadeLight } from "./bounce.ts";
 import { chaseView } from "./camera.ts";
@@ -20,6 +19,7 @@ import { createSpeedFx, speedSurfaceWGSL } from "./fx/index.ts";
 import { createGallery, galleryLights } from "./gallery.ts";
 import { createGates, gateSurfaceWGSL } from "./gates.ts";
 import { createIslands, islandSurfaceWGSL } from "./islands.ts";
+import { coastLight } from "./light.ts";
 import { createMarina, marinaSurfaceWGSL } from "./marina/index.ts";
 import { createRiviera, rivieraSurfaceWGSL } from "./riviera.ts";
 import { trackPosition } from "./road.ts";
@@ -154,7 +154,6 @@ function scenery(engine: Engine<RaceInput>, scans: Scans, stage: Stage) {
         lights: galleryLights(d),
         resetHistory: reset,
         environment: {
-          sunColor: [4.86, 4.15, 3.39],
           shadowCenter: focus,
           shadowRadius: 68,
           shadowBias: 0.000085,
@@ -224,24 +223,9 @@ export function createScene(engine: Engine<RaceInput>, screen: Screen) {
     const stage = scope.own(
       createStage(engine.surface, memory, {
         motion: { mode: blur ? "half" : "off" },
-        sky: {
-          ...daylight,
-          sunDirection: [-0.84, 0.637, -0.427],
-          sunIntensity: 6.6,
-          clouds: { ...daylight.clouds, coverage: 0.42 },
-        },
+        ...coastLight(new URLSearchParams(location.search).get("light") ?? ""),
         indirect: 1.35,
         irradiance: lighting.volume,
-        grade: {
-          stops: 0.07,
-          kelvin: 6670,
-          toe: 0.74,
-          shoulder: 0.37,
-          saturation: 1.12,
-          bleach: 0.53,
-          shadows: [-0.1, 0.02, 0.1],
-          highlights: [0.04, 0.025, -0.06],
-        },
         surfaceWGSL: shaders,
         resolution,
       }),
