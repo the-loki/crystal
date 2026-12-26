@@ -194,6 +194,18 @@ importers:
         specifier: 6.0.3
         version: 6.0.3
 
+  examples/tidelight:
+    dependencies:
+      '@crystal/2d':
+        specifier: workspace:*
+        version: link:../../packages/2d
+      '@crystal/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
+      '@crystal/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+
   packages/2d:
     dependencies:
       '@crystal/core':

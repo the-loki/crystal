@@ -1,0 +1,10 @@
+{
+  "name": "@crystal-example/tidelight",
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "@crystal/engine": "workspace:*",
+    "@crystal/2d": "workspace:*",
+    "@crystal/ui": "workspace:*"
+  }
+}

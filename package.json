@@ -7,7 +7,7 @@
     "node": ">=24.14.0"
   },
   "scripts": {
-    "test": "node --conditions=crystal --test 'packages/*/test/*.test.ts' 'scripts/*.test.mjs'",
+    "test": "node --conditions=crystal --test 'packages/*/test/*.test.ts' 'scripts/*.test.mjs' 'examples/*/test/*.test.ts'",
     "typecheck": "tsc --noEmit",
     "lint": "biome check . && node scripts/check-types.mjs",
     "format": "biome check --write .",
@@ -15,7 +15,10 @@
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
     "test:gpu": "node scripts/test-gpu.mjs",
     "bench": "node scripts/bench.mjs",
-    "test:browser": "node scripts/test-browser.mjs"
+    "test:browser": "node scripts/test-browser.mjs",
+    "examples": "node scripts/examples.mjs",
+    "dev": "pnpm examples && node scripts/server.mjs",
+    "test:examples": "node scripts/test-examples.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
