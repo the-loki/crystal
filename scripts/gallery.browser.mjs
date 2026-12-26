@@ -11,6 +11,73 @@ async function checkCard(page, name) {
   assert.equal(await img.evaluate((image) => image.naturalWidth >= 1280), true);
 }
 
+async function checkShelf(page, width, height) {
+  const layout = await page.evaluate(() => {
+    const cards = document.querySelector(".choices").getBoundingClientRect();
+    const last = document.querySelector(".choices button:last-child").getBoundingClientRect();
+    const arrows = document.querySelector(".shelf .switcher").getBoundingClientRect();
+    return {
+      gap: arrows.top < cards.top ? cards.top - arrows.bottom : arrows.left - cards.right,
+      empty: cards.right - last.right,
+      first: cards.left,
+      end: arrows.right,
+      tap: last.height,
+      bottom: last.bottom,
+      height: document.documentElement.scrollHeight,
+    };
+  });
+  assert.ok(layout.gap >= 18, `Crowded navigation at ${width} × ${height}`);
+  assert.ok(layout.empty < 1, `Unbalanced last row at ${width} × ${height}`);
+  assert.ok(layout.tap >= 44, `Small tap target at ${width} × ${height}`);
+  assert.ok(layout.bottom <= height - 5, `Clipped selection at ${width} × ${height}`);
+  assert.ok(layout.height <= height, `Vertical overflow at ${width} × ${height}`);
+  assert.ok(Math.abs(layout.end + layout.first - width) < 1, `Uneven gutters at ${width}`);
+}
+
+async function verifyTouch(context, server) {
+  const phone = await context.browser().newContext({
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 390, height: 844 },
+  });
+  try {
+    const page = await phone.newPage();
+    await page.goto(`${server.url}/#saltline`, { waitUntil: "networkidle" });
+    await checkCard(page, "saltline");
+    await button(page, "雨幕遗庭").tap();
+    await checkCard(page, "veilward");
+    await button(page, "查看实机截图").tap();
+    for (const file of [
+      "veilward",
+      "veilward-bridge",
+      "veilward-boss",
+      "veilward-storm",
+      "veilward-clear",
+      "veilward",
+    ]) {
+      const image = page.locator("#photos img");
+      await image.evaluate((img) => img.decode());
+      assert.equal(await image.getAttribute("src"), `./previews/${file}.webp`);
+      await button(page, "下一张").tap();
+    }
+    await button(page, "关闭截图").tap();
+    await checkCard(page, "veilward");
+    const touch = await phone.newCDPSession(page);
+    await touch.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x: 278, y: 175 }],
+    });
+    await touch.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [{ x: 112, y: 175 }],
+    });
+    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await checkCard(page, "momiji");
+  } finally {
+    await phone.close();
+  }
+}
+
 export async function verifyGallery(context, server, names) {
   const page = await context.newPage();
   const errors = [];
@@ -52,6 +119,15 @@ export async function verifyGallery(context, server, names) {
     await checkCard(page, "tidelight");
     await page.keyboard.press("ArrowRight");
     await checkCard(page, "saltline");
+    await button(page, "风切海岸").focus();
+    await page.keyboard.press("ArrowRight");
+    await checkCard(page, "veilward");
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.id), "veilward");
+    assert.equal(new URL(page.url()).hash, "#veilward");
+    await page.reload({ waitUntil: "networkidle" });
+    await checkCard(page, "veilward");
+    assert.equal(await page.locator("h1").innerText(), "雨幕遗庭");
+    assert.equal(await page.locator("#subtitle").innerText(), "VEILWARD");
     await page.keyboard.press("ArrowRight");
     await checkCard(page, "momiji");
     await page.mouse.move(1160, 340);
@@ -61,14 +137,19 @@ export async function verifyGallery(context, server, names) {
     await checkCard(page, "pinball");
     await page.emulateMedia({ reducedMotion: "reduce" });
     for (const [width, height] of [
+      [2560, 1440],
       [1440, 900],
+      [1051, 782],
       [1024, 768],
+      [900, 740],
       [785, 740],
+      [600, 822],
       [390, 844],
       [320, 640],
       [844, 390],
     ]) {
       await page.setViewportSize({ width, height });
+      await checkShelf(page, width, height);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
       assert.equal(overflow, false, `Horizontal overflow at ${width} x ${height}`);
       const clipped = await page.locator(".choices button").evaluateAll((buttons) =>
@@ -106,13 +187,15 @@ export async function verifyGallery(context, server, names) {
       }
     }
     assert.deepEqual(tapes, []);
+    await verifyTouch(context, server);
     await verifyReplay(page, "momiji", 1440, 900);
     await verifyReplay(page, "pinball", 320, 640);
     await verifyReplay(page, "saltline", 1440, 900);
+    await verifyReplay(page, "veilward", 1440, 900);
     await verifyReplay(page, "tidelight", 390, 844);
     assert.deepEqual(
       tapes,
-      ["momiji", "pinball", "saltline", "tidelight"].map(
+      ["momiji", "pinball", "saltline", "veilward", "tidelight"].map(
         (id) => `${server.url}/replays/${id}.json`,
       ),
     );
@@ -191,6 +274,13 @@ async function verifyReplay(page, id, width, height) {
         race.player.place === 1 &&
         race.player.penalty === 0,
     );
+  } else if (id === "veilward") {
+    const ward = await scene(page, "ward.state");
+    assert.equal(ward.phase, "victory");
+    assert.equal(ward.stage, "warden");
+    assert.equal(ward.kills, 6);
+    assert.ok(["S", "A", "B", "C"].includes(ward.rank));
+    assert.ok(ward.fury && ward.hero.health > 0);
   } else {
     const dive = await scene(page, "tide.status");
     assert.ok(dive.mode === "won" && dive.total === 18);
