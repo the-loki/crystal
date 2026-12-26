@@ -24,7 +24,7 @@ async function level(device: GPUDevice, texture: GPUTexture, mipLevel: number) {
   }
 }
 export async function textureLiveMipmaps(device: GPUDevice) {
-  const size = [13, 7] as const;
+  const size = { width: 13, height: 7 };
   const texture = device.createTexture({
     size,
     format: "rgba8unorm",
