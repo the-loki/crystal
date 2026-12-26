@@ -5,16 +5,27 @@ import { pack, parameterBytes } from "./settings.ts";
 const direction = s.vector(3, { minimum: -1, maximum: 1 });
 const intensity = s.number({ minimum: 0, maximum: 256 });
 const radius = s.number({ minimum: 0.0001, maximum: 0.1 });
+const fraction = s.number({ minimum: 0, maximum: 1 });
 const clouds = s.object({
-  coverage: s.optional(s.number({ minimum: 0, maximum: 1 })),
+  distance: s.optional(s.number({ minimum: 1000, maximum: 250000 })),
+  convection: s.optional(fraction),
+  cirrus: s.optional(fraction),
+  coverage: s.optional(fraction),
   base: s.optional(s.number({ minimum: 10, maximum: 32000 })),
   thickness: s.optional(s.number({ minimum: 10, maximum: 15000 })),
   scale: s.optional(s.number({ minimum: 0.05, maximum: 20 })),
   density: s.optional(s.number({ minimum: 0, maximum: 100 })),
   steps: s.optional(s.integer({ minimum: 4, maximum: 96 })),
+  offset: s.optional(s.vector(2, { minimum: -1e6, maximum: 1e6 })),
   wind: s.optional(s.vector(2, { minimum: -1000, maximum: 1000 })),
 });
+const transit = s.object({
+  progress: fraction,
+  inclination: s.optional(s.number({ minimum: -Math.PI, maximum: Math.PI })),
+});
 const settings = s.object({
+  horizon: s.optional(s.enum(["local", "planet"])),
+  eclipse: s.optional(s.anyOf([s.boolean(), transit])),
   sunDirection: s.optional(direction),
   sunIntensity: s.optional(intensity),
   sunTint: s.optional(s.vector(3, { minimum: 0, maximum: 8 })),

@@ -206,7 +206,7 @@ export async function checkSkyViews(device: GPUDevice) {
     usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
   });
   const fog = new Fog(device, { memory });
-  async function center(renderer: Renderer, lookAtSun: boolean) {
+  async function sample(renderer: Renderer, lookAtSun: boolean, x = 48) {
     const environment = sky.environment();
     const direction = environment.sunDirection;
     const eye = camera({
@@ -229,7 +229,7 @@ export async function checkSkyViews(device: GPUDevice) {
         sky: false,
         layers: [{ density: 0.25 }],
       });
-      encoder.copyTextureToBuffer({ texture: target, origin: [48, 48] }, { buffer }, [1, 1]);
+      encoder.copyTextureToBuffer({ texture: target, origin: [x, 48] }, { buffer }, [1, 1]);
     });
     await buffer.mapAsync(GPUMapMode.READ);
     const red = new Float16Array(buffer.getMappedRange())[0];
@@ -243,12 +243,22 @@ export async function checkSkyViews(device: GPUDevice) {
       sky.update(encoder, { ...daylight, clouds: false });
       rejected(() => sky.update(encoder, { ...night, clouds: false }), Error);
     });
-    const sun = await center(first, true);
-    const outside = await center(second, false);
+    const sun = await sample(first, true);
+    const outside = await sample(second, false);
     check(sun > outside * 5 && sun > 1, "The solar disk was absent");
     check(sky.inspect().updates === 1, "Views repeated the same panorama update");
     first.destroy();
-    check((await center(second, true)) > outside * 5, "Shared sky was released by another view");
+    check((await sample(second, true)) > outside * 5, "Shared sky was released by another view");
+    update({
+      ...daylight,
+      clouds: false,
+      sunRadius: 0.038,
+      moonRadius: 0.04,
+      eclipse: { progress: 0.5 },
+    });
+    const center = await sample(second, true),
+      rim = await sample(second, true, 62);
+    check(center < 0.02 && rim > 0.35, "Totality lost the dark disk or the bright corona");
   } finally {
     fog.destroy();
     first.destroy();
@@ -329,3 +339,4 @@ export async function checkSkyFirstFrameRetry(device: GPUDevice) {
     await destroy();
   }
 }
+export * from "./weather.ts";

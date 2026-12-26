@@ -1,16 +1,23 @@
 import type { Vec3 } from "@crystal/renderer";
+import { type EclipseTransit, obscuration, transit } from "./eclipse.ts";
 
 export interface CloudOptions {
+  distance?: number;
+  convection?: number;
+  cirrus?: number;
   base?: number;
   thickness?: number;
   scale?: number;
   coverage?: number;
   density?: number;
+  offset?: readonly [number, number];
   wind?: readonly [number, number];
   steps?: number;
 }
 
 export interface SkyOptions {
+  horizon?: "local" | "planet";
+  eclipse?: boolean | EclipseTransit;
   sunDirection?: Vec3;
   sunIntensity?: number;
   sunTint?: Vec3;
@@ -54,7 +61,7 @@ export const night = {
   clouds: { coverage: 0.34, steps: 36, density: 8, scale: 0.9 },
 } as const satisfies SkyOptions;
 
-export const parameterBytes = 48 * 4;
+export const parameterBytes = 56 * 4;
 const planet = 6360;
 const lunar = [0.45, 0.67, 1];
 const ray = [0.005802, 0.013558, 0.0331];
@@ -79,17 +86,30 @@ function tint(data: Float32Array, offset: number, color: Vec3, max: number) {
 
 function air(data: Float32Array, options: SkyOptions, altitude: number) {
   source(data, 0, options.sunDirection ?? daylight.sunDirection, options.sunIntensity ?? 9.4);
-  source(data, 4, options.moonDirection ?? night.moonDirection, options.moonIntensity ?? 0);
+  const { horizon = "local", eclipse } = options;
+  if (horizon !== "local" && horizon !== "planet") throw RangeError("Invalid sky horizon");
+  data[48] = Number(horizon === "planet");
+  data[23] = bounded(options.sunRadius ?? 0.004675, 0.0001, 0.1);
+  data[27] = bounded(options.moonRadius ?? 0.009, 0.0001, 0.1);
+  const moon =
+    typeof eclipse === "object"
+      ? transit(
+          data,
+          bounded(eclipse.progress, 0, 1),
+          bounded(eclipse.inclination ?? 0, -Math.PI, Math.PI),
+        )
+      : (options.moonDirection ?? night.moonDirection);
+  source(data, 4, moon, options.moonIntensity ?? 0);
+  if (eclipse) data[7] = 0;
+  data[55] = eclipse ? obscuration(data) : 0;
   data[8] = bounded(options.rayleigh ?? 1, 0, 8);
   data[9] = bounded(options.mie ?? 1, 0, 12);
   data[10] = bounded(options.ozone ?? 1, 0, 5);
   data[11] = bounded(options.anisotropy ?? 0.79, -0.95, 0.95);
   tint(data, 12, options.sunTint ?? [1, 0.98, 0.96], 8);
-  data[15] = Math.round(altitude * 100) * 0.01;
+  data[15] = data[48] ? Math.round(altitude * 1000) * 0.001 : Math.round(altitude * 100) * 0.01;
   tint(data, 16, options.ground ?? [0.14, 0.12, 0.096], 1);
   data[19] = Math.min(1, Math.max(0, (-data[1] - 0.05) * 6));
-  data[23] = bounded(options.sunRadius ?? 0.004675, 0.0001, 0.1);
-  data[27] = bounded(options.moonRadius ?? 0.009, 0.0001, 0.1);
   data[31] = bounded(options.stars ?? 0, 0, 20);
 }
 
@@ -125,6 +145,10 @@ function illuminate(data: Float32Array, offset: number, body: number, h: number)
 function lighting(data: Float32Array) {
   illuminate(data, 20, 0, data[15]);
   illuminate(data, 24, 4, data[15]);
+  for (let i = 0; i < 3; i++) {
+    data[52 + i] = data[20 + i];
+    data[20 + i] *= 1 - data[55];
+  }
   const body = data[24] + data[25] + data[26] > data[20] + data[21] + data[22] ? 4 : 0;
   for (let i = 0; i < 3; i++) data[44 + i] = data[body + i];
   data[47] = Number(body === 4);
@@ -136,6 +160,7 @@ function lighting(data: Float32Array) {
       (0.19 - 0.045 * i) * twilight * (data[3] / 9.4) +
       (0.012 + 0.018 * i) * data[7] +
       data[19] * (0.001 + i * 0.002);
+    data[28 + i] *= 1 - data[55] * (0.818 - i * 0.026);
   }
 }
 
@@ -143,24 +168,39 @@ function clouds(data: Float32Array, options: SkyOptions, altitude: number, unit:
   const c = typeof options.clouds === "object" ? options.clouds : {};
   const time = bounded(options.time ?? 0, -1e12, 1e12);
   const p = options.position ?? [0, 0, 0];
+  const offset = c.offset ?? [0, 0];
+  if (offset.length !== 2) throw RangeError("Expected a horizontal cloud offset");
   const wind = c.wind ?? [13, 4];
   if (wind.length !== 2) throw RangeError("Expected horizontal wind");
   data[32] = bounded(c.base ?? 1200, 10, 32000) * 0.001;
   data[33] = bounded(c.thickness ?? 1050, 10, 15000) * 0.001;
   data[34] = options.clouds ? bounded(c.coverage ?? 0.54, 0, 1) : 0;
   data[35] = bounded(c.density ?? 6, 0, 100);
-  data[36] = p[0] * unit - bounded(wind[0], -1000, 1000) * 0.001 * time;
+  data[36] =
+    p[0] * unit -
+    bounded(offset[0], -1e6, 1e6) * 0.001 -
+    bounded(wind[0], -1000, 1000) * 0.001 * time;
   data[37] = altitude;
-  data[38] = p[2] * unit - bounded(wind[1], -1000, 1000) * 0.001 * time;
+  data[38] =
+    p[2] * unit -
+    bounded(offset[1], -1e6, 1e6) * 0.001 -
+    bounded(wind[1], -1000, 1000) * 0.001 * time;
   data[39] = bounded(c.scale ?? 1, 0.05, 20);
   data[43] = bounded(c.steps ?? 28, 4, 96);
   if (!Number.isInteger(c.steps ?? 28)) throw RangeError("Expected integer cloud steps");
-  if (data[34] === 0 || data[35] === 0) data.fill(0, 32, 44);
+  data[49] = bounded(c.distance ?? 23000, 1000, 250000) * 0.001;
+  data[50] = bounded(c.convection ?? 0, 0, 1);
+  data[51] = bounded(c.cirrus ?? 0, 0, 1);
+  if ((data[34] === 0 && data[51] === 0) || data[35] === 0) {
+    data.fill(0, 32, 44);
+    data.fill(0, 49, 52);
+  }
 }
 
 function sameAir(data: Float32Array, previous?: Float32Array) {
-  if (!previous) return false;
-  for (let i = 0; i < 16; i++) if (data[i] !== previous[i]) return false;
+  if (!previous || previous[48] !== data[48] || previous[55] !== data[55]) return false;
+  const end = data[48] ? 19 : 16;
+  for (let i = 0; i < end; i++) if (data[i] !== previous[i]) return false;
   return true;
 }
 
@@ -175,8 +215,12 @@ export function pack(data: Float32Array, options: SkyOptions, previous?: Float32
   const changed = !sameAir(data, previous);
   if (changed) lighting(data);
   clouds(data, options, altitude, unit);
-  if (data[34] && (changed || previous?.[32] !== data[32] || previous?.[33] !== data[33])) {
+  if (
+    (data[34] || data[51]) &&
+    (changed || previous?.[32] !== data[32] || previous?.[33] !== data[33])
+  ) {
     illuminate(data, 40, data[47] * 4, data[32] + 0.6 * data[33]);
+    for (let i = 0; i < 3; i++) data[40 + i] *= 1 - data[55];
   }
   return changed;
 }

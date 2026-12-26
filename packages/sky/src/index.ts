@@ -7,6 +7,7 @@ import { cloudPrograms, images, volume } from "./gpu.ts";
 import { sample } from "./readback.ts";
 import { environment, pack, parameterBytes, type SkyOptions } from "./settings.ts";
 
+export type { EclipseTransit } from "./eclipse.ts";
 export { type CloudOptions, daylight, night, type SkyOptions, sunset } from "./settings.ts";
 
 export interface AtmosphereOptions {
@@ -63,7 +64,7 @@ export class Atmosphere implements Sky {
   };
 
   private refreshClouds(encoder: GPUCommandEncoder) {
-    if (this.staged[34] === 0) {
+    if (this.staged[34] === 0 && this.staged[51] === 0) {
       this.volume?.destroy();
       this.volume = undefined;
       return;
@@ -86,7 +87,8 @@ export class Atmosphere implements Sky {
     if (this.destroyed) throw Error("Atmosphere was destroyed");
     const scatter = pack(this.staged, options, this.valid ? this.data : undefined);
     // Ground and clouds affect the probe. Apparent radii and stars only affect the display.
-    const panorama = scatter || this.changed(16, 19) || this.changed(32, 44);
+    const panorama =
+      scatter || this.changed(16, 19) || this.changed(32, 44) || this.changed(49, 52);
     if (!panorama && !this.changed(23, 32)) {
       this.recorded.add(encoder);
       return;
@@ -135,6 +137,11 @@ export class Atmosphere implements Sky {
       airBytes: this.destroyed ? 0 : this.images.airBytes,
       panoramaBytes: this.destroyed ? 0 : this.images.panoramaBytes,
       parameterBytes: this.destroyed ? 0 : parameterBytes,
+      horizon: this.data[48] ? "planet" : "local",
+      obscuration: this.data[55],
+      distance: this.data[49] * 1000,
+      convection: this.data[50],
+      cirrus: this.data[51],
       coverage: this.data[34],
       steps: this.data[43],
       clouds: Boolean(this.volume),
