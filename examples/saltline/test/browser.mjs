@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { verifySound } from "../../sound/test/controls.mjs";
 
 export async function verify(page) {
@@ -57,4 +58,45 @@ export async function verify(page) {
   assert.equal(final.player.done, final.elapsed);
   assert.equal((await call("resources.status")).denied, 0);
   assert.deepEqual((await call("gpu.inspect")).issues, []);
+  await verifyHarbor(page, call, step);
+}
+
+async function verifyHarbor(page, call, step) {
+  await page.setViewportSize({ width: 2560, height: 1440 });
+  await page.reload({ waitUntil: "networkidle" });
+  await page.waitForFunction(() => document.documentElement.dataset.ready === "true");
+  const tape = JSON.parse(
+    await readFile(new URL("../../replays/saltline.json", import.meta.url), "utf8"),
+  );
+  const events = tape.events
+    .filter((e) => e.tick <= 1278)
+    .map((e) => ({ ...e, inputs: e.inputs.filter((i) => i.type === "drive") }))
+    .filter((e) => e.inputs.length);
+  events.push({
+    tick: 1279,
+    inputs: [
+      { type: "drive", left: 0, gas: 0, brake: 1, boost: false, handbrake: false },
+      { type: "hud" },
+    ],
+  });
+  await call("replay.play", { tape: { ...tape, events, endTick: 1730 }, mode: "load" });
+  for (const count of [500, 500, 278, 386]) await step(count);
+  const state = await call("race.state");
+  assert.ok(Math.abs(state.player.distance - 864.15) < 0.1);
+  for (let i = 0; i < 19; i++) await step(1);
+  // Warm lamps inside the two adjacent shop windows, past the bridge.
+  const lamps = [[], []];
+  for (let i = 0; i < 16; i++) {
+    await step(1);
+    for (const [j, x] of [1840, 1915].entries()) {
+      const { rgba, width, height } = await call("gpu.sample", { x, y: 538 });
+      assert.deepEqual([width, height], [2560, 1440]);
+      lamps[j].push(rgba[0]);
+    }
+  }
+  for (const lamp of lamps) {
+    const low = Math.min(...lamp),
+      high = Math.max(...lamp);
+    assert.ok(low > 68 && high - low < 30, `Flickering shop windows: ${JSON.stringify(lamps)}`);
+  }
 }

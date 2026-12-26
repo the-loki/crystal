@@ -18,6 +18,7 @@ import { viewOperations } from "@crystal/view/agent";
 
 export type Resolution = "native" | "quality" | "balanced" | "performance";
 interface StageOptions {
+  invertedDepth?: boolean;
   sky: SkyOptions;
   panorama?: number;
   surfaceWGSL?: string;
@@ -70,6 +71,7 @@ export function createStage(
     });
     const view = scope.own(
       new SceneView(device, format, {
+        invertedDepth: options.invertedDepth ?? false,
         memory,
         lights: grid,
         sky,

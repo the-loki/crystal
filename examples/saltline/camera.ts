@@ -126,6 +126,7 @@ export function raceCamera(s: Session, p: Driver, origin: Vec3, aspect: number) 
     up: [-Math.cos(yaw) * tilt, 1, Math.sin(yaw) * tilt],
     fovY: config.fov,
     aspect,
+    invertedDepth: true,
     near: 0.076,
     far: 3950,
   });
