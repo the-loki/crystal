@@ -1,0 +1,102 @@
+{
+  "scene": "momiji/v1",
+  "seed": 51,
+  "hz": 60,
+  "plugins": [
+    "pilgrimage",
+    "particles",
+    "garden"
+  ],
+  "events": [
+    {
+      "tick": 91,
+      "inputs": [
+        {
+          "type": "focus",
+          "site": 0
+        }
+      ]
+    },
+    {
+      "tick": 169,
+      "inputs": [
+        {
+          "type": "hold",
+          "active": true
+        }
+      ]
+    },
+    {
+      "tick": 206,
+      "inputs": [
+        {
+          "type": "hold",
+          "active": false
+        }
+      ]
+    },
+    {
+      "tick": 301,
+      "inputs": [
+        {
+          "type": "focus",
+          "site": 1
+        }
+      ]
+    },
+    {
+      "tick": 376,
+      "inputs": [
+        {
+          "type": "hold",
+          "active": true
+        }
+      ]
+    },
+    {
+      "tick": 403,
+      "inputs": [
+        {
+          "type": "hold",
+          "active": false
+        }
+      ]
+    },
+    {
+      "tick": 491,
+      "inputs": [
+        {
+          "type": "focus",
+          "site": 2
+        }
+      ]
+    },
+    {
+      "tick": 563,
+      "inputs": [
+        {
+          "type": "hold",
+          "active": true
+        }
+      ]
+    },
+    {
+      "tick": 609,
+      "inputs": [
+        {
+          "type": "hold",
+          "active": false
+        }
+      ]
+    },
+    {
+      "tick": 766,
+      "inputs": [
+        {
+          "type": "photo"
+        }
+      ]
+    }
+  ],
+  "endTick": 926
+}
