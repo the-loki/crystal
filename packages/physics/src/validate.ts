@@ -1,5 +1,7 @@
 import type { BodyOptions, PhysicsOptions, Shape } from "./types.ts";
 
+export const maxBodies = 10240;
+
 function finite(value: number) {
   return Number.isFinite(value) && Number.isFinite(Math.fround(value));
 }
@@ -43,7 +45,7 @@ export function validateRotation(q: readonly number[]) {
   }
 }
 
-function validateBody(body: BodyOptions) {
+export function validateBody(body: BodyOptions) {
   if (!Number.isInteger(body.id) || body.id < 0 || body.id > 0xffffffff) {
     throw new RangeError("Body id must be a uint32");
   }
@@ -65,6 +67,7 @@ function validateBody(body: BodyOptions) {
 }
 
 export function validateOptions(options: PhysicsOptions) {
+  if (options.bodies.length > maxBodies) throw RangeError("Jolt body capacity exceeded");
   if (options.timeStep !== undefined) positive(options.timeStep, "timeStep");
   if (options.gravity !== undefined) vector(options.gravity, "gravity");
   const ids = new Set<number>();

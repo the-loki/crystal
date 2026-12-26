@@ -13,6 +13,8 @@ async function dispatch(request: Request) {
   }
   if (!world) throw new Error("Physics worker is not initialized");
   switch (request.type) {
+    case "statics":
+      return world.updateStatics(request.changes);
     case "step":
       return world.step(request.count, request.commands);
     case "raycast":

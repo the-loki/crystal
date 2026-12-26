@@ -6,9 +6,11 @@ import type {
   PhysicsWorker,
   PhysicsWorld,
   Quat,
+  StaticCollider,
   Vec3,
 } from "./types.ts";
 
+export const staticBody = component<StaticCollider>("physics.staticBody");
 export const pose = component<{ position: Vec3; rotation: Quat }>("physics.pose");
 export const force = event<PhysicsCommand>("physics.command");
 export const collision = event<Contact>("physics.contact");
@@ -23,8 +25,28 @@ function writePoses(world: World, { ids, transforms }: PhysicsSnapshot) {
   }
 }
 
+async function syncStatics(
+  world: World,
+  solver: PhysicsWorld | PhysicsWorker,
+  installed: Map<number, StaticCollider>,
+) {
+  const add: [number, StaticCollider][] = [];
+  const remove: number[] = [];
+  world.query(staticBody).each((id, value) => {
+    if (installed.get(id) !== value) add.push([id, value]);
+  });
+  for (const [id, value] of installed) {
+    if (world.get(id, staticBody) !== value) remove.push(id);
+  }
+  if (!add.length && !remove.length) return;
+  await solver.updateStatics({ add: add.map(([id, value]) => ({ ...value, id })), remove });
+  for (const id of remove) installed.delete(id);
+  for (const [id, value] of add) installed.set(id, value);
+}
+
 export function physicsSystem<Input>(solver: PhysicsWorld | PhysicsWorker): Plugin<Input> {
   let initialized = false;
+  const installed = new Map<number, StaticCollider>();
   return {
     name: "physics",
     systems: [
@@ -37,6 +59,7 @@ export function physicsSystem<Input>(solver: PhysicsWorld | PhysicsWorker): Plug
               throw Error("Physics clock does not match the game");
             initialized = true;
           }
+          await syncStatics(world, solver, installed);
           const commands = events.read(force).map((entry) => entry.value);
           const snapshot = await solver.step(1, commands);
           if (snapshot.tick !== tick)
@@ -46,6 +69,9 @@ export function physicsSystem<Input>(solver: PhysicsWorld | PhysicsWorker): Plug
         },
       },
     ],
-    dispose: () => solver.dispose(),
+    dispose() {
+      installed.clear();
+      return solver.dispose();
+    },
   };
 }

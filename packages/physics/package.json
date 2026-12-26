@@ -24,6 +24,7 @@
   ],
   "dependencies": {
     "@crystal/core": "workspace:*",
+    "@crystal/resources": "workspace:*",
     "jolt-physics": "1.1.2"
   }
 }

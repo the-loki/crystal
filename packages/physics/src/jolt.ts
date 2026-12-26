@@ -1,5 +1,7 @@
 import type Jolt from "jolt-physics";
+import { initialMemoryBytes } from "./memory.ts";
 import type { BodyOptions, Contact, PhysicsSnapshot, Shape } from "./types.ts";
+import { maxBodies } from "./validate.ts";
 
 function modulePath(threads: number, moduleUrl?: string) {
   if (moduleUrl) return new URL(moduleUrl, import.meta.url).href;
@@ -10,10 +12,13 @@ function modulePath(threads: number, moduleUrl?: string) {
   return new URL(file, import.meta.url).href;
 }
 
-export async function loadJolt(threads: number, moduleUrl?: string) {
+export async function loadJolt(threads: number, moduleUrl?: string, signal?: AbortSignal) {
   const specifier = modulePath(threads, moduleUrl);
   const { default: init }: typeof import("jolt-physics") = await import(specifier);
+  signal?.throwIfAborted();
   const J = await init();
+  signal?.throwIfAborted();
+  if (J.HEAPU8.byteLength !== initialMemoryBytes) throw Error("Unsupported Jolt heap size");
   const shared =
     typeof SharedArrayBuffer !== "undefined" && J.HEAPU8.buffer instanceof SharedArrayBuffer;
   if (shared !== Boolean(threads))
@@ -37,6 +42,7 @@ export function createEngine(J: typeof Jolt, threads: number) {
     pairs,
     1,
   );
+  settings.mMaxBodies = maxBodies;
   settings.mMaxWorkerThreads = threads;
   const engine = new J.JoltInterface(settings);
   J.destroy(settings);

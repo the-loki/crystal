@@ -1,4 +1,6 @@
 import type { Nullable } from "@crystal/core";
+import type { Memory } from "@crystal/resources";
+
 export type Vec3 = readonly [number, number, number];
 export type Quat = readonly [number, number, number, number];
 
@@ -23,7 +25,24 @@ export interface BodyOptions {
   sensor?: boolean;
 }
 
+export interface StaticCollider {
+  readonly position: Vec3;
+  readonly shape: Readonly<Shape>;
+  readonly rotation?: Quat;
+  readonly friction?: number;
+  readonly restitution?: number;
+}
+
+export type StaticBody = StaticCollider & { readonly id: number };
+
+export interface StaticChanges {
+  add?: readonly StaticBody[];
+  remove?: readonly number[];
+}
+
 export interface PhysicsOptions {
+  memory?: Memory;
+  signal?: AbortSignal;
   moduleUrl?: string;
   bodies: readonly BodyOptions[];
   gravity?: Vec3;
@@ -39,6 +58,7 @@ export interface PhysicsSnapshot {
 }
 
 export interface PhysicsWorld {
+  updateStatics(changes: StaticChanges): void;
   step(count?: number, commands?: readonly PhysicsCommand[]): PhysicsSnapshot;
   raycast(origin: Vec3, direction: Vec3): Nullable<RayHit>;
   inspect(): PhysicsInfo;
@@ -67,9 +87,13 @@ export interface Contact {
 export interface PhysicsInfo {
   tick: number;
   bodyCount: number;
+  streamedBodies: number;
   activeBodies: number;
   timeStep: number;
   threads: number;
+  initialMemoryBytes: number;
+  estimatedJsBytes: number;
+  snapshotBytes: number;
   memoryBytes: number;
   freeBytes: number;
 }
