@@ -67,6 +67,31 @@ export function controls<I>(engine: Engine<I>, history: Catalog["history"]) {
       },
     }),
     operation({
+      id: "resources.status",
+      summary:
+        "Read RAM and estimated VRAM limits, usage, high-water marks and eviction counts in bytes",
+      permission: "read",
+      input: empty,
+      run: () => engine.resources.status(),
+    }),
+    operation({
+      id: "resources.list",
+      summary: "Page through live resources and pending GPU retirements by allocation ID",
+      permission: "debug",
+      input: s.object({
+        after: s.optional(coord),
+        limit: s.optional(s.integer({ minimum: 1, maximum: 128 })),
+      }),
+      run: (args) => engine.resources.list(args),
+    }),
+    operation({
+      id: "resources.trim",
+      summary: "Evict idle assets down to byte targets. Omit both to release all idle assets",
+      permission: "write",
+      input: s.object({ ram: s.optional(coord), vram: s.optional(coord) }),
+      run: (args) => engine.resources.trim(Object.keys(args).length ? args : undefined),
+    }),
+    operation({
       id: "debug.history",
       summary: "Read recent operation identifiers and outcomes without arguments",
       permission: "debug",

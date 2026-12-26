@@ -1,10 +1,15 @@
 import { type Agent, Catalog, type Operation, type Permission } from "@crystal/agent";
 import { Game, type GameOptions, type Optional, type Plugin } from "@crystal/core";
 import { type GPUFrame, openGPU, type Surface } from "@crystal/gpu";
+import { Memory, type MemoryOptions } from "@crystal/resources";
 import { controls } from "./operations.ts";
 
 export { type Agent, type Operation, operation, type Permission, schema } from "@crystal/agent";
 export * from "@crystal/core";
+export * from "@crystal/resources";
+export interface EngineOptions extends GameOptions {
+  memory?: MemoryOptions;
+}
 
 export interface Frame extends GPUFrame {
   tick: number;
@@ -19,15 +24,17 @@ export interface Module<Input = never> extends Plugin<Input> {
 
 export async function createEngine<Input = never>(
   canvas: HTMLCanvasElement | OffscreenCanvas,
-  options: GameOptions = {},
+  options: EngineOptions = {},
 ) {
   const game = new Game<Input>(options);
+  const memory = new Memory(options.memory);
   const surface = await openGPU(canvas);
-  return new Engine(game, surface);
+  return new Engine(game, surface, memory);
 }
 
 export class Engine<Input = never> {
   readonly surface: Surface;
+  readonly resources: Memory;
   #game: Game<Input>;
   #catalog = new Catalog();
   #draws = new Map<string, (frame: Frame) => void>();
@@ -41,7 +48,9 @@ export class Engine<Input = never> {
   #failure = "";
   #disposal: Optional<Promise<void>>;
 
-  constructor(game: Game<Input>, surface: Surface) {
+  constructor(game: Game<Input>, surface: Surface, memory = new Memory()) {
+    this.resources = memory;
+    surface.device.lost.then(() => memory.close());
     this.#game = game;
     this.#game.paused = true;
     this.surface = surface;
@@ -102,6 +111,7 @@ export class Engine<Input = never> {
   }
 
   #draw = (frame: GPUFrame) => {
+    this.resources.advance();
     const current = { ...frame, tick: this.tick, time: this.tick / this.hz, alpha: this.#alpha };
     for (const draw of this.#draws.values()) draw(current);
   };
@@ -201,7 +211,12 @@ export class Engine<Input = never> {
     try {
       await this.#game.dispose();
     } finally {
-      this.surface.destroy();
+      this.resources.close();
+      try {
+        await this.surface.device.queue.onSubmittedWorkDone();
+      } finally {
+        this.surface.destroy();
+      }
     }
   }
 }

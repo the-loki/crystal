@@ -73,3 +73,5 @@ engine.start();
 - `await engine.pause()` 等待在途工作结束。`await engine.step(n)` 暂停并精确推进 n 次，最后绘制一帧。`await engine.render()` 只重绘。`await engine.capture()` 重绘并异步返回当前 RGBA8 像素。捕获不更改游戏时间。
 - `await engine.unuse(name)` 卸载模块，同时注销绘制和操作。依赖仍存在时拒绝卸载。销毁时按逆序清理。world、插件与资源的归属边界见[架构决定](adr/0002-ecs-gameplay.md)。
 - 失败时自动帧循环停下，`game.status` 给出最近错误和已完成的序号。对已经修改过组件的失败系统没有事务回滚，应从已知场景重建。通过 `gpu.inspect` 查看设备丢失和最近验证错误。设备丢失后需重建画布资源。
+
+引擎持有共享的[资源预算](resources.md)。模块在分配前登记成本，卸载时释放自己的预留或租约。引擎销毁时关闭缓存并等待已提交的 GPU 命令完成。

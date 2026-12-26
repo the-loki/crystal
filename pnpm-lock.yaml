@@ -229,6 +229,9 @@ importers:
       '@crystal/gpu':
         specifier: workspace:*
         version: link:../gpu
+      '@crystal/resources':
+        specifier: workspace:*
+        version: link:../resources
 
   packages/geometry: {}
 
@@ -272,6 +275,12 @@ importers:
       '@crystal/graph':
         specifier: workspace:*
         version: link:../graph
+
+  packages/resources:
+    dependencies:
+      '@crystal/core':
+        specifier: workspace:*
+        version: link:../core
 
   packages/streaming:
     dependencies:

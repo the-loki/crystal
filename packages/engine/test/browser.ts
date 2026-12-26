@@ -113,3 +113,51 @@ export async function checkClock() {
     await engine.dispose();
   }
 }
+
+export async function checkResourcePolicy() {
+  const engine = await createEngine(new OffscreenCanvas(8, 8), {
+    memory: { ram: 256, vram: 512, idleFrames: 2 },
+  });
+  const agent = engine.connect(["read", "write", "debug"]);
+  try {
+    const active = engine.resources.reserve("visible", { ram: 32 });
+    let freed = 0;
+    const cache = engine.resources.asset({
+      label: "scratch",
+      vram: 256,
+      create: () =>
+        engine.surface.device.createBuffer({ size: 256, usage: GPUBufferUsage.COPY_DST }),
+      dispose: (value) => {
+        freed++;
+        value.destroy();
+      },
+    });
+    cache.acquire().release();
+    const status = await agent.invoke("resources.status", {});
+    expect(
+      status.ok && JSON.stringify(status).includes('"idle":256'),
+      "Idle GPU buffer was invisible",
+    );
+    const list = await agent.invoke("resources.list", { limit: 1 });
+    expect(list.ok && JSON.stringify(list.value).includes("visible"), "Missing asset label");
+    expect(
+      !engine.connect(["read"]).describe("resources.trim").ok,
+      "Read-only agent can release assets",
+    );
+    const trim = await agent.invoke("resources.trim", { vram: 0 });
+    expect(
+      trim.ok && engine.resources.status().ram.pinned === 32 && freed === 1,
+      "Trimmed an active resource",
+    );
+    cache.acquire().release();
+    await engine.render();
+    expect(engine.resources.status().vram.idle === 256, "Trimmed idle resource early");
+    await engine.render();
+    expect(engine.resources.status().vram.used === 0, "Idle cache retained after expiry");
+    active.release();
+    cache.acquire().release();
+  } finally {
+    await engine.dispose();
+  }
+  expect(engine.resources.status().count === 0, "Resource leaked on disposal");
+}
