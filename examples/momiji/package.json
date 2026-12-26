@@ -1,0 +1,20 @@
+{
+  "name": "@crystal/example-momiji",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@crystal/engine": "workspace:*",
+    "@crystal/renderer": "workspace:*",
+    "@crystal/geometry": "workspace:*",
+    "@crystal/graph": "workspace:*",
+    "@crystal/2d": "workspace:*",
+    "@crystal/ui": "workspace:*",
+    "@crystal/streaming": "workspace:*",
+    "@crystal/lightmap": "workspace:*",
+    "@crystal/effects": "workspace:*",
+    "@crystal/post": "workspace:*",
+    "@crystal/shadows": "workspace:*",
+    "@crystal/virtual-texture": "workspace:*",
+    "@crystal/lights": "workspace:*"
+  }
+}
