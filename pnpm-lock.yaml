@@ -324,6 +324,18 @@ importers:
         specifier: workspace:*
         version: link:../renderer
 
+  packages/audio:
+    dependencies:
+      '@crystal/agent':
+        specifier: workspace:*
+        version: link:../agent
+      '@crystal/core':
+        specifier: workspace:*
+        version: link:../core
+      '@crystal/resources':
+        specifier: workspace:*
+        version: link:../resources
+
   packages/core: {}
 
   packages/effects:
