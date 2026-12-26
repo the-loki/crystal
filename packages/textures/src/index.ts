@@ -1,8 +1,9 @@
 import type { Optional } from "@crystal/core";
+import { submitCommands } from "@crystal/gpu";
 import { type Memory, textureBytes } from "@crystal/resources";
 import { downsample, type TextureKind } from "./mips.ts";
 
-export type { TextureKind } from "./mips.ts";
+export { prepareMipmaps, type TextureKind } from "./mips.ts";
 export interface TextureOptions {
   label?: string;
   kind?: TextureKind;
@@ -71,7 +72,7 @@ export class Textures {
       filter = downsample(this.device, kind, texture.format);
       this.build.set(kind, filter);
     }
-    filter(texture);
+    submitCommands(this.device, filter(texture), "Filter mip chain");
   }
   upload(source: ImageBitmap | TextureData, options: TextureOptions = {}): Texture {
     this.active();

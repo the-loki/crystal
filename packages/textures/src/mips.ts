@@ -1,4 +1,3 @@
-import { submitCommands } from "@crystal/gpu";
 import { timedPass } from "@crystal/graph";
 
 const shader = /* wgsl */ `
@@ -48,33 +47,56 @@ export function downsample(device: GPUDevice, kind: TextureKind, format: GPUText
   const layout = pipeline.getBindGroupLayout(0);
   return (texture: GPUTexture) => {
     const level = (baseMipLevel: number) => texture.createView({ baseMipLevel, mipLevelCount: 1 });
-    submitCommands(
-      device,
-      (encoder) => {
-        let src = level(0);
-        for (let i = 1; i < texture.mipLevelCount; i++) {
-          const view = level(i);
-          const group = device.createBindGroup({
-            layout,
-            entries: [{ binding: 0, resource: src }],
-          });
-          const pass = encoder.beginRenderPass(
-            timedPass(encoder, {
-              label: pipeline.label,
-              colorAttachments: [{ view, loadOp: "clear", storeOp: "store" }],
-            }),
-          );
-          try {
-            pass.setPipeline(pipeline);
-            pass.setBindGroup(0, group);
-            pass.draw(3);
-          } finally {
-            pass.end();
-          }
-          src = view;
+    const targets = [];
+    let src = level(0);
+    for (let i = 1; i < texture.mipLevelCount; i++) {
+      const view = level(i);
+      const group = device.createBindGroup({ layout, entries: [{ binding: 0, resource: src }] });
+      targets.push({ view, group });
+      src = view;
+    }
+    return (encoder: GPUCommandEncoder) => {
+      for (const { view, group } of targets) {
+        const pass = encoder.beginRenderPass(
+          timedPass(encoder, {
+            label: pipeline.label,
+            colorAttachments: [{ view, loadOp: "clear", storeOp: "store" }],
+          }),
+        );
+        try {
+          pass.setPipeline(pipeline);
+          pass.setBindGroup(0, group);
+          pass.draw(3);
+        } finally {
+          pass.end();
         }
-      },
-      "Filter mip chain",
-    );
+      }
+    };
   };
+}
+
+/** Build once, record after each write to the base level in the same command encoder. */
+export function prepareMipmaps(device: GPUDevice, texture: GPUTexture, kind: TextureKind = "data") {
+  const required = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT;
+  const formats = [
+    "rgba8unorm",
+    "rgba8unorm-srgb",
+    "bgra8unorm",
+    "bgra8unorm-srgb",
+    "rgba16float",
+    "r8unorm",
+    "rg8unorm",
+    "r16float",
+    "rg16float",
+  ];
+  if (
+    texture.dimension !== "2d" ||
+    texture.depthOrArrayLayers !== 1 ||
+    texture.sampleCount !== 1 ||
+    (texture.usage & required) !== required ||
+    !formats.includes(texture.format) ||
+    !["data", "normal", "color"].includes(kind)
+  )
+    throw RangeError("Expected a sampled, renderable 2D texture with a supported mip format");
+  return downsample(device, kind, texture.format)(texture);
 }

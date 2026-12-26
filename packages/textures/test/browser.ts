@@ -1,6 +1,6 @@
 import { readPixels } from "@crystal/gpu";
 import { Memory } from "@crystal/resources";
-import { Textures } from "@crystal/textures";
+import { prepareMipmaps, Textures } from "@crystal/textures";
 
 function check(ok: unknown, why: string): asserts ok {
   if (!ok) throw Error(why);
@@ -23,6 +23,52 @@ async function level(device: GPUDevice, texture: GPUTexture, mipLevel: number) {
     buffer.destroy();
   }
 }
+export async function textureLiveMipmaps(device: GPUDevice) {
+  const size = [13, 7] as const;
+  const texture = device.createTexture({
+    size,
+    format: "rgba8unorm",
+    mipLevelCount: 4,
+    usage:
+      GPUTextureUsage.RENDER_ATTACHMENT |
+      GPUTextureUsage.TEXTURE_BINDING |
+      GPUTextureUsage.COPY_SRC,
+  });
+  const bad = device.createTexture({
+    size,
+    format: "rgba8unorm",
+    mipLevelCount: 4,
+    usage: GPUTextureUsage.TEXTURE_BINDING,
+  });
+  try {
+    let caught = false;
+    try {
+      prepareMipmaps(device, bad);
+    } catch (e) {
+      caught = e instanceof RangeError;
+    }
+    check(caught, "Accepted a read-only image");
+    const update = prepareMipmaps(device, texture);
+    const view = texture.createView({ mipLevelCount: 1 });
+    for (const red of [0.246, 0.973, 0.142]) {
+      const encoder = device.createCommandEncoder();
+      encoder
+        .beginRenderPass({
+          colorAttachments: [
+            { view, loadOp: "clear", storeOp: "store", clearValue: [red, 0, 0, 1] },
+          ],
+        })
+        .end();
+      update(encoder);
+      device.queue.submit([encoder.finish()]);
+      close((await level(device, texture, 3))[0], Math.round(red * 255));
+    }
+  } finally {
+    texture.destroy();
+    bad.destroy();
+  }
+}
+
 export async function textureMipFiltering(device: GPUDevice) {
   const memory = new Memory();
   const loader = new Textures(device, { memory });
