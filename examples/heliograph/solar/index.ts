@@ -12,6 +12,7 @@ import { pavement } from "./pavement.ts";
 import { plant } from "./plant.ts";
 import { collector } from "./receiver.ts";
 import { signs } from "./signs.ts";
+import { steam } from "./steam.ts";
 
 export { solarSurfaceWGSL } from "./finish.ts";
 export { solarSite } from "./frame.ts";
@@ -63,6 +64,7 @@ export function createSolar(
       domes(site),
       cooling(site),
       field(site),
+      steam(site),
     ];
     function update(eye: Vec3, time: number, active: number, eclipse: number): readonly Row[] {
       if (destroyed) throw Error("Solar station destroyed");

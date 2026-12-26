@@ -411,3 +411,26 @@ test("Forced-draft cooling rotors turn on local shafts, pause and play backwards
   );
   station.destroy();
 });
+
+test("Steam starts above the fans, takes no shadow pages, and follows thermal load without moving geometry", () => {
+  const { renderer, types } = lab();
+  const station = createSolar(renderer, () => 180);
+  const rows = station.update(approach, 0, 0, 0);
+  const steam = rows.find((row) => row.pbr && types.get(row.pbr) === 1408);
+  const fans = rows.find((row) => row.pbr && types.get(row.pbr) === 1407);
+  assert.ok(steam && fans);
+  assert.ok(steam.transparent && !steam.castShadow);
+  assert.equal(steam.instances.length, fans.instances.length);
+  const cold = steam.instances[0].emissive ?? 0;
+  station.update(approach, 2, 1, 0);
+  for (const [i, { model: m, emissive }] of steam.instances.entries()) {
+    const fan = fans.instances[i].model;
+    assert.ok((emissive ?? 0) > cold + 0.6);
+    assert.ok(Math.abs(m[12] - fan[12]) < 40 && Math.abs(m[14] - fan[14]) < 0.1);
+    assert.ok(m[13] - m[5] * 88 > fan[13]);
+  }
+  const revision = steam.revision;
+  station.update(approach, 5, 1, 0);
+  assert.equal(steam.revision, revision);
+  station.destroy();
+});
