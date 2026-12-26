@@ -3,11 +3,16 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@crystal/core": "workspace:*",
     "@crystal/geometry": "workspace:*",
+    "@crystal/gpu": "workspace:*",
     "@crystal/pages": "workspace:*",
+    "@crystal/physics": "workspace:*",
     "@crystal/renderer": "workspace:*",
     "@crystal/resources": "workspace:*",
     "@crystal/scenery": "workspace:*",
+    "@crystal/shadows": "workspace:*",
+    "@crystal/sky": "workspace:*",
     "@crystal/streaming": "workspace:*",
     "@crystal/view": "workspace:*",
     "@crystal/virtual-texture": "workspace:*"

@@ -51,3 +51,5 @@
 烘焙完成后销毁工作线程。用 `jobs.stats` 核对完成数和释放状态，用 `stage.irradiance.stats` 检查当前驻留。授权的调试客户端可以对点和法线调用 `stage.irradiance.sample`。用 `stage.irradiance.configure` 将 `intensity` 设为 0 就能做同机位对照，传空对象还原。用 `stage.irradiance.sources` 列出允许重载的分区。卸载后再通过 `load` 指定原来的 `id` 和 `fade` 可恢复过渡。重载源以半精度保存在已计量的 CPU 缓存中。
 
 两款游戏各自传入[电影调色](../../docs/film.md)参数，也可通过 `stage.grade.stats`、`stage.grade.set` 和 `stage.grade.reset` 实时调节。线性场景色经过时域处理、辉光和最终显示曲线后才画仪表或战斗界面。
+
+传入当帧的 `sky` 可以驱动过境与天气。手动调试的天空覆盖仍有优先权。切镜重置历史时会使间接光探针同步失效。日食期间，当遮蔽比例变化时，每次天空更新也会刷新探针，并衰减雾中的环境光。用 `node scripts/scenery.browser.mjs` 可以对照暂停时的切镜与连续的静止帧。
