@@ -1,4 +1,4 @@
-import { enemyMeters, type HudState, type View } from "./layout.ts";
+import { enemyMeters, type HudState, notice, type View } from "./layout.ts";
 import { bone, bronze, deep, gold, ink, jade, type Paint, rose, tint } from "./paint.ts";
 
 export const shrines = {
@@ -78,7 +78,7 @@ function opponents(p: Paint, v: View, s: HudState) {
     const x = t.x / v.scale,
       y = t.y / v.scale;
     const top = v.portrait ? 154 : v.compact ? 98 : 0;
-    const alert = v.h * (v.portrait ? 0.241 : v.compact ? 0.305 : 0.132);
+    const alert = notice(v, s.message).y;
     if (y < top || (s.message && s.flash > 0.08 && Math.abs(y - alert) < 42)) continue;
     const r = v.compact ? 12 : 16;
     p.glow(x, y, r * 1.55, r * 1.55, tint(ink, 0.91));
@@ -118,23 +118,45 @@ function chain(p: Paint, v: View, s: HudState) {
 }
 function message(p: Paint, v: View, s: HudState) {
   if (!s.message || s.flash <= 0) return;
-  const x = v.w / 2,
-    y = v.h * (v.portrait ? 0.241 : v.compact ? 0.305 : 0.132);
-  const size = v.compact ? 21 : 28;
-  const width = Math.min(v.w * 0.71, size * (1.4 + s.message.length * 0.697));
-  p.ink(x, y, width * 1.47, size * 2.32, tint(ink, 0.61 * s.flash));
+  const { x, y, size, label, width } = notice(v, s.message);
+  const parry = label === "PERFECT GUARD";
+  const accent = parry ? jade : gold;
+  const a = s.flash;
+  const spread = width * 0.5;
+  p.glow(x, y, width * 0.88, size * 1.81, tint(ink, 0.766 * a));
+  p.ink(x, y, width * 1.27, size * 2.12, tint(ink, 0.627 * a));
   p.text(
-    Array.from(s.message.slice(0, 76)).slice(0, 38).join(""),
+    label,
     x,
     y,
     size,
-    tint(bone, s.flash),
+    tint(parry ? jade : bone, a),
     "center",
-    size * 0.062,
-    width,
+    size * 0.074,
+    width - size * 1.26,
   );
-  p.diamond(x - width / 2, y, size * 0.151, tint(gold, s.flash));
-  p.diamond(x + width / 2, y, size * 0.151, tint(gold, s.flash));
+  for (const side of [-1, 1]) {
+    const tip = x + side * spread;
+    const cap = y + size * 0.782;
+    p.diamond(tip, y, size * 0.19, tint(accent, a));
+    p.line(
+      tip - side * size * 0.12,
+      y + size * 0.32,
+      tip - side * size * 0.659,
+      cap,
+      tint(accent, 0.72 * a),
+      0.93,
+    );
+    p.line(
+      tip - side * size * 0.659,
+      cap,
+      x + side * size * 0.48,
+      cap,
+      tint(accent, 0.39 * a),
+      0.94,
+    );
+  }
+  p.diamond(x, y + size * 0.782, size * 0.128, tint(accent, a));
 }
 
 function impact(p: Paint, v: View, s: HudState) {

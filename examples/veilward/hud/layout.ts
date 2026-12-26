@@ -99,6 +99,25 @@ export function enemyMeters(v: View, targets: HudState["targets"]) {
   return meters;
 }
 
+export function notice(v: View, message: string) {
+  const response =
+    message === "PERFECT GUARD" ||
+    message === "LIFE RESTORED" ||
+    message === "BUILD RESONANCE" ||
+    message === "LOW STAMINA" ||
+    message === "NO FLASKS" ||
+    message === "HEALTH FULL";
+  const side = response && !v.compact;
+  const size = v.compact ? 16.5 : response ? 19 : 22;
+  const x = side ? 192 : v.w / 2;
+  const y = v.portrait ? 84 : v.compact ? 21 : side ? 121 : 49;
+  const limit = v.portrait ? v.w - 42 : v.compact ? Math.min(v.w - 558, 381) : side ? 296 : 567;
+  const text = Array.from(message.slice(0, 76)).slice(0, 38).join("");
+  const label = v.compact ? (text.split(" / ").at(-1)?.trim() ?? text) : text;
+  const width = Math.min(limit, size * (2.64 + label.length * 0.752));
+  return { x, y, size, label, width };
+}
+
 export function stickRadius(width: number, height: number) {
   return radius * viewport(width, height, true).scale;
 }
