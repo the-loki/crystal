@@ -21,6 +21,9 @@ export async function verify(page) {
   const probe = await call("stage.local.stats");
   assert.ok(probe.valid && probe.instances > 0 && probe.instances <= probe.capacity);
   const initial = await call("race.stats");
+  const lamps = await call("stage.lights.list");
+  assert.equal(lamps.items.filter((lamp) => lamp.type === "spot").length, 2);
+  assert.equal(lamps.total, 4, "Hidden rivals should have no lights");
   assert.ok(initial.spectators > 300 && initial.spectators < 500);
   assert.ok(initial.visible > 50 && initial.town.buildings > 490 && initial.grove.plants > 10000);
   assert.equal((await call("stage.graph.stats")).selection.resolution, "native");
@@ -43,6 +46,8 @@ export async function verify(page) {
   const jets = (await call("race.stats")).effects;
   assert.ok(jets.flames > 0 || jets.embers > 0);
   assert.equal(jets.dropped, 0);
+  const lighting = await call("stage.lights.grid");
+  assert.ok(lighting.lights > 2 && !lighting.dropped && !lighting.overflowTiles);
   await step(66);
   const run = await read();
   assert.equal(run.phase, "race");

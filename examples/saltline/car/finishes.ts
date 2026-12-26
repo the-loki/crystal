@@ -88,7 +88,7 @@ export const carSurfaceWGSL = /* wgsl */ `
       s.opacity=mix(s.opacity,.91,pow(grazing,2.));
       s.roughness+=.034*grazing;
     }
-    if(carId==308u){s.emission=vec3f(1.,.138,.022)*f.material.z;}
+    if(carId==308u){s.emission=vec3f(.572,.091,.026)*f.material.z;}
     if(carId==309u){
       if(uv.y>3.){
         let axial=abs(uv.y-4.);

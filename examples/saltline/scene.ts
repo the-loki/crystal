@@ -2,6 +2,7 @@ import { type Engine, type Frame, ResourceScope } from "@crystal/engine";
 import { LocalReflections } from "@crystal/environment/local";
 import { createGrove, floraSurfaceWGSL } from "@crystal/flora";
 import { transform, type Vec3 } from "@crystal/geometry";
+import type { Light } from "@crystal/lights";
 import { interpolatePose, interpolateWheels, vehicleState } from "@crystal/physics";
 import type { Batch } from "@crystal/renderer";
 import type { Library } from "@crystal/scenery";
@@ -24,6 +25,7 @@ import { createSpeedFx, speedSurfaceWGSL } from "./fx/index.ts";
 import { createGallery, galleryLights } from "./gallery.ts";
 import { createGates, gateSurfaceWGSL } from "./gates.ts";
 import { createIslands, islandSurfaceWGSL } from "./islands.ts";
+import { appendLamps } from "./lamps.ts";
 import { coastLight, coastMist } from "./light.ts";
 import { createMarina, marinaSurfaceWGSL } from "./marina/index.ts";
 import { createRiviera, rivieraSurfaceWGSL } from "./riviera.ts";
@@ -147,16 +149,19 @@ function scenery(engine: Engine<RaceInput>, scans: Scans, stage: Stage) {
       const lag = (1 - alpha) / engine.hz;
       const time = Math.max(0, frame.time - lag);
       const poses = s.cars.map((id) => interpolatePose(world, id, alpha));
+      const { camera: cam, distance: d } = chaseView(s, player, poses[0], width / height, lag);
+      const lights: Light[] = galleryLights(d);
       for (const [i, car] of cars.entries()) {
         const base = poses[i];
+        const model = transform(base.position, base.rotation);
+        if (!i || s.phase !== "showcase") appendLamps(lights, model, drivers[i], d);
         car.update(
-          transform(base.position, base.rotation),
+          model,
           interpolateWheels(world, s.cars[i], alpha),
           drivers[i].brake,
           drivers[i].boost,
         );
       }
-      const { camera: cam, distance: d } = chaseView(s, player, poses[0], width / height, lag);
       const batches = land.update(cam.position, time, d);
       gates.update(d, player.lastGate);
       batches.push(
@@ -172,7 +177,7 @@ function scenery(engine: Engine<RaceInput>, scans: Scans, stage: Stage) {
         time,
         camera: cam,
         batches,
-        lights: galleryLights(d),
+        lights,
         resetHistory: reset,
         reflection: {
           position: trackPosition(d, player.lane, 0.97),
