@@ -7,6 +7,10 @@ export function waveWind({ rain, sand }: Pick<Region, "rain" | "sand">, time = 0
   return 0.18 + gust * 0.32 + rain * 0.34 + sand * 0.16;
 }
 
+export function surfaceWeather(region: Region, flash: number, time: number) {
+  return [region.rain, flash, region.sand, waveWind(region, time)] as const;
+}
+
 export function forecast(region: Region, eclipse: number, transit?: number) {
   const { rain, sand, salt, mist, mineral, banks } = region;
   const opening = eclipse * eclipse * (3 - 2 * eclipse);

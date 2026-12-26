@@ -36,3 +36,15 @@ s.albedo=mix(s.albedo,vec3f(.87,.96,.915),surf.w);
 按[浅水波速](https://uhslc.soest.hawaii.edu/ocn620/notes/surface-waves-1.html)在 3.8% 的参考坡面上估计相位，再按局部坡度做有界修正。水底陡变时，同一波峰不会在相邻像素间折返数次。风和岸坡决定浪花的范围。用 [0.78 的破波高度与水深比](https://coastalwiki.org/wiki/Breaker_index)作为起点，按[岸坡陡缓](https://coastalwiki.org/wiki/Surf_similarity_parameter)收窄陡岸的白沫。远处将像素内分不清的浪头过渡到平均覆盖率。深水区只在强风吹起的陡峭波峰背风侧生成白沫。该近似不求解水量、潮位和泥沙输运。
 
 运行 `pnpm test:gpu` 检查传播方向、各向异性过滤、波高与法线的一致性、岸坡响应、白沫范围和固定时刻的可重复性。
+
+## 地面积水的涟漪
+
+只需要雨滴时，可以单独导入 `@crystal/water` 的 `rainRipplesWGSL`，放在 `worldNoiseWGSL` 后面。它在两个不同方向、尺度和周期的格子中生成扩张的环形脉冲。每个脉冲在到达格子边界之前衰减。同一坐标和时刻的斜率固定，暂停和回放无需缓存粒子。
+
+```wgsl
+let pixel=max(length(worldDx.xz),length(worldDy.xz));
+let slope=rainRipples(f.world.xz,time,pixel);
+s.normal=unit(s.normal+vec3f(-slope.x,0.,-slope.y)*frame.surfaceParams.x);
+```
+
+位置和单像素在地面的跨度用米，时间用秒。远处的细圈先衰减，跨度达到 4.2 厘米时跳过计算。示例把雨量放在 `surfaceParams.x` 里，再按积水深浅控制水膜反光、涂层和粗糙度。它独立采样[近景降雨](effects.md#跟随视点的三维雨场)的强度，环纹与空中的雨线没有逐滴配对。

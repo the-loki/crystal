@@ -22,7 +22,7 @@ import { AerialClouds } from "@crystal/sky/aerial";
 import { aerialOperations, cloudShadowOperations } from "@crystal/sky/agent";
 import { CloudShadows } from "@crystal/sky/shadows";
 import { virtualTextureOperations } from "@crystal/virtual-texture/agent";
-import { waterWGSL } from "@crystal/water";
+import { rainRipplesWGSL, waterWGSL } from "@crystal/water";
 import { clear } from "./atmosphere.ts";
 import { type Controls, craftSurfaceWGSL, createCraft } from "./craft/index.ts";
 import { createFlora, floraSurfaceWGSL } from "./flora/index.ts";
@@ -37,7 +37,7 @@ import { createWake, wakeSurfaceWGSL } from "./wake/index.ts";
 import { createClimate } from "./weather/climate.ts";
 import { lightning } from "./weather/lightning.ts";
 import { shower } from "./weather/rain.ts";
-import { forecast, waveWind } from "./weather/sky.ts";
+import { forecast, surfaceWeather, waveWind } from "./weather/sky.ts";
 
 interface Surveyor extends Omit<Controls, "time"> {
   velocity: Vec3;
@@ -67,7 +67,7 @@ interface Options {
 
 const materials: SurfaceProgram = () => {
   return {
-    functions: worldNoiseWGSL + waterWGSL,
+    functions: worldNoiseWGSL + waterWGSL + rainRipplesWGSL,
     body: [
       stoneSurfaceWGSL,
       craftSurfaceWGSL,
@@ -250,6 +250,7 @@ export function createBasin(
         ...(stage.local && { reflection: reflection(pose?.position ?? eye, structures) }),
         lights: [...stations.lights(), ...(bolts?.lights() ?? [])],
         ...weather,
+        surfaceParams: surfaceWeather(region, bolts?.inspect().energy ?? 0, time),
         sky: {
           ...weather.sky,
           ...(flash && { clouds: { ...weather.sky.clouds, flash } }),

@@ -17,7 +17,7 @@ const streak: SurfaceProgram = () => ({
   s.albedo=vec3f(0.);
   s.roughness=1.;
   s.occlusion=0.;
-  s.emission=vec3f(.62,.794,1.)*(.54+glint*.38+lit*.51);
+  s.emission=vec3f(.62,.794,1.)*(.54+glint*.38+lit*.51+.39*frame.surfaceParams.y);
   s.opacity=across*along*f.color.r*.321;
   if(s.opacity<.003){discard;}
   return s;
