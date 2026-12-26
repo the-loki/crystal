@@ -59,19 +59,29 @@ export async function installModel<Input>(engine: Engine<Input>, bytes: Uint8Arr
 ## 数据和生命周期
 
 - `parseGLB(bytes, { scene?, memory? })` 同步返回 `ParsedGLB`，可在 Node 中使用。每项 `primitives` 保存 [MeshData](renderer.md)、材质和使用该图元的节点编号。`matrices[node]` 是列主序世界变换。基础色贴图位于 `material.image`，保留自有压缩字节、格式和尺寸。此步只检查文件头和范围，完整解码由浏览器执行。处理完调用 `destroy()`。
-- `await loadGLB(bytes, { device, renderer, memory, scene? })` 解析并上传，返回 `LoadedGLB`。同一文件内，使用相同位置、法线、首组颜色、首组 UV 与索引访问器的图元共享网格，即使材质不同。实例引用节点矩阵。相同图片编号只解码和上传一次。不同调用单独拥有资源。
+- `await loadGLB(bytes, { device, renderer, memory, scene? })` 解析并上传，返回 `LoadedGLB`。同一文件内，使用相同位置、法线、切线、首组颜色、首组 UV 与索引访问器的图元共享网格，即使材质不同。实例引用节点矩阵。相同图片编号只解码和上传一次。相同材质编号也共享 `batch.pbr`，卸载时由模型一并销毁。不同调用单独拥有资源。
 - 默认选择文件指定的场景，其次为场景 0。若未声明场景，使用所有根节点。传入 `scene` 可明确指定场景索引。遍历不递归，拒绝环、重复父节点和非法根。
 - 两个接口均提供 `animations`、`sample(clipIndex, seconds)`、`reset()` 和 `destroy()`。动画列表给出名称和秒数。采样从初始变换重建世界矩阵，时间超出轨道时保持端点，循环由调用者控制。重置恢复初始姿势，已上传模型同时更新批次版本。成功销毁后停止使用返回的资源与视图。
-- 传入同一个 [Memory](resources.md) 给导入器与渲染器。导入器预留 JSON 解析、动画、节点、转换后的顶点和索引、压缩图片、解码暂存与贴图。GPU 网格和绘制缓冲由渲染器登记。加载完成后释放网格与图片暂存。失败时清理此前成功的分配。先提交使用该模型的命令，再销毁模型，GPU 预留到队列完成后出账。宿主输入、JS 对象和浏览器解码器内部开销需要另计。
+- 传入同一个 [Memory](resources.md) 给导入器与渲染器。导入器预留 JSON 解析、动画、节点、转换后的顶点和索引、压缩图片、解码暂存与贴图。GPU 网格、材质常量和绘制缓冲由渲染器登记。加载完成后释放网格与图片暂存。失败时清理此前成功的分配。先提交使用该模型的命令，再销毁模型，GPU 预留到队列完成后出账。宿主输入、JS 对象和浏览器解码器内部开销需要另计。
+
+## 表面材质
+
+`parseGLB` 将底色图放在 `material.image`，附加通道放在 `material.pbr`。上传后可直接绘制返回的批次，无需手动组装[渲染器材质](renderer.md#pbr-表面贴图)。自定义上传器需要实现 `createMesh`，包含附加通道的模型还需要 `createMaterial`。
+
+- 底色与自发光图使用 sRGB 视图，法线、金属粗糙度和遮蔽图使用线性视图。相同图片用作多个通道时仍只有一张 GPU 纹理。
+- [金属粗糙度贴图](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#metallic-roughness-material)按 G 粗糙、B 金属采样，分别乘以材质系数。仅在声明 `occlusionTexture` 时使用其 R 通道，可与金属粗糙度共用图片，也可独立设置。
+- [法线贴图](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#additional-textures)使用 `normalTexture.scale`。有顶点法线时保留模型切线。缺失切线或按面补齐法线时，渲染器使用导数近似切线空间，不生成 MikkTSpace 切线。仅当同一网格的任一材质需要法线贴图切线或裁切用的顶点透明度时，才额外上传顶点属性。
+- 自发光等于 `emissiveFactor` 乘以线性自发光贴图。支持 [KHR_materials_emissive_strength](https://github.com/KhronosGroup/glTF/blob/main/extensions/2.0/Khronos/KHR_materials_emissive_strength/README.md) 的非负强度系数，默认为 1。大于 1 的亮度可通过线性 HDR 进入[辉光](post.md)。
+- [MASK](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#alpha-coverage) 以底色图 A、基础色系数 A 和顶点色 A 相乘，结果小于 `alphaCutoff` 时丢弃片元。默认阈值为 0.5，普通阴影与虚拟阴影采用相同规则。
 
 ## 支持范围
 
-| 数据                                                                                                                    | 支持与限制                                                                                                                                                                                                                                                                 |
-| ----------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [容器与访问器](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html)                                               | GLB 2.0、JSON 和单个内嵌 BIN、常规及交错访问器、显式偏移和步长。拒绝 URI（包括 data URI）、共享内存、稀疏访问器以及任何必要扩展。可选扩展只取核心格式中可用的回退数据。                                                                                                    |
-| 几何                                                                                                                    | TRIANGLES，按顺序排列或 8、16、32 位无符号索引。位置和法线为浮点 VEC3。缺失法线时按面拆分顶点生成平面法线。TEXCOORD_0 与 COLOR_0 支持浮点或归一化无符号 8、16 位。颜色取线性 RGB，顶点遮蔽系数置 1。                                                                       |
-| [材质](https://github.com/KhronosGroup/glTF/blob/main/specification/2.0/Specification.adoc#metallic-roughness-material) | 仅 OPAQUE。保留基础色、金属度与粗糙度系数。PNG 或 JPEG 基础色图按 sRGB 纹理采样，乘以顶点色和基础色。当前渲染器使用双面不透明绘制、线性过滤、边缘钳制和单层贴图。忽略自定义采样器、切线、额外 UV、环境遮蔽、自发光、法线与金属粗糙度贴图。带透明或重复 UV 的模型需预处理。 |
-| [节点与动画](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#animations)                                      | 保留矩阵或 TRS，按父节点乘局部矩阵组合。浮点关键帧支持平移、旋转、缩放，支持 STEP 和 LINEAR，旋转沿四元数最短弧插值。拒绝矩阵节点上的变换动画、三次样条、蒙皮和形变。动画只驱动节点，摄像机、灯光和碰撞体由游戏另行提供。                                                  |
+| 数据                                                                                                                    | 支持与限制                                                                                                                                                                                                                                                 |
+| ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [容器与访问器](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html)                                               | GLB 2.0、JSON 和单个内嵌 BIN、常规及交错访问器、显式偏移和步长。拒绝 URI（包括 data URI）、共享内存、稀疏访问器以及不支持的必要扩展。未识别的可选扩展只取核心格式中可用的回退数据。                                                                        |
+| 几何                                                                                                                    | TRIANGLES，按顺序排列或 8、16、32 位无符号索引。位置和法线为浮点 VEC3。缺失法线时按面拆分顶点生成平面法线。TEXCOORD_0 与 COLOR_0 支持浮点或归一化无符号 8、16 位。颜色取线性 RGB，A 单独保留用于裁切，顶点遮蔽系数置 1。TANGENT 支持浮点 VEC4，手性为 ±1。 |
+| [材质](https://github.com/KhronosGroup/glTF/blob/main/specification/2.0/Specification.adoc#metallic-roughness-material) | 支持 OPAQUE 与 MASK。拒绝 BLEND 和使用其他 UV 集的贴图。按双面绘制，使用线性过滤、边缘钳制和单层 PNG 或 JPEG。忽略自定义采样器、单面剔除和纹理变换。依赖重复 UV 或半透明混合的模型需预处理。                                                               |
+| [节点与动画](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#animations)                                      | 保留矩阵或 TRS，按父节点乘局部矩阵组合。浮点关键帧支持平移、旋转、缩放，支持 STEP 和 LINEAR，旋转沿四元数最短弧插值。拒绝矩阵节点上的变换动画、三次样条、蒙皮和形变。动画只驱动节点，摄像机、灯光和碰撞体由游戏另行提供。                                  |
 
 ## 资源上限与测试
 

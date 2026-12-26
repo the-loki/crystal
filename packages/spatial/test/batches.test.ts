@@ -162,3 +162,19 @@ test("same-frame reparenting, component swaps and recovery preserve visibility a
   world.set(parent, local, {});
   assert.equal(scene.sync()[0].instances[0].model[12], 0);
 });
+
+test("surface maps preserve material identity when batching imported and procedural instances", () => {
+  const world = new World(),
+    scene = new Spatial(world),
+    shared = mesh();
+  const a = {} as NonNullable<Batch["pbr"]>,
+    b = {} as NonNullable<Batch["pbr"]>;
+  spawn(world, {}, { mesh: shared, pbr: a });
+  spawn(world, {}, { mesh: shared, pbr: b });
+  spawn(world, {}, { batches: [{ mesh: shared, pbr: a, instances: [{ model: transform() }] }] });
+  const [first, second] = scene.sync();
+  assert.equal(first.pbr, a);
+  assert.equal(first.instances.length, 2);
+  assert.equal(second.pbr, b);
+  scene.dispose();
+});

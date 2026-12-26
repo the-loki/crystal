@@ -318,6 +318,7 @@ async function combinedLighting(device: GPUDevice, motion: boolean) {
     },
   );
   world.batch.surface = "custom";
+  if (motion) world.batch.pbr = world.renderer.createMaterial({ alphaCutoff: 0.5 });
   try {
     const data = await world.paint([base]);
     await shadow.collect();

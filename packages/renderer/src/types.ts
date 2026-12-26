@@ -2,6 +2,8 @@ import type { Memory } from "@crystal/resources";
 export type Vec3 = readonly [number, number, number];
 export interface MeshData {
   vertices: Float32Array;
+  tangents?: Float32Array;
+  vertexAlpha?: Float32Array;
   indices: Uint32Array;
 }
 
@@ -29,7 +31,29 @@ export const surfaceIds = {
   custom: 7,
 };
 export type SurfaceKind = keyof typeof surfaceIds;
+export interface MaterialOptions {
+  variant?: number;
+  normalMap?: GPUTextureView;
+  normalScale?: number;
+  ormMap?: GPUTextureView;
+  occlusionMap?: GPUTextureView;
+  occlusionStrength?: number;
+  emissiveMap?: GPUTextureView;
+  emission?: Vec3;
+  maskMap?: GPUTextureView;
+  opacity?: number;
+  alphaCutoff?: number;
+}
+
+export interface Material {
+  readonly masked: boolean;
+  readonly maskRevision: number;
+  invalidateMask(): void;
+  destroy(): void;
+}
+
 export interface Batch {
+  pbr?: Material;
   occluder?: boolean;
   castShadow?: boolean;
   surface?: SurfaceKind;

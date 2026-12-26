@@ -1,0 +1,289 @@
+/// <reference lib="es2025.float16" />
+import { type Batch, type Frame, type MaterialOptions, Renderer } from "@crystal/renderer";
+import { BudgetError, Memory } from "@crystal/resources";
+
+function check(value: unknown, reason: string): asserts value {
+  if (!value) throw Error(reason);
+}
+function close(value: number, expected: number, tolerance = 0.002) {
+  check(Math.abs(value - expected) <= tolerance, `Expected ${expected}, got ${value}`);
+}
+function model(x = 0, z = 0.5, w = 1) {
+  return new Float32Array([w, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, z, 1]);
+}
+const quad = {
+  vertices: new Float32Array(
+    [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ].flatMap(([x, y]) => [x, y, 0, 0, 0, -1, x / 2 + 0.5, y / 2 + 0.5, 1, 1, 1, 1]),
+  ),
+  indices: new Uint32Array([0, 1, 2, 0, 2, 3]),
+};
+function setup(device: GPUDevice, surfaceWGSL = "") {
+  const memory = new Memory();
+  const renderer = new Renderer(device, "rgba16float", {
+    memory,
+    shadowSize: 128,
+    surfaceWGSL,
+    occlusion: true,
+  });
+  const mesh = renderer.createMesh(quad);
+  const target = device.createTexture({
+    format: "rgba16float",
+    size: [64, 64],
+    usage: GPUTextureUsage.COPY_SRC | GPUTextureUsage.RENDER_ATTACHMENT,
+  });
+  const pixel = device.createBuffer({
+    size: 8,
+    usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+  });
+  const textures: GPUTexture[] = [];
+  function texture(bytes: number[], srgb = false) {
+    const texture = device.createTexture({
+      format: srgb ? "rgba8unorm-srgb" : "rgba8unorm",
+      size: [1, 1],
+      usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING,
+    });
+    textures.push(texture);
+    device.queue.writeTexture({ texture }, new Uint8Array(bytes), {}, [1, 1]);
+    return texture.createView();
+  }
+  const view = target.createView();
+  async function draw(batches: Batch[], options: Partial<Frame> = {}) {
+    const encoder = device.createCommandEncoder();
+    renderer.render(encoder, view, {
+      camera: { viewProjection: model(0, 0), position: [0, 0, -1] },
+      width: 64,
+      height: 64,
+      msaa: false,
+      shadows: false,
+      batches,
+      environment: {
+        ambient: [0, 0, 0],
+        sunColor: [0, 0, 0],
+        skyTop: [0, 0, 0],
+        skyHorizon: [0, 0, 0],
+        fogDensity: 0,
+      },
+      ...options,
+    });
+    encoder.copyTextureToBuffer(
+      { texture: target, origin: [32, 32, 0] },
+      { buffer: pixel },
+      [1, 1],
+    );
+    device.queue.submit([encoder.finish()]);
+    await pixel.mapAsync(GPUMapMode.READ);
+    const rgb = Array.from(new Float16Array(pixel.getMappedRange()));
+    pixel.unmap();
+    return rgb;
+  }
+  function batch(options: MaterialOptions): Batch {
+    return {
+      mesh,
+      pbr: renderer.createMaterial(options),
+      instances: [{ model: model(), roughness: 0.5, metallic: 0.8 }],
+      revision: 0,
+    };
+  }
+  async function dispose() {
+    renderer.destroy();
+    target.destroy();
+    pixel.destroy();
+    for (const texture of textures) texture.destroy();
+    await device.queue.onSubmittedWorkDone();
+    check(memory.status().count === 0, "Retained material allocations");
+  }
+  return { renderer, memory, mesh, batch, draw, texture, dispose };
+}
+
+export async function checkPBRChannels(device: GPUDevice) {
+  const { draw, batch, texture, dispose } = setup(
+    device,
+    "s.emission=vec3f(s.occlusion,s.roughness,s.metallic);",
+  );
+  try {
+    const ormMap = texture([64, 170, 235, 0]);
+    const combined = batch({ ormMap, occlusionStrength: 0.5 });
+    combined.surface = "custom";
+    const [ao, roughness, metallic] = await draw([combined]);
+    close(ao, 0.5 + 32 / 255);
+    close(roughness, 85 / 255);
+    close(metallic, (0.8 * 235) / 255);
+    const separate = batch({ ormMap, occlusionMap: texture([0, 240, 0, 255]) });
+    separate.surface = "custom";
+    close((await draw([separate], { msaa: true }))[0], 0);
+    const emission = batch({ emissiveMap: texture([128, 255, 0, 0], true), emission: [4, 3, 0.5] });
+    emission.albedoMap = texture([0, 0, 0, 255]);
+    const [r, g, b] = await draw([emission]);
+    close(r, 4 * ((128 / 255 + 0.055) / 1.055) ** 2.4, 0.01);
+    close(g, 3);
+    close(b, 0);
+  } finally {
+    await dispose();
+  }
+}
+
+export async function checkPBRNormals(device: GPUDevice) {
+  const { draw, batch, texture, renderer, dispose } = setup(device, "s.emission=0.5+0.5*s.normal;");
+  try {
+    const normalMap = texture([255, 128, 128, 255]);
+    const item = batch({ normalMap });
+    item.surface = "custom";
+    const [r, g, b] = await draw([item]);
+    close(r, 1);
+    close(g, 0.5, 0.004);
+    close(b, 0.5, 0.004);
+    item.mesh = renderer.createMesh({
+      ...quad,
+      tangents: new Float32Array(Array(4).fill([0, 1, 0, 1]).flat()),
+    });
+    const [tx, ty] = await draw([item]);
+    close(tx, 0.5, 0.004);
+    close(ty, 1);
+    item.pbr = renderer.createMaterial({ normalMap: texture([128, 255, 128, 0]) });
+    close((await draw([item]))[0], 1);
+    item.instances = [{ model: model(0, 0.5, -2) }];
+    item.revision = 1;
+    close((await draw([item]))[0], 0);
+    item.pbr = renderer.createMaterial({ normalMap, normalScale: 0 });
+    close((await draw([item]))[2], 0);
+    const uvless = quad.vertices.slice();
+    for (let i = 6; i < uvless.length; i += 12) uvless[i] = uvless[i + 1] = 0;
+    item.mesh = renderer.createMesh({ vertices: uvless, indices: quad.indices });
+    item.pbr = renderer.createMaterial({ normalMap });
+    close((await draw([item]))[2], 0);
+  } finally {
+    await dispose();
+  }
+}
+
+export async function checkPBRMask(device: GPUDevice) {
+  const { draw, batch, texture, renderer, mesh, dispose } = setup(device);
+  try {
+    const leaf = batch({ alphaCutoff: 0.5, opacity: 0.5, emission: [2, 0, 0] });
+    leaf.occluder = true;
+    const far: Batch = {
+      mesh,
+      instances: [{ model: model(0, 0.8), tint: [0, 1, 0], emissive: 1 }],
+    };
+    close((await draw([leaf, far]))[0], 2);
+    leaf.albedoMap = texture([255, 255, 255, 252]);
+    close((await draw([leaf, far], { occlusion: true }))[1], 1);
+    leaf.albedoMap = texture([255, 255, 255, 255]);
+    leaf.pbr = renderer.createMaterial({
+      maskMap: texture([0, 255, 255, 255]),
+      alphaCutoff: 0.1,
+      emission: [1, 0, 0],
+    });
+    close((await draw([leaf, far]))[1], 1);
+    leaf.mesh = renderer.createMesh({ ...quad, vertexAlpha: new Float32Array(4).fill(0.1) });
+    leaf.pbr = renderer.createMaterial({ alphaCutoff: 0.2, emission: [1, 0, 0] });
+    close((await draw([leaf, far]))[1], 1);
+    delete leaf.pbr;
+    close((await draw([leaf, far]))[1], 0);
+  } finally {
+    await dispose();
+  }
+}
+
+export async function checkPBRLifecycle(device: GPUDevice) {
+  const { draw, batch, memory, renderer, dispose } = setup(device);
+  try {
+    const { limit, used } = memory.status().vram;
+    const cap = memory.reserve("Other assets", { vram: limit - used });
+    let rejected = false;
+    try {
+      renderer.createMaterial({ emission: [1, 0, 0] });
+    } catch (e) {
+      rejected = e instanceof BudgetError;
+    }
+    check(rejected, "Material ignored the shared budget");
+    cap.release();
+    const part = batch({ emission: [1, 0, 0] });
+    await draw([part]);
+    await draw([part]);
+    check((await renderer.readStats()).uploadedBytes === 0, "Static material reuploaded instances");
+    part.pbr?.destroy();
+    part.pbr?.destroy();
+    check(
+      await draw([part]).then(
+        () => false,
+        (e) => String(e).includes("material"),
+      ),
+      "Released material rendered again",
+    );
+  } finally {
+    await dispose();
+  }
+}
+
+export async function checkPBRVariant(device: GPUDevice) {
+  const { draw, batch, renderer, dispose } = setup(
+    device,
+    "s.emission=vec3f(f32(materialVariant()&255u),s.occlusion,0);",
+  );
+  try {
+    const item = batch({ variant: 65535 });
+    item.surface = "custom";
+    close((await draw([item]))[0], 255);
+    item.pbr = renderer.createMaterial({ variant: 17 });
+    close((await draw([item]))[0], 17);
+    delete item.pbr;
+    close((await draw([item]))[0], 0);
+    for (const options of [
+      { variant: 65536 },
+      { variant: -1 },
+      { variant: 1.5 },
+      { opacity: 1.1 },
+      { alphaCutoff: -1 },
+      { normalScale: Infinity },
+      { emission: [1, -1, 1] as const },
+    ]) {
+      let failed = false;
+      try {
+        renderer.createMaterial(options);
+      } catch (error) {
+        failed = error instanceof RangeError;
+      }
+      check(failed, "Invalid surface accepted");
+    }
+  } finally {
+    await dispose();
+  }
+}
+
+export async function checkPBRStandardShadow(device: GPUDevice) {
+  const { draw, batch, mesh, renderer, texture, dispose } = setup(device);
+  const ground: Batch = { mesh, castShadow: false, instances: [{ model: model(0, 0.85) }] };
+  const blocker = batch({ alphaCutoff: 0.5 });
+  blocker.instances = [{ model: model(1.6, 0.05, 0.5) }];
+  const environment = {
+    sunDirection: [2, 0, -1],
+    sunColor: [3, 3, 3],
+    ambient: [0, 0, 0],
+    skyTop: [0, 0, 0],
+    skyHorizon: [0, 0, 0],
+    fogDensity: 0,
+    shadowCenter: [0, 0, 0.4],
+    shadowRadius: 2,
+    shadowBias: 0.001,
+  } as const;
+  const paint = async () => (await draw([ground, blocker], { environment, shadows: true }))[0];
+  try {
+    const shaded = await paint();
+    blocker.albedoMap = texture([255, 255, 255, 0]);
+    const lit = await paint();
+    check(lit > shaded + 0.2, `Discarded fragment wrote shadow depth ${shaded} ${lit}`);
+    blocker.albedoMap = texture([255, 255, 255, 255]);
+    blocker.mesh = renderer.createMesh({ ...quad, vertexAlpha: new Float32Array(4).fill(0.2) });
+    close(await paint(), lit);
+    ground.pbr = renderer.createMaterial({ occlusionMap: texture([0, 0, 0, 255]) });
+    close(await paint(), lit);
+  } finally {
+    await dispose();
+  }
+}

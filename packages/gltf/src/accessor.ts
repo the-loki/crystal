@@ -5,6 +5,7 @@ const sizes: Record<number, number> = { 5121: 1, 5123: 2, 5125: 4, 5126: 4 };
 type Kind =
   | "POSITION"
   | "NORMAL"
+  | "TANGENT"
   | "COLOR_0"
   | "TEXCOORD_0"
   | "indices"
@@ -15,6 +16,7 @@ type Kind =
 const columns: Record<Kind, number> = {
   POSITION: 3,
   NORMAL: 3,
+  TANGENT: 4,
   COLOR_0: 3,
   TEXCOORD_0: 2,
   indices: 1,

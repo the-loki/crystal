@@ -492,3 +492,37 @@ export async function checkShadowAbortedFrame() {
     check(memory.status().count === 0, "Aborted shadow frame retained allocations");
   }
 }
+
+export async function checkMaskedShadowInvalidation(device: GPUDevice) {
+  const world = scene(device, { pageSize: 64, maxLevel: 1, capacity: 1 });
+  const texture = device.createTexture({
+    format: "rgba8unorm",
+    size: [1, 1],
+    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+  });
+  function write(alpha: number) {
+    device.queue.writeTexture({ texture }, new Uint8Array([255, 255, 255, alpha]), {}, [1, 1]);
+  }
+  try {
+    const { obstacle, renderer } = world;
+    obstacle.revision = 1;
+    obstacle.pbr = renderer.createMaterial({ alphaCutoff: 0.5 });
+    const shade = (await world.paint())[center];
+    obstacle.albedoMap = texture.createView();
+    write(0);
+    const lit = (await world.paint())[center];
+    check(lit > shade + 75, "Switching albedo kept the old opaque shadow");
+    await world.paint();
+    check(world.shadow.stats().writes === 0, "Unchanged masked caster invalidated the page");
+    write(255);
+    obstacle.pbr.invalidateMask();
+    check((await world.paint())[center] === shade, "Updated mask failed to invalidate the page");
+    obstacle.pbr = renderer.createMaterial({ alphaCutoff: 0.5, opacity: 0.4 });
+    check((await world.paint())[center] === lit, "Material replacement retained old mask");
+    delete obstacle.pbr;
+    check((await world.paint())[center] === shade, "Removing the mask left a stale shadow");
+  } finally {
+    texture.destroy();
+    await world.destroy();
+  }
+}

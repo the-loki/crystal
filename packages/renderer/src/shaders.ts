@@ -1,3 +1,4 @@
+import { mappedSurface, mappedVertex, type Variant } from "./pbr.ts";
 import { surfaces } from "./surfaces.ts";
 
 function shared(motion = false) {
@@ -150,7 +151,7 @@ struct Sky {
   );
 }
 
-function vertexSource(motion: boolean) {
+function vertexSource(motion: boolean, attributes: boolean) {
   return /* wgsl */ `
 ${motion ? "@group(0) @binding(3) var<storage, read> previous:array<mat4x4f>;" : ""}
 @group(0) @binding(2) var<storage, read> visible: array<u32>;
@@ -164,6 +165,7 @@ struct Vertex {
   @location(1) normal: vec3f,
   @location(2) uv: vec2f,
   @location(3) color: vec4f,
+  ${attributes ? "@location(4) tangent:vec4f, @location(5) opacity:f32," : ""}
 }
 struct Fragment {
   @builtin(position) position: vec4f,
@@ -172,6 +174,7 @@ struct Fragment {
   @location(2) uv: vec2f,
   @location(3) color: vec4f,
   @location(4) @interpolate(flat) material: vec4f,
+  ${attributes ? "@location(6) tangent:vec4f, @location(7) opacity:f32," : ""}
   ${motion ? "@location(5) previousClip:vec4f," : ""}
 }
 
@@ -187,8 +190,11 @@ fn normalWorld(model:mat4x4f,n:vec3f)->vec3f {
   return unit(adj*n)*select(1.0,-1.0,dot(x,adj[0])<0.0);
 }
 
-@vertex fn caster(v:Vertex,@builtin(instance_index) i:u32)->@builtin(position) vec4f {
+fn casterPosition(v:Vertex,i:u32)->vec4f{
   return shadowPosition(frame.light*instances[visible[i*2u+1u]].model*vec4f(v.position,1.0));
+}
+@vertex fn caster(v:Vertex,@builtin(instance_index) i:u32)->@builtin(position) vec4f {
+  return casterPosition(v,i);
 }
 
 @vertex fn forward(v:Vertex,@builtin(instance_index) i:u32) -> Fragment {
@@ -197,7 +203,9 @@ fn normalWorld(model:mat4x4f,n:vec3f)->vec3f {
   let world=instance.model*vec4f(v.position,1);
   let color=vec4f(v.color.rgb*instance.tint.rgb,v.color.a);
   let material=vec4f(instance.material.xy,instance.tint.a,instance.material.z);
+  ${mappedVertex(attributes)}
   return Fragment(frame.camera*world,world.xyz,normalWorld(instance.model,v.normal),v.uv,color,material
+    ${attributes ? ",tangent,v.opacity" : ""}
     ${motion ? ",frame.previousCamera*(previous[index]*vec4f(v.position,1))" : ""});
 }
 
@@ -298,12 +306,20 @@ fn shadow(world:vec3f,n:vec3f)->f32 {
 `;
 }
 
-export function meshSource(custom: string, shadow = standardShadow, local = "", motion = false) {
+export function meshSource(
+  custom: string,
+  shadow = standardShadow,
+  local = "",
+  motion = false,
+  variant: Variant = "plain",
+) {
+  const attributes = variant === "attributes";
   return (
     lighting(motion) +
     shadow +
-    vertexSource(motion) +
-    surfaces(custom) +
+    vertexSource(motion, attributes) +
+    (variant === "plain" ? "" : mappedSurface(attributes)) +
+    surfaces(custom, variant) +
     brdf +
     local +
     shadeSource(local, motion)

@@ -1,35 +1,14 @@
-import type { MeshData, Vec3 } from "@crystal/geometry";
+import type { MeshData } from "@crystal/renderer";
 import { accessor } from "./accessor.ts";
 import {
   check,
   type Document,
-  entry,
-  numbers,
   object,
   optional,
   type RecordData,
   type Storage,
   uint,
 } from "./document.ts";
-import type { images } from "./images.ts";
-
-function factor(value: unknown) {
-  const v = optional(value, 1);
-  check(typeof v === "number" && v >= 0 && v <= 1, "invalid material factor");
-  return v;
-}
-export function material(doc: Document, id: unknown, image: ReturnType<typeof images>) {
-  const m = id === undefined ? {} : entry(doc.root.materials, id, "material");
-  check(optional(m.alphaMode, "OPAQUE") === "OPAQUE", "only opaque materials supported");
-  const p = object(optional(m.pbrMetallicRoughness, {}), "pbrMetallicRoughness");
-  const [r, g, b] = numbers(optional(p.baseColorFactor, [1, 1, 1, 1]), 4, "baseColorFactor").map(
-    factor,
-  );
-  const tint: Vec3 = [r, g, b];
-  const roughness = factor(p.roughnessFactor);
-  const metallic = factor(p.metallicFactor);
-  return { tint, roughness, metallic, image: image(p.baseColorTexture) };
-}
 
 function flat(vertices: Float32Array, i: number) {
   const x = vertices[i + 12] - vertices[i],
@@ -52,17 +31,23 @@ function flat(vertices: Float32Array, i: number) {
 function attributes(doc: Document, p: RecordData) {
   const attrs = object(p.attributes, "attributes");
   const pos = accessor(doc, attrs.POSITION, "POSITION");
-  function channel(kind: "NORMAL" | "COLOR_0" | "TEXCOORD_0") {
+  function channel(kind: "NORMAL" | "COLOR_0" | "TEXCOORD_0" | "TANGENT") {
     if (attrs[kind] === undefined) return;
     const field = accessor(doc, attrs[kind], kind);
     check(field.count === pos.count, "attribute counts differ");
     return field;
   }
-  return { pos, normal: channel("NORMAL"), color: channel("COLOR_0"), uv: channel("TEXCOORD_0") };
+  return {
+    pos,
+    normal: channel("NORMAL"),
+    color: channel("COLOR_0"),
+    uv: channel("TEXCOORD_0"),
+    tangent: channel("TANGENT"),
+  };
 }
 
 function geometry(doc: Document, p: RecordData, storage: Storage): MeshData {
-  const { pos, normal, color, uv } = attributes(doc, p);
+  const { pos, normal, color, uv, tangent } = attributes(doc, p);
   const refs = p.indices === undefined ? undefined : accessor(doc, p.indices, "indices");
   const n = refs?.count ?? pos.count;
   check(n % 3 === 0, "incomplete triangle");
@@ -70,6 +55,11 @@ function geometry(doc: Document, p: RecordData, storage: Storage): MeshData {
   storage.allocate("mesh staging", count * 48 + n * 4);
   const vertices = new Float32Array(count * 12);
   const indices = new Uint32Array(n);
+  const result: MeshData = { vertices, indices };
+  if (tangent && normal) {
+    storage.allocate("tangents", count * 16);
+    result.tangents = new Float32Array(4 * count);
+  }
   for (let i = 0; i < n; i++) {
     const ref = refs?.get(i) ?? i;
     check(ref < pos.count, "index outside vertex array");
@@ -86,12 +76,25 @@ function geometry(doc: Document, p: RecordData, storage: Storage): MeshData {
     vertices[base + 6] = uv?.get(src, 0) ?? 0;
     vertices[base + 7] = uv?.get(src, 1) ?? 0;
     vertices[base + 11] = 1;
+    if (tangent && result.tangents) {
+      for (let j = 0; j < 4; j++) result.tangents[4 * i + j] = tangent.get(src, j);
+      check(Math.abs(result.tangents[4 * i + 3]) === 1, "invalid tangent handedness");
+    }
+    if (color?.width === 4) {
+      const alpha = color.get(src, 3);
+      check(alpha >= 0 && alpha <= 1, "invalid vertex alpha");
+      if (alpha !== 1 && !result.vertexAlpha) {
+        storage.allocate("vertex alpha", count * 4);
+        result.vertexAlpha = new Float32Array(count).fill(1);
+      }
+      if (result.vertexAlpha) result.vertexAlpha[i] = alpha;
+    }
     if (!normal) {
       indices[i] = i;
       if (i % 3 === 2) flat(vertices, base - 24);
     }
   }
-  return { vertices, indices };
+  return result;
 }
 
 export function meshCache(doc: Document, storage: Storage) {
@@ -100,7 +103,7 @@ export function meshCache(doc: Document, storage: Storage) {
     check(optional(p.mode, 4) === 4, "only TRIANGLES supported");
     check(p.targets === undefined, "morph targets not supported");
     const a = object(p.attributes, "attributes");
-    const key = [a.POSITION, a.NORMAL, a.COLOR_0, a.TEXCOORD_0, p.indices]
+    const key = [a.POSITION, a.NORMAL, a.TANGENT, a.COLOR_0, a.TEXCOORD_0, p.indices]
       .map((i) => (i === undefined ? "" : uint(i, "accessor index")))
       .join("/");
     const previous = cache.get(key);

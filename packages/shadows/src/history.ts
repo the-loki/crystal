@@ -1,8 +1,31 @@
 import type { Optional } from "@crystal/core";
-import type { Batch, Mesh, ShadowFrame } from "@crystal/renderer";
+import type { Batch, Material, Mesh, ShadowFrame } from "@crystal/renderer";
 import type { Memory, Reservation } from "@crystal/resources";
 
+interface Mask {
+  material: WeakRef<Material>;
+  albedo: Optional<WeakRef<GPUTextureView>>;
+  revision: number;
+}
+
+function mask(batch: Batch): Optional<Mask> {
+  if (!batch.pbr?.masked) return;
+  return {
+    material: new WeakRef(batch.pbr),
+    albedo: batch.albedoMap ? new WeakRef(batch.albedoMap) : undefined,
+    revision: batch.pbr.maskRevision,
+  };
+}
+
+function sameMask(previous: Optional<Mask>, batch: Batch) {
+  if (!batch.pbr?.masked) return !previous;
+  if (previous?.material.deref() !== batch.pbr || previous.revision !== batch.pbr.maskRevision)
+    return false;
+  return batch.albedoMap ? previous.albedo?.deref() === batch.albedoMap : !previous.albedo;
+}
+
 interface Snapshot {
+  mask: Optional<Mask>;
   mesh: WeakRef<Mesh>;
   bounds: readonly number[];
   transforms: Float32Array;
@@ -21,6 +44,7 @@ function snapshot(batch: Batch, frame: ShadowFrame, memory?: Memory): Snapshot {
   try {
     return {
       mesh: new WeakRef(batch.mesh),
+      mask: mask(batch),
       bounds: frame.bounds(batch.mesh),
       transforms: new Float32Array(length),
       ticket,
@@ -66,10 +90,12 @@ export class Casters {
   #update(index: number, batch: Batch, frame: ShadowFrame, dirty: Dirty) {
     const last = this.#history[index];
     const match = last?.mesh.deref() === batch.mesh;
+    const maskChanged = !sameMask(last?.mask, batch);
     const count = batch.instances.length;
     const reuse = match && last.transforms.length === count * 16;
     if (
       reuse &&
+      !maskChanged &&
       batch.revision !== undefined &&
       batch.revision === last.revision &&
       batch === last.batch?.deref()
@@ -77,6 +103,7 @@ export class Casters {
       return;
     const next = reuse ? last : snapshot(batch, frame, this.#memory);
     this.#history[index] = next;
+    if (reuse && maskChanged) next.mask = mask(batch);
     for (let i = 0; i < count; i++) {
       const offset = 16 * i;
       const current = batch.instances[i].model;
@@ -87,7 +114,10 @@ export class Casters {
       ) {
         if (match && offset < last.transforms.length) dirty(last.bounds, last.transforms, offset);
         dirty(next.bounds, current, 0);
-      } else if (reuse) continue;
+      } else {
+        if (maskChanged) dirty(next.bounds, current, 0);
+        if (reuse) continue;
+      }
       next.transforms.set(current, offset);
     }
     if (last && !reuse) remove(last, dirty, match ? count * 16 : 0);

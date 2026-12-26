@@ -35,7 +35,7 @@ export async function checkVirtualTexture(device: GPUDevice) {
   const renderer = new Renderer(device, "rgba8unorm", {
     material: vt.binding,
     shadowSize: 8,
-    surfaceWGSL: "s.albedo=vec3f(0); s.emission=virtualSample(uv,1u).rgb;",
+    surfaceWGSL: "s.albedo=vec3f(0); s.emission+=virtualSample(uv,1u).rgb;",
   });
   const mesh = renderer.createMesh(panel);
   const target = device.createTexture({
@@ -43,7 +43,8 @@ export async function checkVirtualTexture(device: GPUDevice) {
     format: "rgba8unorm",
     usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
   });
-  const draw = async () => {
+  const pbr = renderer.createMaterial({ emission: [0.15, 0, 0], alphaCutoff: 0.5 });
+  const draw = async (mapped = false) => {
     const encoder = device.createCommandEncoder();
     renderer.render(encoder, target.createView(), {
       width: 64,
@@ -51,7 +52,9 @@ export async function checkVirtualTexture(device: GPUDevice) {
       shadows: false,
       msaa: false,
       camera: { position: [0, 0, -1], viewProjection: matrix },
-      batches: [{ mesh, surface: "custom", instances: [{ model: matrix }] }],
+      batches: [
+        { mesh, ...(mapped && { pbr }), surface: "custom", instances: [{ model: matrix }] },
+      ],
     });
     const read = vt.capture(encoder);
     device.queue.submit([encoder.finish()]);
@@ -69,6 +72,11 @@ export async function checkVirtualTexture(device: GPUDevice) {
     expect(
       Math.abs(after[31 * 4 + 2] - after[32 * 4 + 2]) <= 4,
       "Bilinear seam at the tile boundary",
+    );
+    const combined = await draw(true);
+    expect(
+      combined[0] > after[0] + 40 && combined[1] === after[1],
+      "PBR hid virtual texture feedback",
     );
     vt.invalidate();
     expect(vt.stats().resident === 1, "Invalidation removed the root or retained stale pages");

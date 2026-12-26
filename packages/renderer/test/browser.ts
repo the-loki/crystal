@@ -731,3 +731,11 @@ export async function checkOverlayFailure(device: GPUDevice) {
     renderer.destroy();
   }
 }
+export {
+  checkPBRChannels,
+  checkPBRLifecycle,
+  checkPBRMask,
+  checkPBRNormals,
+  checkPBRStandardShadow,
+  checkPBRVariant,
+} from "./material.ts";

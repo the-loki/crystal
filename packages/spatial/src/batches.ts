@@ -18,6 +18,7 @@ interface Slot extends Instance {
 
 function matches(a: Binding, b: Binding) {
   return (
+    a.pbr === b.pbr &&
     a.surface === b.surface &&
     a.materialGroup === b.materialGroup &&
     a.albedoMap === b.albedoMap &&
@@ -41,6 +42,7 @@ function unchanged(a: Finish, b: Finish) {
 function binding(value: Binding): Binding {
   const result: Binding = { mesh: value.mesh };
   if (value.surface !== undefined) result.surface = value.surface;
+  if (value.pbr) result.pbr = value.pbr;
   if (value.materialGroup) result.materialGroup = value.materialGroup;
   if (value.albedoMap) result.albedoMap = value.albedoMap;
   if (value.lightmap) result.lightmap = value.lightmap;

@@ -51,7 +51,7 @@ function makeScene(
 
 ## 几何与批次
 
-- `MeshData` 是三角形列表。`indices` 为 Uint32Array，`vertices` 为 Float32Array，每个顶点依次为位置 3、法线 3、UV 2、线性 RGBA 4。A 控制间接光遮蔽，1 表示无遮挡。当前路径绘制双面不透明表面。
+- `MeshData` 是三角形列表。`indices` 为 Uint32Array，`vertices` 为 Float32Array，每个顶点依次为位置 3、法线 3、UV 2、线性 RGBA 4。A 控制间接光遮蔽，1 表示无遮挡。当前路径支持双面不透明表面和二值裁切。
 - `model` 与 `camera.viewProjection` 是列主序的 16 元素 Float32Array，前者使用仿射变换。右手世界以 Y 为上，相机深度由近至远映射到 0 至 1。`camera.position` 是世界坐标，`time` 以秒计。
 - 一个批次共用网格、表面类型和可选灯光贴图。实例的 `tint` 是线性 RGB 乘数，`roughness` 和 `metallic` 是 0 到 1 的标量，`emissive` 按底色倍数加光。
 - 省略 `revision` 每帧重新上传。静态批次应保持同一对象、非空批次顺序和版本，改动实例时递增版本。即便跳过上传，GPU 仍按当帧相机重新剔除。超出单个存储绑定或调度上限时须拆批。
@@ -92,7 +92,7 @@ const outside = stats.instances - stats.visible - stats.occluded;
 - GPU 读取每个 2×2 像素区域的最远深度，包括全部 MSAA 样本，逐级取最大值到 1×1。奇数尺寸的尾行和尾列也参与归约。未覆盖的采样点深度为 1，会阻止误剔除。
 - 其余实例先做视锥测试，再投影局部包围盒八角并向外扩一像素。根据投影大小选择层级，检查覆盖的所有格子。只有包围盒最近深度比每格最远深度都大 0.0001 以上才剔除。跨近裁面、碰到屏幕边界或深度不确定的实例继续绘制。
 - 遮挡只影响相机的间接绘制计数。太阳方向单独剔除，隐藏的物体仍可投影。前向通道清空主深度并重新绘制所有保留的实例，包括遮挡物。启用运动向量时，导出的深度覆盖最终可见表面。
-- 每帧重建层级，转向、开门和移走遮挡物无需等待旧深度失效。移动静态批次时仍须递增 `revision` 或省略版本。带 `clipPlane` 的帧、没有有效遮挡物或没有候选的帧跳过遮挡测试。自定义材质可能丢弃片元，`surface: "custom"` 批次只作为候选。
+- 每帧重建层级，转向、开门和移走遮挡物无需等待旧深度失效。移动静态批次时仍须递增 `revision` 或省略版本。带 `clipPlane` 的帧、没有有效遮挡物或没有候选的帧跳过遮挡测试。自定义表面或裁切材质可能丢弃片元，`surface: "custom"` 和启用裁切的批次只作为候选。
 - 构造器选项默认关闭。已启用时，可在帧上设 `occlusion: false` 暂停并回收金字塔，同视角做图像与性能对照。遮挡物需要额外绘制一次，遮挡稀少或顶点成本高时可能变慢。常规路径不读回 GPU，工具按需调用 `readStats()`。
 
 ## 单采样深度与运动向量
@@ -159,6 +159,74 @@ const renderer = new Renderer(device, format, {
 ```
 
 可读取 `f.world`、`f.normal`、`f.uv`、`f.color` 和 `time`，修改 `s.albedo`、`s.normal`、`s.roughness`、`s.metallic`、`s.emission` 和 `s.occlusion`。插槽属于片元材质求值，法线应归一化。它不改变顶点、剔除包围盒或投影轮廓。编译错误由 WebGPU 的验证错误范围报告。
+
+## PBR 表面贴图
+
+把一组贴图和常量交给 `renderer.createMaterial`，再将返回值作为 `Batch.pbr` 或 [drawable](spatial.md) 的 `pbr`。底色继续使用 `Batch.albedoMap`。下面的纹理变量都是同一设备上的二维可过滤视图。
+
+```ts
+const leaf = renderer.createMaterial({
+  normalMap,
+  normalScale: 0.65,
+  ormMap,
+  occlusionStrength: 0.8,
+  emissiveMap,
+  emission: [0.2, 0.12, 0.03],
+  opacity: 1,
+  alphaCutoff: 0.5,
+});
+
+const batch = {
+  mesh,
+  albedoMap,
+  pbr: leaf,
+  instances: [{ model, roughness: 0.8, metallic: 0 }],
+};
+```
+
+贴图按 UV0 采样，使用线性过滤与边缘钳制。颜色视图用 `rgba8unorm-srgb` 等 sRGB 格式，让硬件在线性空间中插值。数据视图用 `rgba8unorm` 等线性格式。通道约定与 [glTF 金属粗糙度材质](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#metallic-roughness-material)相容。
+
+| 字段           | 颜色空间与通道    | 计算                                                                                                         |
+| -------------- | ----------------- | ------------------------------------------------------------------------------------------------------------ |
+| `albedoMap`    | sRGB 颜色，线性 A | RGB 乘顶点色和实例色，A 可参与裁切                                                                           |
+| `normalMap`    | 线性 RGB          | 切线空间法线，解码至 −1 到 1。X、Y 乘以 `normalScale`，默认 1，0 表示关闭                                    |
+| `ormMap`       | 线性 R、G、B      | R 是环境遮蔽。G、B 分别乘以实例的粗糙度、金属度。若需原样显示两通道，把实例的两个系数都设为 1                |
+| `occlusionMap` | 线性 R            | 覆盖 ORM 的 R。以 `occlusionStrength` 从 1 插值到遮蔽值，再乘顶点遮蔽。只影响间接光。强度范围 0 至 1，默认 1 |
+| `emissiveMap`  | sRGB 颜色         | 解码后乘独立的线性 RGB 常量 `emission`。有图时默认白，无图时默认黑。结果与实例的底色自发光相加，可超过 1     |
+| `maskMap`      | 线性 R            | 额外的裁切遮罩，未提供时按 1 计算                                                                            |
+
+### 法线与裁切
+
+可在 `MeshData` 中提供 `tangents: Float32Array`，每个顶点写入切线 XYZ 和手性 ±1。变换包含镜像时会修正手性。没有切线时按片元位置和 UV 的屏幕导数重建切线空间，退化 UV 回退到几何法线。导数法在 UV 接缝和平滑法线附近可能与建模工具烘焙的切线基不同，优先随模型导出切线。法线图使用正 Y 约定，反向绿色通道的贴图应在导入前转换。
+
+`MeshData.vertexAlpha` 是可选的独立 Float32Array，每个顶点一个 0 至 1 的透明度，原顶点颜色的 A 仍是环境遮蔽。设置 `alphaCutoff` 可启用二值裁切，传了 `maskMap` 时默认阈值为 0.5。覆盖值等于底色 A、顶点透明度、`opacity` 和遮罩 R 的乘积，各项缺省为 1。低于阈值的片元不写入颜色、深度、运动向量或阴影，等于阈值时保留。未启用裁切的批次忽略透明度。此路径适合树叶、栏杆等有孔表面，无法绘制半透明玻璃。
+
+普通阴影和[虚拟阴影](shadows.md)使用相同的裁切条件。屏幕与阴影的采样位置和 mip 等级可能不同。裁切材质不担任层级深度的遮挡物，仍可作为被遮挡候选。若原地修改底色 A 或遮罩像素，调用 `leaf.invalidateMask()` 让虚拟阴影重绘。更换 `batch.albedoMap` 视图或 `batch.pbr` 对象可自动检测。自定义 WGSL 内的任意 `discard` 不会自动复制到投影阶段。
+
+### 同一渲染器使用多种表面
+
+贴图先写入 `s`，随后执行内置或自定义表面逻辑。内置金属、水面等程序材质会进一步调整粗糙度或法线。只需展示贴图时用默认 `solid`。多个 `custom` 表面可设置 `variant`，它是 0 到 65535 之间的整数，可用 `materialVariant()` 在受信 WGSL 中切换逻辑，未指定时为 0。
+
+```ts
+const renderer = new Renderer(device, "rgba16float", {
+  memory,
+  surfaceWGSL: `
+    if (materialVariant() == 1u) {
+      s.emission *= 0.7 + 0.3 * sin(time * 2.0);
+    } else if (materialVariant() == 2u) {
+      s.roughness *= 0.7;
+    }
+  `,
+});
+const lamp = renderer.createMaterial({ variant: 1, emission: [4, 1, 0.1], emissiveMap });
+const brass = renderer.createMaterial({ variant: 2, ormMap });
+```
+
+将相应批次设为 `surface: "custom"`，并传入 `pbr: lamp` 或 `pbr: brass`。表面逻辑应由宿主提供，模型文件只描述数据。PBR 使用绑定组 2 的槽位 8 至 13，可与组 3 的[虚拟纹理](virtual-texture.md)、局部灯光、灯光贴图和运动向量组合。
+
+同一个材质对象、灯光贴图和底色视图组合可重复使用绑定缓存。不同视角可在同一设备借用材质。材质的贴图选择和参数在创建时固定，改用其他参数时创建替代材质。每个材质的 GPU 常量占 32 字节。网格含切线或独立透明度时额外占每顶点 20 字节。没有 `pbr` 的批次沿用常规管线，依然只需原有两张默认纹理。
+
+外部贴图由宿主维护和计费。最后一次使用的命令提交后可调用 `leaf.destroy()`。销毁创建材质的渲染器也会释放仍在使用的材质常量，之后其他视角不能再借用。通过 [GLB](gltf.md) 创建的材质和贴图随模型销毁。
 
 ## 验证
 

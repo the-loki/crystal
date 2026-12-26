@@ -10,9 +10,9 @@ import {
   type Source,
   Storage,
 } from "./document.ts";
-import { images } from "./images.ts";
+import { materialCache, textures } from "./material.ts";
 import { tree } from "./nodes.ts";
-import { material, meshCache } from "./primitive.ts";
+import { meshCache } from "./primitive.ts";
 
 export type { Source } from "./document.ts";
 export type { EmbeddedImage } from "./images.ts";
@@ -25,7 +25,7 @@ export interface ParseOptions {
 function primitives(doc: Document, groups: Map<number, number[]>, scratch: Storage) {
   const items = [];
   const geometry = meshCache(doc, scratch);
-  const image = images(doc, scratch);
+  const material = materialCache(doc, scratch);
   let instances = 0;
   for (const [id, nodes] of groups) {
     const source = entry(doc.root.meshes, id, "mesh");
@@ -35,8 +35,8 @@ function primitives(doc: Document, groups: Map<number, number[]>, scratch: Stora
     check(instances <= 65536, "instance limit exceeded");
     for (const raw of parts) {
       const p = object(raw, "primitive");
-      const properties = material(doc, p.material, image);
-      if (properties.image)
+      const properties = material(p.material);
+      if (textures(properties).some(Boolean))
         check(
           object(p.attributes, "attributes").TEXCOORD_0 !== undefined,
           "texture needs TEXCOORD_0",
