@@ -138,6 +138,10 @@ export class World {
     return this;
   }
 
+  has<T>(id: Entity, type: Component<T>) {
+    return this.#tables.get(type)?.index.has(id) ?? false;
+  }
+
   get<T>(id: Entity, type: Component<T>): Optional<T> {
     const store = this.#table(type);
     const i = store.index.get(id);

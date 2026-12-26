@@ -3,7 +3,8 @@ import {
   component,
   createEngine,
   event,
-  operation,
+  inputCommand,
+  inspectComponent,
   schema as s,
   type TraceFrame,
   type TracePage,
@@ -43,12 +44,16 @@ export async function checkEngine() {
         .end();
     },
     operations: [
-      operation({
+      inspectComponent(engine.world, points, {
+        id: "play.points",
+        summary: "Read scores",
+        project: ({ score }) => score,
+      }),
+      inputCommand(engine, {
         id: "play.add",
         summary: "Add points",
-        permission: "write",
         input: s.object({ amount: s.integer({ minimum: 1, maximum: 50 }) }),
-        run: ({ amount }) => engine.send(amount),
+        command: ({ amount }) => amount,
       }),
     ],
   });
@@ -60,12 +65,17 @@ export async function checkEngine() {
     expect(state().score === 12, "State changed before the tick");
     const result = await agent.invoke("game.step", { count: 1 });
     expect(result.ok && state().score === 24, "Agent tick missed the input");
+    const scores = await requests(agent)<{ id: number; value: number }[]>("play.points", {
+      entities: [player],
+    });
+    expect(scores[0].value === 24, "Component projection missed the tick");
     expect(log.join(",") === "1,2", "Render must follow complete ticks");
     expect(!engine.connect(["read"]).describe("play.add").ok, "Write permission leaked");
     const pixels = await engine.capture();
     expect(pixels.data[0] === 24, "Readback does not reflect the score");
     await engine.unuse("counter");
     expect(!agent.describe("play.add").ok, "Uninstalled operation stayed visible");
+    expect(!agent.describe("play.points").ok, "Uninstalled score projection stayed visible");
   } finally {
     await engine.dispose();
   }

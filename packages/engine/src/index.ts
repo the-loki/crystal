@@ -5,7 +5,15 @@ import { Memory, type MemoryOptions } from "@crystal/resources";
 import { controls } from "./operations.ts";
 import { type FrameSource, FrameTrace } from "./trace.ts";
 
-export { type Agent, type Operation, operation, type Permission, schema } from "@crystal/agent";
+export {
+  type Agent,
+  inputCommand,
+  inspectComponent,
+  type Operation,
+  operation,
+  type Permission,
+  schema,
+} from "@crystal/agent";
 export * from "@crystal/core";
 export * from "@crystal/resources";
 export type { FrameSource, TraceFrame, TracePage } from "./trace.ts";
