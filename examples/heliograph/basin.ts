@@ -83,6 +83,17 @@ export function createBasin(
     const stage = scope.own(
       createStage(surface, memory, {
         sky: clear,
+        grade: {
+          kelvin: 6660,
+          shadows: [-0.045, 0.065, 0.139],
+          highlights: [0.023, 0.008, -0.026],
+          saturation: 0.978,
+          toe: 0.484,
+          shoulder: 0.613,
+          bleach: 0.491,
+          vignette: 0.122,
+          grain: 0.007,
+        },
         cloudShadows: (sky) =>
           new CloudShadows(device, sky, {
             memory,

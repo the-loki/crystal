@@ -43,3 +43,10 @@ test("every shipped geology cluster belongs to one of the three surveyed models"
   }
   assert.equal(files.size, 0);
 });
+
+test("The basin uses one compact relief texture with an explicit size and no color conversion", () => {
+  const beds = desertMaterials["beds.webp"];
+  assert.equal(beds.kind, "data");
+  assert.deepEqual([beds.width, beds.height], [2048, 2048]);
+  assert.ok(beds.bytes < 3 * 1024 ** 2);
+});
