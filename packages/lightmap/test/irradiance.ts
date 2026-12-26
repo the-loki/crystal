@@ -55,13 +55,19 @@ function scene(device: GPUDevice, options: RendererOptions) {
     size: 8,
     usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
   });
-  async function draw(x = 0, batch: Partial<Batch> = {}, ambient: Vec3 = [0, 0, 0]) {
+  async function draw(
+    x = 0,
+    batch: Partial<Batch> = {},
+    ambient: Vec3 = [0, 0, 0],
+    bakedIntensity = 1,
+  ) {
     const encoder = device.createCommandEncoder();
     renderer.render(encoder, target.createView(), {
       camera: { position: [x, 0, 2], viewProjection: transform(-x) },
       environment: {
         sunColor: [0, 0, 0],
         ambient,
+        bakedIntensity,
         skyTop: [0, 0, 0],
         skyHorizon: [0, 0, 0],
         fogDensity: 0,
@@ -105,10 +111,13 @@ export async function checkIrradianceLighting(device: GPUDevice) {
     const red = await draw(0, {}, ambient);
     close(red[0] - base[0], 1 / Math.PI);
     close(red[1], base[1]);
+    close((await draw(0, {}, ambient, 0))[0], base[0]);
+    close((await draw(0, {}, ambient, 0.25))[0] - base[0], 0.25 / Math.PI);
     close((await draw(1.25, {}, ambient))[0], base[0]);
     const staticLight = await draw(0, { lightmap: map.createView() });
     close(staticLight[0], 0);
     close(staticLight[2], 2 / Math.PI);
+    close((await draw(0, { lightmap: map.createView() }, [0, 0, 0], 0.5))[2], 1 / Math.PI);
     close((await draw(0, { instances: [{ model: transform(0), metallic: 1 }] }))[0], 0);
     volume.unload("interior");
     close((await draw(0, {}, ambient))[0], base[0]);

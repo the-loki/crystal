@@ -5,12 +5,14 @@ import type { Vec3 } from "@crystal/renderer";
 import { Memory } from "@crystal/resources";
 import type { SkyOptions } from "@crystal/sky";
 import { createBasin } from "../basin.ts";
+import { cycle } from "../weather/cycle.ts";
 
 interface Shot {
   eye: Vec3;
   look: Vec3;
   fov?: number;
   time?: number;
+  hour?: number;
   warmup?: number;
   hide?: boolean;
   vehicle?: Vec3;
@@ -64,6 +66,7 @@ export async function start() {
   if (init) throw Error(init.message);
   async function snap(shot: Shot) {
     const { eye, look, active = 0, time = 18, rotation = [0, Math.PI, -0.11], gear = 0 } = shot;
+    game.world.singleton(cycle).hour = shot.hour ?? 17;
     basin.follow(eye);
     await game.step(6);
     if (shot.shadow !== undefined) basin.stage.cloudShadows?.configure({ strength: shot.shadow });

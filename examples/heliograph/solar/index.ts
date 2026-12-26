@@ -75,11 +75,17 @@ export function createSolar(
       cooling(site),
       field(site),
       steam(site),
-      light.update,
     );
-    function update(eye: Vec3, time: number, active: number, eclipse: number): readonly Row[] {
+    function update(
+      eye: Vec3,
+      time: number,
+      active: number,
+      eclipse: number,
+      darkness = eclipse,
+    ): readonly Row[] {
       if (destroyed) throw Error("Solar station destroyed");
       for (const sample of systems) sample(eye, time, active, eclipse);
+      light.update(eye, time, active, darkness);
       return rows;
     }
     return { update, destroy, lights: () => light.visible };

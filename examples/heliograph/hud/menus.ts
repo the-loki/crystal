@@ -35,7 +35,32 @@ function launch(p: Pen, t: Button, touch: boolean) {
   );
   if (!touch) keycap(p, t.action === "restart" ? "X" : "ENTER", x + w - 37, mid, true);
 }
-export function choices(p: Pen, v: View, controls: Button[]) {
+const times = {
+  golden: "午后",
+  dusk: "日落",
+  night: "午夜",
+  dawn: "晨曦",
+  noon: "正午",
+  cycle: "流转",
+};
+const skies = { local: "分区", clear: "晴朗", rain: "降雨", mist: "浓雾", dust: "沙尘" };
+function climate(p: Pen, v: View, state: Screen, t: Button) {
+  const { x, y, width: w, height: h } = t;
+  const daylight = t.action === "sun";
+  const name = daylight ? times[state.dial.sun] : skies[state.dial.weather];
+  const amount = daylight ? state.dial.daylight : state.dial.blend;
+  const r = y + h * 0.5;
+  const start = v.touch ? 13 : 38;
+  if (state.paused) p.rect(x, y, w, h, tint(white, 0.1), 3);
+  else p.line(x - 4, r - 7, x - 4, r + 7, tint(muted, 0.45));
+  if (!v.touch) keycap(p, daylight ? "N" : "B", x + 18, r);
+  const caption = daylight ? "时段" : "气象";
+  p.label(caption, x + start, r, 13, muted, "left", 0.6);
+  p.label(name, x + start + 36, r, 14, amount < 1 ? honey : white, "left", 0.7);
+  if (w > 135 || v.touch) p.mark("forward", x + w - 14, r, 11, muted);
+  if (amount < 1) p.rect(x + start, y + h - 6, 66 * amount, 1.5, honey);
+}
+export function choices(p: Pen, v: View, state: Screen, controls: Button[]) {
   const [start, roam, map] = controls;
   launch(p, start, v.touch);
   const { x, y, width: w, height: h } = roam;
@@ -49,12 +74,7 @@ export function choices(p: Pen, v: View, controls: Button[]) {
   p.mark("map", map.x + 10, py, 17, muted);
   p.label("航图", map.x + 27, py, 14, white, "left", 1.3);
   if (!v.touch) keycap(p, "M", map.x + 73, py);
-  p.line(map.x + map.width + 3, py - 6, map.x + map.width + 3, py + 6, tint(muted, 0.45));
-  p.label("拖动环视", map.x + map.width + 22, py, 13, muted, "left", 1);
-  if (!v.touch) {
-    keycap(p, "H", map.x + map.width + 110, py);
-    p.label("隐藏界面", map.x + map.width + 132, py, 13, muted, "left", 1);
-  }
+  for (const t of controls.slice(3)) climate(p, v, state, t);
 }
 function shade(p: Pen, { w, h, portrait: v }: View) {
   if (v) {
@@ -110,7 +130,7 @@ export function title(p: Pen, v: View, state: Screen, controls: Button[]) {
     500,
     logoWidth,
   );
-  choices(p, v, controls);
+  choices(p, v, state, controls);
   if (!portrait && !compact) {
     p.line(w - v.edge - 77, h - 57, w - v.edge - 77, h - 45, tint(white, 0.62));
     p.code("512 M", w - v.edge, h - 51, 15, honey, "right");
@@ -129,11 +149,15 @@ export function pause(p: Pen, v: View, state: Screen, buttons: Button[]) {
     : [
         "W 推进　S 悬停　A D 转弯　Shift 加速",
         "Q E 升降　方向键俯仰　空格 扫描",
-        "F 引导　M 航图　拖动环视",
+        "F 引导　M 航图　H 隐藏界面　拖动环视",
       ];
   for (const [i, line] of lines.entries())
     p.label(line, x, y - (3 - i) * (small ? 29 : 40) - 12, small ? 14 : 17, white);
   for (const t of buttons) {
+    if (t.action === "sun" || t.action === "weather") {
+      climate(p, v, state, t);
+      continue;
+    }
     const cyan = t.action === "pause";
     const names: Partial<Record<Key, string>> = {
       pause: "继续飞行",
@@ -181,5 +205,5 @@ export function report(p: Pen, v: View, state: Screen, buttons: Button[]) {
     p.label(title, x, line, small ? 14 : 16, muted);
     p.code(value, x + span, line, small ? 16 : 21, i === 3 ? aqua : white, "right");
   }
-  choices(p, v, buttons);
+  choices(p, v, state, buttons);
 }

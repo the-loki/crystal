@@ -442,9 +442,9 @@ test("Steam starts above the fans, takes no shadow pages, and follows thermal lo
 test("Only an active observatory extends the coronal sensors above the rim during totality", () => {
   const { renderer, inspect, types } = lab();
   const station = createSolar(renderer, () => 180);
-  function crest(active: number, obscuration: number) {
+  function crest(active: number, obscuration: number, darkness = obscuration) {
     let peak = 0;
-    for (const row of station.update(approach, 3, active, obscuration)) {
+    for (const row of station.update(approach, 3, active, obscuration, darkness)) {
       if (!row.pbr || types.get(row.pbr) !== 1409) continue;
       inspect(row, ([, height]) => {
         peak = Math.max(peak, height);
@@ -456,6 +456,9 @@ test("Only an active observatory extends the coronal sensors above the rim durin
   assert.equal(crest(0, 1), crest(0, 0));
   assert.ok(ready > 690 && crest(1, 1) > ready + 27);
   assert.equal(ready, crest(1, 0));
+  const day = station.lights().reduce((n, p) => n + p.intensity, 0);
+  assert.equal(ready, crest(1, 0, 1));
+  assert.ok(station.lights().reduce((n, p) => n + p.intensity, 0) > day * 2);
   station.destroy();
 });
 

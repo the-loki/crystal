@@ -7,6 +7,8 @@ import { itinerary } from "./survey/route.ts";
 
 import { contracts } from "./survey/trials.ts";
 
+import { skies, times } from "./weather/cycle.ts";
+
 const actions = [
   "launch",
   "guide",
@@ -27,6 +29,8 @@ const coordinate = s.number({ minimum: -limit, maximum: limit });
 const angle = s.number({ minimum: -Math.PI, maximum: Math.PI });
 export const surveyCommand = s.anyOf([
   s.object({ type: s.enum(actions) }),
+  s.object({ type: s.enum(["sun"]), preset: s.optional(s.enum(times)) }),
+  s.object({ type: s.enum(["weather"]), preset: s.optional(s.enum(skies)) }),
   s.object({ type: s.enum(["track"]), site: s.enum(contracts.map((t) => t.id)) }),
   s.object({ type: s.enum(["pin"]), x: coordinate, z: coordinate }),
   s.object({
@@ -101,7 +105,7 @@ export function surveyOperations(
       id: "survey.weather",
       permission: "read",
       summary:
-        "Read wind, sand, salt spray, rain, lightning, fog and dust at a point in metres and the aircraft’s pending thunder count.",
+        "Read solar time, weather transitions, wind, rain, sand, fog and lightning at a point in metres and the aircraft’s pending thunder count.",
       input: s.object({ position: s.optional(s.vector(3)) }),
       run({ position }) {
         return basin.climate.report(position ?? engine.world.singleton(survey).last);

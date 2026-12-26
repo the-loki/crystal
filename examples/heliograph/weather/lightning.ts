@@ -3,7 +3,7 @@ import type { Batch, SurfaceProgram } from "@crystal/renderer";
 import { type Memory, ResourceScope } from "@crystal/resources";
 import { type Port, ribbon } from "../wake/ribbon.ts";
 import { channels, emit, strikeCapacity } from "./bolt.ts";
-import type { Front } from "./front.ts";
+import { exposure, type Front } from "./front.ts";
 
 const electric: SurfaceProgram = () => ({
   body: /* wgsl */ `
@@ -55,7 +55,7 @@ export function lightning(renderer: Port, storm: Front, memory: Memory) {
     const empty: Batch[] = [];
     function update(eye: Vec3, time: number, rain: number) {
       const flash = storm.at(time);
-      energy = rain * (flash?.strength ?? 0);
+      energy = flash ? exposure(flash, eye, rain) : 0;
       if (!flash || energy < 0.002) {
         energy = 0;
         if (lights.length) lights = [];

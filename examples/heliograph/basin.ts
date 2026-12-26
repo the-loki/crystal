@@ -220,12 +220,13 @@ export function createBasin(
       relief.update();
       const eclipse = transit === undefined ? 0 : 1 - Math.abs(2 * transit - 1);
       const region = climate.sample(eye);
-      const weather = forecast(region, eclipse, transit);
+      const { darkness, ...weather } = forecast(region, eclipse, transit);
       const structures = stations.update({
         eye,
         time,
         active,
         eclipse,
+        darkness: Math.max(eclipse, darkness),
         craft: pose?.position ?? [0, 6000, 0],
         throttle: pose?.throttle ?? 0,
         readings: shot.readings ?? {},
@@ -257,7 +258,11 @@ export function createBasin(
           ...shot.sky,
         },
         resetHistory: !!shot.resetHistory,
-        environment: { shadowCenter: [eye[0], 0, eye[2]], shadowRadius: 16384 },
+        environment: {
+          bakedIntensity: 1 - 0.86 * darkness,
+          shadowCenter: [eye[0], 0, eye[2]],
+          shadowRadius: 16384,
+        },
       });
       const read = relief.capture(frame.encoder);
       frame.afterSubmit(() => {

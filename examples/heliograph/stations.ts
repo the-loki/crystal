@@ -40,6 +40,7 @@ interface Activity {
   time: number;
   active: number;
   eclipse: number;
+  darkness?: number;
   craft: Vec3;
   throttle: number;
   readings: Readings;
@@ -61,18 +62,19 @@ export function createStations(renderer: Renderer, heightAt: HeightAt) {
       craft,
       throttle,
       eclipse,
+      darkness = eclipse,
       readings,
       wind = 0.34,
     }: Activity) {
       return [
-        ...solar.update(eye, time, readings.solar ?? active, eclipse),
+        ...solar.update(eye, time, readings.solar ?? active, eclipse, darkness),
         ...quarry.update(eye, time, readings.quarry ?? active),
         ...lagoon.update(eye, time, readings.lagoon ?? active, craft, wind),
         ...gorge.update(eye, time, readings.gorge ?? active, craft),
-        ...traffic.update(eye, time, active, craft, eclipse),
-        ...erg.update(eye, time, readings.erg ?? active, craft, eclipse),
-        ...port.update(eye, time, active, craft, throttle, eclipse),
-        ...ridge.update(eye, time, readings.ridge ?? active, craft, eclipse),
+        ...traffic.update(eye, time, active, craft, darkness),
+        ...erg.update(eye, time, readings.erg ?? active, craft, darkness),
+        ...port.update(eye, time, active, craft, throttle, darkness),
+        ...ridge.update(eye, time, readings.ridge ?? active, craft, darkness),
       ];
     }
     function lights() {

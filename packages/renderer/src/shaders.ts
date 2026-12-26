@@ -256,7 +256,7 @@ fn directLight(s:Surface,v:vec3f,f0:vec3f,nv:f32,l:vec3f,radiance:vec3f) -> vec3
 const ambient = /* wgsl */ `
 fn bounce(f:Fragment,s:Surface,v:vec3f,f0:vec3f,nv:f32,baked:vec3f)->vec3f {
   let hemisphere=mix(0.48,1.0,s.normal.y*0.5+0.5);
-  let diffuse=(frame.ambient.rgb*hemisphere+baked*INV_PI)*s.albedo*(1.0-s.metallic);
+  let diffuse=(frame.ambient.rgb*hemisphere+baked*frame.zenith.w*INV_PI)*s.albedo*(1.0-s.metallic);
   let reflected=reflect(-v,s.normal);
   let sky=mix(frame.horizon.rgb,frame.zenith.rgb,sqrt(saturate(reflected.y)));
   let radiance=mix(frame.ambient.rgb*0.5,sky,smoothstep(-0.25,0.16,reflected.y));

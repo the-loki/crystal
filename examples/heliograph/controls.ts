@@ -21,6 +21,8 @@ const flightKeys = {
   recover: ["key:KeyR", "button:2"],
   restart: ["key:KeyX", "button:14"],
   pause: ["key:Escape", "key:KeyP", "button:9"],
+  sun: ["key:KeyN"],
+  weather: ["key:KeyB"],
   assist: ["key:KeyG", "button:13"],
   hud: ["key:KeyH", "button:11"],
   map: ["key:KeyM", "button:8"],

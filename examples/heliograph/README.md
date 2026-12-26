@@ -11,6 +11,7 @@
 | 手动驾驶   | W 推进，S 减速悬停，A、D 转向，Q 降低，E 上升，方向键上、下控制俯仰，Shift 加速 |
 | 交还领航   | F，手动输入会再次接管。G 单独切换飞行辅助                                       |
 | 看路和取景 | C 切换机位，拖动环视，H 隐藏仪表，V 开关声音                                    |
+| 时段与气象 | N 轮换日落、午夜、晨曦、正午、昼夜循环与午后。B 轮换晴、雨、雾、沙尘与分区天气  |
 | 标记地点   | M 展开实测地形航图，点选位置，滚轮或加减键缩放，Home 清除标记                   |
 | 重新尝试   | R 恢复到安全位置，X 返回起点，Esc 暂停，Enter 跳过过场                          |
 | 自由飞行   | 起飞前或结算时按 T。打开航图选择委托，或按 1 到 4 直接出发                      |
@@ -121,6 +122,13 @@
 36. WebGPU 在[高速穿雨](../../docs/images/heliograph-rain.webp)时沿相对速度展开雨线，悬停时恢复为下落的斜线。用 1,537 滴的非整数组验证尾组、倒带和位移。
 37. 在 11 个固定机位对照[无水膜](../../docs/images/heliograph-dry.webp)和[首版积水](../../docs/images/heliograph-flooded.webp)。地面映出灯光，但拼缝周围有太多矩形水洼。
 38. 改用不规则积水和双层涟漪，减弱标线上的反光，复查[06 号平台](../../docs/images/heliograph-puddles.webp)、[低空悬停](../../docs/images/heliograph-liftoff.webp)和[实机扫描](../../docs/images/heliograph-squall.webp)。
+
+39. 在[起飞页](../../docs/images/heliograph-midnight.webp)加入两组控制。以同一组按键在 2560 × 1440 和 393 × 852 的起飞页切换时段和气象。让[时钟](weather/README.md#时段和天气)连续跨越午夜，比较中途改选和暂停重绘。初版午夜机坪仍留有日光反弹。
+40. 在 34 处机位复查天黑后的照明。调整月光和烘焙强度，独立控制镜阵照明、日食机械和着陆灯。复测全程飞行和四项委托。用 52 张画面对照[日落](../../docs/images/heliograph-sundown.webp)、[镜阵](../../docs/images/heliograph-ember.webp)、[夜间接收站](../../docs/images/heliograph-stormwatch.webp)和[桥面灯光](../../docs/images/heliograph-lamplight.webp)。
+
+| [正午](../../docs/images/heliograph-brine.webp)      | [日落](../../docs/images/heliograph-lakesunset.webp)  | [午夜](../../docs/images/heliograph-moonlake.webp)      |
+| ---------------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------- |
+| ![盐湖浅滩](../../docs/images/heliograph-brine.webp) | ![夕照](../../docs/images/heliograph-lakesunset.webp) | ![月光倒影](../../docs/images/heliograph-moonlake.webp) |
 
 | 第二轮                                                               | 第三轮                                                       |
 | -------------------------------------------------------------------- | ------------------------------------------------------------ |

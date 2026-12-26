@@ -71,7 +71,11 @@ test("Compass, survey and drone controls stay accessible from touch alone", () =
   const v = viewport(932, 430, true);
   const s = create();
   const available = () => buttons(v, s, false).map((t) => t.action);
-  for (const action of ["launch", "roam", "map"] as const) assert.ok(available().includes(action));
+  for (const action of ["launch", "roam", "map", "sun", "weather"] as const)
+    assert.ok(available().includes(action));
+  for (const action of ["sun", "weather"]) {
+    assert.ok(buttons(v, s, true).some((t) => t.action === action));
+  }
   s.phase = "flight";
   for (const action of [
     "pause",

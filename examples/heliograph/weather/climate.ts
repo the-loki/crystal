@@ -5,8 +5,9 @@ import { probe, type Vec3, type Volume, Volumes, volume } from "@crystal/volumes
 import { volumeOperations } from "@crystal/volumes/agent";
 
 import { quarryHeight } from "../quarry/terrain.ts";
+import { cycle, daylightCycle, reading } from "./cycle.ts";
 import { quarryDust } from "./dust.ts";
-import { conditions, front, observe } from "./front.ts";
+import { conditions, exposure, front, observe } from "./front.ts";
 import { waveWind } from "./sky.ts";
 
 const biomes: Volume[] = [
@@ -95,14 +96,20 @@ export function createClimate(world: World, memory: Memory, heightAt = quarryHei
     follow([0, 0, 0]);
     for (const region of [...biomes, ...banks]) world.set(entity(), volume, region);
     zones.sync();
+    const clock = daylightCycle(world, observer);
+    const current = () => world.require(observer, cycle);
     function sample(position: Vec3) {
       const { params } = zones.sample(position, { hdr: true });
+      const { hour, weights: w } = current();
       return {
-        rain: smooth(params.rain),
-        sand: smooth(params.sand),
-        salt: smooth(params.salt),
-        mist: smooth(params.mist),
-        mineral: smooth(params.mineral),
+        hour,
+        clear: w.clear,
+        blanket: w.mist,
+        rain: smooth(params.rain) * w.local + w.rain,
+        sand: smooth(params.sand) * w.local + w.dust,
+        salt: smooth(params.salt) * w.local,
+        mist: smooth(params.mist) * w.local + w.mist,
+        mineral: smooth(params.mineral) * w.local,
         banks,
       };
     }
@@ -112,21 +119,24 @@ export function createClimate(world: World, memory: Memory, heightAt = quarryHei
       sample,
       follow,
       front: storm,
+      dial: () => reading(current()),
       report(position: Vec3) {
         const { banks, ...region } = sample(position);
         const { time, pending } = world.require(observer, conditions);
         const strike = region.rain > 0 ? storm.at(time) : undefined;
+        const strength = strike ? exposure(strike, position, region.rain) : 0;
         return {
           ...region,
+          ...reading(current()),
           time,
           wind: waveWind(region, time),
           pending: pending.length,
           volumes: banks.length,
-          ...(strike && { strike: { ...strike, strength: strike.strength * region.rain } }),
+          ...(strike && strength > 0 && { strike: { ...strike, strength } }),
         };
       },
       operations: volumeOperations(zones),
-      systems: [...zones.systems, observe(world, observer, storm, sample)],
+      systems: [clock, ...zones.systems, observe(world, observer, storm, sample)],
     };
   });
 }
