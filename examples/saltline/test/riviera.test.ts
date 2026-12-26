@@ -3,7 +3,7 @@ import { test } from "node:test";
 import type { Vec3 } from "@crystal/geometry";
 import { transformPoint } from "@crystal/geometry";
 import { routes } from "../marina/layout.ts";
-import { coastPoint, district, hillside, planting, reefStones } from "../riviera.ts";
+import { coastPoint, district, hillside, planting, reefStones, uplandPoint } from "../riviera.ts";
 import { distanceToRoad, station, trackPosition } from "../road.ts";
 import { terrace } from "../town/terrain.ts";
 
@@ -72,4 +72,48 @@ test("trees keep clear of the coastal gallery while brush covers the foot of the
     if (d >= 225 && d < 465 && lane >= 14 && lane < 25 && kind === "shrub") bushes++;
   }
   assert.ok(bushes > 244, bushes.toString());
+});
+
+test("urban terraces stop at the last homes and leave an irregular wooded upland", () => {
+  for (const [a, b] of [
+    [-40, 185],
+    [871, 1100],
+    [1440, 1960],
+  ]) {
+    let difference = 0;
+    for (let d = a; d < b; d += 8) {
+      const y = coastPoint(d, 206)[1];
+      difference += Math.abs(y - coastPoint(d + 8, 206)[1]);
+      assert.ok(y > coastPoint(d, 151)[1] - 9);
+    }
+    assert.ok((difference * 8) / (b - a) > 2, `Featureless ridge at ${a}`);
+  }
+  const alpine = planting().filter(
+    (p) => p.height > 5 && distanceToRoad(p.position, station(p.position)) > 164,
+  );
+  assert.ok(alpine.length > 330);
+});
+
+test("pine roots follow the two triangles of each coarse hillside cell, even at the steepest bends", () => {
+  const a = 1520,
+    b = 1790;
+  const mesh = hillside(a, b);
+  const { vertices: v } = mesh;
+  const width = b - a + 1;
+  const j0 = v.length / 12 / width - 39;
+  for (let lane = 156.71; lane < 232; lane += 4.317) {
+    const row = Math.floor((lane - 155) / 7);
+    for (let d = a + 0.137; d < b; d += 2.823) {
+      const p = uplandPoint(d, lane);
+      const u = d - Math.floor(d),
+        w = (lane - 155) / 7 - row;
+      const h = (x: number, z: number) =>
+        v[12 * ((j0 + row + z) * width + Math.floor(d) - a + x) + 1];
+      const expected =
+        u + w < 1
+          ? (1 - u - w) * h(0, 0) + u * h(1, 0) + w * h(0, 1)
+          : (u + w - 1) * h(1, 1) + (1 - u) * h(0, 1) + (1 - w) * h(1, 0);
+      assert.ok(Math.abs(p[1] - expected) < 0.001);
+    }
+  }
 });
