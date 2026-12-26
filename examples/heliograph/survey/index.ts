@@ -54,6 +54,7 @@ function advance(s: Mission, c: Contact, f: Flight, at: Vec3, emit: Emit) {
   if (c.samples < task.samples) return;
   c.linkedAt = s.elapsed;
   s.phase = "link";
+  s.cut++;
   s.age = 0;
   s.node = task.path.length;
   s.locked = false;
@@ -69,6 +70,7 @@ function transition(s: Mission, emit: Emit) {
       s.cut++;
       emit("totality");
     } else {
+      s.cut++;
       s.leg++;
       s.node = 0;
       s.phase = "flight";

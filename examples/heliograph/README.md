@@ -33,6 +33,13 @@
 9. 在 12 个视角检查[风暴脊进场](../../docs/images/heliograph-ridge.webp)、系留气球、吊舱和雷达。全食时单独核对[接收台照明](../../docs/images/heliograph-radar.webp)与航标。
 10. 把[公铁桥](../../docs/images/heliograph-gorge.webp)接入全图，在 11 处对照桥上车流、[峡谷索道](../../docs/images/heliograph-cable.webp)、观测台和[全食](../../docs/images/heliograph-crosswind.webp)。用实际碰撞调整主航线，沿河通过桥底后再爬升。
 11. 加入[机坪](../../docs/images/heliograph-stand.webp)、[贯通式机库](../../docs/images/heliograph-hangar.webp)和[起飞时收回的接驳臂](../../docs/images/heliograph-ascent.webp)。复核 15 处视角。合并 77 个机场碰撞盒后重新飞完六站。
+12. 用 Jolt 飞行轨迹回看 52 个机位。检查[起飞](../../docs/images/heliograph-runway.webp)、[侧倾](../../docs/images/heliograph-lean.webp)、低空过桥和日全食。两档跟随镜头在 12 种画幅中检查翼尖、机鼻和滑橇。沿镜头臂每 0.46 米查询净空，区分地面、墙面和桥底。
+13. 比较五个站的 30 种联动构图。飞机常和雷达、天线或太阳环重叠，矿区近景难以看清斗轮。
+14. 在相同的站点比较 25 个新位置，保留仪器和飞行器之间的垂直距离，并让地标在镜头内完整出现。
+15. 每站扫描成功后沿一条 147 步的轨迹移动，进出时重置时域历史。检查每条轨迹的起点、中段和终点。[盐湖](../../docs/images/heliograph-sync.webp)选在接收盘东南侧，[风暴脊](../../docs/images/heliograph-front.webp)从下方看向雷达。
+16. 从低处对照矿井和峡谷的 12 组机位，遥测环的前缘开始可见，矿区翼尖仍被裁切。
+17. 在桥塔和吊索间找出[飞机侧影](../../docs/images/heliograph-arch.webp)，并复核两处连续镜头的九个位置。
+18. 降低矿区镜头并向左转，在[斗轮旁](../../docs/images/heliograph-wheel.webp)留出两翼的运动范围。
 
 | 第二轮                                                               | 第三轮                                                       |
 | -------------------------------------------------------------------- | ------------------------------------------------------------ |
