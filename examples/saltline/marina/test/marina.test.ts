@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Batch, MaterialOptions, MeshData } from "@crystal/renderer";
-import { islets } from "../../islands.ts";
+import { islandElevation, islets } from "../../islands.ts";
 import { distanceToRoad, halfWidth, station, trackPosition } from "../../road.ts";
 import { createMarina, seaHeight } from "../index.ts";
 import { birds, routes } from "../layout.ts";
+import { finishes } from "../model.ts";
 import { Fleet } from "../motion.ts";
+import { regattaFlagship } from "../regatta.ts";
 
 function recorder() {
   const data: MeshData[] = [],
@@ -219,4 +221,60 @@ test("the swell field follows the actual rotating hulls, stays in budget and cle
   fleet.update(23, [-264, 40, 594]);
   assert.deepEqual(data.slice(0, recorded.length), recorded);
   fleet.destroy();
+});
+
+test("three wing masts frame the finishing bay without grounding the hull or the escort boats", () => {
+  const device = recorder(),
+    fleet = createMarina(device);
+  const eye = trackPosition(2003, -0.25, 2.12);
+  for (const t of [0, 9, 28, 47, 70, 117]) {
+    fleet.update(t, eye);
+    const group = items(fleet.batches).filter((i) =>
+      String(i.motionId).startsWith("marina/regatta/"),
+    );
+    const yacht = group.find((i) => i.motionId === "marina/regatta/flag");
+    assert.ok(yacht);
+    assert.ok(group.length >= 5);
+    const m = yacht.model;
+    assert.ok(Math.abs(m[13] - seaHeight(m[12], m[14], t)) < 1e-4);
+    for (const boat of group) {
+      const b = boat.model;
+      const isLead = b === m;
+      if (!isLead) assert.ok(Math.hypot(m[12] - b[12], m[14] - b[14]) > 56);
+      for (const x of [-1, 0, 1])
+        for (const z of [-1, 0, 1]) {
+          const px = b[12] + x * b[0] * 8 + z * b[8] * (isLead ? 35 : 12);
+          const pz = b[14] + x * b[2] * 8 + z * b[10] * (isLead ? 35 : 12);
+          for (const island of islets)
+            assert.ok(islandElevation(island, px, pz) < -1.6, "regatta ran aground");
+        }
+    }
+    const index = fleet.batches.findIndex((row) => row.instances.includes(yacht));
+    const mesh = device.data[index];
+    assert.ok(mesh.indices.length / 3 < 20000);
+    const mast = new Set<number>();
+    for (let k = 0; k < mesh.vertices.length; k += 12) {
+      const [, y, z] = mesh.vertices.subarray(k, k + 3);
+      if (y > 32) mast.add(Math.sign(Math.trunc(z / 10)));
+      assert.ok(y < 54 && Math.abs(z) < 36);
+    }
+    assert.equal(mast.size, 3);
+  }
+  fleet.destroy();
+  assert.equal(device.alive(), 0);
+});
+
+test("the regatta crest uses one continuous vertical coordinate across all five cloth panels", () => {
+  const m = regattaFlagship();
+  for (const kind of [finishes.aft, finishes.main, finishes.fore]) {
+    const panels = new Set<number>();
+    for (let i = 0; i < m.vertices.length; i += 12) {
+      const u = m.vertices[i + 6] - 2 * kind;
+      if (!(u >= 0 && u <= 1)) continue;
+      const v = m.vertices[i + 7];
+      assert.ok(v > 0 && v < 1);
+      panels.add(Math.floor(v * 5));
+    }
+    assert.equal(panels.size, 5);
+  }
 });

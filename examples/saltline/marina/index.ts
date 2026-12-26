@@ -3,6 +3,7 @@ import { flagshipHull, type Hull, launchHull, racer } from "./hull.ts";
 import { jetty } from "./jetty.ts";
 import { birds, boating, marinas } from "./layout.ts";
 import { Fleet } from "./motion.ts";
+import { cutter, finishFleet, regattaFlagship } from "./regatta.ts";
 import { buoy, cover, gull, launch, sails, sloop } from "./smallcraft.ts";
 import { wake } from "./wake.ts";
 import { yacht } from "./yacht.ts";
@@ -81,13 +82,17 @@ export function createMarina(renderer: Port) {
     const sailboats = attach(sloop()),
       runners = attach(launch());
     const flagship = attach(yacht(true), 320, true);
+    const flag = attach(regattaFlagship()),
+      canvas = attach(sails(), 321);
+    finishFleet(flag, sailboats, canvas);
+    hulls.push([flag, cutter]);
     hulls.push([flagship, flagshipHull], [sailboats, racer], [runners, launchHull]);
     boating(
       flagship,
       attach(yacht(false)),
       attach(wake(flagshipHull), 322),
       sailboats,
-      attach(sails(), 321),
+      canvas,
       runners,
       attach(wake(racer), 322),
       attach(wake(launchHull), 322),
