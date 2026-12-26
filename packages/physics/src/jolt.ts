@@ -1,5 +1,6 @@
 import type Jolt from "jolt-physics";
 import { initialMemoryBytes } from "./memory.ts";
+import { terrain } from "./triangles.ts";
 import type { BodyOptions, Contact, PhysicsSnapshot, Shape } from "./types.ts";
 import { maxBodies } from "./validate.ts";
 
@@ -50,6 +51,7 @@ export function createEngine(J: typeof Jolt, threads: number) {
 }
 
 function createShape(J: typeof Jolt, shape: Shape) {
+  if (shape.type === "mesh") return terrain(J, shape);
   if (shape.type === "sphere") return new J.SphereShape(shape.radius);
   if (shape.type === "capsule") return new J.CapsuleShape(shape.halfHeight, shape.radius);
   const half = new J.Vec3(...shape.halfExtents);
@@ -77,6 +79,7 @@ function configureBody(J: typeof Jolt, settings: Jolt.BodyCreationSettings, def:
 }
 
 export function addBody(J: typeof Jolt, api: Jolt.BodyInterface, def: BodyOptions) {
+  const shape = createShape(J, def.shape);
   const position = new J.RVec3(...def.position);
   const rotation = def.rotation ? new J.Quat(...def.rotation) : new J.Quat(0, 0, 0, 1);
   const motion = {
@@ -84,13 +87,8 @@ export function addBody(J: typeof Jolt, api: Jolt.BodyInterface, def: BodyOption
     static: J.EMotionType_Static,
     kinematic: J.EMotionType_Kinematic,
   }[def.motion];
-  const settings = new J.BodyCreationSettings(
-    createShape(J, def.shape),
-    position,
-    rotation,
-    motion,
-    0,
-  );
+  const settings = new J.BodyCreationSettings(shape, position, rotation, motion, 0);
+  if (def.shape.type === "mesh") shape.Release();
   J.destroy(position);
   J.destroy(rotation);
   configureBody(J, settings, def);

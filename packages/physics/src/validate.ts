@@ -1,3 +1,4 @@
+import { meshBytes, validateMesh } from "./terrain.ts";
 import type { BodyOptions, PhysicsOptions, Shape } from "./types.ts";
 
 export const maxBodies = 10240;
@@ -18,6 +19,8 @@ export function vector(value: readonly number[], name: string) {
 
 function validateShape(shape: Shape) {
   switch (shape.type) {
+    case "mesh":
+      return validateMesh(shape);
     case "capsule":
       positive(shape.halfHeight, "halfHeight");
       positive(shape.radius, "radius");
@@ -51,6 +54,8 @@ export function validateBody(body: BodyOptions) {
   }
   if (!["static", "dynamic", "kinematic"].includes(body.motion))
     throw new TypeError("Invalid motion");
+  if (body.shape.type === "mesh" && (body.motion !== "static" || body.mass !== undefined))
+    throw Error("A triangle mesh must be static with no mass");
   validateShape(body.shape);
   vector(body.position, "position");
   if (body.velocity !== undefined) vector(body.velocity, "velocity");
@@ -70,6 +75,7 @@ export function validateOptions(options: PhysicsOptions) {
   if (options.bodies.length > maxBodies) throw RangeError("Jolt body capacity exceeded");
   if (options.timeStep !== undefined) positive(options.timeStep, "timeStep");
   if (options.gravity !== undefined) vector(options.gravity, "gravity");
+  meshBytes(options.bodies);
   const ids = new Set<number>();
   for (const body of options.bodies) {
     validateBody(body);
