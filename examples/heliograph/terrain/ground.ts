@@ -32,6 +32,7 @@ export function createGround(device: GPUDevice, renderer: Renderer, memory: Memo
       renderer.createMaterial({
         variant: 1100,
         sampler: art.sampler,
+        ormMap: art.map("beds"),
         normalMap: art.map("ground-relief"),
         normalScale: 0,
       }),

@@ -1,4 +1,11 @@
 export const desertMaterials = {
+  "beds.webp": {
+    kind: "data",
+    width: 2048,
+    height: 2048,
+    bytes: 1464230,
+    sha256: "dBL5d8MNdryZKbm40gxTIzrGjfymF/InYbhpqCh+bKE=",
+  },
   "ground-base.webp": {
     kind: "color",
     width: 2048,
