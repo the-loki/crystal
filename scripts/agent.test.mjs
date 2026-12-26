@@ -102,3 +102,19 @@ test("A module replacement cannot use an earlier read authorization to execute a
   assert.equal((await bridge.invoke("sample")).error.code, "STALE_REVISION");
   assert.equal(writes, 0);
 });
+
+test("A temporal preview can be enabled without granting write or debug access", () => {
+  const names = ["momiji", "tidelight"];
+  assert.deepEqual(options(["momiji", "--taa"], names), {
+    name: "momiji",
+    grants: ["read"],
+    taa: true,
+  });
+  assert.deepEqual(options(["momiji", "--taa", "--debug", "--gpu-timing"], names), {
+    name: "momiji",
+    grants: ["read", "debug"],
+    taa: true,
+    gpuTiming: true,
+  });
+  assert.throws(() => options(["tidelight", "--taa"], names));
+});

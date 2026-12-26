@@ -143,7 +143,20 @@ async function temporal(page, call, url) {
   assert.equal(start.valid, true);
   const game = await call("game.status");
   assert.equal(game.paused, true);
+  const mode = await call("trace.configure", { enabled: true, gpu: true });
   const pixels = await preview(page, call);
+  if (mode.gpu === "available") {
+    const detail = await call("trace.frame", { sequence: 1 });
+    const parent = detail.passes.find((pass) => pass.name === "TemporalAA");
+    assert.ok(parent);
+    assert.deepEqual(
+      detail.gpuPasses
+        .filter((pass) => pass.plugin === parent.plugin && pass.parent === parent.id)
+        .map((pass) => pass.name),
+      ["TAA accumulate", "TAA restore"],
+    );
+  }
+  await call("trace.configure", { enabled: false });
   assert.ok(pixels.some((v, i) => i % 4 === 0 && v > 120));
   const capture = await stats();
   assert.equal(capture.frames, start.frames + 1);

@@ -11,20 +11,23 @@ import { serve } from "./server.mjs";
 export function options([name, ...flags], names) {
   const valid = typeof name === "string" && /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(name);
   const gpuTiming = flags.includes("--gpu-timing");
-  const permissions = flags.filter((f) => f !== "--gpu-timing");
+  const taa = flags.includes("--taa");
+  const permissions = flags.filter((f) => f !== "--gpu-timing" && f !== "--taa");
   if (
     !valid ||
     !names.includes(name) ||
     (gpuTiming && !flags.includes("--debug")) ||
+    (taa && name !== "momiji") ||
     permissions.some((f) => f !== "--write" && f !== "--debug")
   )
     throw Error(
-      "Usage: node --conditions=crystal scripts/agent.mjs <scene> [--write] [--debug [--gpu-timing]]",
+      "Usage: node --conditions=crystal scripts/agent.mjs <scene> [--write] [--debug [--gpu-timing]] [--taa]",
     );
   return {
     name,
     grants: ["read", ...permissions.map((f) => f.slice(2))],
     ...(gpuTiming && { gpuTiming }),
+    ...(taa && { taa }),
   };
 }
 
@@ -87,7 +90,7 @@ function browserAgent(page) {
   };
 }
 
-async function connect(context, origin, { name, grants, gpuTiming }) {
+async function connect(context, origin, { name, grants, gpuTiming, taa }) {
   await context.route("**/*", (route) => {
     const req = route.request();
     if (!allowedRequest(origin, name, req.url(), req.method()))
@@ -97,9 +100,12 @@ async function connect(context, origin, { name, grants, gpuTiming }) {
   await context.routeWebSocket("**/*", (socket) => socket.close());
   const page = await context.newPage();
   page.on("pageerror", (error) => console.error(error.message));
-  await page.goto(`${origin}/${name}/?paused${gpuTiming ? "&gpuTiming" : ""}`, {
-    waitUntil: "networkidle",
-  });
+  await page.goto(
+    `${origin}/${name}/?paused${gpuTiming ? "&gpuTiming" : ""}${taa ? "&taa=1" : ""}`,
+    {
+      waitUntil: "networkidle",
+    },
+  );
   await page.waitForFunction(
     () => document.documentElement.dataset.ready === "true" && !!window.crystal,
   );

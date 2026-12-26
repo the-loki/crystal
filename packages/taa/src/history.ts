@@ -1,4 +1,5 @@
 import type { Optional } from "@crystal/core";
+import { timedPass } from "@crystal/graph";
 import type { TemporalInputs } from "@crystal/renderer";
 import { type Memory, textureBytes } from "@crystal/resources";
 import { copy, resolve, vertex } from "./shaders.ts";
@@ -56,7 +57,9 @@ function draw(
   group: GPUBindGroup,
   colorAttachments: GPURenderPassColorAttachment[],
 ) {
-  const pass = encoder.beginRenderPass({ label: pipeline.label, colorAttachments });
+  const pass = encoder.beginRenderPass(
+    timedPass(encoder, { label: pipeline.label, colorAttachments }),
+  );
   pass.setPipeline(pipeline);
   pass.setBindGroup(0, group);
   pass.draw(3);

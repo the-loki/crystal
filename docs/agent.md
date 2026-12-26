@@ -151,6 +151,7 @@ node --conditions=crystal scripts/agent.mjs tidelight
 | ---------------------------- | ---------------------------------------- |
 | 只指定目录名，如 `tidelight` | 读取场景状态、实体和资源摘要             |
 | 添加 `--debug`               | 额外获取 GPU 诊断、PNG 预览和调试记录    |
+| 千灯山添加 `--taa`           | 启用时域抗锯齿，权限按其他参数单独授予   |
 | 添加 `--debug --gpu-timing`  | 允许示例在创建设备时申请 GPU 时间戳      |
 | 添加 `--write`               | 额外提交玩法输入、单步、暂停和恢复       |
 | 同时添加 `--debug --write`   | 在同一场景中执行操作，再查看变化后的图像 |
@@ -158,6 +159,8 @@ node --conditions=crystal scripts/agent.mjs tidelight
 权限取启动选项和页面连接的交集。命令行不开放 `external`。桥接层在调用前核对权限，使用刚读取的目录版本执行，模块替换会使旧调用失效。场景名必须对应仓库中已有的示例目录。浏览器的网络请求限于所选示例的本地资源，WebSocket 连接被阻止。只运行可信的仓库代码，命令行的权限开关无法约束示例本身的行为。
 
 ### 查询 GPU 时间戳
+
+千灯山可单独使用 `--taa`，也可叠加在下列命令后。启用后搜索 `garden.taa`，能按当前权限发现 `stats`（读）、`sample`（调试）和 `reset`（写）。[时域对照图与测量条件](taa.md)记录了抖动与页面更新的关系。
 
 运行 `node --conditions=crystal scripts/agent.mjs momiji --debug --gpu-timing`。该选项要求 `--debug`，不会授予玩法写权限。浏览器直接打开三个示例时可使用 `?paused&gpuTiming`。两种方式都要通过 `trace.configure` 再开启采样。
 

@@ -184,7 +184,7 @@ try {
 - `trace.configure` 和 `trace.frames` 返回的 `gpu` 为 `disabled`、`not-requested`、`unsupported`、`available` 或 `lost`。这些状态依次表示未开启 GPU 采样、创建设备时未请求、适配器不支持、可以测量或设备已丢失。未请求特性或适配器不支持时可继续采集 CPU 计时。未请求特性或已丢失设备时需重建设备才能测量 GPU。设备丢失会释放查询资源，已有采样仍可查阅。
 - 摘要中的 `gpu.status` 会标明未采样原因，或显示 `pending`、`ready`、`busy`、`budget`、`no-frame`、`invalid`、`failed`。遇到 `pending` 时稍后以**相同序号**重查明细。槽位繁忙或预算不足时只跳过本次测量。模拟失败且尚未绘制时为 `no-frame`。异常计数差为 `invalid`。创建、提交前绘制或读回失败时为 `failed`。
 - `gpu.ms` 随 `ready` 返回。单位为毫秒，覆盖同一帧编码器上首尾两个空计算通道之间的所有绘制命令，包括未单独标记的通道。提交前的 CPU 工作、队列中更早的任务、结果读回和浏览器呈现均在测量区间外。时间戳与标记本身有成本。短通道可能显示为零。[WebGPU 规范](https://www.w3.org/TR/webgpu/#timestamp)允许计数器重置，负差或超出安全整数范围的纳秒差会产生 `null`。
-- 明细 `gpuPasses` 按编码顺序列出 `kind`、`name`、`plugin`、`parent` 和 `ms`。用同一插件的 `passes[].id` 匹配 `parent`，0 代表通道在图之外。内置标记涵盖精灵、粒子、Forward+ 灯光剔除、前向绘制、Bloom 和合成。每帧最多保留 64 个已标记的实际 GPU 通道，`gpu.passes` 给出记录数，超额计入 `gpu.skipped` 并使 `truncated` 为真。部分通道没有标记，通道时间相加不代表整帧时间。
+- 明细 `gpuPasses` 按编码顺序列出 `kind`、`name`、`plugin`、`parent` 和 `ms`。用同一插件的 `passes[].id` 匹配 `parent`，0 代表通道在图之外。内置标记涵盖精灵、粒子、Forward+ 灯光剔除、前向绘制、时域抗锯齿的累积与写回、Bloom 和合成。每帧最多保留 64 个已标记的实际 GPU 通道，`gpu.passes` 给出记录数，超额计入 `gpu.skipped` 并使 `truncated` 为真。部分通道没有标记，通道时间相加不代表整帧时间。
 - 最多按需分配 3 个读回槽，每槽为 130 个查询结果、解析缓冲和读回缓冲登记约 3,120 字节显存及 1,040 字节映射内存，驱动额外开销未知。帧提交后异步映射，绘制循环不会等待。关闭采样或销毁引擎时释放资源，有在途工作的槽位等队列完成后退还预算。
 
 自定义通道可从 `@crystal/graph` 或 `@crystal/engine` 导入 `timedPass`。传入当前帧的编码器和描述符。辅助函数保留已有的 `timestampWrites`。每次调用 `beginRenderPass` 或 `beginComputePass` 前重新构造本次提交的计时描述符，不跨通道或帧缓存返回值。
