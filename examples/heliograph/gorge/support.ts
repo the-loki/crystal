@@ -12,13 +12,13 @@ import {
   type Yard,
 } from "./alignment.ts";
 
-function blade(f: Frame, sign: number, side: number, ground: number) {
+function blade(f: Frame, sign: number, side: number, ground: number, bed: number) {
   const x = halfSpan * sign;
   const outward = side * 48;
   const floor = Math.min(ground, 335);
   f.hull(
     [
-      [floor - 52, x, outward, 39, 31],
+      [bed - 23, x, outward, 39, 31],
       [floor + 3, x, outward, 39, 31],
       [floor + 27, x, outward, 31, 24],
       [360, x, side * 43, 19, 14],
@@ -59,7 +59,12 @@ export function towers(yard: Yard) {
   const f = new Frame();
   for (const sign of sides) {
     const x = halfSpan * sign;
-    for (const side of sides) blade(f, sign, side, yard.ground(x, side * 48));
+    for (const side of sides) {
+      let bed = Infinity;
+      for (let u = -40; u <= 40; u += 8)
+        for (let v = -32; v <= 32; v += 8) bed = Math.min(bed, yard.ground(x + u, side * 48 + v));
+      blade(f, sign, side, yard.ground(x, side * 48), bed);
+    }
     for (const h of [334, 421]) {
       f.block([x, h, 0], [26, h === 334 ? 21 : 30, 83], concrete);
       f.block([x, h + 9, 0], [29, 4.1, 81], steel);

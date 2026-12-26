@@ -120,3 +120,33 @@ test("Tower access galleries, weather masts and saddle assemblies retain a clear
   for (let i = 0; i < 2; i++) assert.ok(near.ends[i] > far.ends[i] + 1000);
   span.destroy();
 });
+
+test("Both rail beds, the road median and edge balustrades run between the abutments", () => {
+  const { build, points } = inspect();
+  const span = build();
+  const track = [new Set<number>(), new Set<number>()],
+    edge = new Set<number>();
+  let spine = 0;
+  const foot = Array.from({ length: 4 }, (): number[][] => []);
+  points(span.update(eye, 2, 1, eye), ([x, y, z]) => {
+    const u = 0.46947156 * (x + 7768) + 0.88294759 * (z - 6392);
+    const v = 0.46947156 * (z - 6392) - 0.88294759 * (x + 7768);
+    if (Math.abs(u) > 719 && y > 455.59 && y < 456.1 && Math.abs(v) > 5 && Math.abs(v) < 14)
+      track[Number(v > 0)].add(Math.round(Math.abs(v)));
+    if (Math.abs(u) > 705 && Math.abs(v) < 1.6 && y > 482.5 && y < 484.45) spine++;
+    if (Math.abs(u) < 713 && Math.abs(v) > 20 && Math.abs(v) < 24 && y > 483 && y < 496)
+      edge.add(Math.round(u / 40));
+    if (y < 127 && Math.abs(Math.abs(u) - 480) < 44 && Math.abs(v) > 17 && Math.abs(v) < 78) {
+      foot[Number(u > 0) * 2 + Number(v > 0)].push([y, heightAt(x, z)]);
+    }
+  });
+  for (const samples of foot) {
+    const bottom = Math.min(...samples.map((p) => p[0]));
+    assert.ok(samples.length > 15);
+    for (const [y, h] of samples) if (y === bottom) assert.ok(y < h);
+  }
+  assert.ok(spine > 3);
+  assert.ok(track.every((s) => s.size >= 2));
+  assert.ok(edge.size > 25);
+  span.destroy();
+});
