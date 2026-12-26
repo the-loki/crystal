@@ -6,11 +6,12 @@ import { dock } from "./dock.ts";
 import { observatory } from "./observatory.ts";
 import { pans } from "./pans.ts";
 import { type Finish, finishes, type Place } from "./parts.ts";
+import { sampler } from "./sampler.ts";
 import { works } from "./works.ts";
 
 export type Port = Pick<Renderer, "createMesh" | "createMaterial">;
 
-export function station(renderer: Port, scope: ResourceScope, batches: Batch[]) {
+export function station(renderer: Port, scope: ResourceScope, batches: Batch[], route: boolean) {
   const coatings = new Map<Finish, Material>();
   const lamps: Instance[] = [];
   const place: Place = (id, parts, models, moving = false) => {
@@ -41,10 +42,12 @@ export function station(renderer: Port, scope: ResourceScope, batches: Batch[]) 
   };
   dock(place);
   pans(place);
+  const survey = route ? sampler(place) : undefined;
   const drift = channel(place);
   const swing = observatory(place);
   const lift = works(place);
   return (time: number, active: number) => {
+    survey?.(time);
     swing(time, active);
     drift(time);
     lift(time, active);

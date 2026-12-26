@@ -1,3 +1,5 @@
+import { propWash } from "./patrol.ts";
+
 const swell = /* wgsl */ `
   let span=abs(worldDx.xz)+abs(worldDy.xz);
   let pixel=max(span.x,span.y);
@@ -201,4 +203,4 @@ const response = /* wgsl */ `
   s.emission=signal*vec3f(.047,.71,.65);
 `;
 
-export const sea = swell + wake + contact + optics + brine + response;
+export const sea = swell + wake + contact + propWash + optics + brine + response;
