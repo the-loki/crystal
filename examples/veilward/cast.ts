@@ -36,7 +36,16 @@ function knight(s: Encounter, hero: Combatant, time: number, t: number): HeroInp
   const p = hero.body,
     base = smooth(p, time, t);
   const tick = s.tick - 1 + t;
-  if (s.phase === "down") return { ...base, action: "down", phase: clamp((tick - s.ended) / 63) };
+  if (s.phase === "down") {
+    const age = Math.max(0, tick - s.ended);
+    const [x, y, z] = base.position;
+    return {
+      ...base,
+      position: [x, Math.max(0, y - 8 * (age / 60) ** 2), z],
+      action: "down",
+      phase: clamp(age / 63),
+    };
+  }
   if (s.phase === "victory" && !finishing(s)) {
     // The portrait faces back into the open court as the knight nears a wall.
     const [x, , z] = base.position;

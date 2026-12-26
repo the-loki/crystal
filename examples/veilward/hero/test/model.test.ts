@@ -203,3 +203,40 @@ test("the lifted blade carries the wave from the guard to the point and resets o
   assert.ok(hero.batches.every((b) => b.instances.every((i) => !i.emissive)));
   hero.destroy();
 });
+
+test("the fallen knight's scabbard clears the paving and the sword settles against it", () => {
+  const stageData = stage();
+  const knight = createHero(stageData.renderer);
+  try {
+    for (let tick = 0; tick <= 63; tick++) {
+      const { tip, grip } = knight.update({
+        position: [0, 0, 0],
+        yaw: 0.69,
+        action: "down",
+        phase: tick / 63,
+        time: tick / 60,
+      });
+      for (const {
+        mesh,
+        instances: [{ model, motionId }],
+      } of knight.batches) {
+        const data = stageData.meshes.get(mesh);
+        assert.ok(data);
+        const v = data.vertices;
+        let low = Infinity;
+        for (let i = 0; i < v.length; i += 12)
+          low = Math.min(
+            low,
+            model[1] * v[i] + model[5] * v[i + 1] + model[9] * v[i + 2] + model[13],
+          );
+        assert.ok(low > -0.007, JSON.stringify({ tick, motionId, low }));
+      }
+      if (tick === 63) {
+        assert.ok(tip[1] > 0.004 && tip[1] < 0.053, JSON.stringify(tip));
+        assert.ok(grip[1] < 0.128, JSON.stringify(grip));
+      }
+    }
+  } finally {
+    knight.destroy();
+  }
+});

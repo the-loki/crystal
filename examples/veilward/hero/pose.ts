@@ -75,6 +75,7 @@ function moving(input: HeroInput) {
     sway: sway * 0.016 - 0.021 * (1 - weight),
     offset: 0,
     turn: 0,
+    belt: 0,
     spine: [
       0.08 + 0.22 * tension + 0.012 * breath,
       0.21 - 0.247 * stride,
@@ -129,7 +130,7 @@ function state(input: HeroInput) {
     mix(p[1], q[1], weight),
     mix(p[2], q[2], weight),
   ];
-  for (const key of ["height", "sway", "offset", "leftBend", "rightBend"] as const)
+  for (const key of ["height", "sway", "offset", "belt", "leftBend", "rightBend"] as const)
     b[key] = mix(a[key], b[key], weight);
   for (const key of ["spine", "head", "leftArm", "rightArm", "blade"] as const)
     b[key] = blend(a[key], b[key]);
@@ -221,7 +222,7 @@ export function pose(input: HeroInput) {
     feet: [left.sole, right.sole] as const,
   };
   const bones = {
-    hip,
+    hip: move.belt ? frame(hip, zero, [-1.916 * move.belt, 0, 0.449 * move.belt]) : hip,
     torso,
     head,
     blade,
