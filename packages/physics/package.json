@@ -17,6 +17,16 @@
       "crystal": "./src/worker.ts",
       "types": "./dist/worker.d.ts",
       "default": "./dist/worker.js"
+    },
+    "./controls": {
+      "crystal": "./src/controls.ts",
+      "types": "./dist/controls.d.ts",
+      "default": "./dist/controls.js"
+    },
+    "./agent": {
+      "crystal": "./src/agent.ts",
+      "types": "./dist/agent.d.ts",
+      "default": "./dist/agent.js"
     }
   },
   "files": [
@@ -26,5 +36,16 @@
     "@crystal/core": "workspace:*",
     "@crystal/resources": "workspace:*",
     "jolt-physics": "1.1.2"
+  },
+  "devDependencies": {
+    "@crystal/agent": "workspace:*"
+  },
+  "peerDependencies": {
+    "@crystal/agent": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@crystal/agent": {
+      "optional": true
+    }
   }
 }

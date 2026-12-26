@@ -52,10 +52,15 @@ function staticReservations(memory?: Memory) {
 export function reservePhysics(options: PhysicsOptions, threads: number, memory?: Memory) {
   const statics = staticReservations(memory);
   const n = options.bodies.length;
+  const vehicles = options.vehicles?.length ?? 0;
   const runtimes = threads ? 17 : 1;
   const estimatedJsBytes =
-    runtimes * 8 * 1024 ** 2 + n * bodyBytes + (options.watchContacts?.length ?? 0) * 128;
-  const snapshotBytes = n * (Uint32Array.BYTES_PER_ELEMENT + 7 * Float32Array.BYTES_PER_ELEMENT);
+    runtimes * 8 * 1024 ** 2 +
+    n * bodyBytes +
+    vehicles * 4096 +
+    (options.watchContacts?.length ?? 0) * 128;
+  const snapshotBytes =
+    vehicles * 1024 + n * (Uint32Array.BYTES_PER_ELEMENT + 7 * Float32Array.BYTES_PER_ELEMENT);
   const lease = memory?.reserve("Jolt WASM heap + JS estimate", {
     ram: initialMemoryBytes + estimatedJsBytes,
   });

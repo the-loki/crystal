@@ -78,8 +78,13 @@ function configureBody(J: typeof Jolt, settings: Jolt.BodyCreationSettings, def:
   }
 }
 
-export function addBody(J: typeof Jolt, api: Jolt.BodyInterface, def: BodyOptions) {
-  const shape = createShape(J, def.shape);
+export function addBody(J: typeof Jolt, api: Jolt.BodyInterface, def: BodyOptions, centerDrop = 0) {
+  let shape: Jolt.Shape = createShape(J, def.shape);
+  if (centerDrop) {
+    const offset = new J.Vec3(0, -centerDrop, 0);
+    shape = new J.OffsetCenterOfMassShape(shape, offset);
+    J.destroy(offset);
+  }
   const position = new J.RVec3(...def.position);
   const rotation = def.rotation ? new J.Quat(...def.rotation) : new J.Quat(0, 0, 0, 1);
   const motion = {
