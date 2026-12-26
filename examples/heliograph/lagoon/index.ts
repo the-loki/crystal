@@ -24,7 +24,7 @@ export const lagoonSurfaceWGSL = /* wgsl */ `
 
 export interface Lagoon {
   readonly water: Batch;
-  update(eye: Vec3, time: number, active: number, craft: Vec3): readonly Batch[];
+  update(eye: Vec3, time: number, active: number, craft: Vec3, wind?: number): readonly Batch[];
   destroy(): void;
 }
 
@@ -41,12 +41,13 @@ export function createLagoon(renderer: Port, heightAt: HeightAt): Lagoon {
     scope.defer(() => {
       closed = true;
     });
-    function update(eye: Vec3, time: number, active: number, craft: Vec3) {
+    function update(eye: Vec3, time: number, active: number, craft: Vec3, wind = 0) {
       if (closed) throw Error("Lagoon released");
       if (
         !eye.every(Number.isFinite) ||
         !craft.every(Number.isFinite) ||
         !Number.isFinite(time) ||
+        !(wind >= 0 && wind <= 1) ||
         !(active >= 0 && active <= 1)
       )
         throw RangeError("Invalid lagoon state");
@@ -54,6 +55,7 @@ export function createLagoon(renderer: Port, heightAt: HeightAt): Lagoon {
       const { heading, strength } = wake.advance(craft, time, y < 26 && heightAt(x, z) < 0);
       instance.tint = [0.5 + x / 131072, 0.5 + z / 131072, strength];
       instance.roughness = heading;
+      instance.metallic = wind;
       instance.emissive = active;
       advance(time, active);
       return batches;

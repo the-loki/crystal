@@ -6,22 +6,25 @@
 
 ```ts
 import { worldNoiseWGSL } from "@crystal/renderer";
+import { waterWGSL } from "@crystal/water";
 import { createLagoon, lagoonColliders, lagoonSite, lagoonSurfaceWGSL } from "./lagoon/index.ts";
 
 const surfaceWGSL = () => ({
-  functions: worldNoiseWGSL,
+  functions: worldNoiseWGSL + waterWGSL,
   body: lagoonSurfaceWGSL,
 });
 const lagoon = createLagoon(renderer, heightAt);
 const boxes = lagoonColliders();
-const batches = lagoon.update(eye, seconds, active, craftPosition);
+const batches = lagoon.update(eye, seconds, active, craftPosition, 0.34);
 ```
 
-创建视图时将 `surfaceWGSL` 与其余场景片段组合。所有片段合计只需声明一次 `worldNoiseWGSL`。盐湖使用材质编号 1500 到 1510，未声明额外绑定组。第 3 组留给地形虚拟纹理。将地形批次排在湖区之前，让深度测试剔除陆地上的水面。传入渲染帧的时间与 `seconds` 一致，`active` 在 0 到 1 之间。复用返回的批次，结束时调用 `lagoon.destroy()`。
+创建视图时将 `surfaceWGSL` 与其余场景片段组合。所有片段合计只需声明一次 `worldNoiseWGSL` 和 `waterWGSL`。盐湖使用材质编号 1500 到 1510，未声明额外绑定组。第 3 组留给地形虚拟纹理。将地形批次排在湖区之前，让深度测试剔除陆地上的水面。传入渲染帧的时间与 `seconds` 一致，`active` 在 0 到 1 之间。复用返回的批次，结束时调用 `lagoon.destroy()`。
 
 `lagoonColliders()` 返回 127 个静态矩形盒。中心和全尺寸以米计，偏航角绕世界 Y 轴，以弧度计。圆台用内接条形盒近似，弯曲塔臂分段拟合。旋转仪器使用中性位置的简化包络。细缆、活动抓斗、漂浮航标和灯具未参与刚体碰撞。固定结构投射太阳阴影，活动机构不逐帧刷新虚拟阴影页。
 
 ## 水面与成本
+
+第五个参数 `wind` 表示归一化风浪强度，可在 0 到 1 之间调整。省略或设为 0 沿用原水面。0 至 0.16 之间平滑过渡到[定向波列](../../../docs/water.md)。可从 0.34 试调普通天气，0.78 试调大风。沿用实例材质中的一个标量，不重新上传网格，波高用于估计水下光程，静水面和碰撞面仍在零高程。
 
 水面为连续的零高程网格，从盆地延伸到四周渐疏地形的边界。西侧窄河及入湖段按原图间距 8 米取样，开阔湖区采用 32 米列间距。网格只保存有符号水深，岸线由实际地形深度决定。水波法线随像素覆盖率衰减，折射光程控制湖底透射与吸收。水下颜色和焦散由材质近似，不采样屏幕背面的物体。流速和高度决定尾迹，超过 26 米、倒放或瞬移会停止发泡。
 

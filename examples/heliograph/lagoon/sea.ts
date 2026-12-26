@@ -5,27 +5,40 @@ const swell = /* wgsl */ `
   let gust=worldNoise(wind*.038+vec2f(-.45,.21)*time);
   let breakUp=worldNoise(wind*.119+vec2f(.43,-.14)*time);
   let crest=worldNoise(w*vec2f(.41,.83)+vec2f(.77,.31)*time);
-  let comb=w+vec2f(14.*gust+4.4*breakUp,8.*breakUp+gust*4.);
-  let kx=vec4f(.3,-.62,1.24,-2.16);
-  let kz=vec4f(.18,.91,.46,3.5);
-  let phase=comb.x*kx+comb.y*kz-time*vec4f(1.855,3.286,3.602,6.351)+crest*1.4;
-  let footprint=abs(kx)*uvWidth.x+abs(kz)*uvWidth.y;
-  let wave=cos(phase)*vec4f(.008,.009,.011,.009)*(1.-smoothstep(vec4f(.46),vec4f(1.88),footprint));
-  var slope=vec2f(dot(wave,vec4f(.86,-.56,.94,-.52)),dot(wave,vec4f(.51,.82,.35,.85)));
-  let chop=wind*vec2f(.19,.58)+vec2f(-.21,.59)*time+vec2f(gust,breakUp);
   let scud=mat2x2f(.278,-.96,.96,.278)*w;
   let ringlet=scud*vec2f(.62,1.73)+vec2f(.33,1.25)*time+vec2f(breakUp,crest);
   let foamPhase=worldNoise(ringlet);
   let ripple=2.*foamPhase-1.;
   let micro=1.-smoothstep(.05,.46,pixel);
-  let mid=worldNoise(chop);
-  let longWave=worldNoise(.12*wind.yx-.21*time);
-  let shortWave=worldNoise(scud*vec2f(.21,.57)+.48*time);
   let foamNoise=worldNoise(wind*vec2f(1.7,3.6)-1.67*time);
-  slope+=.078*(1.-smoothstep(.55,2.8,pixel))*(vec2f(mid,longWave)-.5);
-  slope+=.085*(1.-smoothstep(.23,1.2,pixel))*(vec2f(crest,shortWave)-.5);
-  slope+=micro*vec2f(ripple*.029,(foamNoise-.5)*.073);
-  slope*=.59+.74*gust;
+  let strength=f.material.y;
+  let exposure=smoothstep(0.,.16,strength);
+  var swellHeight=0.;
+  var surfaceWidth=0.;
+  var slope=vec2f(0.);
+  if(exposure<1.){
+    let comb=w+vec2f(14.*gust+4.4*breakUp,8.*breakUp+gust*4.);
+    let kx=vec4f(.3,-.62,1.24,-2.16);
+    let kz=vec4f(.18,.91,.46,3.5);
+    let phase=comb.x*kx+comb.y*kz-time*vec4f(1.855,3.286,3.602,6.351)+crest*1.4;
+    let footprint=abs(kx)*uvWidth.x+abs(kz)*uvWidth.y;
+    let wave=cos(phase)*vec4f(.008,.009,.011,.009)*(1.-smoothstep(vec4f(.46),vec4f(1.88),footprint));
+    slope=vec2f(dot(wave,vec4f(.86,-.56,.94,-.52)),dot(wave,vec4f(.51,.82,.35,.85)));
+    let chop=wind*vec2f(.19,.58)+vec2f(-.21,.59)*time+vec2f(gust,breakUp);
+    let mid=worldNoise(chop);
+    let longWave=worldNoise(.12*wind.yx-.21*time);
+    let shortWave=worldNoise(scud*vec2f(.21,.57)+.48*time);
+    slope+=.078*(1.-smoothstep(.55,2.8,pixel))*(vec2f(mid,longWave)-.5);
+    slope+=.085*(1.-smoothstep(.23,1.2,pixel))*(vec2f(crest,shortWave)-.5);
+    slope+=micro*vec2f(ripple*.029,(foamNoise-.5)*.073);
+    slope*=.59+.74*gust;
+  }
+  if(strength>0.){
+    let waves=waterWaves(w,worldDx.xz,worldDy.xz,time,vec2f(.95578,.294086)*strength);
+    slope=mix(slope,-waves.xy,exposure);
+    swellHeight=waves.z*exposure;
+    surfaceWidth=waves.w;
+  }
 `;
 
 const wake = /* wgsl */ `
@@ -78,7 +91,7 @@ const optics = /* wgsl */ `
   s.normal=unit(vec3f(slope.x,1.,slope.y));
   let view=unit(frame.eye.xyz-f.world);
   let ray=refract(-view,s.normal,.75188);
-  let depth=max(.12,f.color.a*80.-8.);
+  let depth=max(.12,f.color.a*80.-8.+swellHeight);
   let path=min(depth/max(.16,-ray.y),37.);
   let bed=w+ray.xz*path;
   let channel=worldNoise(bed*.0018)*.78+.22*worldNoise(bed*.008)+.12*worldNoise(bed*.027);
@@ -94,9 +107,9 @@ const optics = /* wgsl */ `
   s.occlusion=1.-.38*shadow;
   s.albedo*=1.-.26*shadow;
   s.metallic=.036;
-  s.roughness=.128+.068*gust+.27*foam+.048*(1.-micro);
+  s.roughness=mix(.128+.068*gust+.27*foam+.048*(1.-micro),surfaceWidth+.27*foam,exposure);
   s.coat=.24;
-  s.coatRoughness=.13+.17*foam;
+  s.coatRoughness=mix(.13,.91*surfaceWidth,exposure)+.17*foam;
   s.emission=signal*vec3f(.047,.71,.65);
 `;
 
