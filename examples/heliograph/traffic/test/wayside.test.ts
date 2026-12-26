@@ -55,3 +55,40 @@ test("Way stations and sounding buoys skip reserved ground, the dune strip and e
   for (const id of paints.values()) assert.ok(id !== 2015 && id !== 2016);
   restricted.destroy();
 });
+
+test("Only the local worklights and nearby aircraft illuminate the visible sector, then release on shutdown", () => {
+  const { build } = inspect();
+  const traffic = build();
+  const read = (site: readonly [number, number, number], eclipse: number) => {
+    traffic.update(site, 12, 0.75, site, eclipse);
+    const lamps = traffic.lights();
+    assert.ok(lamps.length <= 24);
+    for (const lamp of lamps)
+      assert.ok(
+        lamp.intensity > 0 &&
+          lamp.position.every(Number.isFinite) &&
+          Math.hypot(
+            lamp.position[0] - site[0],
+            lamp.position[1] - site[1],
+            lamp.position[2] - site[2],
+          ) < 2640,
+      );
+    return lamps.reduce((s, q) => s + q.intensity, 0);
+  };
+  for (const site of [
+    [-1024, 376, 2680],
+    [-2456, 378, -4416],
+    [8224, 158, -2016],
+    [5872, 155, 7224],
+    [3220, 42, 5520],
+    [-10008, 1030, -592],
+  ] as const) {
+    const day = read(site, 0),
+      night = read(site, 1);
+    assert.ok(day > 0 && night > day * 1.6);
+  }
+  assert.equal(read([-14000, 5500, 13000], 1), 0);
+  read([8224, 158, -2016], 1);
+  traffic.destroy();
+  assert.equal(traffic.lights().length, 0);
+});

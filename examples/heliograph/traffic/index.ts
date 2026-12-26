@@ -13,6 +13,7 @@ import { windgate } from "./gate.ts";
 import { loadingDock } from "./jetty.ts";
 import { gondola } from "./keel.ts";
 import { aerostat } from "./lift.ts";
+import { navigation } from "./lights.ts";
 import { eastport } from "./port.ts";
 import { type Allows, type Landing, moored } from "./routes.ts";
 import { fins } from "./tail.ts";
@@ -71,12 +72,16 @@ export function createTraffic(
     const drift = beacon(yard);
     const flight = couriers(yard);
     const sound = markers(yard);
+    const lamps = navigation(yard);
+    scope.defer(() => {
+      lamps.visible.length = 0;
+    });
     function update(
       eye: Vec3,
       time: number,
       active: number,
       craft: Vec3,
-      _eclipse: number,
+      eclipse: number,
     ): readonly Row[] {
       if (closed) throw Error("Air traffic released");
       layers.length = 0;
@@ -85,7 +90,7 @@ export function createTraffic(
       cross(time, active);
       transfer(time, active);
       drift(time);
-      flight(eye, time);
+      lamps.update(eye, active, eclipse, flight(eye, time));
       sound?.(time, craft);
       for (const { row, range } of groups) {
         for (const { model: m } of row.instances) {
@@ -100,6 +105,6 @@ export function createTraffic(
       }
       return layers;
     }
-    return { update };
+    return { update, lights: () => lamps.visible };
   });
 }

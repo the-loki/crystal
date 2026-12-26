@@ -209,5 +209,6 @@ export function couriers(yard: Landing) {
     }
     gliders.revision++;
     trails.revision++;
+    return gliders.instances;
   };
 }
