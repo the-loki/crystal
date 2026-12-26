@@ -1,4 +1,14 @@
-import { component, createEngine, operation, schema as s } from "@crystal/engine";
+import {
+  type Agent,
+  component,
+  createEngine,
+  event,
+  operation,
+  schema as s,
+  type TraceFrame,
+  type TracePage,
+} from "@crystal/engine";
+import { compileGraph } from "@crystal/graph";
 
 function expect(test: unknown, reason: string): asserts test {
   if (!test) throw Error(reason);
@@ -225,6 +235,216 @@ export async function checkAfterSubmit() {
     expect(
       order.join(",") === "encode,overlay,read",
       "Feedback was processed before the last pass",
+    );
+  } finally {
+    await engine.dispose();
+  }
+}
+
+function requests(agent: Agent) {
+  return async <T>(id: string, args = {}) => {
+    const reply = await agent.invoke(id, args);
+    expect(reply.ok, `${id} unavailable`);
+    return reply.value as T;
+  };
+}
+
+export async function checkFrameTrace() {
+  const engine = await createEngine(new OffscreenCanvas(4, 4));
+  const agent = engine.connect(["debug"]);
+  const observer = engine.connect(["read", "write"]);
+  const call = requests(agent);
+  const touch = event<number>("touch");
+  const graph = compileGraph(
+    [
+      { name: "Lighting", writes: ["output"], run() {} },
+      { name: "Offscreen", writes: ["unused"], run() {} },
+    ],
+    { outputs: ["output"] },
+  );
+  const draws: number[] = [];
+  engine.use({
+    name: "board",
+    systems: [
+      {
+        phase: "physics",
+        async run({ events }) {
+          await Promise.resolve();
+          events.emit(touch, 33);
+        },
+      },
+    ],
+    draw({ frame }) {
+      draws.push(frame);
+      engine.resources.reserve("transient", { ram: 88, vram: 32 }).release();
+      graph.run({});
+    },
+  });
+  try {
+    for (const id of ["trace.configure", "trace.frames", "trace.frame"]) {
+      expect(!observer.describe(id).ok, "Trace leaked outside debug");
+      const reply = await observer.invoke(id, { enabled: true });
+      expect(!reply.ok && reply.error.code === "NOT_FOUND", "Trace invoked without permission");
+    }
+    await engine.step();
+    const off = await call<TracePage>("trace.frames");
+    expect(!off.enabled && !off.count, "Trace enabled by default");
+    await call("trace.configure", { enabled: true });
+    await engine.step(2);
+    const list = await call<TracePage>("trace.frames");
+    const first = list.items[0];
+    expect(
+      list.items.length === 1 && first.frame === draws[1] && first.tick === 3,
+      "Frame and tick disconnected",
+    );
+    expect(first.events === 2 && first.systems === 2 && first.passes === 1, "Wrong sample counts");
+    expect(
+      first.ram.peak === 88 && first.vram.peak === 32 && first.vram.used === 0,
+      "Resources missed their peak",
+    );
+    const detail = await call<TraceFrame>("trace.frame", { sequence: first.sequence });
+    expect(detail.systems.map((s) => s.tick).join(",") === "2,3", "Missing catch-up ticks");
+    expect(
+      detail.systems.every((s) => s.plugin === "board" && s.awaited && s.events === 1),
+      "Missing physics",
+    );
+    expect(
+      detail.draws[0].plugin === "board" && detail.draws[0].cpuEncodeMs >= 0,
+      "Draw not timed",
+    );
+    const pass = detail.passes[0];
+    expect(
+      pass.name === "Lighting" && pass.plugin === "board" && pass.cpuEncodeMs >= 0,
+      "Wrong pass",
+    );
+  } finally {
+    await engine.dispose();
+  }
+  expect(!agent.describe("trace.frames").ok, "Trace outlived engine");
+}
+
+export async function checkTraceRetention() {
+  const engine = await createEngine(new OffscreenCanvas(4, 4));
+  const agent = engine.connect(["debug"]);
+  const call = requests(agent);
+  const frames = (args = {}) => call<TracePage>("trace.frames", args);
+  const frame = (sequence: number) => call("trace.frame", { sequence });
+  try {
+    for (const args of [
+      { capacity: 0 },
+      { capacity: 121 },
+      { every: 0 },
+      { every: 1.5 },
+      { every: 601 },
+    ]) {
+      const reply = await agent.invoke("trace.configure", { enabled: true, ...args });
+      expect(
+        !reply.ok && reply.error.code === "INVALID_ARGUMENT",
+        "Accepted invalid sampling settings",
+      );
+    }
+    const configured = await agent.invoke("trace.configure", {
+      enabled: true,
+      capacity: 2,
+      every: 2,
+    });
+    expect(configured.ok, "Sampling interval unavailable");
+    await engine.render();
+    const first = (await frames()).items[0].sequence;
+    await engine.step();
+    await engine.capture();
+    await engine.render();
+    await engine.step();
+    const page = await frames({ after: 0, limit: 1 });
+    expect(page.count === 2 && page.more && page.items.length === 1, "Wrong ring window");
+    const middle = page.items[0];
+    expect(
+      middle.source === "capture" && middle.frame === 3 && middle.tick === 1,
+      "Skipped the wrong frame",
+    );
+    const latest = await frames({ after: middle.sequence });
+    expect(
+      !latest.more && latest.items.length === 1 && latest.items[0].frame === 5,
+      "Broken frame pagination",
+    );
+    expect((await frame(first)) === null, "Overwritten frame survived");
+    expect(await frame(middle.sequence), "Frame evicted too soon");
+    await agent.invoke("trace.configure", { enabled: false });
+    await engine.render();
+    expect(
+      (await frames()).count === 0 && (await frame(middle.sequence)) === null,
+      "Stopped trace held old samples",
+    );
+    await agent.invoke("trace.configure", { enabled: true });
+    await engine.render();
+    expect(
+      (await frames()).items[0].sequence > latest.items[0].sequence,
+      "Reused a stale frame sequence",
+    );
+  } finally {
+    await engine.dispose();
+  }
+}
+
+export async function checkTraceBounds() {
+  const engine = await createEngine(new OffscreenCanvas(4, 4));
+  const call = requests(engine.connect(["debug"]));
+  const boom = Error("Solver stopped");
+  const note = event<string>("note");
+  engine.use({
+    name: "solver",
+    systems: [
+      {
+        phase: "physics",
+        async run({ tick, events }) {
+          events.emit(note, "Hidden payload");
+          if (tick === 601) throw boom;
+        },
+      },
+    ],
+  });
+  const latest = async () => {
+    const page = await call<TracePage>("trace.frames");
+    const item = page.items.at(-1);
+    expect(item, "Missing frame summary");
+    return call<TraceFrame>("trace.frame", { sequence: item.sequence });
+  };
+  try {
+    await call("trace.configure", { enabled: true });
+    await engine.step(600);
+    const burst = await latest();
+    expect(
+      burst.systems.length === 256 && burst.summary.systems === 600,
+      "Long step overflowed detail window",
+    );
+    expect(
+      burst.summary.truncated && burst.systems.at(-1)?.tick === 600,
+      "Trace concealed its cutoff or final tick",
+    );
+    expect(
+      burst.summary.events === 600 && !JSON.stringify(burst).includes("Hidden payload"),
+      "Trace retained event contents or lost counts",
+    );
+    try {
+      await engine.step();
+    } catch (error) {
+      expect(error === boom, "Trace replaced a system error");
+    }
+    const failed = await latest();
+    expect(
+      failed.summary.failed && failed.summary.frame === null && failed.summary.tick === 600,
+      "Published a failed tick",
+    );
+    expect(
+      failed.systems[0].tick === 601 && failed.systems[0].failed,
+      "Failed system went missing",
+    );
+    await engine.unuse("solver");
+    await engine.step();
+    const clean = await latest();
+    expect(
+      !clean.summary.failed && clean.systems.length === 0,
+      "Trace retained an unloaded system",
     );
   } finally {
     await engine.dispose();

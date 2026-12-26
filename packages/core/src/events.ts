@@ -29,6 +29,10 @@ export class EventBatch implements StepEvents {
     this.#tick = tick;
   }
 
+  get count() {
+    return this.#sequence;
+  }
+
   #lookup<T>(type: EventType<T>) {
     if (this.#closed) throw Error("This event batch is closed");
     const topic = this.#topics.get(type.name);

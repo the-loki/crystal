@@ -90,3 +90,50 @@ const preview = await engine.connect(["debug"]).invoke("gpu.preview", {
 ```
 
 成功时，浏览器端的 `preview.value` 包含 `type`、`mimeType`、`width`、`height` 和 Base64 编码的 `data`。[MCP 桥接层](agent.md) 把图像交给客户端的原生图像块。预览不会主动推进模拟。要比较两个确切的模拟步，请先暂停帧循环。
+
+## 按帧检查性能
+
+诊断默认关闭。只有带 `debug` 权限的连接能发现或调用 `trace.*`。历史只留在当前引擎内存里，所有获授权的连接共用一份。下面的例子还使用 `write` 推进暂停的游戏。排查运行中的游戏时可以只开启采样、观察几帧，再查询。
+
+```ts
+import type { TraceFrame, TracePage } from "@crystal/engine";
+
+const inspector = engine.connect(["debug", "write"]);
+await inspector.invoke("trace.configure", { enabled: true, capacity: 30, every: 1 });
+try {
+  await inspector.invoke("game.step", { count: 3 });
+  const page = await inspector.invoke("trace.frames", { limit: 1 });
+  if (!page.ok) throw Error(page.error.message);
+  const recent = (page.value as TracePage).items.at(-1);
+  if (recent) {
+    const row = await inspector.invoke("trace.frame", { sequence: recent.sequence });
+    if (row.ok && row.value) {
+      const frame = row.value as TraceFrame;
+      console.table(frame.systems);
+      console.table(frame.passes);
+    }
+  }
+} finally {
+  await inspector.invoke("trace.configure", { enabled: false });
+}
+```
+
+- `trace.configure` 必填 `enabled`。开启后采下一帧，随后每 `every` 帧采一次，间隔为 1 至 600，默认 1。环形缓存保存最近 `capacity` 个样本，容量为 1 至 120，默认 60。关闭、重新配置和销毁引擎都会释放历史。未采样的帧不做逐系统、逐通道计时或分配计时记录。
+- `trace.frames` 返回设置、当前数量 `count`、最早可用序号 `oldest` 和按序排列的摘要 `items`。默认取最近 8 条，可指定 `limit` 为 1 至 32。给定 `after` 时从该序号之后按序号递增读取。首次可传 0，若 `more` 为真，传入本页最后一条的 `sequence` 继续。若下一条序号比 `oldest` 小，说明已有样本被覆盖。
+- `trace.frame` 以 `sequence` 查询明细，序号过期或不存在时返回 `null`。序号在引擎生命周期中单调增加，重新配置也不会复用。每类最多保留 256 条，超出后保留前 255 条和最后一条，摘要 `truncated` 为真。名称最多 128 个 UTF-16 码元。总数和累计时间覆盖全部调用，记录不包含输入、事件载荷、组件数据或异常文本。
+
+### 读懂一次采样
+
+`source` 区分自动刷新 `clock`、手动推进 `step`、重绘 `render` 和像素捕获 `capture`。一次推进对应一次绘制。摘要 `startTick` 和 `tick` 是前后已完成的模拟步序号，`frame` 对应绘制回调中的帧号，未进入绘制便失败时为 `null`。失败系统仍报告尝试执行的步号，并带有 `failed` 标记。
+
+| 字段                        | 含义                                                                                                                    |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `wallMs`                    | 从本次工作开始到完成或失败的经过时间，单位毫秒。包括异步等待。捕获画面时也包括像素读回                                  |
+| `systemWallMs` 与 `systems` | 摘要给出累计时间和调用数。明细按执行顺序列出插件、阶段、插件内系统下标、步号、经过时间、是否等待 Promise 和发出的事件数 |
+| `cpuEncodeMs` 与 `draws`    | 主线程调用各模块同步绘制函数的累计耗时及调用数。明细给出每个模块的耗时                                                  |
+| `passes`                    | 实际执行的渲染图通道数。明细的 CPU 编码耗时已包含在所属绘制模块内。直接编码的模块只计入 `draws`                         |
+| `ram` 与 `vram`             | 此次采样结束时的登记字节数 `used` 和[资源预算](resources.md)自创建以来的峰值 `peak`。显存按登记成本估算                 |
+
+这些计时无法推断 GPU 执行时间或 Worker 的纯计算时间。物理系统的 `wallMs` 包含线程通信、任务排队和等待结果的时间。采样本身也有开销，短通道可能因浏览器时钟精度而显示为零。
+
+独立使用 `Game` 时可向 `step(times, observe)` 或 `advance(seconds, observe)` 传入同步回调，逐条接收 `SystemTiming`。`@crystal/graph` 的 `tracePasses(observe, encode)` 只观察同步执行 `encode()` 期间运行的图。嵌套调用优先通知最内层，返回或抛错即恢复原观察者。观察者应避免抛错或修改玩法状态。

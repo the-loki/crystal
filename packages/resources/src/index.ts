@@ -226,6 +226,12 @@ export class Memory {
       pinned: used - idle - pending,
     };
   }
+  usage() {
+    return {
+      ram: { used: this.#used.ram, peak: this.#peak.ram },
+      vram: { used: this.#used.vram, peak: this.#peak.vram },
+    };
+  }
   status() {
     return {
       ram: this.#report("ram"),

@@ -3,10 +3,12 @@ import { Game, type GameOptions, type Optional, type Plugin } from "@crystal/cor
 import { type GPUFrame, openGPU, type Surface } from "@crystal/gpu";
 import { Memory, type MemoryOptions } from "@crystal/resources";
 import { controls } from "./operations.ts";
+import { type FrameSource, FrameTrace } from "./trace.ts";
 
 export { type Agent, type Operation, operation, type Permission, schema } from "@crystal/agent";
 export * from "@crystal/core";
 export * from "@crystal/resources";
+export type { FrameSource, TraceFrame, TracePage } from "./trace.ts";
 export interface EngineOptions extends GameOptions {
   memory?: MemoryOptions;
 }
@@ -37,6 +39,7 @@ export class Engine<Input = never> {
   readonly resources: Memory;
   #game: Game<Input>;
   #catalog = new Catalog();
+  #trace = new FrameTrace();
   #draws = new Map<string, (frame: Frame) => void>();
   #unregister: () => void;
   #tail: Promise<void> = Promise.resolve();
@@ -54,7 +57,10 @@ export class Engine<Input = never> {
     this.#game = game;
     this.#game.paused = true;
     this.surface = surface;
-    this.#unregister = this.#catalog.install(controls(this, () => this.#catalog.history()));
+    this.#unregister = this.#catalog.install([
+      ...controls(this, () => this.#catalog.history()),
+      ...this.#trace.operations(),
+    ]);
   }
 
   get world() {
@@ -113,7 +119,13 @@ export class Engine<Input = never> {
   #draw = (frame: GPUFrame) => {
     this.resources.advance();
     const current = { ...frame, tick: this.tick, time: this.tick / this.hz, alpha: this.#alpha };
-    for (const draw of this.#draws.values()) draw(current);
+    const sample = this.#trace.current;
+    if (!sample) {
+      for (const draw of this.#draws.values()) draw(current);
+    } else {
+      sample.frame = frame.frame;
+      for (const [plugin, draw] of this.#draws) sample.draw(plugin, draw, current);
+    }
   };
 
   #active() {
@@ -130,7 +142,7 @@ export class Engine<Input = never> {
   }
 
   render() {
-    return this.#queue(() => this.surface.frame(this.#draw));
+    return this.#queue(() => this.surface.frame(this.#draw), "render");
   }
 
   start() {
@@ -147,11 +159,11 @@ export class Engine<Input = never> {
       const seconds = this.#previous ? Math.max(0, now - this.#previous) / 1000 : 0;
       this.#previous = now;
       this.#queue(async () => {
-        const { alpha, dropped } = await this.#game.advance(seconds);
+        const { alpha, dropped } = await this.#game.advance(seconds, this.#trace.current?.system);
         this.#alpha = alpha;
         this.#dropped += dropped;
         this.surface.frame(this.#draw);
-      }).then(
+      }, "clock").then(
         () => {
           if (generation === this.#generation) this.#schedule(generation);
         },
@@ -173,9 +185,11 @@ export class Engine<Input = never> {
     return this.inspect();
   }
 
-  #queue<T>(run: () => T) {
+  #queue<T>(run: () => T | Promise<T>, source?: FrameSource) {
     this.#active();
-    const result = this.#tail.then(run);
+    const result = this.#tail.then<T>(
+      source && this.#trace.enabled ? () => this.#trace.measure(source, this, run) : run,
+    );
     this.#tail = result.then(
       () => {},
       (error: unknown) => {
@@ -188,15 +202,15 @@ export class Engine<Input = never> {
   step(count = 1) {
     this.#stop();
     return this.#queue(async () => {
-      await this.#game.step(count);
+      await this.#game.step(count, this.#trace.current?.system);
       this.#alpha = 0;
       this.surface.frame(this.#draw);
       return this.#game.inspect();
-    });
+    }, "step");
   }
 
   capture() {
-    return this.#queue(() => this.surface.capture(this.#draw));
+    return this.#queue(() => this.surface.capture(this.#draw), "capture");
   }
 
   dispose() {
@@ -208,6 +222,7 @@ export class Engine<Input = never> {
   async #release() {
     await this.#tail;
     this.#unregister();
+    this.#trace.configure();
     try {
       await this.#game.dispose();
     } finally {

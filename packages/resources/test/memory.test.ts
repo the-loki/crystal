@@ -126,3 +126,18 @@ function fence() {
   });
   return { promise, resolve, reject };
 }
+
+test("Lightweight usage snapshots include pending work and keep earlier peaks after release", async () => {
+  const memory = new Memory();
+  const art = memory.reserve("Artwork", { ram: 5, vram: 12 });
+  const cache = memory.reserve("Cache", { ram: 20 });
+  const { promise, resolve } = fence();
+  art.release(promise);
+  const first = memory.usage();
+  assert.deepEqual(first, { ram: { used: 25, peak: 25 }, vram: { used: 12, peak: 12 } });
+  cache.release();
+  resolve();
+  await promise;
+  assert.deepEqual(memory.usage(), { ram: { used: 0, peak: 25 }, vram: { used: 0, peak: 12 } });
+  assert.equal(first.ram.used, 25);
+});

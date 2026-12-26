@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { compileGraph, type Pass } from "../src/index.ts";
+import { compileGraph, type Pass, type PassTiming, tracePasses } from "../src/index.ts";
 
 function pass(name: string, reads: string[], writes: string[], sideEffect = false): Pass<string[]> {
   return { name, reads, writes, sideEffect, run: (log) => log.push(name) };
@@ -56,4 +56,54 @@ test("Temporary slots are shared only for matching, disjoint resource lifetimes"
     { name: "d", first: 3, last: 4, slot: 3 },
   ]);
   assert.throws(() => plan.slots({ target: "hdr" }), /target/);
+});
+
+test("A synchronous trace sees only active passes and restores its parent after a failed draw", () => {
+  const plan = compileGraph([pass("unused", [], ["debug"]), pass("sky", [], ["screen"])], {
+    outputs: ["screen"],
+  });
+  const broken = compileGraph(
+    [
+      {
+        name: "clouds",
+        sideEffect: true,
+        run() {
+          throw Error("Bad target");
+        },
+      },
+    ],
+    { outputs: [] },
+  );
+  const main: PassTiming[] = [],
+    inner: PassTiming[] = [];
+  const log: string[] = [];
+  tracePasses(
+    (s) => main.push(s),
+    () => {
+      plan.run(log);
+      assert.throws(
+        () =>
+          tracePasses(
+            (s) => inner.push(s),
+            () => broken.run(log),
+          ),
+        /Bad target/,
+      );
+      plan.run(log);
+    },
+  );
+  plan.run(log);
+  assert.deepEqual(log, ["sky", "sky", "sky"]);
+  assert.deepEqual(
+    main.map((t) => [t.name, t.failed]),
+    [
+      ["sky", false],
+      ["sky", false],
+    ],
+  );
+  assert.deepEqual(
+    inner.map((t) => [t.name, t.failed]),
+    [["clouds", true]],
+  );
+  for (const t of [...main, ...inner]) assert.ok(t.cpuEncodeMs >= 0);
 });
