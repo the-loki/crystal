@@ -3,6 +3,7 @@ import type { Material, Renderer } from "@crystal/renderer";
 import { ResourceScope } from "@crystal/resources";
 import type { HeightAt } from "../flight/terrain.ts";
 import type { Row } from "../solar/frame.ts";
+import { freight } from "./cargo.ts";
 import { engines } from "./engines.ts";
 import { gondola } from "./keel.ts";
 import { aerostat } from "./lift.ts";
@@ -51,6 +52,7 @@ export function createTraffic(
     aerostat(yard);
     fins(yard);
     gondola(yard);
+    freight(yard);
     const rotate = engines(yard);
     function update(
       eye: Vec3,

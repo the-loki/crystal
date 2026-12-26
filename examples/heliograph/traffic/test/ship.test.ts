@@ -147,3 +147,26 @@ test("A continuous load keel and glazed command gondola sit below the pressure e
   assert.ok(stations.size >= 11);
   ship.destroy();
 });
+
+test("Pallets stay between the four keel rails and their locking frames", () => {
+  const { build, paints, points } = inspect();
+  const ship = build();
+  const cargo = ship
+    .update(eye, 12, 1, eye, 0)
+    .filter((row) => row.pbr && paints.get(row.pbr) === 2004);
+  assert.equal(
+    cargo.reduce((v, row) => v + row.instances.length, 0),
+    30,
+  );
+  let low = Infinity,
+    high = -Infinity;
+  points(cargo, ([x, y, z]) => {
+    const u = 0.94275466 * (x + 1024) - 0.33348709 * (z - 2680);
+    const v = 0.33348709 * (x + 1024) + 0.94275466 * (z - 2680);
+    assert.ok(Math.abs(v) < 34 && u > -157 && u < 101);
+    low = Math.min(y, low);
+    high = Math.max(high, y);
+  });
+  assert.ok(low > 238 && high < 283);
+  ship.destroy();
+});

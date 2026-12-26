@@ -48,6 +48,21 @@ if(materialVariant()==2002u){
  s.coat=.37;
  return s;
 }
+if(materialVariant()==2004u){
+ let m=round(f.color.a*10.);
+ let mask=abs(fract(uv.x*13.)-.5);
+ let rib=smoothstep(.16,.296,mask)*(1.-smoothstep(.016,.05,uvWidth.x));
+ let edge=1.-smoothstep(.012,.088,min(.5-abs(uv.x-.5),.5-abs(uv.y-.5)));
+ let flake=mix(.5,noise(uv*121.),1.-smoothstep(.002,.012,max(uvWidth.x,uvWidth.y)));
+ s.albedo*=.884+.18*flake-.156*edge-.225*rib;
+ if(m==8.){
+  let anode=select(.045,.407,max(max(f.color.r,f.color.g),f.color.b)>.089);
+  s.albedo=vec3f(.8,.909,.98)*anode*(.77+.29*flake);
+ }
+ s.metallic=.49;
+ s.roughness=.54-.125*flake;
+ return s;
+}
 if(materialVariant()==2001u||materialVariant()==2003u){
  let code=round(f.color.a*10.);
  let fleck=noise(p*2.37);
