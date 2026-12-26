@@ -631,3 +631,106 @@ export async function checkTSRLineRejection(device: GPUDevice) {
     await destroy();
   }
 }
+
+export async function checkTSRNativeCoverage(device: GPUDevice) {
+  const { tsr, square, draw, destroy } = setup(device);
+  const background = matrix(0, 0, 0.25);
+  background[0] = background[5] = 8;
+  const back = {
+    mesh: square,
+    instances: [{ model: background, motionId: "back", tint: [0, 0, 1] as const, emissive: 1 }],
+  };
+  const native = { width: 64, height: 64 };
+  const wire = (x: number) => ({
+    mesh: square,
+    instances: [{ model: ribbon(0, x, 30, 0.75), motionId: "wire", emissive: 1 }],
+  });
+  const sample = async (x: number) => (await tsr.readPixel(x, 30)).color[0];
+  try {
+    for (const speed of [0, 0.5, 1]) {
+      tsr.reset();
+      let error = 0,
+        variation = 0,
+        last = 0,
+        spill = 0;
+      for (let i = 0; i < 32; i++) {
+        const center = 16.375 + i * speed;
+        draw({ ...native, batches: [back, wire(center)] });
+        if (i < 16) continue;
+        // A unit-width vertical line overlaps at most two output pixels.
+        const x = Math.floor(center),
+          coverage = center - x;
+        const left = await sample(x);
+        const right = await sample(x + 1);
+        error += Math.abs(left - (1 - coverage)) + Math.abs(right - coverage);
+        if (i > 16) variation += Math.abs(left + right - last);
+        last = left + right;
+        spill += await sample(x - 1);
+      }
+      console.log(
+        "TSR native wire",
+        JSON.stringify({ speed, error: error / 16, variation: variation / 15, spill }),
+      );
+      const fractional = !Number.isInteger(speed);
+      check(
+        error / 16 < (fractional ? 0.36 : 0.15) && variation / 15 < (fractional ? 0.32 : 0.1),
+        "Native TSR changed a shifted wire's coverage",
+      );
+      check(spill < 0.05, "A native wire stained a neighboring pixel");
+    }
+    const jitter = [0, 0] as const;
+    draw({ ...native, batches: [back], jitter });
+    draw({ ...native, batches: [back, wire(20)], jitter });
+    check((await sample(20)) === 1, "Old background leaked through a new foreground wire");
+    draw({ ...native, batches: [back], jitter });
+    check((await sample(20)) === 0, "Removed native wire left a trail");
+  } finally {
+    await destroy();
+  }
+}
+
+export async function checkTSRNativeLayers(device: GPUDevice) {
+  const { tsr, square, draw, destroy } = setup(device);
+  const background = matrix(0, 0, 0.25);
+  background[0] = background[5] = 8;
+  const frame = {
+    width: 64,
+    height: 64,
+    batches: [
+      {
+        mesh: square,
+        instances: [
+          { model: background, motionId: "back", tint: [0, 0, 1] as const, emissive: 1 },
+          {
+            model: ribbon(0, 20.375, 30, 0.5),
+            motionId: "wire",
+            tint: [1, 0, 0] as const,
+            emissive: 4,
+          },
+          {
+            model: ribbon(0, 18.375, 30, 0.75),
+            motionId: "post",
+            tint: [0, 1, 0] as const,
+            emissive: 1,
+          },
+        ],
+      },
+    ],
+  };
+  try {
+    for (const exposure of [0.25, 4]) {
+      tsr.reset();
+      draw({ ...frame, jitter: [0, 0] });
+      check((await tsr.readPixel(20, 30)).color[0] === 4, "Missing HDR wire");
+      // Both lines shift right, changing the closest depth in the footprint.
+      draw({ ...frame, jitter: [0.375, 0], environment: { exposure } });
+      const { color, age } = await tsr.readPixel(20, 30);
+      check(
+        age === 2 && color[0] === 2 * exposure && color[1] === 0 && color[2] === exposure / 2,
+        "Jitter at an adjacent depth edge lost pre-exposed coverage",
+      );
+    }
+  } finally {
+    await destroy();
+  }
+}
