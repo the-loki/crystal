@@ -77,6 +77,9 @@ export async function installScene(engine: Engine<SurveyInput>, screen: Screen) 
     geometry,
     bounce: query.get("bounce") !== "off",
     local: query.get("reflections") !== "sky",
+    lightning: query.has("lightning")
+      ? query.get("lightning") !== "off"
+      : !matchMedia("(prefers-reduced-motion: reduce)").matches,
     progress: (n) => progress(n * 0.81),
   });
   engine.use({

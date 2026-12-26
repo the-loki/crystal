@@ -39,15 +39,22 @@ export function ramp(lo: number, hi: number, value: number) {
 }
 
 // Group translucent effects into one ordered indexed draw. Vertex positions are
-// relative to the craft so empty slots collapse to a point inside the bounds.
+// relative to a shared anchor so empty slots collapse to a point inside the bounds.
 export class Sheet {
-  vertices = new Float32Array(maxQuads * 48);
+  readonly capacity: number;
+  vertices: Float32Array<ArrayBuffer>;
+  constructor(capacity = maxQuads) {
+    if (!Number.isSafeInteger(capacity) || capacity < 1)
+      throw RangeError("Invalid ribbon capacity");
+    this.capacity = capacity;
+    this.vertices = new Float32Array(capacity * 48);
+  }
   center: Vec3 = [0, 0, 0];
   count = 0;
   fade = 1;
   layout() {
-    const indices = new Uint32Array(maxQuads * 6);
-    for (let i = 0; i < maxQuads; i++) {
+    const indices = new Uint32Array(this.capacity * 6);
+    for (let i = 0; i < this.capacity; i++) {
       const a = i * 4;
       indices.set([a, a + 1, a + 2, a + 2, a + 1, a + 3], i * 6);
     }
@@ -74,7 +81,7 @@ export class Sheet {
     }
   }
   strip(a: Edge, b: Edge, style: number, seed = 0, detail = 0) {
-    if (this.count >= maxQuads) throw RangeError("Wake mesh capacity exceeded");
+    if (this.count >= this.capacity) throw RangeError("Ribbon capacity exceeded");
     const offset = this.count++ * 48;
     this.edge(a, offset, style, seed, detail);
     this.edge(b, offset + 24, style, seed, detail);

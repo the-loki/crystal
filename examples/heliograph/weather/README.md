@@ -14,6 +14,16 @@
 
 风暴脊云底 2090 米，云层厚 4200 米。[云影](../../../docs/sky.md)与空中云体共用风向和形态。[三维密度场](../../../docs/fog.md)随游戏时间平移，冻结帧时不会自行前进。雨幕为参与介质的近似。飞行物理不模拟风切变。
 
+## 从闪电到雷声
+
+一轮天气持续 42 秒。七个落点都取地形高度，每次放电按同一模拟时刻和种子生成一条主雷道、九条分支和六条次级分支。它们用 512 个四边形共用一个透明绘制批次。两盏点光照亮地表与雾，另一个[局部光源](../../../docs/sky.md#给云层添加局部光源)照亮云体。调低亮度后还能从[雷达背后](../../../docs/images/heliograph-strike.webp)看清轮廓和云底。
+
+`weather.discharge` 记录放电，`weather.thunder` 在传播半径追上移动中的飞机时触发。传播使用每秒 343 米的固定速度，最远 6900 米。游戏没有模拟岩壁对声波的衍射。雨滴按左右声道分别合成。44.1 kHz 设备可由浏览器重采样，离线录像按 48 kHz 检查。
+
+`survey.weather` 报告采样点的风力、各类天气的权重、模拟时间及当前的 `strike`。其中 `pending` 始终属于飞机，表示仍在传播范围内且未抵达的雷声数。`survey.stats` 的 `weather` 显示相机实际绘制的电弧强度、四边形和灯光数。开启系统减少动态效果或指定 `?lightning=off` 后，仍能收到气象事件。
+
+![风暴脊云层与落雷位置](../../../docs/images/heliograph-charge.webp)
+
 [观看独立的 2K 天空试验](https://github.com/the-loki/crystal/blob/71f69ea65002f42d470507d5c1fcbfa785f5ed20/video/heliograph-clouds.mp4) · [机位索引](https://github.com/the-loki/crystal/blob/71f69ea65002f42d470507d5c1fcbfa785f5ed20/video/heliograph-clouds.jpg) · [主游戏](../README.md)
 
 ![低云下的风暴脊](../../../docs/images/heliograph-gust.webp)

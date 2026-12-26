@@ -48,6 +48,7 @@ async function checkFlight(page) {
     },
     { eye: [7120, 67.6, 7040], look: [7138, 64, 7010], fov: 1.017, hide: true },
     { eye: [12830, 1939, -1489], look: [12848, 1935, -1568], active: 0.6 },
+    { eye: [12804, 1938, -1564], look: [12248, 1980, -2920], time: 9.75, hide: true },
     { eye: [2048, 570, 8516], look: [2048, 430, 7516] },
     { eye: [-8420, 611, -3540], look: [-8720, 105, -5350] },
     { eye: [-8386, 302, -4997], look: [-8683, 150, -5527], hide: true, fov: 0.579 },
@@ -69,6 +70,15 @@ async function checkFlight(page) {
     assert.equal(s.wake?.dropped, 0, "Inspect the propulsion plume and particle budget");
     if (!shot.hide) assert.ok(s.wake.jets > 0 && s.wake.quads > 0);
     else assert.equal(s.wake.quads, 0);
+    if (shot.time === 9.75) {
+      assert.ok(s.atmosphere.flash?.color[2] > 1);
+      assert.ok(s.weather.energy > 0.75, JSON.stringify(s.weather));
+      assert.ok(s.weather.segments >= 256 && s.weather.lights > 0 && s.weather.lights <= 3);
+      assert.ok(s.lights >= s.weather.lights);
+    } else {
+      assert.equal(s.weather.segments, 0);
+      assert.equal(s.weather.lights, 0);
+    }
     assert.ok(s.partition.active > 0 && s.partition.active < 35);
     assert.equal(s.partition.failed + s.partition.blocked, 0);
     if (shot.eye[0] === -1340) {

@@ -69,7 +69,7 @@
 
 ### 画质、资源与声音
 
-默认使用原生分辨率和反向 Z。浏览器地址末尾可加 `?resolution=quality`，以三分之二边长渲染再用 TSR 重建。可组合 `motion=off`、`bounce=off`、`reflections=sky`，分别移除运动模糊、分区间接光和局部反射。渲染中可使用 `stage.graph.preview`、`stage.graph.select` 调整图。具体可用组合取决于已安装的模块和输入。浏览器不调用厂商原生超分库。
+默认使用原生分辨率和反向 Z。**画面包含短暂的闪电**，系统要求减少动态效果时默认关闭。用 `?lightning=off` 关闭闪光并保留雷雨声。浏览器地址末尾可加 `?resolution=quality`，以三分之二边长渲染再用 TSR 重建。可组合 `motion=off`、`bounce=off`、`reflections=sky`，分别移除运动模糊、分区间接光和局部反射。渲染中可使用 `stage.graph.preview`、`stage.graph.select` 调整图。具体可用组合取决于已安装的模块和输入。浏览器不调用厂商原生超分库。
 
 岩石默认走 GPU 选簇。`?geometry=classic` 取深度 4 的[固定网格](../../docs/streaming.md)，`?geometry=full` 取所有叶子，三种方式共用同一份校验目录。执行 `pnpm bench:examples heliograph --profile native --geometry compare`，用同一条飞行输入在第三段的山坡前比较 120 帧。固定精度模式不注册动态页操作。
 
@@ -115,7 +115,9 @@
 30. 在同一条飞行记录上比较盐湖、沙海、矿区、河谷与风暴脊的天空和地面散射。修改[鸣沙海](../../docs/images/heliograph-sandstorm.webp)的沙尘消光和云量。
 31. 对照[全坑扬尘](../../docs/images/heliograph-pit-haze.webp)和[八个独立尘源](../../docs/images/heliograph-pit-work.webp)，在站台旁保留斗轮扬起的尘土，减轻其余区域的遮挡。
 32. 换用风切云层，复查[仪器群和积雨云](../../docs/images/heliograph-gust.webp)与[扫描后的气象站](../../docs/images/heliograph-storm.webp)。六站飞行用时和成绩不变。
-33. 在[七段航线](../../docs/profiling.md#飞行中的阴影与材质反馈)中比较两种阴影与材质反馈路径。复查 59 张同机位截图，尤其留意返航穿过密集支架时的细阴影。
+33. 在[七段航线](../../docs/profiling.md#飞行中的阴影与材质反馈)中比较两种阴影与材质反馈路径。复查 59 张同机位截图，尤其留意[返航穿过密集支架](../../docs/images/heliograph-return.webp)时的细阴影。
+34. 从雷达站附近看七次放电，第一版的[雷道](../../docs/images/heliograph-channel.webp)在积雨云中突然截断，落点旁的雾过亮。
+35. 用[局部发光的云层](../../docs/images/heliograph-charge.webp)衔接电弧，减低地表亮斑。复查[高速接近山脊](../../docs/images/heliograph-ridge-flash.webp)和[雷达背后的闪电](../../docs/images/heliograph-strike.webp)，关闭闪光后的 22 个飞行状态与原来相同。
 
 | 第二轮                                                               | 第三轮                                                       |
 | -------------------------------------------------------------------- | ------------------------------------------------------------ |

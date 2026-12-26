@@ -100,13 +100,10 @@ export function surveyOperations(
       id: "survey.weather",
       permission: "read",
       summary:
-        "Read regional windborne sand, salt spray, rain, valley mist and quarry dust at an optional point in metres.",
+        "Read wind, sand, salt spray, rain, lightning, fog and dust at a point in metres and the aircraft’s pending thunder count.",
       input: s.object({ position: s.optional(s.vector(3)) }),
       run({ position }) {
-        const { banks, ...region } = basin.climate.sample(
-          position ?? engine.world.singleton(survey).last,
-        );
-        return { ...region, volumes: banks.length };
+        return basin.climate.report(position ?? engine.world.singleton(survey).last);
       },
     }),
     operation({

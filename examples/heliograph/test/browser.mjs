@@ -87,7 +87,11 @@ export async function verify(page) {
   assert.ok(volumes.volumes >= 8 && volumes.probes === 1);
   assert.ok((await call("survey.weather", { position: [12804, 1928, -1552] })).rain > 0.8);
   assert.ok((await call("survey.weather", { position: [11712, 132, 12544] })).sand > 0.8);
-  assert.equal((await call("survey.weather")).rain, 0);
+  const weather = await call("survey.weather");
+  assert.equal(weather.rain, 0);
+  assert.equal(weather.pending, 0);
+  assert.ok(weather.wind > 0 && weather.wind <= 1);
+  assert.ok(weather.strike === undefined);
   assert.ok((await call("stage.fog.stats")).volumes > 0);
   await verifyLighting(call, 9);
   const status = await call("survey.stats");
