@@ -1,0 +1,160 @@
+import type { Batch, MeshData, SurfaceKind } from "@crystal/renderer";
+import { type Resident, select, validate } from "./select.ts";
+import type { Cluster, GeometrySource, MeshFactory, StreamOptions, View } from "./types.ts";
+
+type Request = { controller: AbortController; done: Promise<void> };
+
+export class GeometryStream {
+  private readonly renderer: MeshFactory;
+  private readonly load: GeometrySource["load"];
+  private readonly maxBytes: number;
+  private readonly maxLoads: number;
+  private readonly surface: SurfaceKind;
+  private readonly resident = new Map<string, Resident>();
+  private readonly pending = new Map<string, Request>();
+  private readonly ready = new Map<string, MeshData>();
+  private readonly failed = new Map<string, string>();
+  private readonly root: Resident;
+  private selected: Resident[] = [];
+  private released = 0;
+  private reserved = 0;
+  private limited = 0;
+  private version = 0;
+
+  constructor(renderer: MeshFactory, source: GeometrySource, options: StreamOptions = {}) {
+    this.renderer = renderer;
+    this.load = source.load.bind(source);
+    this.maxBytes = options.maxBytes ?? 8 * 1024 * 1024;
+    this.maxLoads = options.maxLoads ?? 4;
+    this.surface = options.surface ?? "solid";
+    if (!Number.isSafeInteger(this.maxBytes) || this.maxBytes < source.root.bytes)
+      throw RangeError("The geometry budget must cover the root page");
+    if (!Number.isSafeInteger(this.maxLoads) || this.maxLoads < 1)
+      throw RangeError("Invalid page load limit");
+    validate(source.root);
+    this.root = this.install(source.root, source.initial);
+    this.selected = [this.root];
+    this.reserved = source.root.bytes;
+  }
+
+  private install(page: Cluster, data: MeshData): Resident {
+    if (data.vertices.byteLength + data.indices.byteLength !== page.bytes)
+      throw Error(`Page size mismatch for ${page.id}`);
+    const children = page.children();
+    for (const child of children) {
+      validate(child);
+      if (child.depth !== page.depth + 1) throw Error(`Invalid child depth for ${child.id}`);
+    }
+    const model = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+    const mesh = this.renderer.createMesh(data);
+    const batch = { mesh, instances: [{ model }], revision: 0, surface: this.surface };
+    const entry = { page, batch, children };
+    this.resident.set(page.id, entry);
+    return entry;
+  }
+
+  private discard(needed: ReadonlyMap<string, Cluster>) {
+    for (const [id, item] of this.resident) {
+      if (needed.has(id)) continue;
+      item.batch.mesh.destroy();
+      this.resident.delete(id);
+      this.released++;
+    }
+    for (const [id, request] of this.pending) {
+      if (needed.has(id)) continue;
+      request.controller.abort();
+      this.pending.delete(id);
+    }
+    for (const id of this.ready.keys()) if (!needed.has(id)) this.ready.delete(id);
+    for (const id of this.failed.keys()) if (!needed.has(id)) this.failed.delete(id);
+  }
+
+  private async receive(page: Cluster, signal: AbortSignal) {
+    try {
+      const data = await this.load(page, signal);
+      if (!signal.aborted) this.ready.set(page.id, data);
+    } catch (error) {
+      if (!signal.aborted) this.failed.set(page.id, String(error));
+    }
+  }
+
+  private request(needed: ReadonlyMap<string, Cluster>) {
+    for (const [id, page] of needed) {
+      if (this.pending.size >= this.maxLoads) break;
+      if (this.resident.has(id) || this.pending.has(id) || this.failed.has(id)) continue;
+      const controller = new AbortController();
+      const done = this.receive(page, controller.signal).finally(() => {
+        if (!controller.signal.aborted) this.pending.delete(id);
+      });
+      this.pending.set(id, { controller, done });
+    }
+  }
+
+  update(view: View): readonly Batch[] {
+    if (!this.resident.size) throw Error("Geometry stream was destroyed");
+    this.version++;
+    let plan = select(this.root, this.resident, view, this.maxBytes);
+    this.discard(plan.needed);
+    if (this.ready.size) {
+      for (const [id, data] of this.ready) {
+        const page = plan.needed.get(id);
+        if (!page) continue;
+        try {
+          this.install(page, data);
+        } catch (error) {
+          this.failed.set(id, String(error));
+        }
+      }
+      this.ready.clear();
+      plan = select(this.root, this.resident, view, this.maxBytes);
+      this.discard(plan.needed);
+    }
+    this.request(plan.needed);
+    if (
+      this.selected.length !== plan.draw.size ||
+      !this.selected.every((item) => plan.draw.has(item))
+    ) {
+      this.selected = [...plan.draw].sort((a, b) => (a.page.id < b.page.id ? -1 : 1));
+    }
+    this.reserved = plan.reserved;
+    this.limited = plan.budgetLimited;
+    return this.selected.map((item) => item.batch);
+  }
+
+  async settle(view: View) {
+    let batches = this.update(view);
+    while (this.pending.size) {
+      const version = this.version;
+      await Promise.all([...this.pending.values()].map((request) => request.done));
+      if (this.version !== version) return this.selected.map((item) => item.batch);
+      batches = this.update(view);
+    }
+    return batches;
+  }
+
+  retry() {
+    this.failed.clear();
+  }
+  stats() {
+    let residentBytes = 0;
+    for (const item of this.resident.values()) residentBytes += item.page.bytes;
+    return {
+      resident: this.resident.size,
+      residentBytes,
+      reservedBytes: this.reserved,
+      pending: this.pending.size,
+      ready: this.ready.size,
+      failed: Object.fromEntries(this.failed),
+      selected: this.selected.map((item) => item.page.id),
+      released: this.released,
+      budgetLimited: this.limited,
+    };
+  }
+  destroy() {
+    this.version++;
+    this.discard(new Map());
+    this.limited = 0;
+    this.selected = [];
+    this.reserved = 0;
+  }
+}
