@@ -91,7 +91,20 @@ export interface ShadowMap {
   create(device: GPUDevice, memory?: Memory): ShadowPass;
 }
 
+export type LightFrame = Pick<Frame, "width" | "height" | "camera">;
+export interface LightPass {
+  readonly layout: readonly GPUBindGroupLayoutEntry[];
+  readonly wgsl: string;
+  record(encoder: GPUCommandEncoder, frame: LightFrame): readonly GPUBindGroupEntry[];
+  destroy(): void;
+}
+
+export interface LocalLights {
+  create(device: GPUDevice, memory?: Memory): LightPass;
+}
+
 export interface RendererOptions {
+  lights?: LocalLights;
   shadow?: ShadowMap;
   material?: MaterialBinding;
   memory?: Memory;

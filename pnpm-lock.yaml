@@ -281,6 +281,22 @@ importers:
         specifier: workspace:*
         version: link:../renderer
 
+  packages/lights:
+    dependencies:
+      '@crystal/core':
+        specifier: workspace:*
+        version: link:../core
+      '@crystal/renderer':
+        specifier: workspace:*
+        version: link:../renderer
+      '@crystal/resources':
+        specifier: workspace:*
+        version: link:../resources
+    devDependencies:
+      '@crystal/shadows':
+        specifier: workspace:*
+        version: link:../shadows
+
   packages/pages:
     dependencies:
       '@crystal/core':

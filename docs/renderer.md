@@ -126,3 +126,9 @@ const renderer = new Renderer(device, format, {
 `ShadowMap.wgsl` 为网格着色器提供 `shadowPosition(pos: vec4f) -> vec4f` 和 `filterShadow(uv: vec2f, depth: f32) -> f32`。使用第 1 个绑定组（`@group(1)`）。`create(device, memory)` 创建 `ShadowPass`，其中 `layout` 和 `group` 用于颜色采样，可选的 `casterLayout` 用于深度绘制。绑定组 0、2 和 3 分别留给实例、材质贴图和材质扩展。
 
 `record` 接收当前光源矩阵、相机位置、批次、网格局部包围盒和 `draw`。包围盒按中心 XYZ、填充、半长 XYZ、填充排列。调用 `draw(depthView, projectionGroup, dynamicOffset)` 会清空单采样的 `depth32float` 目标并发出经 GPU 剔除的间接绘制。可选 `capture` 在颜色完成后编码反馈，`destroy` 随渲染器一起调用。自定义着色器和扩展须来自可信代码。
+
+## 局部光源扩展
+
+`RendererOptions.lights` 接入可选的 [Forward+ 光照](lights.md)。它与单张阴影、虚拟阴影、灯光贴图及自定义材质均可组合。渲染图先执行实例剔除和瓦片光源计算，在定向光阴影及颜色绘制前完成列表写入。
+
+`LocalLights.create(device, memory)` 返回 `LightPass`。`layout` 在绑定组 2 的贴图与采样器之后声明额外布局，从绑定 3 开始。`record(encoder, frame)` 编码计算并返回对应的绑定项数组。资源不变时复用数组，资源替换时返回新数组以刷新绑定组缓存。`wgsl` 定义 `localLights(f: Fragment, s: Surface, v: vec3f, f0: vec3f, nv: f32) -> vec3f`，返回额外的线性辐亮度。`destroy()` 在渲染器卸载时调用。

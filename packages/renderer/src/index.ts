@@ -7,13 +7,24 @@ import { writeFrame } from "./frame.ts";
 import { Geometry } from "./mesh.ts";
 import { type Pipelines, pipelines } from "./pipeline.ts";
 import { Targets } from "./targets.ts";
-import type { Batch, Frame, Mesh, MeshData, RendererOptions, ShadowPass, Vec3 } from "./types.ts";
+import type {
+  Batch,
+  Frame,
+  LightPass,
+  Mesh,
+  MeshData,
+  RendererOptions,
+  ShadowPass,
+} from "./types.ts";
 
 export type {
   Batch,
   Environment,
   Frame,
   Instance,
+  LightFrame,
+  LightPass,
+  LocalLights,
   MaterialBinding,
   Mesh,
   MeshData,
@@ -26,12 +37,10 @@ export type {
 } from "./types.ts";
 
 interface Context {
+  frame: Frame;
   encoder: GPUCommandEncoder;
   attachments: GPURenderPassDescriptor;
-  msaa: boolean;
   batches: readonly DrawBatch[];
-  materials: readonly Batch[];
-  camera: Vec3;
   uniforms: Float32Array;
   programs: Pipelines;
 }
@@ -50,11 +59,11 @@ function cull({ encoder, batches, programs }: Context) {
   pass.end();
 }
 
-function shadows({ encoder, batches, programs, camera, uniforms, materials }: Context) {
+function shadows({ encoder, batches, programs, frame, uniforms }: Context) {
   programs.shadow.record({
     light: uniforms.subarray(44, 60),
-    camera,
-    batches: materials,
+    camera: frame.camera.position,
+    batches: frame.batches,
     bounds(mesh) {
       if (!(mesh instanceof Geometry)) throw Error("Unknown shadow mesh");
       return mesh.bounds;
@@ -78,13 +87,13 @@ function shadows({ encoder, batches, programs, camera, uniforms, materials }: Co
   });
 }
 
-function forward({ encoder, batches, attachments, programs, msaa, materials }: Context) {
+function forward({ encoder, batches, attachments, programs, frame }: Context) {
   const pass = encoder.beginRenderPass(attachments);
-  const mode = programs.shaders(msaa);
+  const mode = programs.shaders(frame.msaa);
   pass.setPipeline(mode.forward);
   pass.setBindGroup(1, programs.shadow.group);
   for (const batch of batches) {
-    const { lightmap, albedoMap, materialGroup } = materials[batch.index];
+    const { lightmap, albedoMap, materialGroup } = frame.batches[batch.index];
     if (programs.material) pass.setBindGroup(3, materialGroup ?? programs.material.group);
     pass.setBindGroup(2, programs.maps.get(lightmap, albedoMap));
     batch.encode(pass);
@@ -95,14 +104,24 @@ function forward({ encoder, batches, attachments, programs, msaa, materials }: C
   pass.end();
 }
 
-function compile(shadow: boolean) {
+function lightTiles({ encoder, frame, programs }: Context) {
+  const { lights, maps } = programs;
+  if (lights) maps.update(lights.record(encoder, frame));
+}
+
+function compile(shadow: boolean, local = false) {
+  const reads = ["visible"];
+  // Reserve the light lists before committing shadow cache changes.
+  if (local) reads.push("tiles");
+  if (shadow) reads.push("sunDepth");
   return compileGraph<Context>(
     [
       { name: "Cull", writes: ["visible"], run: cull },
+      ...(local ? [{ name: "Light tiles", writes: ["tiles"], run: lightTiles }] : []),
       { name: "Shadow", reads: ["visible"], writes: ["sunDepth"], run: shadows },
       {
         name: "Forward",
-        reads: shadow ? ["visible", "sunDepth"] : ["visible"],
+        reads,
         writes: ["color"],
         run: forward,
       },
@@ -110,8 +129,8 @@ function compile(shadow: boolean) {
     { outputs: ["color"] },
   );
 }
-const lit = compile(true);
-const unshadowed = compile(false);
+const regular = { lit: compile(true), unshadowed: compile(false) };
+const tiled = { lit: compile(true, true), unshadowed: compile(false, true) };
 
 export class Renderer {
   private readonly programs: Pipelines;
@@ -147,16 +166,28 @@ export class Renderer {
       },
     );
     let custom: Optional<ShadowPass>;
+    let lights: Optional<LightPass>;
     try {
       custom = options.shadow?.create(device, this.memory);
+      lights = options.lights?.create(device, this.memory);
       this.uniforms = new Float32Array(64);
       this.frame = this.allocation.buffer({
         size: this.uniforms.byteLength,
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
       });
       this.targets = new Targets(device, format, this.memory);
-      this.programs = pipelines(this.allocation, device, format, this.frame, size, options, custom);
+      this.programs = pipelines(
+        this.allocation,
+        device,
+        format,
+        this.frame,
+        size,
+        options,
+        custom,
+        lights,
+      );
     } catch (error) {
+      lights?.destroy();
       custom?.destroy?.();
       this.allocation.destroy();
       throw error;
@@ -220,14 +251,13 @@ export class Renderer {
     this.prepare(frame);
     this.device.queue.writeBuffer(this.frame, 0, this.uniforms);
     const attachments = this.targets.attachment(target, frame);
-    const plan = frame.shadows === false ? unshadowed : lit;
+    const plans = this.programs.lights ? tiled : regular;
+    const plan = frame.shadows === false ? plans.unshadowed : plans.lit;
     plan.run({
+      frame,
       encoder,
       attachments,
-      msaa: frame.msaa ?? true,
       batches: this.batches,
-      materials: frame.batches,
-      camera: frame.camera.position,
       uniforms: this.uniforms,
       programs: this.programs,
     });
@@ -248,6 +278,7 @@ export class Renderer {
     for (const mesh of this.meshes) mesh.destroy();
     for (const batch of this.batches) batch.destroy();
     this.batches.length = 0;
+    this.programs.lights?.destroy();
     this.programs.shadow.destroy?.();
     this.allocation.destroy();
     this.targets.destroy();
