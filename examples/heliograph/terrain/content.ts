@@ -87,7 +87,7 @@ export const desertMaterials = {
 
 export const rockDirectory = {
   name: "rocks",
-  sha256: "QO1gxY3uXnTlBvJvZ/jQKf6WAYZZjuYrhCXqyiYIHRg=",
-  bytes: 92046,
+  sha256: "7W/06PHyM0Uap5DDEsOets/L+SsNmjjzCjk8ITwKsKA=",
+  bytes: 91492,
   parts: 3,
 } as const;

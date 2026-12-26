@@ -106,6 +106,12 @@ export async function loadScans(
       return { mode: detail, camera: { triangles } };
     }
     progress(1);
-    return { art, operations, measure };
+    function settle() {
+      return Promise.all(meshes.map((m) => m.idle()));
+    }
+    function inspect() {
+      return meshes.map((m) => m.stats());
+    }
+    return { art, operations, measure, settle, inspect };
   });
 }

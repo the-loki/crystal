@@ -227,6 +227,9 @@ importers:
       '@crystal/pages':
         specifier: workspace:*
         version: link:../../packages/pages
+      '@crystal/partition':
+        specifier: workspace:*
+        version: link:../../packages/partition
       '@crystal/physics':
         specifier: workspace:*
         version: link:../../packages/physics

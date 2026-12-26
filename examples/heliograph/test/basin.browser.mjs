@@ -33,6 +33,8 @@ async function checkFlight(page) {
     if (path.startsWith("/assets/relief/")) requests.push(path);
   });
   const photos = [
+    { eye: [7120, 67.6, 7040], look: [7138, 64, 7010], fov: 1.017, hide: true },
+    { eye: [12830, 1939, -1489], look: [12848, 1935, -1568], active: 0.6 },
     { eye: [2048, 570, 8516], look: [2048, 430, 7516] },
     { eye: [-8420, 611, -3540], look: [-8720, 105, -5350] },
     { eye: [-8386, 302, -4997], look: [-8683, 150, -5527], hide: true, fov: 0.579 },
@@ -51,8 +53,21 @@ async function checkFlight(page) {
     else assert.ok(s.contrast > 120, JSON.stringify(s));
     if (shot.sky) clearContrast = s.contrast;
     assert.ok(s.map.levels >= 8);
+    assert.ok(s.partition.active > 0 && s.partition.active < 35);
+    assert.equal(s.partition.failed + s.partition.blocked, 0);
+    if (shot.eye[0] === 7120) {
+      assert.ok(
+        s.stones.every((n) => n > 0),
+        JSON.stringify(s.stones),
+      );
+      for (const part of s.scans) {
+        assert.ok(part.camera.triangles > 0, JSON.stringify(part));
+        assert.equal(part.feedback.errors, 0);
+      }
+    }
     assert.ok(s.shadows.feedback > 0, JSON.stringify(s.shadows));
     assert.equal(s.shadows.feedbackErrors, 0);
+    if (shot.eye[0] === 12830) assert.ok(s.lights >= 12, "Unlit ridge platform");
     if (shot.eye[0] === -8386) assert.ok(s.lights > 0, "Unlit mine");
     if (shot.transit === 0.5) assert.ok(s.lights >= 20, "Unlit sun crown");
     assert.ok(s.relief.wanted > 0, JSON.stringify(s.relief));
@@ -67,6 +82,13 @@ async function checkFlight(page) {
   assert.equal(hashes.size, photos.length);
   assert.ok(requests.length > 40, "Route never left the tile pool");
   assert.equal(new Set(requests).size, requests.length, "Fetched a verified tile twice");
+  const run = await page.evaluate(() => window.basin.cross());
+  assert.ok(run.crossings > 1 && run.minActive > 6, JSON.stringify(run));
+  assert.ok(run.viewChanges > 5, JSON.stringify(run));
+  assert.equal(run.failed, 0);
+  assert.equal(run.denied, 0);
+  assert.equal(run.frames, 144);
+  console.log("PASS heliograph · high speed streaming", JSON.stringify(run));
   console.log("PASS heliograph · 2K basin, moving clipmap, terrain feedback and sun transit");
 }
 

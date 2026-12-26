@@ -1,4 +1,6 @@
+import type { World } from "@crystal/core";
 import type { GPUFrame, Surface } from "@crystal/gpu";
+import { partitionOperations } from "@crystal/partition/agent";
 import { type Frame, type SurfaceProgram, type Vec3, worldNoiseWGSL } from "@crystal/renderer";
 import { type Memory, ResourceScope } from "@crystal/resources";
 import { loadScans } from "@crystal/scenery/scans";
@@ -12,12 +14,11 @@ import { CloudShadows } from "@crystal/sky/shadows";
 import { virtualTextureOperations } from "@crystal/virtual-texture/agent";
 import { clear, haze, post } from "./atmosphere.ts";
 import { type Controls, craftSurfaceWGSL, createCraft } from "./craft/index.ts";
-import { createLagoon, lagoonSurfaceWGSL } from "./lagoon/index.ts";
-import { createQuarry, quarrySurfaceWGSL } from "./quarry/index.ts";
-import { createSolar, solarSurfaceWGSL } from "./solar/index.ts";
+import { createStations, type Readings, stationHulls, stationMaterials } from "./stations.ts";
 import { desertMaterials, rockDirectory } from "./terrain/content.ts";
-import { terrainBody, terrainFunctions } from "./terrain/earth.ts";
+import { stoneSurfaceWGSL, terrainBody, terrainFunctions } from "./terrain/earth.ts";
 import { createGround } from "./terrain/ground.ts";
+import { createScree, rockBatches } from "./terrain/rocks.ts";
 import { createRelief } from "./terrain/surface-cache.ts";
 
 interface Surveyor extends Omit<Controls, "time"> {
@@ -27,11 +28,13 @@ interface Surveyor extends Omit<Controls, "time"> {
 export interface Observation extends Pick<Frame, "camera" | "resetHistory"> {
   time: number;
   active: number;
+  readings?: Readings;
   transit?: number;
   sky?: SkyOptions;
   craft?: Surveyor;
 }
 interface Options {
+  world: World;
   resolution?: Resolution;
   progress?: (fraction: number) => void;
 }
@@ -40,13 +43,9 @@ const materials: SurfaceProgram = (variant) => {
   const maps = variant !== "plain";
   return {
     functions: worldNoiseWGSL + (maps ? terrainFunctions : ""),
-    body: [
-      maps ? terrainBody : "",
-      craftSurfaceWGSL,
-      quarrySurfaceWGSL,
-      lagoonSurfaceWGSL,
-      solarSurfaceWGSL,
-    ].join("\n"),
+    body: [maps ? terrainBody : "", stoneSurfaceWGSL, craftSurfaceWGSL, ...stationMaterials].join(
+      "\n",
+    ),
   };
 };
 
@@ -68,7 +67,7 @@ function forecast({ sky, transit }: Observation, eclipse: number): SkyOptions {
 export function createBasin(
   surface: Pick<Surface, "device" | "format">,
   memory: Memory,
-  options: Options = {},
+  options: Options,
 ) {
   return ResourceScope.load(async (scope) => {
     const { device } = surface;
@@ -122,10 +121,10 @@ export function createBasin(
     );
     const ground = scope.own(await createGround(device, renderer, memory, scans.art));
     const { heightAt } = ground;
+    const districts = scope.own(createScree(options.world, memory, heightAt));
+    const rocks = rockBatches(scans.art, districts);
     options.progress?.(0.69);
-    const lagoon = scope.own(createLagoon(renderer, heightAt));
-    const solar = scope.own(createSolar(renderer, heightAt));
-    const quarry = scope.own(createQuarry(renderer, heightAt));
+    const stations = scope.own(createStations(renderer, heightAt));
     const craft = scope.own(createCraft(renderer));
     options.progress?.(1);
     const operations = [
@@ -135,6 +134,7 @@ export function createBasin(
         : []),
       ...scans.operations,
       ...ground.operations,
+      ...partitionOperations(districts.partition),
       ...virtualTextureOperations(relief, "terrain.relief"),
       ...shadowOperations(shadow, "stage.shadows"),
       ...aerialOperations(clouds, "stage.clouds"),
@@ -148,16 +148,22 @@ export function createBasin(
       const eclipse = transit === undefined ? 0 : 1 - Math.abs(2 * transit - 1);
       const batches = [
         ...ground.update(frame, eye),
-        ...solar.update(eye, time, active, eclipse),
-        ...quarry.update(eye, time, active),
-        ...lagoon.update(eye, time, active, pose?.position ?? [0, 6000, 0]),
+        ...rocks.update(eye),
+        ...stations.update({
+          eye,
+          time,
+          active,
+          eclipse,
+          craft: pose?.position ?? [0, 6000, 0],
+          readings: shot.readings ?? {},
+        }),
         ...(pose ? craft.batches : []),
       ];
       stage.render(frame, {
         time,
         camera,
         batches,
-        lights: [...solar.lights(), ...quarry.lights()],
+        lights: stations.lights(),
         sky: forecast(shot, eclipse),
         post: { ...post, exposure: post.exposure * (1 + 1.95 * eclipse ** 6) },
         fog: haze,
@@ -172,11 +178,14 @@ export function createBasin(
     }
     async function settle() {
       await pending;
-      await relief.settle();
+      await Promise.all([relief.settle(), scans.settle()]);
     }
     function inspect() {
       return {
         map: ground.map.stats(),
+        partition: districts.partition.stats(),
+        stones: rocks.counts(),
+        scans: scans.inspect(),
         shadows: shadow.stats(),
         relief: relief.stats(),
         clouds: clouds.inspect(),
@@ -184,7 +193,17 @@ export function createBasin(
         lights: stage.lights.count,
       };
     }
-    return { operations, stage, heightAt, render, settle, inspect };
+    return {
+      operations,
+      stage,
+      heightAt,
+      render,
+      settle,
+      inspect,
+      partition: districts.partition,
+      follow: districts.follow,
+      boxes: [...districts.boxes, ...stationHulls()],
+    };
   });
 }
 export type Basin = Awaited<ReturnType<typeof createBasin>>;
