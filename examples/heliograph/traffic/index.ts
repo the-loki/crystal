@@ -16,6 +16,7 @@ import { aerostat } from "./lift.ts";
 import { eastport } from "./port.ts";
 import { type Allows, type Landing, moored } from "./routes.ts";
 import { fins } from "./tail.ts";
+import { markers } from "./wayside.ts";
 
 export { trafficSurfaceWGSL } from "./finish.ts";
 export { courierAt, lanes } from "./flights.ts";
@@ -69,11 +70,12 @@ export function createTraffic(
     const transfer = loadingDock(yard);
     const drift = beacon(yard);
     const flight = couriers(yard);
+    const sound = markers(yard);
     function update(
       eye: Vec3,
       time: number,
       active: number,
-      _craft: Vec3,
+      craft: Vec3,
       _eclipse: number,
     ): readonly Row[] {
       if (closed) throw Error("Air traffic released");
@@ -84,6 +86,7 @@ export function createTraffic(
       transfer(time, active);
       drift(time);
       flight(eye, time);
+      sound?.(time, craft);
       for (const { row, range } of groups) {
         for (const { model: m } of row.instances) {
           const dx = m[12] - eye[0],

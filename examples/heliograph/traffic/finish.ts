@@ -148,7 +148,7 @@ if(materialVariant()==2004u){
  s.roughness=.54-.125*flake;
  return s;
 }
-if(materialVariant()>=2001u&&materialVariant()<=2013u){
+if(materialVariant()>=2001u&&materialVariant()<=2016u){
  let code=round(f.color.a*10.);
  let coord=select(p,uv*5.,materialVariant()>=2010u);
  let fleck=noise(coord*2.37);
@@ -175,6 +175,7 @@ if(materialVariant()>=2001u&&materialVariant()<=2013u){
   s.emission=vec3f(.316,.752,.884)*2.54*(1.-smoothstep(.45,.45+aa,abs(r-38.)));
   s.roughness=.723;s.metallic=.128;
  }
+ if(materialVariant()==2016u){s.emission=vec3f(0.);}
  if(code==3.){
   let groove=abs(fract(uv.x*16.)-.5);
   let depth=smoothstep(.15,.35,groove)*(1.-smoothstep(.014,.053,uvWidth.x));
@@ -194,6 +195,10 @@ if(materialVariant()>=2001u&&materialVariant()<=2013u){
   if(materialVariant()==2013u){
    let strobe=pow(.5+.5*cos(time*5.72),23.);
    gain=2.46+6.88*strobe;
+  }
+  if(materialVariant()==2016u){
+   let pulse=.5+.5*cos(time*4.17+dot(f.world.xz,vec2f(.01,.03)));
+   gain=1.19+3.62*pulse+6.37*f.material.z;
   }
   s.emission=f.color.rgb*gain;
  }
