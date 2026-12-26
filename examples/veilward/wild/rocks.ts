@@ -68,12 +68,14 @@ function distribution(groups: Level[][], shelf: Vec3[]) {
 
 export function bedrock(
   site: Site,
-  art: Pick<Library, "mesh">,
+  art: Pick<Library, "mesh" | "detail">,
   shelf: Vec3[],
   stats: Counters,
 ): Update {
+  const classic = !art.detail || art.detail === "classic";
+  const names = classic ? ["rocks", "rocks-far"] : ["rocks"];
   const groups = Array.from({ length: 6 }, (_, part) =>
-    ["rocks", "rocks-far"].map((name) => ({
+    names.map((name) => ({
       row: site.add("rock", art.mesh(name, part), []),
       count: 0,
       changed: false,
@@ -82,6 +84,10 @@ export function bedrock(
   const all = groups.flat(),
     stones = distribution(groups, shelf);
   stats.rocks = stones.length;
+  if (!classic) {
+    for (const { instance, levels } of stones) levels[0].row.instances.push(instance);
+    return () => {};
+  }
   let lastX = Infinity,
     lastY = Infinity,
     lastZ = Infinity;

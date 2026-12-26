@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { verifyScans } from "../../scenery/test/geometry.mjs";
 import { verifySound } from "../../sound/test/controls.mjs";
 
 export async function verify(page) {
@@ -11,6 +12,7 @@ export async function verify(page) {
   const step = (count) => call("game.step", { count }),
     read = () => call("race.state");
   await verifySound(page);
+  await verifyScans(page, call, 1);
   assert.equal((await read()).phase, "showcase");
   const initial = await call("race.stats");
   assert.ok(initial.visible > 50 && initial.town.buildings > 490 && initial.grove.plants > 10000);

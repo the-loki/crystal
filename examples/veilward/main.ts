@@ -11,10 +11,11 @@ import { display } from "./display.ts";
 import { createWardHud } from "./hud/index.ts";
 import { createScene } from "./scene.ts";
 
-async function install(engine: Engine<WardInput>, { resolution, blur, canvas, progress }: Screen) {
+async function install(engine: Engine<WardInput>, screen: Screen) {
+  const { canvas } = screen;
   const session = startWard(engine.world);
   engine.use(abilitySystem<WardInput>(() => undefined)).use(battle);
-  const scene = await createScene(engine, resolution, blur, progress);
+  const scene = await createScene(engine, screen);
   engine.use({
     name: "veilward.scenery",
     requires: ["veilward.battle"],

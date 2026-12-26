@@ -303,6 +303,10 @@ export function createRiviera(renderer: Renderer, art: Library) {
     }
     const cliff = art.surface("cliff", { normalScale: 0.79 });
     const stones = reefStones();
+    if (art.detail !== "classic") {
+      kit.group(art.mesh("cliff"), cliff).push(...stones);
+      return Object.assign(kit, { update() {}, plants: planting(), levels: () => [stones.length] });
+    }
     const groups = ["cliff", "cliff-mid", "cliff-far"].map((name) => {
       const instances = kit.group(art.mesh(name), { ...cliff, occluder: true });
       const batch = kit.batches[kit.batches.length - 1] as Batch & { revision: number };

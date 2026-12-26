@@ -76,6 +76,11 @@ export function geometryMetrics(mode, start, end) {
       downloaded: counter(io.downloaded),
       loads: counter(io.loads),
       cachedBytes: counter(io.cachedBytes),
+      compressedBytes: counter(io.compressedBytes),
+      compressedHits: counter(io.compressedHits),
+      windowDecodes:
+        counter(io.loads - start.io.loads) +
+        counter(io.compressedHits - counter(start.io.compressedHits)),
       windowBytes: counter(io.downloaded - counter(start.io.downloaded)),
       windowLoads: counter(io.loads - counter(start.io.loads)),
     },

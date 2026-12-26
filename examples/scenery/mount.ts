@@ -1,10 +1,12 @@
 import { createEngine, type Engine } from "@crystal/engine";
+import type { GeometryMode } from "./index.ts";
 import type { Resolution } from "./stage.ts";
 
 export interface Screen {
   canvas: HTMLCanvasElement;
   resolution: Resolution;
   blur: boolean;
+  geometry: GeometryMode;
   progress: (fraction: number) => void;
 }
 async function main<Input>(
@@ -28,9 +30,11 @@ async function main<Input>(
   };
   try {
     resize();
+    const mode = params.get("geometry");
     const level = params.get("resolution");
     await install(engine, {
       canvas,
+      geometry: mode === "classic" || mode === "full" ? mode : "virtual",
       resolution:
         level === "quality" || level === "balanced" || level === "performance" ? level : "native",
       blur: params.get("motion") !== "off",

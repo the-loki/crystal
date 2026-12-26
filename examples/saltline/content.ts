@@ -81,3 +81,10 @@ export const coastAssets = {
     sha256: "mnriK/CvLAWeGQl16Aa8XjMdEl1955GtjYzpZexjbPc=",
   },
 } as const;
+
+export const coastScan = {
+  name: "cliff",
+  bytes: 39501,
+  sha256: "TPGzXNnbQRUFk3Pjpfj4whsIBMIq5QWP6fg8yNWaU6w=",
+  parts: 1,
+} as const;

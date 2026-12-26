@@ -290,6 +290,16 @@ async function weather({ read, write, debug }) {
 }
 
 async function stage({ read, write, debug }) {
+  const geometry = await read("stage.geometry.stats");
+  assert.ok(geometry.parts.length > 0 && geometry.io.errors === 0);
+  assert.ok((await debug("stage.geometry.page", { part: 0, id: 0 })).resident);
+  await write("stage.geometry.set", { display: "pages", errorPixels: 2.3, shadowErrorPixels: 2 });
+  await write("game.step", { count: 1 });
+  await write("stage.geometry.settle");
+  assert.equal((await read("stage.geometry.stats")).parts[0].display, "pages");
+  await write("stage.geometry.set", { display: "shaded", errorPixels: 2 });
+  await write("stage.geometry.retry");
+  await write("stage.geometry.trim");
   const { revision } = await read("stage.graph.stats");
   const selection = { exposure: "auto", fog: "volume", resolution: "quality" };
   assert.ok((await debug("stage.graph.preview", { selection })).passes.includes("TSR"));

@@ -2,14 +2,17 @@ import { type Engine, type Frame, ResourceScope } from "@crystal/engine";
 import { createGrove, floraSurfaceWGSL } from "@crystal/flora";
 import { transform, type Vec3 } from "@crystal/geometry";
 import { interpolatePose, interpolateWheels, vehicleState } from "@crystal/physics";
-import { type Library, loadScenery } from "@crystal/scenery";
-import { createStage, type Resolution, type Stage } from "@crystal/scenery/stage";
+import type { Batch } from "@crystal/renderer";
+import type { Library } from "@crystal/scenery";
+import type { Screen } from "@crystal/scenery/mount";
+import { loadScans, type Scans } from "@crystal/scenery/scans";
+import { createStage, type Stage } from "@crystal/scenery/stage";
 import { daylight } from "@crystal/sky";
 import { createBeacon, islandGarden } from "./beacon.ts";
 import { chaseView } from "./camera.ts";
 import { carSurfaceWGSL, createCar, groupCars } from "./car/index.ts";
 import { circuitSurfaceWGSL, createCircuit } from "./circuit.ts";
-import { coastAssets } from "./content.ts";
+import { coastAssets, coastScan } from "./content.ts";
 import { liveries, type RaceInput, race, racer } from "./field.ts";
 import { createSpeedFx, speedSurfaceWGSL } from "./fx/index.ts";
 import { createGallery, galleryLights } from "./gallery.ts";
@@ -94,7 +97,8 @@ function landscape(engine: Engine<RaceInput>, stage: Stage, art: Library) {
   });
 }
 
-function scenery(engine: Engine<RaceInput>, art: Library, stage: Stage) {
+function scenery(engine: Engine<RaceInput>, scans: Scans, stage: Stage) {
+  const { art } = scans;
   return ResourceScope.build((scope) => {
     const { view } = stage,
       { renderer } = view,
@@ -110,6 +114,7 @@ function scenery(engine: Engine<RaceInput>, art: Library, stage: Stage) {
       hero = groupCars(cars.slice(0, 1));
     let cameraKey = "",
       previous = -1;
+    let displayed: readonly Batch[] = [];
     function draw(frame: Frame) {
       const { width, height } = frame;
       const s = world.singleton(race);
@@ -139,6 +144,7 @@ function scenery(engine: Engine<RaceInput>, art: Library, stage: Stage) {
       const key = `${s.phase}.${s.camera}.${player.recoveries}`;
       const reset = key !== cameraKey || Math.abs(time - previous) > 0.125;
       const focus = trackPosition(d + 23, 0, 0.6);
+      displayed = batches;
       stage.render(frame, {
         time,
         camera: cam,
@@ -177,8 +183,15 @@ function scenery(engine: Engine<RaceInput>, art: Library, stage: Stage) {
       return { session: s, drivers, car: world.get(s.cars[0], vehicleState), time };
     }
     async function stats() {
-      const { instances, batches, visible, uploadedBytes, occluded, occlusionLevels } =
-        await renderer.readStats();
+      const {
+        instances,
+        batches,
+        visible,
+        visibleByBatch,
+        uploadedBytes,
+        occluded,
+        occlusionLevels,
+      } = await renderer.readStats();
       return {
         instances,
         batches,
@@ -187,6 +200,7 @@ function scenery(engine: Engine<RaceInput>, art: Library, stage: Stage) {
         occluded,
         occlusionLevels,
         assets: art.stats,
+        geometry: await scans.measure(displayed, visibleByBatch),
         effects: fx.stats,
         ...land.stats(),
         vehicles: cars.map((car) => car.triangles),
@@ -198,12 +212,8 @@ function scenery(engine: Engine<RaceInput>, art: Library, stage: Stage) {
   });
 }
 
-export function createScene(
-  engine: Engine<RaceInput>,
-  resolution: Resolution,
-  progress: (fraction: number) => void,
-  blur = true,
-) {
+export function createScene(engine: Engine<RaceInput>, screen: Screen) {
+  const { resolution, blur } = screen;
   return ResourceScope.load(async (scope) => {
     const memory = engine.resources;
     const stage = scope.own(
@@ -220,13 +230,13 @@ export function createScene(
         resolution,
       }),
     );
-    const art = scope.own(
-      await loadScenery(engine.surface.device, stage.view.renderer, memory, coastAssets, progress),
+    const scans = scope.own(
+      await loadScans(engine.surface.device, memory, stage, coastAssets, coastScan, screen),
     );
-    const content = scope.own(scenery(engine, art, stage));
+    const content = scope.own(scenery(engine, scans, stage));
     return {
       systems: content.systems,
-      operations: stage.operations(),
+      operations: [...stage.operations(), ...scans.operations],
       draw: content.draw,
       stats: content.stats,
     };

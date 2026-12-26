@@ -153,7 +153,14 @@ test("Geometry accounting separates selected triangles, heap occupancy, IO total
   });
   const sample = (n) => ({
     parts: [part(n), part(7)],
-    io: { downloaded: n * 30, loads: n, cachedBytes: 100, errors: 0 },
+    io: {
+      downloaded: n * 30,
+      loads: n,
+      compressedBytes: 50,
+      compressedHits: n * 7,
+      cachedBytes: 100,
+      errors: 0,
+    },
   });
   const metrics = geometryMetrics("default", sample(4), sample(5));
   assert.deepEqual(metrics.camera, {
@@ -172,6 +179,9 @@ test("Geometry accounting separates selected triangles, heap occupancy, IO total
     downloaded: 150,
     loads: 5,
     cachedBytes: 100,
+    compressedBytes: 50,
+    compressedHits: 35,
+    windowDecodes: 8,
     windowBytes: 30,
     windowLoads: 1,
   });
@@ -285,7 +295,14 @@ test("Pressure, missed GPU feedback and actual pixel targets are visible alongsi
         failed: {},
       },
     ],
-    io: { downloaded: 300, loads: 2, cachedBytes: 128, errors: 0 },
+    io: {
+      downloaded: 300,
+      loads: 2,
+      compressedBytes: 0,
+      compressedHits: 0,
+      cachedBytes: 128,
+      errors: 0,
+    },
   });
   const report = geometryMetrics("default", stats(1), stats(2));
   assert.deepEqual(report.heap.budgetLimited, [1, 2]);

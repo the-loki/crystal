@@ -15,7 +15,7 @@ export { wildSurfaceWGSL } from "./surface.ts";
 
 export function createWild(
   renderer: Pick<Renderer, "createMesh" | "createMaterial">,
-  art: Pick<Library, "surface" | "mesh">,
+  art: Pick<Library, "surface" | "mesh" | "detail">,
   { memory }: { device?: GPUDevice; memory?: Memory } = {},
 ) {
   const plants: Plant[] = [],

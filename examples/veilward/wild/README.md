@@ -27,7 +27,7 @@ view.render(encoder, target, { ...scene, time, batches });
 
 - 水潭表面 y=−21。八处瀑布按建筑下泄口配置渐变泡沫、缓慢扩散的波纹与薄雾。水纹、泡沫和飞沫在表面着色器中读取场景秒数，暂停时传入相同的 `time`。没有流体模拟或独立时钟。
 - 每一视图在提交前调用 `wild.update(eye,time)`，根据观察距离选择六组近远景岩石。距离超过按尺寸设定的可见范围后移除实例。分档按距离直接切换，快速移动时轮廓可能轻微变化。仅切换档位或可见集合发生变化的批次会增加版本号。
-- `wild.stats` 的 `bytes`、`triangles` 仅计自建几何。共享岩石的原始网格和贴图归 `art`，`rocks` 报告种植总量，`nearRocks` 与 `farRocks` 报告当前提交数。最终可见性由渲染器判定。`memory` 额外计量实例矩阵。整个场景只需一个树林实例，植被由 `grove` 独立统计。
+- `wild.stats` 的 `bytes`、`triangles` 仅计自建几何。共享岩石的原始网格和贴图归 `art`，`rocks` 报告种植总量。默认模式下查看 `stage.geometry.stats` 中各网格的 `camera` 和 `shadow`。`nearRocks` 与 `farRocks` 只统计经典模式下的两个距离档。最终可见性由渲染器判定。`memory` 额外计量实例矩阵。植被由 `grove` 独立统计。
 - 卸载时先销毁 `grove`、`wild`、`temple`，最后释放 `art` 与视图。材质库里的 GLB 网格不会被 `wild.destroy()` 释放。
 
 ## 灯光参考

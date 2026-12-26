@@ -88,7 +88,8 @@ async function visit(
   controller.signal.throwIfAborted();
 }
 
-export type Library = Awaited<ReturnType<typeof loadScenery>>;
+export type GeometryMode = "virtual" | "classic" | "full";
+export type Library = Awaited<ReturnType<typeof loadScenery>> & { detail?: GeometryMode };
 
 export async function loadScenery(
   device: GPUDevice,
@@ -99,6 +100,7 @@ export async function loadScenery(
 ) {
   const textures = new Textures(device, { memory });
   const maps = new Map<string, GPUTextureView>();
+  const counts = new Map<Mesh, number>();
   const meshes = new Map<string, Mesh[]>();
   const materials = new Set<Material>();
   const sampler = device.createSampler({
@@ -115,6 +117,7 @@ export async function loadScenery(
     for (const pieces of meshes.values()) for (const mesh of pieces) mesh.destroy();
     materials.clear();
     meshes.clear();
+    counts.clear();
     maps.clear();
     textures.destroy();
   }
@@ -132,7 +135,9 @@ export async function loadScenery(
           const parts: Mesh[] = [];
           meshes.set(file, parts);
           for (const { mesh } of decoded.primitives) {
-            parts.push(renderer.createMesh(mesh));
+            const part = renderer.createMesh(mesh);
+            counts.set(part, mesh.indices.length / 3);
+            parts.push(part);
             triangles += mesh.indices.length / 3;
           }
         } finally {
@@ -174,5 +179,13 @@ export async function loadScenery(
     if (!result) throw Error(`Unknown geometry ${name} part ${index}`);
     return result;
   }
-  return { mesh, map, surface, destroy, sampler, stats: { triangles, ...textures.inspect() } };
+  return {
+    mesh,
+    map,
+    surface,
+    destroy,
+    sampler,
+    trianglesOf: (mesh: Mesh) => counts.get(mesh) ?? 0,
+    stats: { triangles, ...textures.inspect() },
+  };
 }

@@ -231,6 +231,18 @@ test("Close priorities retain a sibling pair until a materially finer view wins"
   cache.destroy();
 });
 
+test("admitted siblings read in storage order even when demand alternates across the model", async () => {
+  const { manifest, read, reads, options, request } = fixture(15);
+  const cache = await ClusterCache.open(manifest, read, { ...options, maxLoads: 1 });
+  cache.feed(request(1000, 400, 500, 100, 70, 120, 130));
+  await cache.idle();
+  assert.deepEqual(
+    reads,
+    manifest.pages.map((page) => page.id),
+  );
+  cache.destroy();
+});
+
 test("Cold pairs survive camera turns, pressure chooses least recent leaves, trim keeps ancestors", async () => {
   const { manifest, read, reads, options, request } = fixture(15);
   const cache = await ClusterCache.open(manifest, read, { ...options, bytes: 11 * pageSize });
