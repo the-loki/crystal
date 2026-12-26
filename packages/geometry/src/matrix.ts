@@ -1,7 +1,8 @@
 import type { Quat, Vec3 } from "./types.ts";
 import { finite } from "./validate.ts";
 
-function quaternion(rotation: Vec3 | Quat): Quat {
+/** XYZ Euler angles in radians or a nonzero XYZW quaternion, normalized. */
+export function quaternion(rotation: Vec3 | Quat): Quat {
   if (rotation.length === 4) {
     const length = Math.hypot(...rotation);
     if (!length || !Number.isFinite(length)) throw new RangeError("Invalid quaternion");

@@ -49,6 +49,7 @@ const view = camera({
 
 ## 矩阵和合并
 
+- `quaternion(rotation)` 用与 `transform` 相同的顺序将 XYZ 欧拉角转换为 XYZW 单位四元数，也可将非零四元数归一化。给同一个模型设置渲染姿态和运动学碰撞体时可直接共用结果。
 - `transform(position, rotation, scale)` 返回列主序 4×4 浮点矩阵。默认是单位矩阵。先缩放，再旋转，最后平移。`scale` 接受标量或三轴系数。旋转接受依次绕 X、Y、Z 的欧拉角或 `[x,y,z,w]` 四元数。
 - `multiply(parent, local)` 先对点施加 `local`，再施加 `parent`。`transformPoint(matrix, point)` 进行齐次除法，可用于对象到世界或世界到标准化设备坐标的映射。
 - `bake(mesh, model, color)` 烘焙单个网格，`merge(parts)` 接受多项 `{mesh, model?, color?}`。两者生成新数组，保留 UV，颜色与 AO 逐项相乘。法线按逆转置方向归一化。镜像时翻转三角形绕序。烘焙要求非奇异的仿射矩阵。
