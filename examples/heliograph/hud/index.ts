@@ -4,7 +4,10 @@ import { type Frame, type Memory, operation, ResourceScope, schema } from "@crys
 import { TextAtlas } from "@crystal/ui";
 import type { HeightAt } from "../flight/terrain.ts";
 import { type Chart, unproject } from "./chart.ts";
+import { contact } from "./contact.ts";
+import type { Fix } from "./guidance.ts";
 import { Pen } from "./ink.ts";
+import { instruments } from "./instruments.ts";
 import { type Button, buttons, hit, type Screen, type View, viewport } from "./layout.ts";
 import { atlas } from "./map.ts";
 import { pause, report, title } from "./menus.ts";
@@ -16,13 +19,16 @@ function compose(
   state: Screen,
   targets: Button[],
   relief: Relief,
-): Optional<Chart> {
+): { chart?: Chart; fix?: Fix } {
   const s = state.session;
   if (state.paused) pause(p, v, state, targets);
-  else if (s.map) return atlas(p, v, state, targets, relief);
-  else if (!s.hud) return;
+  else if (s.map) return { chart: atlas(p, v, state, targets, relief) };
+  else if (!s.hud) return {};
   else if (s.phase === "dock") title(p, v, state, targets);
   else if (s.phase === "report") report(p, v, state, targets);
+  else if (s.phase === "link" || s.phase === "totality") contact(p, v, state, targets);
+  else return { fix: instruments(p, v, state, targets, relief) };
+  return {};
 }
 
 export function createHud(
@@ -34,7 +40,7 @@ export function createHud(
   return ResourceScope.build((scope) => {
     const batch = scope.own(new SpriteBatch(device, format, "linear", memory));
     const relief = scope.own(createRelief(device, memory, batch, at));
-    let chart: Optional<Chart>;
+    let chart: Optional<Chart>, fix: Fix;
     const images = scope.own(new SpriteTextures(device, memory));
     const text = scope.own(new TextAtlas(device, 1536, 2, memory));
     const p = new Pen(batch, images, text);
@@ -46,13 +52,14 @@ export function createHud(
       scale = v.scale;
       targets = buttons(v, state.session, state.paused);
       p.list.length = 0;
-      chart = compose(p, v, state, targets, relief);
+      ({ chart, fix } = compose(p, v, state, targets, relief));
       stats = p.list.length
         ? batch.render(encoder, view, v.w, v.h, p.list)
         : { drawCalls: 0, sprites: 0 };
     }
     const inspect = () => ({
       ...stats,
+      ...(fix && { fix: { ...fix, x: fix.x * scale, y: fix.y * scale } }),
       ...(chart && {
         chart: {
           x: chart.box.x * scale,

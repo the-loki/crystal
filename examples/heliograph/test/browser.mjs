@@ -9,6 +9,16 @@ async function complete(page, call) {
   let s = await read();
   assert.ok(s.director && s.flight.speed > 160 && s.position[2] < 8300);
   assert.equal(s.target.code, "L03");
+  const readout = await call("survey.ui");
+  assert.ok(readout.sprites > 60 && readout.drawCalls < 25, "Flight instruments");
+  assert.ok(readout.fix?.code === "L03");
+  assert.ok(readout.fix.x > 0 && readout.fix.x < 2560 && readout.fix.y > 0 && readout.fix.y < 1440);
+  assert.ok(readout.targets.some((t) => t.action === "map"));
+  await page.keyboard.press("h");
+  await step(1);
+  assert.equal((await call("survey.ui")).sprites, 0);
+  await page.keyboard.press("h");
+  await step(1);
   for (let i = 0; i < 6; i++) {
     for (let j = 0; j < 28 && !s.locked; j++) {
       await step(Math.min(600, Math.max(92, Math.floor(s.target.remaining / 5.2))));
@@ -26,12 +36,17 @@ async function complete(page, call) {
         heading: s.flight.heading,
       }),
     );
-    await page.keyboard.down("Space");
+    const scan = await call("survey.ui");
+    assert.ok(scan.targets.some((t) => t.action === "scan"));
+    if (i === 1) await page.mouse.move(1280, 1266);
+    if (i === 1) await page.mouse.down();
+    else await page.keyboard.down("Space");
     await step(68);
     s = await read();
     assert.ok(s.stationData[i].signal > 0.25 && s.stationData[i].signal < 1);
     await step(107);
-    await page.keyboard.up("Space");
+    if (i === 1) await page.mouse.up();
+    else await page.keyboard.up("Space");
     assert.equal((await read()).phase, "link");
     await step(157);
     s = await read();
@@ -44,6 +59,8 @@ async function complete(page, call) {
   await step(600);
   s = await read();
   assert.equal(s.phase, "report");
+  const report = await call("survey.ui");
+  assert.ok(report.entries < 600 && report.targets.some((t) => t.action === "restart"));
   assert.ok(s.distance > 80_000 && s.contacts >= 42 && s.recoveries === 0);
   return s;
 }
