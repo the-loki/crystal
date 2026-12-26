@@ -78,13 +78,14 @@ export function marinas(piers: Fleet, sloops: Fleet, tenders: Fleet, buoys: Flee
 }
 
 export function birds(gulls: Fleet, wings: Fleet) {
+  // Keep the inland turn clear of the hillside shops and above the banked road.
   const flocks = [
-    [-51, 44, 164, 6],
+    [-66, 58, 164, 6],
     [-153, 31, 439, 7],
     [-263, 35, 687, 5],
-    [-294, 16, 939, 6],
-    [-246, 29, 1316, 5],
-    [-252, 15, 1607, 7],
+    [-341, 29, 939, 6],
+    [-268, 39, 1271, 5],
+    [-270, 20, 1607, 7],
   ];
   for (const [i, [x, y, z, n]] of flocks.entries())
     for (let j = 0; j < n; j++) {
