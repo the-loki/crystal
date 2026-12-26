@@ -299,21 +299,66 @@ importers:
 
   examples/saltline:
     dependencies:
+      '@crystal/2d':
+        specifier: workspace:*
+        version: link:../../packages/2d
+      '@crystal/ao':
+        specifier: workspace:*
+        version: link:../../packages/ao
       '@crystal/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@crystal/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
+      '@crystal/environment':
+        specifier: workspace:*
+        version: link:../../packages/environment
+      '@crystal/flora':
+        specifier: workspace:*
+        version: link:../flora
+      '@crystal/fog':
+        specifier: workspace:*
+        version: link:../../packages/fog
       '@crystal/geometry':
         specifier: workspace:*
         version: link:../../packages/geometry
+      '@crystal/gpu':
+        specifier: workspace:*
+        version: link:../../packages/gpu
+      '@crystal/lights':
+        specifier: workspace:*
+        version: link:../../packages/lights
       '@crystal/physics':
         specifier: workspace:*
         version: link:../../packages/physics
+      '@crystal/reflections':
+        specifier: workspace:*
+        version: link:../../packages/reflections
       '@crystal/renderer':
         specifier: workspace:*
         version: link:../../packages/renderer
       '@crystal/resources':
         specifier: workspace:*
         version: link:../../packages/resources
+      '@crystal/scenery':
+        specifier: workspace:*
+        version: link:../scenery
+      '@crystal/sky':
+        specifier: workspace:*
+        version: link:../../packages/sky
+      '@crystal/taa':
+        specifier: workspace:*
+        version: link:../../packages/taa
+      '@crystal/textures':
+        specifier: workspace:*
+        version: link:../../packages/textures
+      '@crystal/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      '@crystal/view':
+        specifier: workspace:*
+        version: link:../../packages/view
 
   examples/scenery:
     dependencies:
@@ -359,18 +404,66 @@ importers:
 
   examples/veilward:
     dependencies:
+      '@crystal/2d':
+        specifier: workspace:*
+        version: link:../../packages/2d
+      '@crystal/ao':
+        specifier: workspace:*
+        version: link:../../packages/ao
       '@crystal/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@crystal/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
+      '@crystal/environment':
+        specifier: workspace:*
+        version: link:../../packages/environment
+      '@crystal/flora':
+        specifier: workspace:*
+        version: link:../flora
+      '@crystal/fog':
+        specifier: workspace:*
+        version: link:../../packages/fog
       '@crystal/geometry':
         specifier: workspace:*
         version: link:../../packages/geometry
+      '@crystal/gpu':
+        specifier: workspace:*
+        version: link:../../packages/gpu
+      '@crystal/lights':
+        specifier: workspace:*
+        version: link:../../packages/lights
+      '@crystal/physics':
+        specifier: workspace:*
+        version: link:../../packages/physics
+      '@crystal/reflections':
+        specifier: workspace:*
+        version: link:../../packages/reflections
       '@crystal/renderer':
         specifier: workspace:*
         version: link:../../packages/renderer
       '@crystal/resources':
         specifier: workspace:*
         version: link:../../packages/resources
+      '@crystal/scenery':
+        specifier: workspace:*
+        version: link:../scenery
+      '@crystal/sky':
+        specifier: workspace:*
+        version: link:../../packages/sky
+      '@crystal/taa':
+        specifier: workspace:*
+        version: link:../../packages/taa
+      '@crystal/textures':
+        specifier: workspace:*
+        version: link:../../packages/textures
+      '@crystal/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      '@crystal/view':
+        specifier: workspace:*
+        version: link:../../packages/view
 
   packages/2d:
     dependencies:

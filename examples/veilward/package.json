@@ -3,9 +3,25 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@crystal/2d": "workspace:*",
+    "@crystal/ao": "workspace:*",
     "@crystal/core": "workspace:*",
-    "@crystal/renderer": "workspace:*",
+    "@crystal/engine": "workspace:*",
+    "@crystal/environment": "workspace:*",
+    "@crystal/flora": "workspace:*",
+    "@crystal/fog": "workspace:*",
     "@crystal/geometry": "workspace:*",
-    "@crystal/resources": "workspace:*"
+    "@crystal/gpu": "workspace:*",
+    "@crystal/lights": "workspace:*",
+    "@crystal/physics": "workspace:*",
+    "@crystal/reflections": "workspace:*",
+    "@crystal/renderer": "workspace:*",
+    "@crystal/resources": "workspace:*",
+    "@crystal/scenery": "workspace:*",
+    "@crystal/sky": "workspace:*",
+    "@crystal/taa": "workspace:*",
+    "@crystal/textures": "workspace:*",
+    "@crystal/ui": "workspace:*",
+    "@crystal/view": "workspace:*"
   }
 }
