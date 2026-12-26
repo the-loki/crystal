@@ -44,7 +44,7 @@ function draw(target, frame) {
 1. 渲染图按 `Cull → Shadow → Forward` 执行。GPU 先对相机和光源视锥分别剔除实例。重画一页时用该页的投影常量变换光源裁剪坐标，复用同一组光源可见实例和索引间接绘制参数。画外的投影物仍可产生阴影。每页都会遍历所有非空批次，当前没有逐页压紧投影实例，`maxWrites` 可限制这部分开销。
 2. 片元在反馈缓冲中标记其最高层页号。找不到细页时沿祖先向上查找，最终到达常驻根页。每页额外绘制保护边，使用 [WGSL 深度数组比较采样](https://www.w3.org/TR/WGSL/#texturesamplecomparelevel) 做 3×3 邻域深度比较过滤（PCF），减少同层页边接缝。
 3. CPU 根据最近完成的 GPU 反馈分配页槽。细页放不下时将相邻请求合并到父层，优先覆盖这一层，再为靠近相机投影点的区域补充细节。仍未命中的区域使用已有祖先。当两个读回槽都忙时，页表保留 GPU 上的请求位，调度器沿用最近一次有效结果。在途读回仍能更新调度，`collect()` 等待最近一次实际拷贝。成功读回空请求才会停止请求细页。
-4. CPU 比较当前模型矩阵和上次快照，把新增、移除或移动物体的新旧包围盒投影到光源空间，清除与其及保护边相交的页。未能及时重画的脏页立即取消映射。批次移动后应递增 `revision`，省略版本时逐实例检查。包围盒越松，额外重画越多，见 [Epic 的缓存失效说明](https://dev.epicgames.com/documentation/en-us/unreal-engine/virtual-shadow-maps-in-unreal-engine#managingcacheinvalidations)。
+4. CPU 比较当前模型矩阵和上次快照，把新增、移除或移动物体的新旧包围盒投影到光源空间，清除与其及保护边相交的页。未能及时重画的脏页立即取消映射。批次移动后应递增 `revision`，省略版本时逐实例检查。[动态网格](renderer.md#动态网格)的变形版本独立检查，姿势改变后同时标记新旧包围盒，即使实例矩阵保持不变。包围盒越松，额外重画越多，见 [Epic 的缓存失效说明](https://dev.epicgames.com/documentation/en-us/unreal-engine/virtual-shadow-maps-in-unreal-engine#managingcacheinvalidations)。
 5. 光源方向、投影中心或半径改变时自动清空映射和旧请求。投影重置会丢弃过期的异步结果。若上次拷贝因繁忙或放弃提交而未清除 GPU 请求位，会在新投影绘制前单独提交一次清零命令。只改变相机、光色或接收偏移时可以复用深度。[引擎或受管提交](engine.md#一帧的约束)在同步中止时会自动失效。若宿主自行放弃了裸编码器中的帧，或有渲染器无法观察的变化，应在下一帧前调用 `shadow.invalidate()`。每次编码下一帧前都要先提交上一帧。`frame.shadows = false` 跳过阴影绘制、采样和反馈，保留现有资源。
 
 更换裁切材质或底色视图会令相关页失效。原地更新纹理内容后调用 `batch.pbr?.invalidateMask()`，所有共享材质的投影物都会在下一次绘制时重新检查。

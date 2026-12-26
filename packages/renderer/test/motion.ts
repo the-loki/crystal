@@ -327,3 +327,25 @@ export async function checkMotionBudget(device: GPUDevice) {
     await destroy();
   }
 }
+
+export async function checkSkinMotion(device: GPUDevice) {
+  const { renderer, read, destroy } = stage(device);
+  const mesh = renderer.createDynamicMesh(square);
+  const item = { model: matrix(0, 0, 0.375) };
+  const batch = { mesh, instances: [item], revision: 0 };
+  try {
+    await read([batch]);
+    const camera = { position: [0.125, 0, -1], viewProjection: matrix(-0.125, 0) } as const;
+    const stable = await read([batch], { camera });
+    stable.pixel(28, 32, 0.375, 4, 0);
+    const changed = square.vertices.slice();
+    changed[0] += 0.125;
+    mesh.write(changed);
+    const bent = await read([batch]);
+    bent.pixel(32, 32, 0.375, 0, 0);
+    const next = await read([batch], { camera });
+    next.pixel(28, 32, 0.375, 4, 0);
+  } finally {
+    await destroy();
+  }
+}

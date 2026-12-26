@@ -53,6 +53,7 @@ export class DrawBatch {
   private source: Optional<WeakRef<Batch>>;
   private revision: Optional<number>;
   private surface = 0;
+  private meshRevision = 0;
 
   constructor(
     device: GPUDevice,
@@ -142,20 +143,25 @@ export class DrawBatch {
     if (!Number.isInteger(surface)) throw Error("Unknown surface");
     const count = batch.instances.length;
     const resized = this.mesh !== mesh || this.count !== count;
-    if (
+    const reuse =
       !resized &&
       surface === this.surface &&
       batch.revision !== undefined &&
       batch === this.source?.deref() &&
-      batch.revision === this.revision
-    )
-      return 0;
-    this.historyMatches = false;
-    this.upload(queue, batch, surface);
-    if (resized) {
+      batch.revision === this.revision;
+    if (!reuse) {
+      this.historyMatches = false;
+      this.upload(queue, batch, surface);
+    }
+    if (resized || mesh.revision !== this.meshRevision) {
       const bounds = new Float32Array(mesh.bounds);
       bounds[3] = count;
       queue.writeBuffer(this.bounds, 0, bounds);
+      this.meshRevision = mesh.revision;
+      this.historyMatches = false;
+    }
+    if (reuse) return 0;
+    if (resized) {
       queue.writeBuffer(
         this.draw,
         0,

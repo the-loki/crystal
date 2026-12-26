@@ -1,12 +1,18 @@
-import type { Batch, Material, MaterialOptions, Mesh, MeshData, Renderer } from "@crystal/renderer";
+import type { Optional } from "@crystal/core";
+import { transform } from "@crystal/geometry";
+import type { Batch, Material, MaterialOptions, MeshData, Renderer } from "@crystal/renderer";
 import type { Memory } from "@crystal/resources";
 import { type EmbeddedImage, type ParseOptions, prepare, type Source } from "./decode.ts";
+import { cpuSkin, type Deformation, type SkinBackend } from "./deform.ts";
 import { check } from "./document.ts";
 import { textures as channels, type ParsedMaterial } from "./material.ts";
+import type { Rig, SkinData } from "./skin.ts";
 
 export interface LoadOptions extends ParseOptions {
   device: GPUDevice;
-  renderer: Pick<Renderer, "createMesh"> & Partial<Pick<Renderer, "createMaterial">>;
+  renderer: Pick<Renderer, "createMesh"> &
+    Partial<Pick<Renderer, "createMaterial" | "createDynamicMesh">>;
+  skinning?: SkinBackend;
   memory: Memory;
 }
 
@@ -112,21 +118,52 @@ function requiredAttributes({ primitives }: Parsed) {
     used.has(data) ? data : { vertices: data.vertices, indices: data.indices };
 }
 
+type Part = Pick<Deformation, "mesh" | "destroy"> & Partial<Pick<Deformation, "update">>;
+
+function tracked(rig: Rig, driver: Deformation): Part {
+  let revision = rig.revision;
+  return {
+    mesh: driver.mesh,
+    update() {
+      if (revision === rig.revision) return;
+      driver.update();
+      revision = rig.revision;
+    },
+    destroy: () => driver.destroy(),
+  };
+}
+
+function uploadMesh(options: LoadOptions, data: MeshData, skin: Optional<SkinData>): Part {
+  const { renderer, device, memory, skinning = cpuSkin } = options;
+  if (!skin) {
+    const mesh = renderer.createMesh(data);
+    return { mesh, destroy: () => mesh.destroy() };
+  }
+  check(renderer.createDynamicMesh, "renderer must support dynamic meshes");
+  const createMesh = renderer.createDynamicMesh.bind(renderer);
+  return tracked(skin.rig, skinning(data, skin, { createMesh, device, memory }));
+}
+
 async function uploadParts(
   parsed: Parsed,
   options: LoadOptions,
-  meshes: Map<MeshData, Mesh>,
+  meshes: Map<MeshData, Part>,
   textures: Map<EmbeddedImage, UploadedTexture>,
   materials: Map<Maps, Material>,
 ) {
-  const batches: Batch[] = [];
+  const batches: Batch[] = [],
+    rigid: Batch[] = [];
   const attributes = requiredAttributes(parsed);
-  for (const { mesh: data, nodes, material } of parsed.primitives) {
+  for (const { mesh: data, skin, nodes, material } of parsed.primitives) {
     const { image, pbr, ...properties } = material;
-    const mesh = meshes.get(data) ?? options.renderer.createMesh(attributes(data));
-    meshes.set(data, mesh);
-    const instances = nodes.map((node) => ({ model: parsed.motion.matrices[node], ...properties }));
-    const batch: Batch = { mesh, instances, revision: 0 };
+    const part = meshes.get(data) ?? uploadMesh(options, attributes(data), skin);
+    meshes.set(data, part);
+    const instances = nodes.map((node) => ({
+      model: skin ? transform() : parsed.motion.matrices[node],
+      ...properties,
+    }));
+    const batch: Batch = { mesh: part.mesh, instances, revision: 0 };
+    if (!skin) rigid.push(batch);
     for (const source of channels(material)) {
       if (source && !textures.has(source)) textures.set(source, await uploadImage(source, options));
     }
@@ -141,24 +178,32 @@ async function uploadParts(
     }
     batches.push(batch);
   }
-  return batches;
+  return { batches, rigid };
 }
 
 function uploaded(
   motion: Parsed["motion"],
-  batches: Batch[],
-  meshes: Mesh[],
+  { batches, rigid }: Awaited<ReturnType<typeof uploadParts>>,
+  meshes: Part[],
   images: UploadedTexture[],
   materials: Material[],
 ) {
   function dirty() {
-    for (const batch of batches) batch.revision = (batch.revision ?? 0) + 1;
+    for (const part of meshes) part.update?.();
+    for (const batch of rigid) batch.revision = (batch.revision ?? 0) + 1;
   }
   return {
     batches,
     animations: motion.animations,
+    matrices: motion.matrices,
+    nodeNames: motion.nodeNames,
+    skins: motion.skins,
     sample(index: number, seconds: number) {
       motion.sample(index, seconds);
+      dirty();
+    },
+    blend(...args: Parameters<typeof motion.blend>) {
+      motion.blend(...args);
       dirty();
     },
     reset() {
@@ -169,15 +214,15 @@ function uploaded(
       for (const mesh of meshes.splice(0)) mesh.destroy();
       for (const m of materials.splice(0)) m.destroy();
       for (const texture of images.splice(0)) texture.destroy();
-      batches.length = 0;
+      batches.length = rigid.length = 0;
       motion.destroy();
     },
   };
 }
 
 export async function loadGLB(input: Source, options: LoadOptions) {
-  const parsed = prepare(input, options);
-  const meshes = new Map<MeshData, Mesh>();
+  const parsed = prepare(input, options, !options.skinning);
+  const meshes = new Map<MeshData, Part>();
   const textures = new Map<EmbeddedImage, UploadedTexture>();
   const materials = new Map<Maps, Material>();
   try {

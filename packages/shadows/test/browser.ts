@@ -526,3 +526,46 @@ export async function checkMaskedShadowInvalidation(device: GPUDevice) {
     await world.destroy();
   }
 }
+
+export async function checkSkinShadowBounds(device: GPUDevice) {
+  const world = scene(device, { pageSize: 64, maxLevel: 2, capacity: 1 });
+  const { obstacle, renderer, shadow, memory } = world;
+  const mesh = renderer.createDynamicMesh(quad);
+  obstacle.mesh = mesh;
+  obstacle.revision = 0;
+  try {
+    const original = await world.paint();
+    await world.paint();
+    check(shadow.stats().writes === 0, "Stationary dynamic mesh rewrote a shadow");
+    const before = memory.status().count;
+    const moved = quad.vertices.slice();
+    for (let i = 0; i < moved.length; i += 12) moved[i] -= 2.2;
+    mesh.write(moved);
+    const lit = await world.paint();
+    check(lit[center] > original[center] + 75, "Deformed caster left stale shadow depth");
+    check(shadow.stats().writes === 1, "Deformed caster did not invalidate shadow cache");
+    check((await renderer.readStats()).visible === 2, "Deformed caster was culled by stale bounds");
+    mesh.write(quad.vertices);
+    const reset = await world.paint();
+    check(reset[center] === original[center], "Restored shadow mismatch");
+    check((await renderer.readStats()).visible === 1, "Offscreen caster remained visible");
+    await device.queue.onSubmittedWorkDone();
+    check(memory.status().count === before, "Geometry update retained extra resources");
+    let failures = 0;
+    for (const data of [moved.slice(12), moved.fill(NaN)])
+      try {
+        mesh.write(data);
+      } catch {
+        failures++;
+      }
+    mesh.destroy();
+    try {
+      mesh.write(quad.vertices);
+    } catch {
+      failures++;
+    }
+    check(failures === 3, "Invalid dynamic mesh update accepted");
+  } finally {
+    await world.destroy();
+  }
+}

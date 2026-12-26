@@ -25,6 +25,7 @@ export function project(frame: Frame, uniforms: Float32Array): Frame {
 }
 
 class Indices {
+  revision: Optional<number>;
   private readonly ids = new Map<number | string, number>();
   private readonly objects = new WeakMap<Instance, number>();
 
@@ -110,6 +111,7 @@ export class Snapshot {
     let rows = this.indices.get(batch.mesh);
     if (!rows) {
       rows = new Indices();
+      rows.revision = batch.mesh.revision;
       this.indices.set(batch.mesh, rows);
     }
     // Reuse the next snapshot as upload scratch. writeBuffer copies the data immediately.
@@ -121,7 +123,7 @@ export class Snapshot {
         this.matrices.set(item.model, offset);
         continue;
       }
-      const source = old?.find(item);
+      const source = old?.revision === batch.mesh.revision ? old?.find(item) : undefined;
       if (source === undefined) {
         // A zero matrix projects to w = 0 and has no valid correspondence.
         stationary = false;

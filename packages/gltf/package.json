@@ -9,6 +9,11 @@
       "crystal": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./gpu": {
+      "crystal": "./src/gpu.ts",
+      "types": "./dist/gpu.d.ts",
+      "default": "./dist/gpu.js"
     }
   },
   "files": [

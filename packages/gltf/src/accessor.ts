@@ -1,7 +1,7 @@
 import { bufferView, check, type Document, entry, optional, uint } from "./document.ts";
 
-const types: Record<string, number> = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
-const sizes: Record<number, number> = { 5121: 1, 5123: 2, 5125: 4, 5126: 4 };
+const types: Record<string, number> = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
+const sizes: Record<number, number> = { 5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4 };
 type Kind =
   | "POSITION"
   | "NORMAL"
@@ -9,6 +9,9 @@ type Kind =
   | "COLOR_0"
   | "TEXCOORD_0"
   | "indices"
+  | "JOINTS_0"
+  | "WEIGHTS_0"
+  | "inverseBindMatrices"
   | "times"
   | "rotation"
   | "translation"
@@ -20,6 +23,9 @@ const columns: Record<Kind, number> = {
   COLOR_0: 3,
   TEXCOORD_0: 2,
   indices: 1,
+  JOINTS_0: 4,
+  WEIGHTS_0: 4,
+  inverseBindMatrices: 16,
   times: 1,
   rotation: 4,
   translation: 3,
@@ -29,13 +35,16 @@ const columns: Record<Kind, number> = {
 function shape(kind: Kind, type: unknown, component: number, normalized: unknown) {
   const width = types[typeof type === "string" ? type : ""];
   check(width === columns[kind] || (kind === "COLOR_0" && width === 4), `invalid ${kind} shape`);
-  const attribute = kind === "COLOR_0" || kind === "TEXCOORD_0";
+  const attribute = kind === "COLOR_0" || kind === "TEXCOORD_0" || kind === "WEIGHTS_0";
   const small = component === 5121 || component === 5123;
-  if (kind === "indices")
+  const packedRotation = kind === "rotation" && (small || component === 5120 || component === 5122);
+  if (kind === "JOINTS_0") check(small && normalized === false, "invalid joint format");
+  else if (kind === "indices")
     check((small || component === 5125) && normalized === false, "invalid index format");
   else
     check(
-      (attribute && small && normalized === true) || (component === 5126 && normalized === false),
+      (((attribute && small) || packedRotation) && normalized === true) ||
+        (component === 5126 && normalized === false),
       `invalid ${kind} format`,
     );
   return width;
@@ -43,6 +52,10 @@ function shape(kind: Kind, type: unknown, component: number, normalized: unknown
 
 function read(data: DataView, component: number, offset: number) {
   switch (component) {
+    case 5120:
+      return data.getInt8(offset);
+    case 5122:
+      return data.getInt16(offset, true);
     case 5121:
       return data.getUint8(offset);
     case 5123:
@@ -77,15 +90,17 @@ export function accessor(doc: Document, id: unknown, kind: Kind) {
     "accessor exceeds bufferView",
   );
   const data = new DataView(bytes.buffer, bytes.byteOffset, length);
-  const max = 2 ** (8 * size) - 1;
+  const signed = component === 5120 || component === 5122;
+  const max = 2 ** (8 * size - Number(signed)) - 1;
   return {
     count,
     width,
+    quantization: normalized ? 1 / max : 0,
     get(row: number, col = 0) {
       const v = read(data, component, offset + stride * row + size * col);
       check(Number.isFinite(v), "non-finite accessor value");
       if (kind === "indices") check(v !== max, "reserved index");
-      return normalized ? v / max : v;
+      return normalized ? Math.max(v / max, -1) : v;
     },
   };
 }

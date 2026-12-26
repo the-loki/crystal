@@ -57,6 +57,12 @@ function makeScene(
 - 省略 `revision` 每帧重新上传。静态批次应保持同一对象、非空批次顺序和版本，改动实例时递增版本。即便跳过上传，GPU 仍按当帧相机重新剔除。超出单个存储绑定或调度上限时须拆批。
 - `mesh.destroy()` 释放单个网格。`renderer.destroy()` 一并释放余下网格、批次缓冲和内部目标，两者均可重复调用。设备、目标视图和外部灯光贴图由宿主维护。设备丢失后应重建渲染器和网格。
 
+### 动态网格
+
+`renderer.createDynamicMesh(data)` 适合拓扑固定、顶点会改变的几何。调用 `mesh.write(vertices, tangents?)` 上传相同长度的顶点数组，初始数据含切线时必须一并提供切线。索引和顶点透明度保持不变。网格会自动更新局部包围盒和 `mesh.revision`，与实例数据的 `batch.revision` 独立。
+
+`renderer.createDynamicMesh(data, "storage")` 为可信计算着色器开放可写的 `mesh.vertex` 与可选的 `mesh.extra` 缓冲。后者每顶点为切线 XYZW 加独立透明度。以独立计算通道写入数据，再用 `mesh.invalidate(min, max)` 提交保守局部包围盒，确保后续绘制和阴影能感知本次变形。两种模式都由网格负责释放缓冲。参见[CPU 与 GPU 蒙皮](animation.md#选择蒙皮后端)。
+
 ## 可见性与统计
 
 渲染图先清空间接参数的实例数字段，每 64 个实例分配一个工作组。计算着色器把六个裁面变换到局部空间，保守测试局部包围盒，分别压紧相机与太阳的可见 ID。两次绘制各读一个 20 字节的 `drawIndexedIndirect` 记录。画外物体也可以投影。默认只做视锥剔除，遮挡关系由深度测试处理。每个非空批次仍需 CPU 编码命令。
