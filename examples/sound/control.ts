@@ -5,6 +5,7 @@ export interface Button {
   ink: string;
   glass: string;
   rim: string;
+  shortcutWhenHidden?: boolean;
 }
 
 const markup = `
@@ -65,7 +66,7 @@ export function controls(mixer: Mixer, options: Button, start: () => void) {
   };
   let busy = false;
   const toggle = async (event: Event) => {
-    if (!event.isTrusted || busy || root.hidden) return;
+    if (!event.isTrusted || busy || (root.hidden && !options.shortcutWhenHidden)) return;
     busy = true;
     try {
       const context = mixer.context;
@@ -76,7 +77,7 @@ export function controls(mixer: Mixer, options: Button, start: () => void) {
       if (!mute) start();
       button.setAttribute("aria-checked", String(!mute));
       button.title = mute ? "开启音效 (V)" : "关闭音效 (V)";
-      panel.hidden = !!mute;
+      panel.hidden = !!mute || root.hidden;
       update();
     } finally {
       busy = false;

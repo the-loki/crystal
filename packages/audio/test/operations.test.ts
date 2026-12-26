@@ -18,11 +18,19 @@ test("Audio operations are opt-in and a remote writer cannot open a live context
   const change = { group: "effects", volume: 0.25 };
   assert.equal((await reader.invoke("audio.mix", change)).ok, false);
   assert.equal((await writer.invoke("audio.mix", change)).ok, true);
+  const tune = { id: 1, rate: 1.1, volume: 0.6, seconds: 0.04 };
+  assert.equal((await reader.invoke("audio.modulate", tune)).ok, false);
+  const stale = await writer.invoke("audio.modulate", tune);
+  assert.ok(stale.ok);
+  assert.deepEqual(stale.value, { updated: false });
   for (const [id, args] of [
     ["audio.mix", { ...change, volume: 2 }],
     ["audio.play", { clip: "click", url: "https://example.org/input" }],
     ["audio.play", { clip: "click", at: 4 }],
     ["audio.play", { clip: "click", position: [1, 2] }],
+    ["audio.modulate", { ...tune, rate: 9 }],
+    ["audio.modulate", { ...tune, at: 10 }],
+    ["audio.modulate", { ...tune, volume: -1 }],
     ["audio.unlock", {}],
   ] as const)
     assert.equal((await writer.invoke(id, args)).ok, false);

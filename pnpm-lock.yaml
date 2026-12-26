@@ -305,6 +305,9 @@ importers:
       '@crystal/ao':
         specifier: workspace:*
         version: link:../../packages/ao
+      '@crystal/audio':
+        specifier: workspace:*
+        version: link:../../packages/audio
       '@crystal/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -314,6 +317,9 @@ importers:
       '@crystal/environment':
         specifier: workspace:*
         version: link:../../packages/environment
+      '@crystal/example-sound':
+        specifier: workspace:*
+        version: link:../sound
       '@crystal/flora':
         specifier: workspace:*
         version: link:../flora

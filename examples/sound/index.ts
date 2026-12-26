@@ -19,7 +19,8 @@ interface Soundscape<Input> {
   button: Button;
   clips: Record<string, Effect | AudioBuffer>;
   ambience?: string;
-  run(step: Step<Input>, play: (request: Sound) => void): void;
+  groups?: Readonly<Record<string, number>>;
+  run(step: Step<Input>, play: (request: Sound) => void, mixer: Mixer, time: number): void;
 }
 
 export function soundscape<Input>(engine: Engine<Input>, config: Soundscape<Input>) {
@@ -31,24 +32,36 @@ export function soundscape<Input>(engine: Engine<Input>, config: Soundscape<Inpu
   const mixer = new Mixer({
     memory: engine.resources,
     volume: 0.75,
-    groups: { fx: 1, bed: 0.23 },
+    groups: { fx: 1, bed: 0.23, ...config.groups },
     ...(offline && { context: offline }),
   });
-  for (const [id, source] of Object.entries(config.clips)) mixer.add(id, source);
+
+  const { ambience, run } = config;
   let started = false;
   function start() {
-    if (config.ambience && !started) {
-      mixer.play(config.ambience, { group: "bed", loop: true, fadeIn: 0.45, priority: 255 });
+    if (ambience && !started) {
+      mixer.play(ambience, { group: "bed", loop: true, fadeIn: 0.45, priority: 255 });
       started = true;
     }
   }
-  if (offline) start();
+  try {
+    for (const [id, source] of Object.entries(config.clips)) mixer.add(id, source);
+    if (offline) start();
+  } catch (error) {
+    void mixer.dispose();
+    throw error;
+  }
   const ui = showControls() ? controls(mixer, config.button, start) : undefined;
   const system: System<Input> = {
     phase: "late",
     run(step) {
       if (!offline && mixer.context?.state !== "running") return;
-      config.run(step, (request) => step.events.emit(sound, { group: "fx", ...request }));
+      run(
+        step,
+        (request) => step.events.emit(sound, { group: "fx", ...request }),
+        mixer,
+        mixer.time(step),
+      );
       mixer.step(step);
     },
   };

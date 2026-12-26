@@ -44,6 +44,7 @@ interface Voice {
   end: number;
   source: AudioBufferSourceNode;
   gain: Channel;
+  rate: Ramp;
   panner: Optional<Panner>;
 }
 
@@ -57,33 +58,48 @@ function checkName(id: string) {
   if (!id.trim() || id.length > 64) throw RangeError("Invalid audio name");
 }
 
-class Channel {
-  readonly node: GainNode;
+class Ramp {
+  #param: AudioParam;
   #from: number;
   #to: number;
   #start = 0;
   #end = 0;
-  constructor(context: BaseAudioContext, volume: number) {
-    this.node = context.createGain();
-    this.node.gain.value = this.#from = this.#to = volume;
+  constructor(param: AudioParam, initial: number) {
+    this.#param = param;
+    param.value = this.#from = this.#to = initial;
   }
-  fade(volume: number, seconds: number, at: number) {
-    const gain = this.node.gain;
+  get target() {
+    return this.#to;
+  }
+  check(at: number) {
     if (at < this.#start) throw RangeError("Schedule fades in chronological order");
+  }
+  fade(value: number, seconds: number, at: number) {
+    this.check(at);
+    const param = this.#param;
     let current = this.#to;
     if (this.#end > this.#start && at <= this.#end) {
       current =
         this.#from + ((this.#to - this.#from) * (at - this.#start)) / (this.#end - this.#start);
-      gain.cancelScheduledValues(at);
-      if (at > this.#start) gain.linearRampToValueAtTime(current, at);
+      param.cancelScheduledValues(at);
+      if (at > this.#start) param.linearRampToValueAtTime(current, at);
     }
     // Anchor a later ramp even when the preceding one has already finished.
-    gain.setValueAtTime(seconds ? current : volume, at);
-    if (seconds) gain.linearRampToValueAtTime(volume, at + seconds);
+    param.setValueAtTime(seconds ? current : value, at);
+    if (seconds) param.linearRampToValueAtTime(value, at + seconds);
     this.#from = current;
-    this.#to = volume;
+    this.#to = value;
     this.#start = at;
     this.#end = at + seconds;
+  }
+}
+
+class Channel extends Ramp {
+  readonly node: GainNode;
+  constructor(context: BaseAudioContext, volume: number) {
+    const node = context.createGain();
+    super(node.gain, volume);
+    this.node = node;
   }
 }
 
@@ -254,14 +270,39 @@ export class Mixer {
     return this.#voices.size < this.#limit ? undefined : victim;
   }
 
+  modulate(
+    id: number,
+    { volume, rate }: Pick<Playback, "volume" | "rate">,
+    seconds = 0,
+    at = this.#context?.currentTime ?? 0,
+  ) {
+    const voice = this.#voices.get(id);
+    // One-shot playback lengths and scheduled fade-outs must remain fixed.
+    if (!voice || voice.end !== Infinity) return false;
+    if (volume === undefined && rate === undefined) throw TypeError("Expected volume or rate");
+    const time = Math.max(voice.source.context.currentTime, bounded(at, 0, Infinity));
+    bounded(seconds, 0, Infinity);
+    if (volume !== undefined) {
+      bounded(volume);
+      voice.gain.check(time);
+    }
+    if (rate !== undefined) voice.rate.fade(bounded(rate, 0.125, 8), seconds, time);
+    if (volume !== undefined) voice.gain.fade(volume, seconds, time);
+    return true;
+  }
+
   move(id: number, value: Point | number, at = this.#context?.currentTime ?? 0) {
     return move(this.#voices.get(id)?.panner, value, bounded(at, 0, Infinity));
   }
 
-  step({ events, tick, dt }: Pick<Step<unknown>, "events" | "tick" | "dt">) {
-    const offline = this.#context && "startRendering" in this.#context;
-    for (const { value } of events.read(sound)) {
-      this.play(value.clip, offline ? { ...value, at: (tick - 1) * dt } : value);
+  time({ tick, dt }: Pick<Step<unknown>, "tick" | "dt">) {
+    const context = this.#context;
+    return context && "startRendering" in context ? (tick - 1) * dt : (context?.currentTime ?? 0);
+  }
+
+  step(step: Pick<Step<unknown>, "events" | "tick" | "dt">) {
+    for (const { value } of step.events.read(sound)) {
+      this.play(value.clip, { ...value, at: this.time(step) });
     }
   }
 
@@ -315,13 +356,23 @@ export class Mixer {
     const source = context.createBufferSource();
     source.buffer = entry.buffer;
     source.loop = loop;
-    source.playbackRate.value = rate;
+    const speed = new Ramp(source.playbackRate, rate);
     const gain = new Channel(context, fadeIn ? 0 : volume);
     if (fadeIn) gain.fade(volume, fadeIn, time);
     if (spatial) source.connect(spatial);
     (spatial ?? source).connect(gain.node).connect(output.node);
     const end = loop ? Infinity : time + entry.buffer.duration / rate;
-    const voice = { id: ++this.#next, clip, group, priority, end, source, gain, panner: spatial };
+    const voice = {
+      id: ++this.#next,
+      clip,
+      group,
+      priority,
+      end,
+      source,
+      gain,
+      rate: speed,
+      panner: spatial,
+    };
     source.onended = () => this.#release(voice);
     this.#voices.set(voice.id, voice);
     this.#nodes.add(voice);
@@ -370,13 +421,18 @@ export class Mixer {
       clips.push({ id, bytes, seconds: buffer.duration, channels: buffer.numberOfChannels });
       if (clips.length === limit) break;
     }
-    const voices = Array.from(this.#voices.values(), ({ id, clip, group, priority, source }) => ({
-      id,
-      clip,
-      group,
-      priority,
-      loop: source.loop,
-    }));
+    const voices = Array.from(
+      this.#voices.values(),
+      ({ id, clip, group, priority, source, gain, rate }) => ({
+        id,
+        clip,
+        group,
+        priority,
+        loop: source.loop,
+        volume: gain.target,
+        rate: rate.target,
+      }),
+    );
     return {
       state,
       active: this.#voices.size,

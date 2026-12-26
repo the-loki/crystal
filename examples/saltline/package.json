@@ -5,9 +5,11 @@
   "dependencies": {
     "@crystal/2d": "workspace:*",
     "@crystal/ao": "workspace:*",
+    "@crystal/audio": "workspace:*",
     "@crystal/core": "workspace:*",
     "@crystal/engine": "workspace:*",
     "@crystal/environment": "workspace:*",
+    "@crystal/example-sound": "workspace:*",
     "@crystal/flora": "workspace:*",
     "@crystal/fog": "workspace:*",
     "@crystal/geometry": "workspace:*",

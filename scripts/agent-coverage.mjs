@@ -255,6 +255,7 @@ async function sound({ read, write }) {
   const result = await write("audio.play", { clip: initial.clips[0].id, group: "fx", pan: 0 });
   assert.equal(result.played, false);
   assert.equal((await write("audio.move", { id: 1, to: 0.5 })).moved, false);
+  assert.equal((await write("audio.modulate", { id: 1, rate: 1.1 })).updated, false);
   assert.equal((await write("audio.listener", { position: [0, 0, 0] })).updated, false);
   assert.equal((await write("audio.stop", { id: 1 })).stopped, false);
   const final = await read("audio.status");
