@@ -1,0 +1,89 @@
+import type { MeshData } from "@crystal/geometry";
+import type { Batch, Instance, Material, Renderer } from "@crystal/renderer";
+import { guardModel } from "./guard.ts";
+import type { State } from "./motion.ts";
+import { type FoeInput, foePose, foeSpecs, type Kind } from "./pose.ts";
+import { wardenModel } from "./warden.ts";
+import { wingModel } from "./wing.ts";
+
+export { foeSurfaceWGSL } from "./finish.ts";
+export { type FoeAction, type FoeInput, type FoeSockets, foeSockets, foeSpecs } from "./pose.ts";
+
+const models = { guard: guardModel, wing: wingModel, warden: wardenModel };
+const variants = { guard: 550, wing: 551, warden: 552 };
+interface SlotGroup {
+  kind: Kind;
+  bone: string;
+  instances: Instance[];
+}
+function charge({ action, fall, alarm }: State, bone: string) {
+  if (!alarm) return -fall;
+  const focus =
+    action === "shoot"
+      ? bone === "cannon" || bone === "iris"
+      : action === "storm"
+        ? bone === "off" || bone === "wings"
+        : action === "awaken"
+          ? bone === "wings" || bone === "halo"
+          : bone === "blade";
+  return alarm * (focus ? 1 : bone === "chest" || bone === "fore" ? 0.42 : 0.19);
+}
+export function createFoes(renderer: Pick<Renderer, "createMesh" | "createMaterial">) {
+  const batches: Batch[] = [],
+    groups: SlotGroup[] = [],
+    surfaces: Material[] = [];
+  let closed = false,
+    bytes = 0;
+  const triangles = { guard: 0, wing: 0, warden: 0 };
+  function destroy() {
+    if (closed) return;
+    closed = true;
+    for (const { mesh } of batches) mesh.destroy();
+    for (const material of surfaces) material.destroy();
+  }
+  function update(inputs: readonly FoeInput[]) {
+    if (closed) throw Error("Enemy rig is disposed");
+    if (inputs.length !== foeSpecs.length) throw RangeError("Expected six enemy slots");
+    const poses = inputs.map((sample, i) => foePose(i, sample));
+    for (const group of groups) {
+      const { kind, bone, instances } = group;
+      let count = 0;
+      for (let slot = 0; slot < poses.length; slot++) {
+        if (foeSpecs[slot].kind !== kind || inputs[slot].visible === false) continue;
+        const { bones, move } = poses[slot];
+        for (const [i, model] of bones[bone].entries()) {
+          instances[count] ??= { model };
+          const instance = instances[count];
+          instance.model = model;
+          instance.motionId = slot * 32 + i;
+          instance.roughness = charge(move, bone);
+          instance.metallic = kind === "warden" ? move.open : 0;
+          instance.emissive = move.hit;
+          count++;
+        }
+      }
+      instances.length = count;
+    }
+    return poses.map(({ sockets }) => sockets);
+  }
+  try {
+    for (const kind of ["guard", "wing", "warden"] as const) {
+      const pbr = renderer.createMaterial({ variant: variants[kind] });
+      surfaces.push(pbr);
+      const slot = foeSpecs.findIndex((spec) => spec.kind === kind);
+      const { bones } = foePose(slot, { position: [0, 0, 0], yaw: 0, time: 0 });
+      const parts: Record<string, MeshData> = models[kind]();
+      for (const [bone, data] of Object.entries(parts)) {
+        const instances: Instance[] = [];
+        triangles[kind] += (data.indices.length / 3) * bones[bone].length;
+        bytes += data.vertices.byteLength + data.indices.byteLength;
+        groups.push({ kind, bone, instances });
+        batches.push({ pbr, mesh: renderer.createMesh(data), instances, surface: "custom" });
+      }
+    }
+    return { batches, stats: { triangles, bytes, batches: batches.length }, update, destroy };
+  } catch (error) {
+    destroy();
+    throw error;
+  }
+}
