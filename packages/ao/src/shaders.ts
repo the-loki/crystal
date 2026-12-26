@@ -9,6 +9,7 @@ struct Camera {
   intensity:f32,
   slices:f32,
   steps:f32,
+  skyDepth:f32,
 }
 @group(0) @binding(0) var<uniform> frame:Camera;
 @group(0) @binding(1) var depth:texture_depth_2d;
@@ -20,6 +21,7 @@ struct Camera {
 }
 fn world(p:vec2i)->vec4f {
   let d=textureLoad(depth,p,0);
+  if(d==frame.skyDepth){return vec4f(0.);}
   let uv=(vec2f(p)+.5)/frame.size;
   let h=frame.clipToWorld*vec4f(uv*vec2f(2.,-2.)+vec2f(-1.,1.),d,1.);
   let w=1./max(1e-10,h.w);
@@ -67,8 +69,9 @@ fn side(r:Receiver,axis:vec3f,dir:vec2f,limit:f32,jitter:f32)->vec2f{
     let offset=1.+(limit-1.)*fraction*fraction;
     let q=r.pixel+vec2i(round(dir*offset));
     if(any(q<vec2i(0))||any(q>=vec2i(frame.size))){break;}
-    if(textureLoad(depth,q,0)>=1.){continue;}
-    let delta=world(q).xyz-r.p;
+    let sample=world(q);
+    if(sample.w==0.){continue;}
+    let delta=sample.xyz-r.p;
     let squared=dot(delta,delta);
     if(squared<1e-14||squared>=frame.radius*frame.radius){continue;}
     let distance=sqrt(squared);
@@ -86,8 +89,9 @@ fn side(r:Receiver,axis:vec3f,dir:vec2f,limit:f32,jitter:f32)->vec2f{
   let encoded=textureLoad(surface,p,0);
   if(encoded.a==0.){return 1.;}
   let location=world(p);
+  if(location.w==0.){return 1.;}
   let z=frame.clipToWorld[2];
-  let eye=normalize(z.w*location.xyz-z.xyz);
+  let eye=normalize(z.w*location.xyz-z.xyz)*select(-1.,1.,frame.skyDepth>0.);
   let r=Receiver(p,location.xyz,eye,normal(encoded.xy));
   if(dot(r.n,eye)<0.){return 1.;}
   let right=dx(location);
@@ -118,6 +122,7 @@ export const composite =
 
 fn filtered(pixel:vec2i,n:vec3f)->f32{
   let center=world(pixel);
+  if(center.w==0.){return 1.;}
   let step=frame.scale*max(length(dx(center)),length(dy(center)));
   let base=pixel/i32(frame.scale);
   var result=vec2f(0.);
@@ -130,7 +135,9 @@ fn filtered(pixel:vec2i,n:vec3f)->f32{
       let packed=textureLoad(surface,pos,0);
       let angle=smoothstep(.72,.997,dot(n,normal(packed.xy)));
       if(angle*packed.a==0.){continue;}
-      let diff=world(pos).xyz-center.xyz;
+      let sample=world(pos);
+      if(sample.w==0.){continue;}
+      let diff=sample.xyz-center.xyz;
       let depthWeight=1.-smoothstep(.12,.95,abs(dot(n,diff))/max(step,1e-7));
       let delta=vec2f(pos-pixel)/frame.scale;
       let weight=angle*depthWeight*exp2(-.94*dot(delta,delta));

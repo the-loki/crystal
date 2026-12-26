@@ -75,5 +75,6 @@ export function pack(out: Float32Array, frame: ScreenInputs, options: Required<O
   const { width, height } = frame.depth;
   out.set(invert(frame.camera.viewProjection));
   out.set([width, height, scale, maxPixels, radius, bias, intensity, slices, steps], 16);
+  out[25] = frame.camera.invertedDepth ? 0 : 1;
   return { width: Math.ceil(width / scale), height: Math.ceil(height / scale) };
 }

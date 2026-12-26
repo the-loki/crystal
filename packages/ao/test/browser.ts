@@ -34,20 +34,17 @@ const black: Vec3 = [0, 0, 0];
 const position: Vec3 = [2.1, 2.4, 4.3];
 const target: Vec3 = [0, 0.45, 0];
 const eye = camera({ position, target, aspect: width / height });
-const ortho = {
-  position,
-  viewProjection: multiply(orthographic(-3, 3, -1.95, 1.95, 0.1, 40), lookAt(position, target)),
-};
 
 function locate(view: Frame["camera"], point: Vec3) {
   const [x, y] = transformPoint(view.viewProjection, point);
   return { x: Math.floor((x * 0.5 + 0.5) * width), y: Math.floor((0.5 - y * 0.5) * height) };
 }
 
-function setup(device: GPUDevice, memory = new Memory(), motion = false) {
+function setup(device: GPUDevice, memory = new Memory(), motion = false, invertedDepth = false) {
   const ao = new AmbientOcclusion(device, { memory });
   const renderer = new Renderer(device, "rgba16float", {
     surfaceData: true,
+    invertedDepth,
     shadowSize: 4,
     motion,
   });
@@ -142,9 +139,28 @@ function setup(device: GPUDevice, memory = new Memory(), motion = false) {
 }
 
 export async function checkAmbientContacts(device: GPUDevice) {
-  const { ao, draw, history, destroy } = setup(device);
+  for (const inverted of [false, true]) await contacts(device, inverted);
+}
+
+async function contacts(device: GPUDevice, invertedDepth: boolean) {
+  const { ao, draw, history, destroy } = setup(device, new Memory(), false, invertedDepth);
+  const ortho = {
+    position,
+    invertedDepth,
+    viewProjection: multiply(
+      orthographic(-3, 3, -1.95, 1.95, 0.1, 40, invertedDepth),
+      lookAt(position, target),
+    ),
+  };
+  const perspective = camera({
+    position,
+    target,
+    aspect: width / height,
+    invertedDepth,
+    near: invertedDepth ? 1e-8 : 0.1,
+  });
   try {
-    for (const camera of [eye, ortho]) {
+    for (const camera of [perspective, ortho]) {
       for (const mode of ["full", "half"] as const) {
         const { pixel, at } = await draw({ mode, radius: 0.95, slices: 5, steps: 5 }, { camera });
         const contact = at([0, 0, 0.705]);

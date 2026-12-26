@@ -1,6 +1,6 @@
 /// <reference lib="es2025.float16" />
 
-import { box, camera, plane, transform } from "@crystal/geometry";
+import { box, camera, lookAt, multiply, orthographic, plane, transform } from "@crystal/geometry";
 import { submitCommands } from "@crystal/gpu";
 import { type ReflectionMode, Reflections, reflectionSize } from "@crystal/reflections";
 import { type Batch, Renderer } from "@crystal/renderer";
@@ -11,19 +11,23 @@ function check(value: unknown, why: string): asserts value {
 }
 const width = 183,
   height = 127;
-const eye = camera({
-  position: [0, 1.45, 4],
-  target: [0, 0.8, 0],
-  aspect: width / height,
-  fovY: 1,
-  near: 0.06,
-  far: 50,
-});
-function setup(device: GPUDevice) {
+const capture = (invertedDepth: boolean) =>
+  camera({
+    position: [0, 1.45, 4],
+    target: [0, 0.8, 0],
+    aspect: width / height,
+    fovY: 1,
+    near: invertedDepth ? 1e-8 : 0.06,
+    far: 50,
+    invertedDepth,
+  });
+const eye = capture(false);
+function setup(device: GPUDevice, invertedDepth = false, view = capture(invertedDepth)) {
   const memory = new Memory();
   const renderer = new Renderer(device, "rgba16float", {
     memory,
     surfaceData: true,
+    invertedDepth,
     shadowSize: 32,
   });
   const mirrors = new Reflections(device, { memory });
@@ -57,7 +61,7 @@ function setup(device: GPUDevice) {
     mirrors.configure({ mode, maxRoughness: 0.48 });
     submitCommands(device, (e) => {
       renderer.render(e, dest, {
-        camera: eye,
+        camera: view,
         width,
         height,
         batches: visible ? [ground, lamp] : [ground],
@@ -91,7 +95,10 @@ function setup(device: GPUDevice) {
 }
 
 export async function checkReflections(device: GPUDevice) {
-  const { draw, destroy, mirrors } = setup(device);
+  for (const inverted of [false, true]) await reflection(device, inverted);
+}
+async function reflection(device: GPUDevice, invertedDepth: boolean) {
+  const { draw, destroy, mirrors } = setup(device, invertedDepth);
   try {
     const original = await draw("off");
     for (const mode of ["full", "half"] as const) {
@@ -136,6 +143,33 @@ export async function checkReflections(device: GPUDevice) {
     );
   } finally {
     await destroy();
+  }
+}
+
+export async function checkReflectionOrthographic(device: GPUDevice) {
+  const position = [0, 4, 4] as const;
+  for (const invertedDepth of [false, true]) {
+    const viewProjection = multiply(
+      orthographic(-3.3, 3.3, -2.3, 2.3, 0.1, 40, invertedDepth),
+      lookAt(position, [0, 0.4, 0]),
+    );
+    const { draw, destroy } = setup(device, invertedDepth, {
+      position,
+      viewProjection,
+      invertedDepth,
+    });
+    try {
+      const pixels = await draw("full");
+      // A parallel projection has the same horizontal footprint for lamp and reflection.
+      for (const x of [78, 91, 104]) {
+        check(pixels(x, 92) > 2, `Orthographic reflection missed mirror at ${x}`);
+      }
+      for (const x of [73, 109]) {
+        check(pixels(x, 92) < 0.2, `Orthographic reflection widened the lamp at ${x}`);
+      }
+    } finally {
+      await destroy();
+    }
   }
 }
 
