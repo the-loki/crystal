@@ -1,9 +1,10 @@
 import { ParticlePool } from "@crystal/effects";
-import { transform, type Vec3 } from "@crystal/geometry";
+import type { Vec3 } from "@crystal/geometry";
 import type { Batch, Renderer } from "@crystal/renderer";
 import { type Memory, ResourceScope } from "@crystal/resources";
 import { jets, pulse } from "./plumes.ts";
-import { counters, delta, type HeightAt, maxQuads, ramp, Sheet } from "./sheet.ts";
+import { ribbon } from "./ribbon.ts";
+import { counters, delta, type HeightAt, maxQuads, ramp } from "./sheet.ts";
 import { history, type WakeVehicle } from "./track.ts";
 import { downwash, maxParticles } from "./wash.ts";
 
@@ -37,24 +38,10 @@ function signature(eye: Vec3, time: number, v: WakeVehicle) {
 
 export function createWake(renderer: Port, heightAt: HeightAt, memory?: Memory) {
   return ResourceScope.build((scope) => {
-    const scratch = memory?.reserve("Wake vertices", { ram: maxQuads * 48 * 4 });
-    if (scratch) scope.defer(() => scratch.release());
-    const sheet = new Sheet();
+    const panel = scope.own(ribbon(renderer, "Wake vertices", maxQuads, { variant: 2050 }, memory));
+    const { sheet, batches } = panel;
     const pool = scope.own(new ParticlePool(maxParticles, 137, memory));
     const path = history(pool, heightAt);
-    const mesh = scope.own(renderer.createDynamicMesh(sheet.layout()));
-    const pbr = scope.own(renderer.createMaterial({ variant: 2050 }));
-    const model = transform();
-    const batches: Batch[] = [
-      {
-        surface: "custom",
-        mesh,
-        pbr,
-        transparent: true,
-        castShadow: false,
-        instances: [{ model }],
-      },
-    ];
     let state = counters(),
       closed = false;
     let last: number[] = [];
@@ -67,7 +54,6 @@ export function createWake(renderer: Port, heightAt: HeightAt, memory?: Memory) 
     scope.defer(() => {
       clear();
       closed = true;
-      sheet.vertices = new Float32Array(0);
     });
     function update(
       eye: Vec3,
@@ -102,10 +88,7 @@ export function createWake(renderer: Port, heightAt: HeightAt, memory?: Memory) 
       jets(sheet, eye, vehicle, path.frames.nozzle, heightAt, state);
       state.quads = sheet.count;
       state.dropped = pool.inspect().dropped;
-      if (sheet.count) {
-        model.set(vehicle.position, 12);
-        mesh.write(sheet.vertices);
-      }
+      if (sheet.count) panel.upload();
       last = key;
       return state.quads ? batches : empty;
     }

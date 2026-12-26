@@ -35,6 +35,7 @@ import { allowsRock, createScree, rockBatches } from "./terrain/rocks.ts";
 import { createRelief } from "./terrain/surface-cache.ts";
 import { createWake, wakeSurfaceWGSL } from "./wake/index.ts";
 import { createClimate } from "./weather/climate.ts";
+import { lightning } from "./weather/lightning.ts";
 import { forecast, waveWind } from "./weather/sky.ts";
 
 interface Surveyor extends Omit<Controls, "time"> {
@@ -58,6 +59,7 @@ interface Options {
   blur?: boolean;
   bounce?: boolean;
   local?: boolean;
+  lightning?: boolean;
   progress?: (fraction: number) => void;
 }
 
@@ -173,6 +175,10 @@ export function createBasin(
     options.progress?.(0.69);
     const flora = scope.own(createFlora(renderer, heightAt, allowsRock, memory));
     const stations = scope.own(createStations(renderer, heightAt));
+    const bolts =
+      options.lightning === false
+        ? undefined
+        : scope.own(lightning(renderer, climate.front, memory));
     const wake = scope.own(createWake(renderer, heightAt, memory));
     const craft = scope.own(createCraft(renderer));
     const water = stage.local
@@ -227,18 +233,24 @@ export function createBasin(
         ...rocks.update(eye),
         ...flora.update(eye, time),
         ...structures,
+        ...(bolts?.update(eye, time, region.rain) ?? []),
         ...wake.update(eye, time, shot.onboard ? undefined : pose, shot.resetHistory),
         ...(pose && !shot.onboard ? craft.batches : []),
       ];
+      const flash = bolts?.cloud();
       displayed = batches;
       stage.render(frame, {
         time,
         camera,
         batches,
         ...(stage.local && { reflection: reflection(pose?.position ?? eye, structures) }),
-        lights: stations.lights(),
+        lights: [...stations.lights(), ...(bolts?.lights() ?? [])],
         ...weather,
-        sky: { ...weather.sky, ...shot.sky },
+        sky: {
+          ...weather.sky,
+          ...(flash && { clouds: { ...weather.sky.clouds, flash } }),
+          ...shot.sky,
+        },
         resetHistory: !!shot.resetHistory,
         environment: { shadowCenter: [eye[0], 0, eye[2]], shadowRadius: 16384 },
       });
@@ -266,6 +278,7 @@ export function createBasin(
         stones: rocks.counts(),
         flora: flora.inspect(),
         wake: wake.inspect(),
+        weather: bolts?.inspect() ?? { energy: 0, lights: 0, segments: 0 },
         scans: scans.inspect(),
         shadows: shadow.stats(),
         relief: relief.stats(),

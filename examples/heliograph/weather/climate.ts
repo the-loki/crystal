@@ -6,7 +6,8 @@ import { volumeOperations } from "@crystal/volumes/agent";
 
 import { quarryHeight } from "../quarry/terrain.ts";
 import { quarryDust } from "./dust.ts";
-import { front, observe } from "./front.ts";
+import { conditions, front, observe } from "./front.ts";
+import { waveWind } from "./sky.ts";
 
 const biomes: Volume[] = [
   {
@@ -111,6 +112,19 @@ export function createClimate(world: World, memory: Memory, heightAt = quarryHei
       sample,
       follow,
       front: storm,
+      report(position: Vec3) {
+        const { banks, ...region } = sample(position);
+        const { time, pending } = world.require(observer, conditions);
+        const strike = region.rain > 0 ? storm.at(time) : undefined;
+        return {
+          ...region,
+          time,
+          wind: waveWind(region, time),
+          pending: pending.length,
+          volumes: banks.length,
+          ...(strike && { strike: { ...strike, strength: strike.strength * region.rain } }),
+        };
+      },
       operations: volumeOperations(zones),
       systems: [...zones.systems, observe(world, observer, storm, sample)],
     };

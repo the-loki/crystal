@@ -85,3 +85,25 @@ test("An approaching observer hears each flash once when the wave reaches it, in
   assert.deepEqual(await fly(0), { visible: [252], audible: [372] });
   assert.deepEqual(await fly(245), { visible: [252], audible: [322] });
 });
+
+test("The public forecast separates the observer's pending thunder from a remote weather sample", () => {
+  const memory = new Memory();
+  const game = new Game();
+  const sky = createClimate(game.world, memory);
+  try {
+    const eye = [12804, 1928, -1552] as const;
+    const layer = game.world.singleton(conditions);
+    layer.time = 4.25;
+    layer.pending.push({ time: 4.2, point: eye, seed: 0 });
+    const here = sky.report(eye);
+    assert.ok(here.strike && here.strike.strength > 0.7);
+    assert.ok(here.wind > 0.45);
+    assert.equal(here.pending, 1);
+    assert.equal(sky.report([0, 100, 300]).strike, undefined);
+    assert.equal(sky.report([0, 100, 300]).pending, 1);
+    layer.time += 1;
+    assert.equal(sky.report(eye).strike, undefined);
+  } finally {
+    sky.destroy();
+  }
+});
