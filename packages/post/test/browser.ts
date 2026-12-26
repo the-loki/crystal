@@ -404,3 +404,12 @@ export async function checkTemporalScene(device: GPUDevice) {
     scene.destroy();
   }
 }
+export {
+  checkExposureAbort,
+  checkExposureAgent,
+  checkExposureBudget,
+  checkExposureHistogram,
+  checkExposureResponse,
+  checkExposureStripes,
+  checkExposureToggle,
+} from "./exposure-browser.ts";
