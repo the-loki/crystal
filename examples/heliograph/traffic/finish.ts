@@ -102,6 +102,21 @@ if(materialVariant()==2012u){
  s.coatRoughness=.34;
  return s;
 }
+if(materialVariant()==2014u){
+ let age=(uv.y+f.material.z)/3.;
+ let drift=age*42.-time*21.;
+ let flow=noise(vec2f(sin(uv.x*6.283)*1.37,drift));
+ let view=unit(frame.eye.xyz-f.world);
+ let fresnel=max(.008,dot(view,s.normal));
+ let core=1.-smoothstep(0.,.126,age);
+ let density=(.117+.27*flow)*pow(fresnel,1.81)*(1.-smoothstep(.057,.956,age));
+ s.emission=mix(vec3f(.073,.13,.188)+.104*frame.radiance.rgb,vec3f(.26,1.89,3.14),core);
+ s.albedo=vec3f(0.);
+ s.metallic=1.;
+ s.roughness=1.;
+ s.opacity=density*(.673+.56*core);
+ return s;
+}
 if(materialVariant()==2002u){
  let seam=1.-smoothstep(.01,.036,abs(fract(uv.y*12.)-.5));
  let base=select(vec3f(.024,.127,.169),vec3f(.733,.746,.691),uv.y>.382);
@@ -135,8 +150,9 @@ if(materialVariant()==2004u){
 }
 if(materialVariant()>=2001u&&materialVariant()<=2013u){
  let code=round(f.color.a*10.);
- let fleck=noise(p*2.37);
- let fade=noise(p*.211);
+ let coord=select(p,uv*5.,materialVariant()>=2010u);
+ let fleck=noise(coord*2.37);
+ let fade=noise(coord*.211);
  s.albedo*=.747+.17*fleck+.226*fade;
  s.metallic=select(.21,.77,code==8.);
  s.roughness=.281+.193*fade;
@@ -173,7 +189,14 @@ if(materialVariant()>=2001u&&materialVariant()<=2013u){
   s.metallic=.128;
   s.roughness=.766;
  }
- if(code==5.){s.emission=f.color.rgb*3.84;}
+ if(code==5.){
+  var gain=3.84;
+  if(materialVariant()==2013u){
+   let strobe=pow(.5+.5*cos(time*5.72),23.);
+   gain=2.46+6.88*strobe;
+  }
+  s.emission=f.color.rgb*gain;
+ }
  if(code==7.||code==4.){
   s.albedo*=.59;
   s.metallic=.682;s.roughness=.081;

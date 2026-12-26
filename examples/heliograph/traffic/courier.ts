@@ -19,6 +19,7 @@ import {
   vermilion,
   yellow,
 } from "./routes.ts";
+import { trace, vapour, wake } from "./wake.ts";
 
 function wings(f: Frame, d: number) {
   const foil = new Frame();
@@ -177,15 +178,18 @@ function airframe() {
 
 export function couriers(yard: Landing) {
   const gliders = yard.add(airframe(), [], 2013, 4600);
+  const trails = wake(yard);
   const orders = lanes.map((lane) => ({
     lane,
     fleet: Array.from({ length: lane.planes }, (_, i) => ({
       model: transform(),
+      exhaust: vapour(),
       motionId: `cargo-${lane.id}-${i}`,
     })),
   }));
   return (eye: Vec3, time: number) => {
     gliders.instances.length = 0;
+    trails.instances.length = 0;
     for (const { lane, fleet } of orders) {
       if (Math.abs(eye[0] - lane.origin[0]) > 6800 || Math.abs(eye[2] - lane.origin[2]) > 6800)
         continue;
@@ -197,8 +201,13 @@ export function couriers(yard: Landing) {
         if (dx * dx + dy * dy + dz * dz > 4600 ** 2) continue;
         item.model.set(transform(position, rotation));
         gliders.instances.push(item);
+        if (dx * dx + dy * dy + dz * dz < 4100 ** 2) {
+          trace(item.exhaust, lane, time, wing, item.model);
+          trails.instances.push(...item.exhaust);
+        }
       }
     }
     gliders.revision++;
+    trails.revision++;
   };
 }

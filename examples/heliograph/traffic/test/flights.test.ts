@@ -98,3 +98,37 @@ test("Opposite wing tips meet their running lights at the same height", () => {
   assert.ok(Math.abs(low[0] - low[1]) < 0.01 && Math.abs(high[0] - high[1]) < 0.01);
   traffic.destroy();
 });
+
+test("Vapour trails use both nacelles and follow the same turn on a cold replay", () => {
+  const { build, paints } = inspect();
+  const traffic = build();
+  const t = 9.7;
+  const lead = courierAt(lanes[0], t);
+  const at = (time: number) => {
+    const row = traffic
+      .update(lead.position, time, 1, lead.position, 0)
+      .find((r) => r.pbr && paints.get(r.pbr) === 2014);
+    assert.ok(row?.transparent && row.castShadow === false);
+    return row.instances.map((i) => i.model.slice());
+  };
+  const trails = at(t);
+  for (const side of [-1, 1]) {
+    for (const [segment, age] of [
+      [0, 0],
+      [1, 0.62],
+      [2, 1.24],
+    ] as const) {
+      const { position, rotation } = courierAt(lanes[0], t - age);
+      const nozzle = transformPoint(transform(position, rotation), [side * 10.54, -0.57, -13.81]);
+      assert.ok(
+        trails.some(
+          (m) => Math.hypot(m[12] - nozzle[0], m[13] - nozzle[1], m[14] - nozzle[2]) < 0.01,
+        ),
+        String(segment),
+      );
+    }
+  }
+  assert.notDeepEqual(at(t + 4), trails);
+  assert.deepEqual(at(t), trails);
+  traffic.destroy();
+});
