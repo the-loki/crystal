@@ -244,4 +244,5 @@ export class Memory {
     };
   }
 }
+export { ResourceScope } from "./scope.ts";
 export { type TextureSize, textureBytes } from "./texture.ts";

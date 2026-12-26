@@ -42,3 +42,20 @@ try {
 - `gpu.sample` 只复制一个像素。一行可省略行距，暂存缓冲只需 4 字节，RAM 预算为 8 字节。超出画布的请求在提交前被拒绝。
 - `gpu.preview` 在 GPU 上用线性采样缩放当前纹理，缩小倍率较高时每个输出像素最多使用 16 次采样。在独立的 WebGPU 画布上生成 PNG，不分配原始全帧的读回缓冲。VRAM 按输出宽高乘 4 计费，编码、Blob 和 Base64 的 RAM 估算按 `6 × (宽 × 高 × 4 + 高 + 2048)` 预留。浏览器隐藏的交换链、编码器与驱动开销无法精确计量。
 - 尺寸为 1024 × 512 的测试画布在 2 KiB 额外 VRAM、64 KiB 额外 RAM 的预算下可生成 32 × 16 的 PNG。超限、绘制报错和正常完成均检查预留记录是否归还。帧追踪可以查看生命周期峰值。
+
+## 场景的资源所有权
+
+`ResourceScope` 管理按相反顺序卸载的一组资源。用 `scope.own` 接管带有同步 `destroy()` 的对象，用 `scope.defer` 挂接解绑函数或归还预算的操作。只移交独占的资源，借用的设备和共享网格仍由原所有者管理。
+
+```ts
+import { ResourceScope } from "@crystal/resources";
+
+const scene = await ResourceScope.load(async (scope) => {
+  const texture = scope.own(await textures.decode(data, { width: 1024, height: 1024 }));
+  const mesh = scope.own(renderer.createMesh(geometry));
+  return { texture, mesh };
+});
+scene.destroy();
+```
+
+同步构造可使用 `ResourceScope.build`。回调返回一个新的可扩展对象，作用域为其添加 `destroy`。创建中途抛错或异步加载失败时，已接管的对象都会被释放。重复或重入销毁安全。单个清理函数失败仍会继续清理其它对象，多个错误通过 `AggregateError` 返回。销毁回调本身同步运行，GPU 退还预算可继续使用 `release(device.queue.onSubmittedWorkDone())`。已关闭作用域收到新资源会立即释放并报错。
