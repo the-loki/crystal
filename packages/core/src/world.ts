@@ -123,6 +123,18 @@ export class World {
     return id;
   }
 
+  clear() {
+    this.#structuralEdit();
+    this.#entities.clear();
+    // Existing queries keep their stores. Invalidate indices without recycling IDs.
+    for (const store of this.#tables.values()) {
+      store.ids.length = 0;
+      store.rows.length = 0;
+      store.index.clear();
+      store.version++;
+    }
+  }
+
   destroy(id: Entity) {
     this.#structuralEdit();
     if (!this.#entities.delete(id)) return false;

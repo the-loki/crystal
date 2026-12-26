@@ -70,7 +70,8 @@ export class Game<Input = never> {
   #started = false;
   #lastEvents: { name: string; count: number }[] = [];
   #running: "idle" | "step" | "replay" = "idle";
-  #disposed = false;
+  #unloading: Optional<Promise<void>>;
+  #disposal: Optional<Promise<void>>;
   #plugins = new Map<string, Plugin<Input>>();
   #fraction = 0;
   #pending: Input[] = [];
@@ -88,7 +89,8 @@ export class Game<Input = never> {
   }
 
   #ready() {
-    if (this.#disposed) throw Error("Game is disposed");
+    if (this.#disposal) throw Error("Game is disposed");
+    if (this.#unloading) throw Error("A plugin unload is still pending");
     if (this.#running !== "idle")
       throw Error("Cannot change schedule or enter another step during a step");
   }
@@ -123,15 +125,26 @@ export class Game<Input = never> {
     if (!plugin) return false;
     this.#plugins.delete(name);
     this.#schedule();
-    await plugin.dispose?.();
-    return true;
+    this.#unloading = Promise.resolve().then(() => plugin.dispose?.());
+    try {
+      await this.#unloading;
+      return true;
+    } finally {
+      this.#unloading = undefined;
+    }
   }
 
   async dispose() {
-    if (this.#disposed) return;
-    this.#ready();
-    this.#disposed = true;
-    const errors = [];
+    if (this.#disposal) return this.#disposal;
+    const pending = this.#unloading;
+    if (!pending) this.#ready();
+    this.#disposal = Promise.resolve().then(() => this.#release(pending));
+    return this.#disposal;
+  }
+
+  async #release(pending: Optional<Promise<void>>) {
+    const errors: unknown[] = [];
+    if (pending) await pending.catch((error) => errors.push(error));
     for (const plugin of [...this.#plugins.values()].reverse()) {
       try {
         await plugin.dispose?.();
@@ -139,6 +152,7 @@ export class Game<Input = never> {
         errors.push(error);
       }
     }
+    this.world.clear();
     this.#plugins.clear();
     this.#systems = [];
     this.#pending = [];
@@ -158,7 +172,7 @@ export class Game<Input = never> {
   }
 
   send(input: Input) {
-    if (this.#disposed) throw Error("Game is disposed");
+    if (this.#disposal) throw Error("Game is disposed");
     if (this.#running === "replay") throw Error("Cannot send live input during replay");
     this.#pending.push(structuredClone(input));
   }

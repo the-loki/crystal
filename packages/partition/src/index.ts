@@ -24,7 +24,7 @@ export interface PartitionOptions<T> {
   release?(data: T, cell: Cell): void | Promise<void>;
 }
 
-type Result<T> = { value: T } | { error: string };
+type Result<T> = { value: T } | { error: string | BudgetError };
 interface Request<T> {
   controller: AbortController;
   lease: Optional<Reservation>;
@@ -62,7 +62,7 @@ export class Partition<T> implements Plugin<unknown> {
   readonly systems = [
     { phase: "update" as const, run: ({ world }: Step<unknown>) => this.#advance(world) },
   ];
-  readonly #options: Omit<PartitionOptions<T>, "cells">;
+  #configuration: Optional<Omit<PartitionOptions<T>, "cells">>;
   readonly #rows: Row<T>[];
   readonly #limit: number;
   readonly #margin: number;
@@ -85,7 +85,7 @@ export class Partition<T> implements Plugin<unknown> {
       options.cellSize <= 0
     )
       throw RangeError("Invalid partition options");
-    this.#options = options;
+    this.#configuration = options;
     this.#rows = manifest(cells, options.cellSize).map((cell) => ({
       cell,
       visible: cell.layer === undefined,
@@ -94,6 +94,11 @@ export class Partition<T> implements Plugin<unknown> {
       error: "",
       blocked: false,
     }));
+  }
+
+  get #options() {
+    if (!this.#configuration) throw Error("Partition is closed");
+    return this.#configuration;
   }
 
   #release(row: Row<T>, request: Request<T>, value: T) {
@@ -136,12 +141,16 @@ export class Partition<T> implements Plugin<unknown> {
         else request.result = { value };
       },
       (reason) => {
-        if (row.request === request) request.result = { error: message(reason) };
+        if (row.request === request)
+          request.result = { error: reason instanceof BudgetError ? reason : message(reason) };
         else request.lease?.release();
       },
     );
     this.#pending.add(job);
-    job.then(() => this.#pending.delete(job));
+    job.then(() => {
+      this.#pending.delete(job);
+      if (this.#closed && !this.#pending.size) this.#configuration = undefined;
+    });
   }
 
   #capacity() {
@@ -208,7 +217,8 @@ export class Partition<T> implements Plugin<unknown> {
     const result = row.request?.result;
     if (!result || row.entities) return;
     if ("error" in result) {
-      row.error = result.error;
+      if (result.error instanceof BudgetError) row.blocked = true;
+      else row.error = result.error;
       this.#drop(row);
       return;
     }
@@ -264,7 +274,7 @@ export class Partition<T> implements Plugin<unknown> {
 
   #schedule() {
     const candidates = this.#rows.filter(
-      (row) => row.target !== "cold" && !row.request && !row.error,
+      (row) => row.target !== "cold" && !row.request && !row.error && !row.blocked,
     );
     candidates.sort(
       (a, b) =>
@@ -361,5 +371,7 @@ export class Partition<T> implements Plugin<unknown> {
     }
     this.#world = undefined;
     this.#rows.length = 0;
+    // Late results still need the release callback until the final load settles.
+    if (!this.#pending.size) this.#configuration = undefined;
   }
 }

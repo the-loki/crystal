@@ -45,7 +45,8 @@ async function syncStatics(
 }
 
 export function physicsSystem<Input>(solver: PhysicsWorld | PhysicsWorker): Plugin<Input> {
-  let initialized = false;
+  let expected = 0,
+    offset = 0;
   const installed = new Map<number, StaticCollider>();
   return {
     name: "physics",
@@ -53,19 +54,24 @@ export function physicsSystem<Input>(solver: PhysicsWorld | PhysicsWorker): Plug
       {
         phase: "physics",
         async run({ tick, world, events, dt }) {
-          if (!initialized) {
+          if (!expected) {
             const info = await solver.inspect();
-            if (Math.abs(info.timeStep - dt) > 1e-8 || info.tick !== tick - 1)
+            if (Math.abs(info.timeStep - dt) > 1e-8 || (info.tick !== 0 && info.tick !== tick - 1))
               throw Error("Physics clock does not match the game");
-            initialized = true;
+            // A newly loaded level starts its local solver at zero.
+            offset = tick - 1 - info.tick;
+            expected = tick;
           }
+          if (expected !== tick) throw Error(`Physics already advanced past game tick ${tick}`);
           await syncStatics(world, solver, installed);
           const commands = events.read(force).map((entry) => entry.value);
           const snapshot = await solver.step(1, commands);
-          if (snapshot.tick !== tick)
-            throw Error(`Received physics tick ${snapshot.tick}, expected ${tick}`);
+          expected = tick + 1;
+          if (snapshot.tick + offset !== tick)
+            throw Error(`Received physics tick ${snapshot.tick}, expected ${tick - offset}`);
           writePoses(world, snapshot);
-          for (const contact of snapshot.contacts) events.emit(collision, contact);
+          for (const contact of snapshot.contacts)
+            events.emit(collision, offset ? { ...contact, tick: contact.tick + offset } : contact);
         },
       },
     ],
