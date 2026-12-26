@@ -250,6 +250,9 @@ importers:
       '@crystal/geometry':
         specifier: workspace:*
         version: link:../../packages/geometry
+      '@crystal/input':
+        specifier: workspace:*
+        version: link:../../packages/input
       '@crystal/physics':
         specifier: workspace:*
         version: link:../../packages/physics
@@ -362,6 +365,16 @@ importers:
   packages/gpu: {}
 
   packages/graph: {}
+
+  packages/input:
+    dependencies:
+      '@crystal/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@crystal/agent':
+        specifier: workspace:*
+        version: link:../agent
 
   packages/lightmap:
     dependencies:
