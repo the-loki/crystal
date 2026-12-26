@@ -93,8 +93,9 @@ test("A local input recording is bounded before a browser starts and existing fi
     await assert.rejects(run(target, "--tape", tape, "--fps", "30", "--frames", "5401"), error);
   };
   await check(60, 10800, /duration/);
-  await check(120, 10801, /invalid replay/i);
-  await check(30, 5401, /invalid replay/i);
+  await check(120, 21600, /duration/);
+  await check(120, 36001, /invalid replay/i);
+  await check(30, 18001, /invalid replay/i);
   await writeFile(target, "keep");
   await assert.rejects(run(target), /exist/i);
   assert.equal(await readFile(target, "utf8"), "keep");
