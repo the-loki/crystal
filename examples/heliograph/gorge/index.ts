@@ -5,6 +5,7 @@ import type { Row } from "../solar/frame.ts";
 import { model, world, type Yard } from "./alignment.ts";
 import { crossing } from "./deck.ts";
 import { towers } from "./support.ts";
+import { suspension } from "./suspension.ts";
 
 export { gorgeSurfaceWGSL } from "./finish.ts";
 export function createGorge(
@@ -46,6 +47,7 @@ export function createGorge(
     };
     towers(yard);
     crossing(yard);
+    suspension(yard);
     function update(eye: Vec3, _time: number, _active: number, _craft: Vec3): readonly Row[] {
       if (closed) throw Error("Gorge released");
       const d = Math.hypot(eye[0] + 7768, eye[1] - 465, eye[2] - 6392);

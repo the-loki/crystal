@@ -48,3 +48,27 @@ test("Mountain views release local detail, including a failed partial constructi
     assert.equal(meshes.size + paints.size, 0);
   }
 });
+
+test("The side spans terminate on shore and the main cables support every deck panel", () => {
+  const { build, points } = inspect();
+  const span = build();
+  const low = [Infinity, Infinity],
+    high = [0, 0],
+    panels = [new Set<number>(), new Set<number>()];
+  points(span.update(eye, 12, 1, eye), ([x, y, z]) => {
+    const u = 0.46947156 * (x + 7768) + 0.88294759 * (z - 6392);
+    const v = 0.46947156 * (z - 6392) - 0.88294759 * (x + 7768);
+    if (Math.abs(v) < 20 || Math.abs(v) > 34) return;
+    const side = Number(v > 0);
+    if (Math.abs(u) < 9 && y > 509) low[side] = Math.min(low[side], y);
+    if (Math.abs(Math.abs(u) - 480) < 3) high[side] = Math.max(high[side], y);
+    if (Math.abs(u) < 438 && Math.abs(v) > 25 && y > 475 && y < 510)
+      panels[side].add(Math.round(u / 16));
+  });
+  for (const k of [0, 1]) {
+    assert.ok(low[k] > 524 && low[k] < 581);
+    assert.ok(high[k] > 681);
+    assert.ok(panels[k].size >= 53);
+  }
+  span.destroy();
+});
