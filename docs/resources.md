@@ -20,7 +20,9 @@ try {
 }
 ```
 
-同一个缓存对象的租约共享一份数据。最后一份租约释放后，分配才进入空闲队列。访问归还的租约会报错。淘汰时执行可选的 `dispose(value)`，再次获取会重建。不要在外部保存归还后的值。让源数据和上传后的副本分别持有租约，可独立淘汰其中一层。自有生命周期的对象用 `memory.reserve(label, {ram, vram})` 在分配前申请，初始化失败也要归还。释放后此类预留直接出账。
+同一个缓存对象的租约共享一份数据。最后一份租约释放后，分配才进入空闲队列。访问归还的租约会报错。淘汰时执行可选的 `dispose(value)`，再次获取会重建。不要在外部保存归还后的值。让源数据和上传后的副本分别持有租约，可独立淘汰其中一层。调用 `scratch.evict()` 仅尝试回收这一个对象，成功返回 `true`。还有租约、在途任务或已被回收时返回 `false`。
+
+自有生命周期的对象用 `memory.reserve(label, {ram, vram})` 在分配前申请，初始化失败也要归还。释放后此类预留直接出账。
 
 在提交使用 GPU 对象的命令后，将 `device.queue.onSubmittedWorkDone()` 返回的 Promise 传给 `release(after)`。等待队列完成期间继续计费。队列失败亦终止等待。原理见 [WebGPU 纹理销毁](https://www.w3.org/TR/webgpu/#texture-destruction)与[队列完成](https://www.w3.org/TR/webgpu/#dom-gpuqueue-onsubmittedworkdone)。`textureBytes(texture)` 按格式、块尺寸、样本数、层与 mip 链估算，3D 纹理深度随层级缩小。深度格式和驱动对齐会产生差异。
 

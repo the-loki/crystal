@@ -171,7 +171,12 @@ export class Memory {
         },
       };
     };
-    return { acquire };
+    const evict = () => {
+      if (!live || live.entry.refs || live.entry.pending) return false;
+      this.#drop(live.entry, "manual");
+      return true;
+    };
+    return { acquire, evict };
   }
   advance() {
     this.#frame++;

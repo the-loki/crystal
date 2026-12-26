@@ -20,7 +20,13 @@ import { ResourceScope, type Memory } from "@crystal/resources";
 
 function cliffs(device: GPUDevice, memory: Memory, index: BlockSource) {
   return ResourceScope.load(async (scope) => {
-    const archive = scope.own(await openBlocks(index, { memory }));
+    const archive = scope.own(
+      await openBlocks(index, {
+        memory,
+        cacheBytes: 8 * 1024 ** 2,
+        compressedBytes: 8 * 1024 ** 2,
+      }),
+    );
     const { manifest, read } = archive.parts[0];
     const mesh = scope.own(
       await openVirtualMesh(device, manifest, read, {
@@ -36,6 +42,12 @@ function cliffs(device: GPUDevice, memory: Memory, index: BlockSource) {
 ```
 
 `index.url` 指向同源的 `index.cgb`。网络读取省略凭据，禁止重定向，用浏览器 SRI 校验目录和块，并限制解压长度。也可以用 [compileMesh](cluster-cuts.md) 生成的目录和自定义 `MeshReader` 打开内存、文件或其他数据源。把 `mesh` 直接放到 `Batch.mesh`，设置实例数组和对应材质。多图元模型为每个图元各开一个网格，重复实例共享同一套几何。
+
+## 控制下载与解码
+
+`cacheBytes` 限制解码后的热块，默认 4 MiB。`compressedBytes` 限制通过校验的 gzip 块，默认 0。高速移动或同一模型的大量实例可能交替请求不同区域，解码缓存容不下时，可以保留压缩块来减少重复下载。代价是再次访问时要解压。两者均按需占用 RAM，同时服从[内存账本](resources.md)的空闲期限和压力淘汰。解压期间原始块的租约保持有效。
+
+`archive.stats()` 的 `loads` 统计块下载尝试，`downloaded` 包含目录和收到的完整块字节数。`hits`、`compressedHits` 和 `joined` 分别表示复用解码块、重新解压和合并在途请求。两个缓存的当前载荷见 `cachedBytes` 和 `compressedBytes`。显式 `archive.trim()` 回收两层中的闲置内容。
 
 ## 每帧如何工作
 

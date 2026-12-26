@@ -2,6 +2,30 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { BudgetError, Memory } from "../src/index.ts";
 
+test("a local cache can discard one idle asset without dropping live work or its peers", async () => {
+  const memory = new Memory();
+  let serial = 0;
+  const first = memory.asset({ label: "block", ram: 40, create: () => ++serial });
+  const second = memory.asset({ label: "index", ram: 8, create: () => 0 });
+  second.acquire().release();
+  assert.equal(first.evict(), false);
+  const held = first.acquire();
+  assert.equal(first.evict(), false);
+  const { promise, resolve } = fence();
+  held.release(promise);
+  assert.equal(first.evict(), false);
+  resolve();
+  await promise;
+  assert.equal(first.evict(), true);
+  assert.equal(first.evict(), false);
+  assert.equal(memory.status().ram.idle, 8);
+  assert.equal(memory.status().evicted.manual, 1);
+  const restored = first.acquire();
+  assert.equal(restored.value, 2);
+  restored.release();
+  memory.close();
+});
+
 test("an in-flight reservation counts against the hard limits until work settles", async () => {
   const memory = new Memory({ ram: 64, vram: 100 });
   const ticket = memory.reserve("previous depth", { vram: 80 });

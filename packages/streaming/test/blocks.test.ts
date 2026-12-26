@@ -274,6 +274,70 @@ test("Rejection before download, failed integrity and stale range requests never
   assert.equal(memory.status().ram.used, baseline);
 });
 
+test("verified bytes can outlive decoded data and yield to RAM pressure without new traffic on a hit", async (t) => {
+  const host = await site();
+  t.after(host.close);
+  const memory = new Memory({ ram: 1024 ** 2, idleFrames: 2 });
+  await assert.rejects(openBlocks(host.entry, { compressedBytes: -1 }), RangeError);
+  const pack = await openBlocks(host.entry, {
+    memory,
+    compressedBytes: result.totalBytes,
+    cacheBytes: 0,
+  });
+  t.after(() => pack.destroy());
+  const { manifest, read } = pack.parts[0];
+  const signal = new AbortController().signal;
+  const root = manifest.pages[0];
+  const first = await read(root, signal);
+  assert.equal(pack.stats().cachedBytes, 0);
+  assert.ok(pack.stats().compressedBytes > 0);
+  assert.equal(pack.stats().compressedBytes, memory.status().ram.idle);
+  memory.advance();
+  assert.deepEqual(await read(root, signal), first);
+  memory.advance();
+  assert.equal(host.requests.length, 2);
+  assert.equal(pack.stats().compressedHits, 1);
+  assert.equal(pack.stats().loads, 1);
+  assert.ok(pack.stats().compressedBytes > 0);
+  const baseline = pack.stats().directoryBytes;
+  memory.reserve("Scene change", { ram: memory.status().ram.limit - baseline }).release();
+  assert.equal(pack.stats().compressedBytes, 0);
+  assert.equal(memory.status().evicted.pressure, 1);
+  assert.deepEqual(await read(root, signal), first);
+  assert.equal(host.requests.length, 3);
+  memory.advance();
+  memory.advance();
+  assert.equal(pack.stats().compressedBytes, 0);
+  assert.equal(memory.status().ram.used, baseline);
+  await read(root, signal);
+  const pending = read(root, signal);
+  pack.destroy();
+  await assert.rejects(pending, { name: "AbortError" });
+  await pack.idle();
+  assert.equal(memory.status().ram.used, 0);
+});
+
+test("the shared ledger can reclaim decoded blocks while preserving page copies", async (t) => {
+  const host = await site();
+  t.after(host.close);
+  const memory = new Memory();
+  const pack = await openBlocks(host.entry, { memory, compressedBytes: result.totalBytes });
+  t.after(() => pack.destroy());
+  const { manifest, read } = pack.parts[0];
+  const signal = new AbortController().signal;
+  const root = await read(manifest.pages[0], signal);
+  const { directoryBytes, cachedBytes, compressedBytes } = pack.stats();
+  assert.ok(compressedBytes > 0 && cachedBytes > 0);
+  assert.equal(memory.status().ram.idle, cachedBytes + compressedBytes);
+  memory.trim();
+  assert.equal(pack.stats().cached, 0);
+  assert.equal(pack.stats().compressedBytes, 0);
+  assert.equal(memory.status().ram.used, directoryBytes);
+  assert.deepEqual(await read(manifest.pages[0], signal), root);
+  pack.trim();
+  assert.equal(memory.status().ram.used, directoryBytes);
+});
+
 test("Root and refinement blocks share an LRU which releases its ledger entries on trim", async (t) => {
   const host = await site();
   t.after(host.close);

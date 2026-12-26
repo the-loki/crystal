@@ -1,6 +1,7 @@
 import type { Optional } from "@crystal/core";
 import { Memory, type Reservation } from "@crystal/resources";
 import type { MeshReader } from "./archive.ts";
+import { BlockCache } from "./block-cache.ts";
 import { bounded, type Digest, filename, limits, MiB, unpack } from "./block-codec.ts";
 import { type Chunk, type Location, parseDirectory } from "./block-directory.ts";
 import { download, expandedSize, inflate, validateDigest } from "./block-io.ts";
@@ -14,16 +15,13 @@ export interface BlockOptions {
   signal?: AbortSignal;
   maxLoads?: number;
   cacheBytes?: number;
+  compressedBytes?: number;
 }
 export interface BlockPart {
   readonly manifest: MeshManifest;
   readonly read: MeshReader;
 }
 
-interface Resident {
-  data: Uint8Array<ArrayBuffer>;
-  ticket: Reservation;
-}
 interface Client {
   accept: (bytes: Uint8Array<ArrayBuffer>) => void;
   reject: (reason: unknown) => void;
@@ -52,71 +50,66 @@ async function directory(source: BlockSource, memory: Memory, signal: AbortSigna
 }
 
 class Store {
-  readonly cache = new Map<string, Resident>();
+  readonly cache: BlockCache;
+  readonly compressed: BlockCache;
   readonly pending = new Map<string, Job>();
   readonly queue = new Set<Job>();
   readonly active = new Set<Promise<void>>();
   readonly memory: Memory;
   readonly url: URL;
-  readonly limit: number;
   readonly maxLoads: number;
   closed = false;
-  cachedBytes = 0;
-  metrics = { loads: 0, joined: 0, hits: 0, errors: 0, evictions: 0, downloaded: 0 };
+  metrics = { loads: 0, joined: 0, errors: 0, downloaded: 0 };
 
   constructor(
     source: BlockSource,
-    { memory = new Memory(), cacheBytes = 4 * MiB, maxLoads = 3 }: BlockOptions,
+    {
+      memory = new Memory(),
+      cacheBytes = 4 * MiB,
+      compressedBytes = 0,
+      maxLoads = 3,
+    }: BlockOptions,
   ) {
-    if (!Number.isSafeInteger(cacheBytes) || cacheBytes < 0)
-      throw RangeError("Invalid geometry cache size");
+    this.cache = new BlockCache(memory, "Geometry block", cacheBytes);
+    this.compressed = new BlockCache(memory, "Geometry block gzip", compressedBytes);
     this.maxLoads = bounded(maxLoads, 16);
-    this.limit = cacheBytes;
     this.memory = memory;
     this.url = source.url;
     this.metrics.downloaded = source.bytes;
   }
 
-  trim(target = 0) {
-    for (const [key, item] of this.cache) {
-      if (this.cachedBytes <= target) break;
-      this.cache.delete(key);
-      item.ticket.release();
-      this.cachedBytes -= item.data.byteLength;
-      this.metrics.evictions++;
-    }
+  trim() {
+    this.cache.trim();
+    this.compressed.trim();
   }
 
   async load({ chunk, controller, clients }: Job) {
     const { signal } = controller;
     const { sha256, bytes, unpacked, decoded, manifest } = chunk;
     // During decode the intermediate bytes coexist with the vertex dictionary and output.
-    const ram = bytes + 2 * unpacked;
-    const budget = this.memory.status().ram;
-    const available = budget.limit - budget.used + budget.idle;
-    if (available < ram + decoded) this.trim(this.cachedBytes + available - ram - decoded);
-    const scratch = this.memory.reserve("Geometry block decode", { ram });
-    let ticket: Optional<Reservation>;
+    const hit = this.compressed.get(sha256);
+    const ram = (hit ? 0 : bytes) + 2 * unpacked + decoded;
+    let scratch: Optional<Reservation>;
     try {
-      ticket = this.memory.reserve("Geometry block", { ram: decoded });
-      this.metrics.loads++;
-      const response = await download(new URL(filename(sha256), this.url), chunk, signal);
-      this.metrics.downloaded += bytes;
+      scratch = this.memory.reserve("Geometry block decode", { ram });
+      if (!hit) this.metrics.loads++;
+      const response =
+        hit?.value ?? (await download(new URL(filename(sha256), this.url), chunk, signal));
+      if (!hit) this.metrics.downloaded += bytes;
       if (expandedSize(response, limits.packed) !== unpacked)
         throw RangeError("Invalid geometry block length");
       const packed = await inflate(response, unpacked, signal);
       signal.throwIfAborted();
       const data = unpack(packed, chunk, manifest);
-      if (decoded <= this.limit) {
-        this.trim(this.limit - decoded);
-        this.cache.set(sha256, { data, ticket });
-        this.cachedBytes += decoded;
-        ticket = undefined;
-      }
+      // Transfer the verified arrays into reclaimable storage before notifying clients.
+      scratch.release();
+      if (!hit) this.compressed.put(sha256, response);
+      this.cache.put(sha256, data);
       for (const client of clients) client.accept(data);
     } finally {
-      scratch.release();
-      ticket?.release();
+      scratch?.release();
+      hit?.release();
+      if (this.closed) this.trim();
     }
   }
 
@@ -186,10 +179,11 @@ class Store {
       const key = chunk.sha256;
       const hit = this.cache.get(key);
       if (hit) {
-        this.metrics.hits++;
-        this.cache.delete(key);
-        this.cache.set(key, hit);
-        return hit.data.slice(start, start + bytes);
+        try {
+          return hit.value.slice(start, start + bytes);
+        } finally {
+          hit.release();
+        }
       }
       let job = this.pending.get(key);
       if (!job) {
@@ -252,8 +246,13 @@ export async function openBlocks(entry: BlockSource, options: BlockOptions = {})
       ...store.metrics,
       active: store.active.size,
       queued: store.queue.size,
-      cached: store.cache.size,
-      cachedBytes: store.cachedBytes,
+      hits: store.cache.hits,
+      cached: store.cache.entries.size,
+      cachedBytes: store.cache.bytes,
+      evictions: store.cache.evictions,
+      compressedBytes: store.compressed.bytes,
+      compressedHits: store.compressed.hits,
+      compressedEvictions: store.compressed.evictions,
       directoryBytes: store.closed ? 0 : table.ram,
       closed: store.closed,
     }),
