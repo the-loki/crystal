@@ -5,8 +5,19 @@ import { project } from "./camera.ts";
 import { finale } from "./cast.ts";
 import { comboSteps } from "./combat/damage.ts";
 import { clamp, distance } from "./combat/path.ts";
-import { active, type Combatant, combatant, stageAge, unit, ward } from "./combat/world.ts";
+import { boltContact } from "./combat/projectiles.ts";
+import { covers } from "./combat/threats.ts";
+import {
+  type Actor,
+  active,
+  type Combatant,
+  combatant,
+  stageAge,
+  unit,
+  ward,
+} from "./combat/world.ts";
 import type { Menu } from "./controls/bindings.ts";
+import type { CombatStep } from "./fx/types.ts";
 import type { HudState } from "./hud/layout.ts";
 
 function action(hero: Combatant, stroke: number): HudState["action"] {
@@ -23,6 +34,33 @@ function action(hero: Combatant, stroke: number): HudState["action"] {
     return { button, progress, window: hasTag(hero.kit, "evading") };
 }
 
+type Hazards = Pick<CombatStep, "warnings" | "projectiles">;
+
+function incoming(hero: Actor, m: Float32Array, { warnings, projectiles }: Hazards) {
+  let best: HudState["danger"];
+  function consider(source: Vec3, phase: number) {
+    if (best && best.phase >= phase) return;
+    const at = project(m, source);
+    if (at && at.x > 0.015 && at.x < 0.985 && at.y > 0.015 && at.y < 0.985) return;
+    const x = source[0] - hero.x,
+      z = source[2] - hero.z;
+    // Normalizing the ground projections keeps pitch and aspect out of the bearing.
+    const side = (m[0] * x + m[8] * z) / Math.hypot(m[0], m[8]);
+    const front = (m[3] * x + m[11] * z) / Math.hypot(m[3], m[11]);
+    best = { angle: Math.atan2(side, front), phase };
+  }
+  if (warnings)
+    for (const w of warnings) {
+      if (w.source && covers(w, hero)) consider(w.source, w.phase);
+    }
+  if (projectiles)
+    for (const shot of projectiles) {
+      const t = boltContact(hero, shot, 0.81);
+      if (t !== undefined) consider(shot.position, 1 - t / 0.81);
+    }
+  return best;
+}
+
 export function display(
   world: World,
   heads: Vec3[],
@@ -31,6 +69,7 @@ export function display(
   height: number,
   time: number,
   menu: Menu,
+  hazards?: Hazards,
 ): HudState {
   const s = world.singleton(ward);
   const hero = combatant(world, s.hero);
@@ -76,6 +115,10 @@ export function display(
     energy: meter.energy * 0.01,
     stamina: meter.stamina * 0.01,
     flasks: meter.flasks,
+    danger:
+      phase === "play" && hud && !menu.paused && hazards
+        ? incoming(hero.body, matrix, hazards)
+        : undefined,
     damage: clamp(1 - (s.tick - hero.body.hurt) / 27),
     parry: clamp(1 - (s.tick - s.riposte) / 32),
     flash: clamp((s.expires - s.tick) / 18),

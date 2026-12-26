@@ -1,4 +1,4 @@
-import { enemyMeters, type HudState, notice, type View } from "./layout.ts";
+import { enemyMeters, type HudState, indicator, notice, type View } from "./layout.ts";
 import { bone, bronze, deep, gold, ink, jade, type Paint, rose, tint, turn } from "./paint.ts";
 
 export const shrines = {
@@ -181,9 +181,46 @@ function impact(p: Paint, v: View, s: HudState) {
   p.fade(w * 0.863, 0, w * 0.137, h, clear, edge);
 }
 
+function warning(p: Paint, v: View, { danger, boss }: HudState) {
+  if (!danger) return;
+  const { angle, phase } = danger;
+  const { x, y, dx, dy, k } = indicator(v, angle, !!boss);
+  const radius = Math.min(v.w, v.h) * 0.29;
+  const cx = x - dx * radius,
+    cy = y - dy * radius;
+  const hot = phase ** 3;
+  const stretch = (16 + hot * 9) * k;
+  p.glow(x, y, 86 * k, 71 * k, tint(ink, 0.79));
+  p.glow(x, y, 47 * k, 42 * k, tint(rose, 0.32 + 0.49 * hot));
+  const sweep = ((32 + phase * 18) * k) / radius;
+  p.arc(
+    cx,
+    cy,
+    radius,
+    5 * k,
+    tint(ink, 0.85),
+    sweep / Math.PI,
+    tint(ink, 0.85),
+    angle - Math.PI / 2 - sweep,
+  );
+  p.arc(cx, cy, radius, 2.7 * k, rose, sweep / Math.PI, rose, angle - Math.PI / 2 - sweep);
+  const u = x + dx * stretch,
+    w = y + dy * stretch;
+  for (const side of [-1, 1]) {
+    const a = x + side * dy * 22 * k,
+      b = y - side * dx * 22 * k;
+    p.line(a, b, u, w, ink, 7.8 * k);
+    p.line(a, b, u, w, rose, 5.4 * k);
+    p.line(a, b, u, w, tint(bone, phase), 1.79 * k);
+  }
+  p.diamond(x, y, 6.87 * k, ink);
+  p.diamond(x, y, 4.78 * k, phase > 0.72 ? bone : gold);
+}
+
 export function battle(p: Paint, v: View, s: HudState) {
   impact(p, v, s);
   opponents(p, v, s);
+  warning(p, v, s);
   vitals(p, v, s);
   location(p, v, s);
   bossBar(p, v, s);

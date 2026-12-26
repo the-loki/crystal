@@ -195,3 +195,29 @@ test("shield and wing close-ups avoid the knight's chest during a continuous tur
     }
   }
 });
+
+test("a reversed slam leaves room beneath the cloak for a warning and the warden meter", async () => {
+  const { s } = await trial();
+  s.stage = "warden";
+  s.tick = 317;
+  s.entered = 0;
+  s.spanClear = s.courtClear = 0;
+  const hero = { position: [0, 0, 54] as Vec3, time: 5.29, yaw: Math.PI };
+  for (const aspect of [16 / 9, 390 / 844]) {
+    for (const phase of [0.03, 0.27, 0.57, 0.72]) {
+      for (const heading of [2.99, Math.PI, 3.34]) {
+        s.yaw = s.previousYaw = heading;
+        const boss = {
+          position: [0, 0, 57.17] as Vec3,
+          time: 5.29,
+          yaw: Math.PI,
+          phase,
+          action: "slam" as const,
+        };
+        const { camera } = frameCamera(s, hero, aspect, 1, { 5: boss });
+        const feet = project(camera.viewProjection, hero.position);
+        assert.ok(feet && feet.y < 0.719, JSON.stringify({ feet, aspect, heading, phase }));
+      }
+    }
+  }
+});

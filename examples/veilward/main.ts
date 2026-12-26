@@ -38,7 +38,7 @@ async function install(engine: Engine<WardInput>, screen: Screen) {
     systems: [],
     requires: ["veilward.scenery", "veilward.audio"],
     draw(frame) {
-      const { heads, camera, time } = scene.draw(frame);
+      const { heads, camera, time, hazards } = scene.draw(frame);
       const { encoder, view, width, height } = frame;
       const visible =
         menu.paused || (session.hud && session.phase !== "play" && !finishing(session));
@@ -52,7 +52,7 @@ async function install(engine: Engine<WardInput>, screen: Screen) {
         view,
         width,
         height,
-        display(engine.world, heads, camera.viewProjection, width, height, time, menu),
+        display(engine.world, heads, camera.viewProjection, width, height, time, menu, hazards),
       );
     },
     dispose: hud.destroy,

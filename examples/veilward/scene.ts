@@ -18,7 +18,7 @@ import { type Encounter, impact, sound, type Turn, ward } from "./combat/world.t
 import { templeAssets, templeScan } from "./content.ts";
 import type { WardInput } from "./controls/index.ts";
 import { createFoes, foeSurfaceWGSL } from "./foes/index.ts";
-import { combatSurfaceWGSL, createCombatFX } from "./fx/index.ts";
+import { type CombatStep, combatSurfaceWGSL, createCombatFX } from "./fx/index.ts";
 import { createHero, heroSockets, heroSurfaceWGSL } from "./hero/index.ts";
 import { conditions, lanterns, weather } from "./lighting.ts";
 import { createRain, rainSurfaceWGSL, thunder } from "./rain/index.ts";
@@ -91,6 +91,7 @@ function production(game: Game, stage: Stage, scans: Scans) {
     const foes = scope.own(createFoes(renderer));
     const rain = scope.own(createRain(renderer, { device, memory }));
     const effects = scope.own(createCombatFX(renderer, { memory }));
+    let hazards: Pick<CombatStep, "projectiles" | "warnings"> = {};
     let previous = -1,
       cut = "",
       revision = -1,
@@ -102,6 +103,7 @@ function production(game: Game, stage: Stage, scans: Scans) {
         results = complete;
         effects.reset();
         rain.reset();
+        hazards = {};
         revision = s.revision;
       }
       if (s.phase === "title" || results) return;
@@ -118,12 +120,12 @@ function production(game: Game, stage: Stage, scans: Scans) {
         rain.footprint(sole, time, hero.yaw, kind === "step" ? 1 : 1.68);
         break;
       }
+      hazards = { projectiles: projectiles(world), warnings: warnings(world, s) };
       effects.step({
         time,
         ...actors,
         hits: Array.from(step.events.read(impact), (e) => e.value),
-        projectiles: projectiles(world),
-        warnings: warnings(world, s),
+        ...hazards,
       });
     }
     let displayed: readonly Batch[] = [];
@@ -160,7 +162,7 @@ function production(game: Game, stage: Stage, scans: Scans) {
       });
       cut = key;
       previous = time;
-      return { heads: enemies.map((e) => e.head), camera, time };
+      return { heads: enemies.map((e) => e.head), camera, time, hazards };
     }
     async function stats() {
       const {

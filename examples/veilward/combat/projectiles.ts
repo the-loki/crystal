@@ -5,6 +5,7 @@ import type { CombatProjectile } from "../fx/types.ts";
 import { receive } from "./harm.ts";
 import { clamp } from "./path.ts";
 import {
+  type Actor,
   type Combatant,
   combatant,
   type Encounter,
@@ -53,23 +54,26 @@ export function launch(step: Turn, foe: Combatant) {
   sound(step, "launch", p);
 }
 
+export function boltContact(p: Actor, shot: CombatProjectile, dt: number) {
+  const [x, y, z] = shot.position;
+  const [dx, dy, dz] = shot.velocity;
+  const t = clamp(((p.x - x) * dx + (p.z - z) * dz) / Math.max(0.00001, dx * dx + dz * dz), 0, dt);
+  const vertical = y + dy * t - p.y;
+  const hit =
+    vertical >= -0.12 &&
+    vertical <= 1.94 &&
+    Math.hypot(x + dx * t - p.x, z + dz * t - p.z) <= p.radius + (shot.radius ?? 0.18);
+  if (hit) return t;
+}
+
 export function fly(step: Turn, s: Encounter, hero: Combatant) {
   const { world, dt } = step;
   const p = hero.body;
   world.query(bolt).each((id, b) => {
     const [x, y, z] = b.position;
     const [dx, dy, dz] = b.velocity;
+    const hit = boltContact(p, b, dt) !== undefined;
     b.position = [x + dx * dt, y + dy * dt, z + dz * dt];
-    const t = clamp(
-      ((p.x - x) * dx + (p.z - z) * dz) / Math.max(0.00001, dx * dx + dz * dz),
-      0,
-      dt,
-    );
-    const vertical = y + dy * t - p.y;
-    const hit =
-      vertical >= -0.12 &&
-      vertical <= 1.94 &&
-      Math.hypot(x + dx * t - p.x, z + dz * t - p.z) <= p.radius + 0.18;
     if (hit) receive(step, s, hero, combatant(world, b.owner), "bolt");
     if (hit || ++b.age > 144 || b.position[1] < 0) world.defer(() => world.destroy(id));
   });

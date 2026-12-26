@@ -47,13 +47,21 @@ function range(world: World, s: Encounter, foe: Combatant): CombatWarning[] {
     const center = { x: p.x, z: p.z };
     move(center, p.yaw, 2.7);
     return [
-      { kind: skill, position: position(center), radius: s.fury ? 4.22 : 3.61, phase, stage },
+      {
+        kind: skill,
+        source: position(p, 1.24),
+        position: position(center),
+        radius: s.fury ? 4.22 : 3.61,
+        phase,
+        stage,
+      },
     ];
   }
   if (skill === "strike" || skill === "sweep")
     return [
       {
         kind: skill,
+        source: position(p, 1.24),
         position: position(p),
         yaw: p.yaw,
         halfAngle: skill === "strike" ? 0.92 : 1.48,

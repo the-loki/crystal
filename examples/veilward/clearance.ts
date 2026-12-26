@@ -131,7 +131,10 @@ export function reframe(
   const tan = Math.tan(fov / 2);
   const before = Math.atan2(eye[1] - floor, depth(eye, target, hero)) - tilt(eye, target);
   const blend = clamp((1 - t) * 2);
-  const bottom = (Math.tan(before) / tan) * (1 - blend) + (0.66 - 0.036 * boss) * blend;
+  // Clear the cloak and the indicator when the orbit is pushed toward the knight.
+  const raised = (1 - boss * face) * ease(0.82, 0.39, t);
+  const bottom =
+    (Math.tan(before) / tan) * (1 - blend) + (0.66 - 0.036 * boss - 0.252 * raised) * blend;
   const half = Math.max(tan, aperture(feet - top, bottom));
   const pitch = feet - Math.atan(bottom * half);
   const along = Math.hypot(target[0] - position[0], target[2] - position[2]);

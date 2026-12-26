@@ -39,6 +39,7 @@ export interface HudState {
   kills: number;
   deaths: number;
   flasks: number;
+  danger?: Optional<{ angle: number; phase: number }>;
   damage: number;
   parry: number;
   flash: number;
@@ -226,4 +227,17 @@ export function hit(
     if (b.round ? dx * dx + dy * dy <= 0.25 : Math.max(Math.abs(dx), Math.abs(dy)) <= 0.5)
       return b.action;
   }
+}
+
+export function indicator(v: View, angle: number, boss = false) {
+  const k = v.compact ? 0.765 : 1;
+  const dx = Math.sin(angle),
+    dy = -Math.cos(angle);
+  const x = v.w * (0.5 + dx * (v.portrait ? 0.321 : v.compact ? 0.219 : 0.356));
+  // Round the bottom corners so that a rear bolt stays beneath the boots on short displays.
+  const down = dy > 0 ? dy * (2 - dy) : dy;
+  const y = v.portrait
+    ? Math.max(184, 0.245 * v.h) + dy * 0.046 * v.h
+    : v.h * (v.compact ? 0.567 + 0.366 * down : boss ? 0.51 + 0.293 * dy : 0.546 + 0.352 * dy);
+  return { x, y, dx, dy, k };
 }

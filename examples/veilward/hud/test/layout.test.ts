@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { stickRadius, wardRank } from "../index.ts";
-import { controls, enemyMeters, hit, notice, viewport } from "../layout.ts";
+import { controls, enemyMeters, hit, indicator, notice, viewport } from "../layout.ts";
 
 test("a thumb can reach each combat action without crossing into another control", () => {
   for (const [width, height] of [
@@ -181,6 +181,39 @@ test("the restart control avoids the raised blade, chest, cloak and boots", () =
       assert.ok(v.portrait ? x === v.w / 2 : x > v.w * 0.22 && x < v.w * 0.31);
       assert.equal(hit(buttons, x * v.scale, (r.y + r.height / 2) * v.scale, v.scale), "restart");
       assert.equal(hit(buttons, (v.portrait ? 0.5 : 0.72) * w, 0.64 * h, v.scale), undefined);
+    }
+  }
+});
+
+test("the danger arrow clears touch buttons and the resting stick throughout a turn", () => {
+  for (const [w, h] of [
+    [844, 390],
+    [667, 375],
+    [390, 844],
+    [320, 620],
+    [800, 800],
+    [1024, 768],
+    [768, 1024],
+    [2560, 1440],
+  ]) {
+    const v = viewport(w, h, true);
+    const buttons = controls(v, { phase: "play", paused: false, hud: true });
+    for (let i = 0; i < 180; i++) {
+      const { x, y, dx, dy, k } = indicator(v, (i * Math.PI) / 90);
+      for (const [a, b] of [
+        [x, y],
+        [x + dx * 25 * k, y + dy * 25 * k],
+        [x + dy * 22 * k, y - dx * 22 * k],
+        [x - dy * 22 * k, y + dx * 22 * k],
+      ]) {
+        assert.ok(a > 4 && a < v.w - 4 && b > 4 && b < v.h - 4);
+        assert.ok(Math.hypot(a - 93, b - v.h + 97) > 59);
+        for (const pad of buttons) {
+          if (!pad.round) continue;
+          const dist = Math.hypot(a - pad.x - pad.width / 2, b - pad.y - pad.height / 2);
+          assert.ok(dist > pad.width / 2 + 5, JSON.stringify({ w, h, i, a, b, pad }));
+        }
+      }
     }
   }
 });
