@@ -1,6 +1,7 @@
 import type { Optional } from "@crystal/core";
 import type { Vec3 } from "@crystal/geometry";
 import { type FoeInput, foeSockets } from "../foes/pose.ts";
+import { dialCenter } from "../temple/clock.ts";
 import { blend, clamp, energy, hash, ice, plus, tau, unit, up } from "./light.ts";
 import type { GlowMesh } from "./mesh.ts";
 import { Ribbon } from "./ribbon.ts";
@@ -42,6 +43,50 @@ type Cast = {
   phase: number;
   floor: number;
 };
+function siphon(mesh: GlowMesh, { core, phase, color }: Cast, time: number) {
+  const gain = clamp((phase - 0.142) * 3.4) * clamp((0.851 - phase) * 7.1);
+  if (!gain) return;
+  for (const side of [-1, 1]) {
+    const point = (t: number): Vec3 => {
+      const [x, y, z] = blend(dialCenter, core, t);
+      const a = side * 1.14 + phase * 6.86 - t * 5.4;
+      const arch = Math.sin(t * Math.PI);
+      return [
+        x +
+          side * (6.23 * (1 - t) + 0.53 * t + arch * (6.31 + side * 1.47)) +
+          arch * 2.26 * Math.sin(a),
+        y - 5.56 * (1 - t) + arch * (3.48 * Math.cos(a) - 1.43),
+        z - 3.17 * (1 - t),
+      ];
+    };
+    let from = point(0);
+    for (let i = 1; i <= 18; i++) {
+      const q = point(i / 18);
+      const arrival = (phase * 3.41 - i / 18 + 1) % 1;
+      const pulse = clamp(1 - 6.37 * arrival);
+      const width = 0.067 + gain * (0.115 + 0.167 * pulse);
+      const power = gain * (1.17 + 2.51 * pulse);
+      mesh.stroke(from, q, width * 3.7, color, 0.29 * power);
+      arc(
+        mesh,
+        from,
+        q,
+        blend(color, ice, pulse),
+        width,
+        Math.floor(time * 13) * 109 + side * i * 105,
+        power,
+        5,
+      );
+      if (pulse > 0.27) mesh.sprite(q, 0.72 + pulse * 0.68, ice, pulse * gain * 0.97);
+      const strand =
+        side * (2.62 + Math.sin(phase * 22.41 + i * 1.31)) * Math.sin((Math.PI * i) / 18);
+      const trail = plus(q, [Math.cos(i), Math.sin(i + time * 6), 0.41], strand);
+      arc(mesh, from, trail, color, 0.059, side * i * 153, power * 0.46, 6);
+      from = q;
+    }
+  }
+}
+
 function sparks(mesh: GlowMesh, cast: Cast, time: number, slot: number) {
   const { kind, tip, base, core, color, gain, phase } = cast;
   const seed = (Math.floor(time * 19) + slot * 61) * 511;
@@ -66,7 +111,8 @@ function sparks(mesh: GlowMesh, cast: Cast, time: number, slot: number) {
       arc(mesh, end, center, color, 0.042, seed + i * 117, gain, 11);
       mesh.sprite(end, 0.14, color, gain * 0.7);
     }
-    if (!rising) mesh.ring(center, up, r * 0.69, 0.038, ice, 0.82 * gain);
+    if (rising) siphon(mesh, cast, time);
+    else mesh.ring(center, up, r * 0.69, 0.038, ice, 0.82 * gain);
     return;
   }
   const focus = blend(base, tip, 0.731);

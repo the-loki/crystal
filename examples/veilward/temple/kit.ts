@@ -34,7 +34,7 @@ export interface Site {
     matrices?: Float32Array[],
   ): Batch & { instances: Instance[]; revision: number };
 }
-export type Update = (eye: Vec3, time: number) => void;
+export type Update = (eye: Vec3, time: number, storm?: number) => void;
 export function mapStone(data: MeshData, meters: number) {
   const v = data.vertices;
   for (let i = 0; i < v.length; i += 12) {

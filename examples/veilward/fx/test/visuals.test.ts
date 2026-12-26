@@ -475,3 +475,29 @@ test("Six rising sword tips follow the leading edge without displacing telegraph
   fx.destroy();
   assert.equal(memory.usage().ram.used, 0);
 });
+
+test("aether crosses the shrine from the broken dial only while the warden unfolds", () => {
+  const rig = stage(),
+    fx = createCombatFX(rig.renderer);
+  function depth(phase: number) {
+    const v = scene(35 + phase);
+    Object.assign(v.foes[5], {
+      visible: true,
+      position: [3, 2, 56],
+      yaw: Math.PI,
+      action: "awaken",
+      phase,
+      stage: 2,
+    });
+    fx.step(v);
+    fx.update([0, 3, 42], v.time);
+    assert.equal(fx.stats.discarded, 0);
+    return vertices(fx, rig).filter((_, i) => i % 12 === 2);
+  }
+  assert.ok(depth(0.06).every((z) => z < 65));
+  const middle = depth(0.53);
+  assert.ok(middle.some((z) => z > 78));
+  assert.ok(middle.some((z) => z > 66 && z < 70));
+  assert.ok(depth(0.91).every((z) => z < 65));
+  fx.destroy();
+});

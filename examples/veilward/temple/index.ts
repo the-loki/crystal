@@ -81,9 +81,9 @@ export function createTemple(
     batches.length = plants.length = animated.length = 0;
   }
   const animated: Update[] = [];
-  function update(eye: Vec3, time: number) {
+  function update(eye: Vec3, time: number, storm = 0) {
     if (closed) throw Error("Temple has been disposed");
-    for (const run of animated) run(eye, time);
+    for (const run of animated) run(eye, time, storm);
   }
   try {
     platform(site);

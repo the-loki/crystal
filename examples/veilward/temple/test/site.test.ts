@@ -612,3 +612,24 @@ test("Only the solid walkway casts the shadow of the thin pavement and inlaid de
   }
   scene.destroy();
 });
+
+test("the rear mechanism follows wing extension even when the time sample is unchanged", () => {
+  const { art, renderer } = stage();
+  const scene = createTemple(renderer, art);
+  function face(extension: number) {
+    scene.update([0, 2, 47], 35, extension);
+    return scene.batches.flatMap(({ instances }) =>
+      instances
+        .filter((i) => i.model[14] === 86 && i.model[13] > 10)
+        .map(({ model, emissive }) => ({ model: Array.from(model), light: emissive ?? 0 })),
+    );
+  }
+  const dawn = face(0),
+    eclipse = face(1);
+  assert.ok(dawn.length >= 5);
+  assert.ok(dawn.every((i) => i.light === 0));
+  assert.ok(eclipse.filter((i) => i.light > 0.8).length >= 5);
+  assert.ok(eclipse.filter((i, k) => Math.abs(i.model[0] - dawn[k].model[0]) > 0.2).length >= 2);
+  assert.deepEqual(face(0), dawn);
+  scene.destroy();
+});
