@@ -326,3 +326,62 @@ test("An interrupted replay releases the input lock", async () => {
   game.send("retry");
   assert.equal(game.inspect().pending, 1);
 });
+
+test("A recording stops at a full tick when its input, time or content limit is exceeded", async () => {
+  for (const limits of [
+    { maxTicks: 1 },
+    { maxInputs: 2 },
+    { accept: (batch: readonly string[]) => !batch.includes("blocked") },
+  ]) {
+    const game = new Game<string>();
+    const finish = game.record(limits);
+    game.send("go");
+    await game.step();
+    game.send("more");
+    game.send("blocked");
+    await game.step(3);
+    assert.equal(game.tick, 4);
+    const tape = finish();
+    assert.equal(tape.truncated, true);
+    assert.equal(tape.endTick, 1);
+    assert.deepEqual(tape.events, [{ tick: 1, inputs: ["go"] }]);
+    const other = new Game<string>();
+    await other.replay(tape);
+    assert.equal(other.tick, 1);
+    assert.throws(finish, /stopped/);
+  }
+});
+
+test("Recording one command at the last permitted tick preserves an exact tape", async () => {
+  const game = new Game<number>();
+  assert.throws(() => game.record({ maxTicks: 0 }), /maxTicks/);
+  assert.throws(() => game.record({ maxInputs: 1.2 }), /maxInputs/);
+  const finish = game.record({ maxTicks: 3, maxInputs: 1 });
+  await game.step(2);
+  game.send(4);
+  await game.step();
+  const tape = finish();
+  assert.deepEqual(tape, {
+    seed: 1,
+    hz: 60,
+    plugins: [],
+    endTick: 3,
+    events: [{ tick: 3, inputs: [4] }],
+  });
+});
+
+test("A recording filter failure truncates the tape without interrupting the game", async () => {
+  const game = new Game<number>();
+  const finish = game.record({
+    accept() {
+      throw Error("Unrepresentable input");
+    },
+  });
+  game.send(1);
+  await game.step(3);
+  assert.equal(game.tick, 3);
+  assert.equal(game.paused, false);
+  const tape = finish();
+  assert.equal(tape.endTick, 0);
+  assert.equal(tape.truncated, true);
+});

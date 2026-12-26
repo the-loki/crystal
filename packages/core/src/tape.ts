@@ -9,6 +9,13 @@ export interface Tape<Input> {
   plugins: string[];
   events: TapeEvent<Input>[];
   endTick: number;
+  truncated?: boolean;
+}
+
+export interface RecordingOptions<Input> {
+  maxTicks?: number;
+  maxInputs?: number;
+  accept?(inputs: readonly Input[]): boolean;
 }
 
 export function validateTape<T>(tape: Tape<T>, hz: number, seed: number, plugins: string[]) {

@@ -1,5 +1,11 @@
 import { EventBatch, type StepEvents } from "./events.ts";
-import { randomStream, type Tape, type TapeEvent, validateTape } from "./tape.ts";
+import {
+  type RecordingOptions,
+  randomStream,
+  type Tape,
+  type TapeEvent,
+  validateTape,
+} from "./tape.ts";
 import type { Optional } from "./types.ts";
 import { World } from "./world.ts";
 
@@ -59,7 +65,7 @@ export class Game<Input = never> {
   paused = false;
   readonly seed: number;
   #random: () => number;
-  #events: Optional<TapeEvent<Input>[]>;
+  #recording: Optional<(inputs: Input[]) => Optional<() => void>>;
   #tick = 0;
   #lastEvents: { name: string; count: number }[] = [];
   #running: "idle" | "step" | "replay" = "idle";
@@ -95,7 +101,7 @@ export class Game<Input = never> {
 
   use(plugin: Plugin<Input>) {
     this.#ready();
-    if (this.#events) throw Error("Cannot change plugins while recording");
+    if (this.#recording) throw Error("Cannot change plugins while recording");
     if (!plugin.name || this.#plugins.has(plugin.name))
       throw Error(`Invalid or duplicate plugin: ${plugin.name}`);
     for (const name of plugin.requires ?? []) {
@@ -108,7 +114,7 @@ export class Game<Input = never> {
 
   async unuse(name: string) {
     this.#ready();
-    if (this.#events) throw Error("Cannot change plugins while recording");
+    if (this.#recording) throw Error("Cannot change plugins while recording");
     for (const plugin of this.#plugins.values()) {
       if (plugin.requires?.includes(name)) throw Error(`${plugin.name} requires ${name}`);
     }
@@ -135,6 +141,7 @@ export class Game<Input = never> {
     this.#plugins.clear();
     this.#systems = [];
     this.#pending = [];
+    this.#recording = undefined;
     if (errors.length) throw new AggregateError(errors, "Plugin cleanup failed");
   }
 
@@ -157,19 +164,56 @@ export class Game<Input = never> {
 
   #fresh() {
     this.#ready();
-    if (this.#tick || this.#pending.length || this.#events) throw Error("A fresh game is required");
+    if (this.#tick || this.#pending.length || this.#recording)
+      throw Error("A fresh game is required");
   }
 
-  record(): () => Tape<Input> {
+  record({
+    maxTicks = 36_000,
+    maxInputs = 16_384,
+    accept,
+  }: RecordingOptions<Input> = {}): () => Tape<Input> {
     this.#fresh();
-    const events: TapeEvent<Input>[] = [];
-    this.#events = events;
-    const plugins = [...this.#plugins.keys()];
+    count(maxTicks, "maxTicks");
+    let remaining = count(maxInputs, "maxInputs");
+    const tape: Tape<Input> = {
+      seed: this.seed,
+      hz: this.hz,
+      plugins: [...this.#plugins.keys()],
+      events: [],
+      endTick: 0,
+    };
+    function allowed(batch: Input[]) {
+      try {
+        return !accept || accept(batch) === true;
+      } catch {
+        return false;
+      }
+    }
+    // Copy before systems run, but publish only after the entire tick succeeds.
+    const prepare = (inputs: Input[]) => {
+      if (tape.truncated) return;
+      const tick = this.#tick + 1;
+      const overflow = tick > maxTicks || inputs.length > remaining;
+      const batch = !overflow && inputs.length ? structuredClone(inputs) : undefined;
+      return () => {
+        if (overflow || (batch && !allowed(batch))) {
+          tape.truncated = true;
+          return;
+        }
+        tape.endTick = tick;
+        if (batch) {
+          tape.events.push({ tick, inputs: batch });
+          remaining -= batch.length;
+        }
+      };
+    };
+    this.#recording = prepare;
     return () => {
       this.#ready();
-      if (this.#events !== events) throw Error("Recording stopped");
-      this.#events = undefined;
-      return { seed: this.seed, hz: this.hz, plugins, events, endTick: this.#tick };
+      if (this.#recording !== prepare) throw Error("Recording stopped");
+      this.#recording = undefined;
+      return tape;
     };
   }
 
@@ -191,8 +235,7 @@ export class Game<Input = never> {
     try {
       for (let i = 0; i < times; i++) {
         if (replay?.[next]?.tick === this.#tick + 1) this.#pending = replay[next++].inputs;
-        const recorded =
-          this.#events && this.#pending.length ? structuredClone(this.#pending) : undefined;
+        const commit = this.#recording?.(this.#pending);
         const events = new EventBatch(this.#tick + 1);
         const frame = {
           events,
@@ -242,7 +285,7 @@ export class Game<Input = never> {
         }
         this.#tick = frame.tick;
         this.#lastEvents = events.close();
-        if (recorded) this.#events?.push({ tick: frame.tick, inputs: recorded });
+        commit?.();
       }
     } catch (error) {
       this.paused = true;
