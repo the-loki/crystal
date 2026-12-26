@@ -1,4 +1,4 @@
-# 分页几何与山地远景
+# 静态模型流送与山地远景
 
 `@crystal/streaming` 按视图选择一组能覆盖完整模型的几何页。每个驻留页持有一个 `@crystal/renderer` 网格。CPU 管理层级和异步请求，GPU 继续对送入渲染器的实例执行相机与光源剔除，再间接绘制。游戏世界仍持有地形参数与相机状态，页面驻留属于呈现侧缓存。
 
@@ -39,20 +39,93 @@ renderer.render(encoder, target, {
 - `skirt` 是沿页边向下延伸的世界距离，默认边长的 1/64，设为 0 关闭。陡坡上需根据相邻层最大高度差调整。裙边遮挡接缝，无法保证从地形下方观察时连续。
 - `rootError` 是根层的世界误差估计，默认边长的 1/32，每层减半。内置源用四角和中心高度加误差余量估计纵向范围。存在尖峰时应提高估计或改用预计算包围盒。
 
+## 把岩石、建筑等静态网格编译成页
+
+离线将每个材质组整理为一个共享索引的 `MeshData`。编译器有独立入口，运行游戏只需加载目录和选中的页。
+
+```ts
+import { compileMesh } from "@crystal/streaming/compiler";
+
+const { manifest, pages } = compileMesh(mesh, { leafTriangles: 2048 });
+const directory = JSON.stringify(manifest);
+const data = new Blob(pages);
+```
+
+将 `directory` 保存为 `cliff.json`，`data` 保存为 `cliff.bin`。也可以按顺序把每个 `pages[i]` 直接写入同一个二进制文件，页间不加填充。目录和载荷应使用同一个版本化 URL 前缀，避免旧缓存配上新目录。下面的例子要求同源服务器支持以原始字节偏移返回范围响应。
+
+```ts
+import { type MeshManifest, type MeshReader, openMesh } from "@crystal/streaming";
+
+const directory = await fetch("/assets/v1/cliff.json");
+if (!directory.ok) throw Error("Cannot load mesh directory");
+const manifest: MeshManifest = await directory.json();
+const read: MeshReader = async ({ offset, bytes }, signal) => {
+  const range = `${offset}-${offset + bytes - 1}`;
+  const response = await fetch("/assets/v1/cliff.bin", {
+    headers: { Range: `bytes=${range}` },
+    signal,
+  });
+  if (response.status !== 206 || !response.headers.get("Content-Range")?.startsWith(`bytes ${range}/`)) {
+    throw Error("Expected the requested mesh range");
+  }
+  return new Uint8Array(await response.arrayBuffer());
+};
+const cliff = await openMesh(renderer, manifest, read, {
+  memory: engine.resources,
+  surface: "stone",
+  instance: { model },
+  maxBytes: 16 * 1024 * 1024,
+  maxLoads: 8,
+});
+
+// Update before encoding a frame.
+const batches = cliff.update({
+  position: camera.position, viewProjection: camera.viewProjection,
+  height: pixelHeight, fovY: 0.9, errorPixels: 4,
+});
+```
+
+`openMesh` 校验目录、申请根页 RAM、异步读取根页并返回普通 `GeometryStream`。传入的 `signal` 用于取消打开过程。后续子请求有独立信号，销毁时用 `cliff.destroy()` 取消。可把 `read` 换成文件或工作线程读取，每次返回字节数严格匹配且起始偏移四字节对齐的 `Uint8Array`。运行时还会检查索引、属性数值和顶点包围盒。文件来源、版本及内容完整性由资产管线负责。
+
+- `instance.model` 为根实例的静态列主序仿射矩阵，省略 `instance` 使用单位矩阵。构造时复制矩阵，按世界包围盒选页，用线性部分最大伸长的上界放大误差。不同摆放各自开流，每条流独立驻留网格。可经 `batch` 传入贴图、PBR 参数或 `castShadow` 等共用选项，调用者负责贴图寿命。
+- 版本 1 的 `manifest.pages` 以编号索引，0 为根。每条记录含 `offset/bytes`、顶点和三角数、原始模型局部包围盒、误差、子页编号。每页按小端依次写 12 个 float32 每顶点的主通道、可选的 4 个 float32 切线、可选的 1 个 float32 透明度，末尾每三角形 3 个本页 uint32 索引。可选通道由目录的 `tangents` 和 `vertexAlpha` 统一声明。
+- `leafTriangles` 可取 4 到 65536，默认 2048。按质心跨度最长的轴二分整三角形，分割过偏时用中位数。自下而上合并后，尝试沿边把单一闭合扇区的顶点折叠至邻点。按局部面平面距离、边长和属性差选取，约束邻接、绕序、UV 朝向与三角形形状。没有可行折叠的精确子树合成一页。因此数值是分区目标，粗页和不可化简的叶页都可能更大。
+- 分区边缘始终保留原始边和顶点属性。兄弟合并后才能简化内部接缝，且一组兄弟一起替换父级。对原始边一致、绕序一致的流形网格，相邻层级沿共享边逐点吻合。UV 接缝、硬边、开放轮廓和高连接度扇区限制化简率。逐面拆点的三角形集合可能只剩一张完整页。编译器不焊接、不修补原资产的 T 形接缝，也不验证全局自交。各层须使用相同变换及一致的顶点位移，当前范围为静态模型。
+- 叶页误差为 0。每次 `a → b` 后，保留顶点的位移界为 `max(r[b], r[a] + |a-b|)`，页误差取折叠与子页中的最大值。该保守量约束原顶点沿折叠链的空间位移。它无法保证法线、材质、阴影或最终像素的偏差。阈值很小时应预留祖先页占用并核查 `budgetLimited`。
+- 设计参考 [meshoptimizer 的边界约束](https://github.com/zeux/meshoptimizer#simplification)、[CGAL 的边折叠说明](https://doc.cgal.org/latest/Surface_mesh_simplification/index.html)和 [Garland 与 Heckbert 的平面误差工作](https://www.cs.cmu.edu/~garland/quadrics/)。此处直接计算局部平面距离，未实现完整二次误差矩阵优化。编译器用 TypeScript 实现，编译时持有各层未压缩载荷和临时拓扑表，建议在离线构建阶段运行。
+
+### 实测取舍
+
+取 [Poly Haven 的 Coastal Cliff 01](https://polyhaven.com/a/coastal_cliff_01) 1k glTF 几何，转换为 238,686 顶点、461,824 三角形的主通道网格。默认分区生成 663 页，其中 332 张为叶页。原始网格占 16,998,816 字节，未压缩层级包占 50,496,576 字节。选择性传输以额外存储和按页提交为代价。
+
+Chromium WebGPU 的近景对照使用 1280 × 720、相机 `[-3,5,14]` 朝向 `[-3,4,0]`、垂直视角 0.9 弧度、4 像素阈值、石材程序表面、MSAA 和 2048 阴影图。通过本地 HTTP 范围读取，在 `settle` 后对比同机的全叶页画面。误差为整张图 RGB 三通道 8 位绝对差的均值，包含天空。全叶页参照关闭视锥选页限制，并强制细化。
+
+| 选页预算 | 驻留字节 | 送绘三角形 | 送绘页 | GPU 相机可见页 | 平均差 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 仅根页 | 1,090,200 | 19,918 | 1 | 1 | 14.64 |
+| 8 MiB | 8,382,000 | 68,530 | 28 | 24 | 3.05 |
+| 16 MiB | 16,704,444 | 163,940 | 85 | 71 | 0.12 |
+| 64 MiB | 18,284,580 | 169,506 | 102 | 88 | 0.007 |
+| 全叶页 | 50,496,576 | 461,824 | 332 | 94 | 0 |
+
+强制近景只用根页可见暗部条纹和轮廓细节丢失。数据只说明这一机位和材质的质量取舍，贴图、高光、镜头移动都会改变结果。仓库的 `pnpm test:gpu` 使用自生成波面测试父页、相邻混合层级、全细节、裁切视锥和缩减预算，逐像素检查覆盖并读取 GPU 实际可见实例数，无需下载岩壁资产。
+
 ## 选页、加载与回收
 
-透视相机的 `fovY` 采用弧度，`height` 使用视口物理像素高度。投影误差近似为 `几何误差 × height / (2 × 最近距离 × tan(fovY / 2))`。最近距离从相机到页包围盒计算。超过 `errorPixels` 的簇按误差从大到小尝试细分，默认阈值 3 像素。视场方向不参与预取，最终绘制时由渲染器再做视锥剔除。可参照 [Cesium 的层级选择说明](https://cesium.com/learn/cesium-native/ref-doc/selection-algorithm-details.html)理解屏幕空间误差与替换式细分。
+透视相机的 `fovY` 采用弧度，`height` 使用视口物理像素高度。投影误差近似为 `几何误差 × height / (2 × 最近距离 × tan(fovY / 2))`。最近距离从相机到页包围盒计算。超过 `errorPixels` 的簇按误差从大到小尝试细分，默认阈值 3 像素。可传入 WebGPU 列主序矩阵 `viewProjection`（裁剪深度 0 到 w）让视锥外的簇停止细化，保留粗页供阴影和其他视图使用。省略时向所有方向预取。最终相机和光源剔除仍由 GPU 执行。可参照 [Cesium 的层级选择说明](https://cesium.com/learn/cesium-native/ref-doc/selection-algorithm-details.html)理解屏幕空间误差与替换式细分。
 
 1. 根页同步上传。细分前先为全部兄弟页预留预算，继续保有父页。只有全部子页安装成功才整体替换，加载途中仍绘制父页。
-2. `maxBytes` 默认 8 MiB，覆盖计划内顶点和索引数据，包含祖先和待载入的页面。渲染器的实例缓冲、驱动开销、来源保留的 CPU 数据与传输中的副本另计。`maxLoads` 限制尚未结束的加载任务总数，默认 4。已发送取消信号但仍在运行的请求也占用槽位。
+2. `maxBytes` 默认 8 MiB，覆盖计划内顶点、可选通道和索引的原始载荷，包含祖先和待载入的页面。渲染器的实例缓冲、辅助通道填充、驱动开销、目录、来源保留的 CPU 数据与传输中的副本另计。`maxLoads` 限制尚未结束的加载任务总数，默认 4。已发送取消信号但仍在运行的请求也占用槽位。
 3. 加载成功的数据在下一次更新中安装。离开当前计划的网格释放并取消请求，迟到结果直接丢弃。共享预算中若有等待 GPU 完成的显存释放，上传受阻时会保留已计费的待安装页，暂停新请求，在下次更新时重新尝试。此时 `settle()` 可以先返回父页。其他失败也保留父页，调用 `retry()` 清除失败记录，在下一次更新中重试。
-4. `stats()` 提供驻留页数 `resident`、载荷字节 `residentBytes`、计划字节 `reservedBytes`、当前请求数 `pending`、等待取消完成的请求数 `canceling`、待安装数 `ready`、失败原因 `failed`、送绘页 ID `selected`、累计释放数 `released` 和本轮预算阻止的细分数 `budgetLimited`。GPU 可见数应另从 `renderer.readStats()` 取得。
+4. `stats()` 提供驻留页数 `resident`、载荷字节 `residentBytes`、计划字节 `reservedBytes`、当前请求数 `pending`、等待取消完成的请求数 `canceling`、待安装数 `ready`、失败原因 `failed`、送绘页 ID `selected`、累计释放数 `released` 和本轮预算阻止的细分数 `budgetLimited`。送绘规模看 `selectedTriangles` 和 `selectedBytes`，GPU 可见数另从 `renderer.readStats()` 取得。
+
+通过 `@crystal/streaming/agent` 的 `geometryOperations(cliff, "rock")` 注册可选操作。`rock.stats` 需读权限，`rock.page` 需调试权限并接收字符串 `id`，返回驻留页的世界包围盒、误差、三角数及子编号。`rock.limits` 接收新的 `maxBytes` 或 `maxLoads`，`rock.retry` 清除失败记录。两者都需写权限，下一次 `update` 重新调度。也可直接调用 `page(id)`、`setLimits(...)` 和 `retry()`。
 
 ## 自定义几何源
 
-`new GeometryStream(renderer, source, options)` 接受 `GeometrySource`。根元数据 `root` 对应同步提供的 `initial` 网格。`load(cluster, signal)` 异步返回同一世界坐标系中的 `MeshData`，可从文件、网络或工作线程获取。这里的 `signal` 是平台的 `AbortSignal`。加载器应响应取消并及时结束。内置 `terrainSource(options)` 在当前线程异步生成四叉树页面，计算昂贵时可替换其加载器。
+`new GeometryStream(renderer, source, options)` 接受 `GeometrySource`。根元数据 `root` 对应同步提供的 `initial` 网格。`load(cluster, signal)` 异步返回同一模型坐标系中的 `MeshData`，可从文件、网络或工作线程获取。这里的 `signal` 是平台的 `AbortSignal`。加载器应响应取消并及时结束。内置 `terrainSource(options)` 在当前线程异步生成四叉树页面，计算昂贵时可替换其加载器。
 
-每个簇有全局唯一的 `id`、`depth`、世界包围盒 `min/max`、世界误差 `error`、准确的顶点与索引总字节数 `bytes`，以及按需返回下一层的 `children()`。叶子返回空数组。内容生产方需保证每组子页可完整替换父页，边界兼容。当前实现支持层级页面，不包含任意模型的自动分簇、压缩或软件光栅化。
+每个簇有全局唯一的 `id`、`depth`、局部包围盒 `min/max`、局部误差 `error`、准确的全部顶点通道与索引总字节数 `bytes`，以及按需返回下一层的 `children()`。叶子返回空数组。内容生产方需保证每组子页可完整替换父页，边界兼容。自定义压缩格式需在加载器中完成解码。
 
 ## 共享资源预算
 

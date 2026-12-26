@@ -1,4 +1,4 @@
-import type { MeshData, Renderer, SurfaceKind, Vec3 } from "@crystal/renderer";
+import type { Batch, Instance, MeshData, Renderer, SurfaceKind, Vec3 } from "@crystal/renderer";
 import type { Memory } from "@crystal/resources";
 
 export interface Cluster {
@@ -32,13 +32,19 @@ export interface View {
   position: Vec3;
   height: number;
   fovY: number;
+  viewProjection?: Float32Array;
   errorPixels?: number;
 }
 
-export interface StreamOptions {
-  memory?: Memory;
+export interface StreamLimits {
   maxBytes?: number;
   maxLoads?: number;
+}
+
+export interface StreamOptions extends StreamLimits {
+  memory?: Memory;
+  instance?: Omit<Instance, "motionId">;
+  batch?: Omit<Batch, "mesh" | "instances" | "revision" | "surface">;
   surface?: SurfaceKind;
 }
 
