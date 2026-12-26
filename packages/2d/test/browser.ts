@@ -1,4 +1,5 @@
 import { SpriteBatch, SpriteTextures } from "@crystal/2d";
+import { iconAtlas, VectorPaint } from "@crystal/2d/vector";
 import { BudgetError, Memory } from "@crystal/resources";
 
 function output(device: GPUDevice) {
@@ -24,6 +25,111 @@ async function pixels(device: GPUDevice, encoder: GPUCommandEncoder, target: GPU
     if (expected.some((value, i) => Math.abs(data[index + i] - value) > 2))
       throw Error(`Pixel ${x},${y} was ${data.slice(index, index + 4)}. Expected ${expected}.`);
   };
+}
+
+export async function checkVectorIcons(device: GPUDevice) {
+  const memory = new Memory();
+  const textures = new SpriteTextures(device, memory);
+  const atlas = iconAtlas(textures, {
+    shield: "M1 1 H23 V12 Q23 19 12 23 Q1 19 1 12 Z",
+    bend: (ctx) => {
+      ctx.fillStyle = "#33ccff";
+      ctx.beginPath();
+      ctx.moveTo(1, 2);
+      ctx.bezierCurveTo(1, 23, 23, 1, 23, 22);
+      ctx.lineTo(1, 22);
+      ctx.fill();
+    },
+  });
+  const batch = new SpriteBatch(device, "rgba8unorm");
+  const target = output(device);
+  const encoder = device.createCommandEncoder();
+  const stats = batch.render(
+    encoder,
+    target.createView(),
+    64,
+    64,
+    [atlas.icon("bend", 32, 0), { ...atlas.icon("shield", 0, 0), color: [1, 0, 0, 1] }],
+    { clear: [0, 0, 0, 1] },
+  );
+  if (stats.drawCalls !== 1) throw Error("Atlas icons must be batchable");
+  const at = await pixels(device, encoder, target);
+  at(12, 10, [255, 0, 0, 255]);
+  at(0, 23, [0, 0, 0, 255]);
+  at(41, 18, [51, 204, 255, 255]);
+  at(48, 3, [0, 0, 0, 255]);
+  if (memory.status().ram.used || !memory.status().vram.used)
+    throw Error("Expected a retained GPU icon atlas");
+  textures.release(atlas.texture);
+  await device.queue.onSubmittedWorkDone();
+  if (memory.status().count) throw Error("Retained a released icon atlas");
+  batch.destroy();
+  target.destroy();
+}
+
+export async function checkGradients(device: GPUDevice) {
+  const batch = new SpriteBatch(device, "rgba8unorm");
+  const paint = new VectorPaint(batch);
+  const target = output(device);
+  const encoder = device.createCommandEncoder();
+  const from = [1, 0, 0, 1] as const,
+    to = [0, 1, 0, 0] as const;
+  const rect = { x: 0, y: 0, width: 32, height: 32 };
+  const result = batch.render(
+    encoder,
+    target.createView(),
+    64,
+    64,
+    [
+      paint.gradient(rect, from, to),
+      paint.gradient({ ...rect, x: 32 }, from, to, "vertical"),
+      paint.gradient({ ...rect, y: 32 }, from, to, "radial"),
+      paint.arc({ x: 48, y: 48, radius: 10, start: 0, sweep: Math.PI * 2, thickness: 10, from }),
+    ],
+    { clear: [0, 0, 0, 1] },
+  );
+  if (result.drawCalls !== 1) throw Error("Expected ramps and rings on one pipeline");
+  const at = await pixels(device, encoder, target);
+  at(15, 8, [68, 64, 0, 255]);
+  at(40, 15, [68, 64, 0, 255]);
+  at(0, 32, [0, 0, 0, 255]);
+  at(15, 47, [233, 11, 0, 255]);
+  at(48, 48, [255, 0, 0, 255]);
+  target.destroy();
+  batch.destroy();
+}
+
+export async function checkGauges(device: GPUDevice) {
+  const batch = new SpriteBatch(device, "rgba8unorm");
+  const paint = new VectorPaint(batch);
+  const target = output(device);
+  const encoder = device.createCommandEncoder();
+  const red = [1, 0, 0, 1] as const,
+    blue = [0, 0, 1, 1] as const;
+  const base = { x: 32, y: 32, radius: 30, thickness: 8, start: 0, sweep: Math.PI, from: red };
+  const result = batch.render(
+    encoder,
+    target.createView(),
+    64,
+    64,
+    [
+      paint.arc({ ...base, to: blue, progress: 0.75 }),
+      paint.arc({ ...base, sweep: -Math.PI, segments: 2, gap: 0.3 }),
+      paint.arc({ ...base, radius: 16, sweep: Math.PI * 2, from: blue }),
+    ],
+    { clear: [0, 0, 0, 1] },
+  );
+  if (result.drawCalls !== 1 || result.sprites !== 3) throw Error("Three GPU rings need one draw");
+  const at = await pixels(device, encoder, target);
+  at(32, 32, [0, 0, 0, 255]);
+  at(32, 44, [0, 0, 255, 255]);
+  at(32, 20, [0, 0, 255, 255]);
+  at(32, 56, [129, 0, 126, 255]);
+  at(8, 40, [0, 0, 0, 255]);
+  at(14, 14, [255, 0, 0, 255]);
+  at(32, 6, [0, 0, 0, 255]);
+  batch.destroy();
+  target.destroy();
 }
 
 export async function checkSprites(device: GPUDevice) {

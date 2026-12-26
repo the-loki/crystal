@@ -36,6 +36,7 @@ export interface UINode extends UIStyle {
 
 export interface Placed {
   node: UINode;
+  parent: Optional<string>;
   rect: Rect;
   visible: Optional<Rect>;
   disabled: boolean;
@@ -87,7 +88,13 @@ function childrenOf(parent: UINode, box: Rect): Rect[] {
 
 export function place(root: UINode, viewport: Rect) {
   const nodes = new Map<string, Placed>();
-  function visit(node: UINode, rect: Rect, clip: Optional<Rect>, parentDisabled = false) {
+  function visit(
+    node: UINode,
+    rect: Rect,
+    clip: Optional<Rect>,
+    parentDisabled = false,
+    parent?: string,
+  ) {
     if (!node.id || nodes.has(node.id)) throw new Error("Every UI node needs a unique id.");
     const sizes = [rect.width, rect.height, node.padding, node.gap, node.grow, node.radius];
     if (
@@ -98,11 +105,11 @@ export function place(root: UINode, viewport: Rect) {
       throw new RangeError(`Invalid dimensions for ${node.id}.`);
     const visible = clip && intersect(rect, clip);
     const disabled = parentDisabled || node.disabled === true;
-    nodes.set(node.id, { node, rect, visible, disabled });
+    nodes.set(node.id, { node, parent, rect, visible, disabled });
     if (!node.children?.length) return;
     const boxes = childrenOf(node, rect);
     node.children.forEach((child, index) => {
-      visit(child, boxes[index], node.clip ? visible : clip, disabled);
+      visit(child, boxes[index], node.clip ? visible : clip, disabled, node.id);
     });
   }
   visit(root, { ...viewport }, viewport);

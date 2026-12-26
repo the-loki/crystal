@@ -1,6 +1,78 @@
 import { SpriteBatch } from "@crystal/2d";
 import { BudgetError, Memory } from "@crystal/resources";
-import { TextAtlas, UI } from "@crystal/ui";
+import { digits, TextAtlas, UI } from "@crystal/ui";
+import { instrumentPanel } from "./instruments.ts";
+
+export async function checkInstruments(device: GPUDevice) {
+  const memory = new Memory();
+  const panel = instrumentPanel(device, memory);
+  const target = device.createTexture({
+    size: [2560, 1440],
+    format: "rgba8unorm",
+    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+  });
+  const read = device.createBuffer({
+    size: 256 * 1440,
+    usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+  });
+  const sample = async (speed: number) => {
+    const encoder = device.createCommandEncoder();
+    const stats = panel.draw(encoder, target.createView(), speed);
+    if (stats.drawCalls > 10) throw Error("A gauge redraw split the batch");
+    encoder.copyTextureToBuffer(
+      { texture: target, origin: [1280, 0] },
+      { buffer: read, bytesPerRow: 256 },
+      [1, 1440],
+    );
+    device.queue.submit([encoder.finish()]);
+    await read.mapAsync(GPUMapMode.READ);
+    const bytes = new Uint8Array(read.getMappedRange());
+    let bright = 0;
+    for (let y = 165; y < 480; y++) if (bytes[y * 256 + 1] > 176) bright++;
+    read.unmap();
+    return bright;
+  };
+  const stationary = await sample(0);
+  const running = await sample(268);
+  if (running - stationary < 8) throw Error("The illuminated rev counter did not follow the speed");
+  for (const speed of [143, 257, 319, 338]) await sample(speed);
+  const steady = memory.usage().vram.used;
+  for (const speed of [0, 268, 319, 0]) await sample(speed);
+  if (steady !== memory.usage().vram.used)
+    throw Error("Changing speed allocated new capacity after warm-up");
+  panel.destroy();
+  target.destroy();
+  read.destroy();
+  await device.queue.onSubmittedWorkDone();
+  if (memory.status().count) throw Error("Instrument resources survived teardown");
+}
+
+export async function checkTabularText(device: GPUDevice) {
+  const atlas = new TextAtlas(device, 256, 1);
+  const style = { font: "serif", size: 32, align: "right", cell: 24 } as const;
+  for (let speed = 0; speed < 1000; speed++) {
+    const run = digits(atlas, String(speed).padStart(3, "0"), 100, 40, style);
+    for (const [i, sprite] of run.entries()) {
+      if (sprite.x + sprite.width / 2 !== 40 + i * 24)
+        throw Error("A changing numeral moved a digit cell");
+    }
+  }
+  if (atlas.entries !== 10) throw Error("Changing numbers filled the atlas");
+  const timer = digits(atlas, "5:28.9", 0, 0, { ...style, align: "left" });
+  const last = timer.at(-1);
+  if (!last || last.x + last.width / 2 !== 108)
+    throw Error("Timer punctuation should use half a cell");
+  const normal = atlas.label("Velocity", 0, 0, style);
+  const fitted = atlas.label("Velocity", 80, 20, { ...style, maxWidth: 40 });
+  if (
+    fitted.width !== 40 ||
+    fitted.x !== 40 ||
+    fitted.height >= normal.height ||
+    fitted.source?.x !== normal.source?.x
+  )
+    throw Error("Fit should scale both axes using the existing label texture");
+  atlas.destroy();
+}
 
 export async function checkUI(device: GPUDevice) {
   const atlas = new TextAtlas(device, 256, 2);

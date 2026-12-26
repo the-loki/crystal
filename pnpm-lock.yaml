@@ -863,6 +863,13 @@ importers:
       '@crystal/resources':
         specifier: workspace:*
         version: link:../resources
+    devDependencies:
+      '@crystal/agent':
+        specifier: workspace:*
+        version: link:../agent
+      '@crystal/input':
+        specifier: workspace:*
+        version: link:../input
 
   packages/view:
     dependencies:
