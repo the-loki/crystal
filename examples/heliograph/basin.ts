@@ -14,11 +14,12 @@ import { CloudShadows } from "@crystal/sky/shadows";
 import { virtualTextureOperations } from "@crystal/virtual-texture/agent";
 import { clear, haze, post } from "./atmosphere.ts";
 import { type Controls, craftSurfaceWGSL, createCraft } from "./craft/index.ts";
+import { createFlora, floraSurfaceWGSL } from "./flora/index.ts";
 import { createStations, type Readings, stationHulls, stationMaterials } from "./stations.ts";
 import { desertMaterials, rockDirectory } from "./terrain/content.ts";
 import { stoneSurfaceWGSL, terrainBody, terrainFunctions } from "./terrain/earth.ts";
 import { createGround } from "./terrain/ground.ts";
-import { createScree, rockBatches } from "./terrain/rocks.ts";
+import { allowsRock, createScree, rockBatches } from "./terrain/rocks.ts";
 import { createRelief } from "./terrain/surface-cache.ts";
 
 interface Surveyor extends Omit<Controls, "time"> {
@@ -43,9 +44,13 @@ const materials: SurfaceProgram = (variant) => {
   const maps = variant !== "plain";
   return {
     functions: worldNoiseWGSL + (maps ? terrainFunctions : ""),
-    body: [maps ? terrainBody : "", stoneSurfaceWGSL, craftSurfaceWGSL, ...stationMaterials].join(
-      "\n",
-    ),
+    body: [
+      maps ? terrainBody : "",
+      stoneSurfaceWGSL,
+      craftSurfaceWGSL,
+      floraSurfaceWGSL,
+      ...stationMaterials,
+    ].join("\n"),
   };
 };
 
@@ -124,6 +129,7 @@ export function createBasin(
     const districts = scope.own(createScree(options.world, memory, heightAt));
     const rocks = rockBatches(scans.art, districts);
     options.progress?.(0.69);
+    const flora = scope.own(createFlora(renderer, heightAt, allowsRock, memory));
     const stations = scope.own(createStations(renderer, heightAt));
     const craft = scope.own(createCraft(renderer));
     options.progress?.(1);
@@ -149,6 +155,7 @@ export function createBasin(
       const batches = [
         ...ground.update(frame, eye),
         ...rocks.update(eye),
+        ...flora.update(eye, time),
         ...stations.update({
           eye,
           time,
@@ -186,6 +193,7 @@ export function createBasin(
         map: ground.map.stats(),
         partition: districts.partition.stats(),
         stones: rocks.counts(),
+        flora: flora.inspect(),
         scans: scans.inspect(),
         shadows: shadow.stats(),
         relief: relief.stats(),
