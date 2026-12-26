@@ -1,7 +1,37 @@
 import { operation, schema as s } from "@crystal/agent";
 import type { openBlocks } from "./blocks.ts";
+import type { TerrainClipmap } from "./clipmap.ts";
 import type { GeometryStream } from "./stream.ts";
 import type { VirtualMesh } from "./virtual.ts";
+
+export function clipmapOperations(map: TerrainClipmap, prefix = "terrain") {
+  return [
+    operation({
+      id: `${prefix}.stats`,
+      permission: "read",
+      summary: "Read terrain coverage, draw size, update count and buffer costs",
+      input: s.object({}),
+      run: () => map.stats(),
+    }),
+    operation({
+      id: `${prefix}.ring`,
+      permission: "debug",
+      summary: "Inspect the world-space origin, pitch and extent of a terrain level",
+      input: s.object({ level: s.integer({ minimum: 0 }) }),
+      run: ({ level }) => map.ring(level),
+    }),
+    operation({
+      id: `${prefix}.refresh`,
+      permission: "write",
+      summary: "Rebuild terrain vertices on the next render even if the camera is stationary",
+      input: s.object({}),
+      run: () => {
+        map.invalidate();
+        return { scheduled: true };
+      },
+    }),
+  ];
+}
 
 export function geometryOperations(stream: GeometryStream, prefix = "geometry") {
   return [

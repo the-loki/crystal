@@ -10,6 +10,8 @@
 - [TAA](taa.md)和 [TSR](tsr.md)在 WebGPU 上运行。可插拔的[运动模糊](motion.md)在时域重建之后读取速度和可见深度。原生 FSR、DLSS、XeSS 需应用主机按[时域契约](temporal.md)接入。
 - [可选表面信息](renderer.md#让通道读取表面信息)提供遮蔽与反射的输入。[屏幕空间环境光遮蔽](ao.md)与[反射](reflections.md)已接入，并与高度雾一起支持[反向 Z](renderer.md#反向-z)。平面反射已在千灯山的镜像视图中运行。
 
+- [高密度模型](virtual-geometry.md)可由 GPU 选页和间接绘制。[分层地形](clipmap.md)可由计算通道生成。[体积光照贴图](irradiance-volume.md)为动态物体提供静态反弹光。
+
 ## 依赖关系
 
 ```mermaid

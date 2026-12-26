@@ -1,12 +1,12 @@
 # Crystal 能力规划
 
-更新于 2026-12-26。[Wayfinder 地图](https://github.com/the-loki/crystal/issues/1)记录决策过程，[验收清单](acceptance.md)记录交付证据。下表是按依赖排过序的计划。功能进入主分支、文档注明可运行入口并且对应测试通过后，才在验收清单标记为可用。
+更新于 2026-12-27。[Wayfinder 地图](https://github.com/the-loki/crystal/issues/1)记录决策过程，[验收清单](acceptance.md)记录交付证据。下表是按依赖排过序的计划。功能进入主分支、文档注明可运行入口并且对应测试通过后，才在验收清单标记为可用。
 
 图形扩展见[渲染依赖与按通道显存估算](graphics-roadmap.md)。各方向的来源和技术限制见[UE5 调研](https://github.com/the-loki/crystal/blob/b320c528e81b6d0e051fe2f36080242f1e0585b8/docs/research/ue5.md)。
 
 ## 已接入主线
 
-[资源预算与淘汰](resources.md)、[虚拟纹理](virtual-texture.md)、[虚拟阴影](shadows.md)、[层级几何](streaming.md)、[资产缓存](assets.md)、[世界分区](partition.md)、[输入映射](input.md)、[动画](animation.md)、[程序音效](audio.md)与[帧追踪](engine.md#按帧检查性能)均有独立入口。当前可组合的[图形模块](graphics-roadmap.md#已接入的模块)包括时域超分辨率、物理天空、体积云、环境光、局部介质和自动曝光。具体边界随模块记录。后续优先验证需要同一帧共享表面数据的遮蔽和反射，以及同一 Jolt 世界中的地形、角色和车辆控制。
+[资源预算与淘汰](resources.md)、[虚拟纹理](virtual-texture.md)、[虚拟阴影](shadows.md)、[层级几何](streaming.md)、[资产缓存](assets.md)、[世界分区](partition.md)、[输入映射](input.md)、[动画](animation.md)、[程序音效](audio.md)与[帧追踪](engine.md#按帧检查性能)均有独立入口。当前可组合的[图形模块](graphics-roadmap.md#已接入的模块)包括时域超分辨率、物理天空、体积云、环境光、局部介质和自动曝光。[标准视图](view.md)支持启动前增删效果，统一使用反向 Z。[虚拟几何](virtual-geometry.md)、[大范围地形](clipmap.md)和[体积光照贴图](irradiance-volume.md)提供按需加载或固定工作集的实现。具体边界随模块记录。
 
 ## 选择依据
 
@@ -39,8 +39,12 @@
 
 ### 有前提的长期项
 
-- [虚拟几何](https://dev.epicgames.com/documentation/en-us/unreal-engine/nanite-virtualized-geometry-in-unreal-engine)已有层级页和地形。离线将任意网格划分为簇、自动简化、保证簇间无裂缝需要独立内容编译器，先建立缝合和误差验证集。
+- [虚拟几何](https://dev.epicgames.com/documentation/en-us/unreal-engine/nanite-virtualized-geometry-in-unreal-engine)已有[离线簇编译器](cluster-cuts.md)、[当帧遮挡和间接绘制](cluster-visibility.md)。现阶段保留原始边界，复杂断点可能限制简化率，未引入软件光栅器。
 - [天空与大气](https://dev.epicgames.com/documentation/en-us/unreal-engine/sky-atmosphere-component-in-unreal-engine)已实现单次散射查找表和体积云。多次散射、地面云影和跨相机分区需要单独评估。
 - [时域重建](https://dev.epicgames.com/documentation/en-us/unreal-engine/temporal-super-resolution-in-unreal-engine)已有[浏览器实现](tsr.md)。仍需在[原生宿主](temporal.md)验证设备互操作、驱动支持、延迟与运动中的稳定性。
-- [动态全局光照](https://dev.epicgames.com/documentation/en-us/unreal-engine/lumen-technical-details-in-unreal-engine)需要场景表示、遮挡查询与光照缓存。当前采用可验证的烘焙间接光。后续先评估稀疏辐照度探针和屏幕外泄光，再决定动态路径的成本。
+- [动态全局光照](https://dev.epicgames.com/documentation/en-us/unreal-engine/lumen-technical-details-in-unreal-engine)需要场景表示、遮挡查询与光照缓存。当前采用可验证的烘焙间接光。可按分区载入体积探针并用分区边界控制穿墙漏光，烘焙结果不会自动响应动态光源。
 - 保留 Jolt 物理、TypeScript 模块和 ECS，避免引入并行的对象生命周期、另一套物理求解器和单独的玩法脚本虚拟机。完整编辑器、电影制作管线和厂商 SDK 分发不进默认运行时。
+
+## 大型示例验收
+
+继续打磨风切海岸与雨幕遗庭。在第三个原创可玩场景中，以无人科考飞行器飞越 32 × 32 公里的荒原。可飞范围与外围背景分开计算，覆盖峡谷、盐湖、矿区、山脊和太阳观测站。地貌分区与任务、交互、天气和声音联动。使用固定输入进行至少十轮可见改进对照，保留近地特写、连续跨区飞行、2K 录像和内存峰值。按实际运行路径区分游戏内使用、可选调试模式与仅原生主机能提供的能力。
