@@ -129,6 +129,31 @@ fn earth(s:Surface,w:vec3f,dx:vec3f,dy:vec3f)->Surface{
 }
 `;
 
+export const stoneSurfaceWGSL = /* wgsl */ `
+if(materialVariant()==1101u || materialVariant()==1102u) {
+  let wash=worldNoise(p*.28);
+  let streak=worldNoise(p*1.83+wash);
+  let iron=sin(f.world.y*.63+2.71*wash+.4*streak);
+  let grain=worldNoise(p*18.2);
+  let salt=1.-smoothstep(1.,11.,f.world.y+wash*.92+4.*(streak-.5));
+  let frost=smoothstep(1640.,2180.,f.world.y+wash*173.);
+  let bed=mix(vec3f(.464,.247,.126),vec3f(.649,.59,.486),salt);
+  let talc=mix(bed,vec3f(.576,.604,.661),smoothstep(1110.,1900.,f.world.y));
+  let slope=smoothstep(.17,.94,s.normal.y+.24*(streak-.5));
+  let dust=clamp(slope*(.19+.37*wash+frost*.44)+.06+.076*grain-.086*iron,.04,.87);
+  let ore=s.albedo*(1.26+.28*wash+iron*.16);
+  let reflectance=clamp(dot(s.albedo,vec3f(2.,3.7,1.)),.37,1.48);
+  let coat=talc*reflectance*(.74+.26*grain);
+  s.albedo=mix(ore,coat,dust);
+  s.occlusion=mix(s.occlusion,1.,.24);
+  s.roughness=mix(max(.69,s.roughness),.94,dust);
+  let wet=1.-smoothstep(-.21,.43,f.world.y);
+  s.albedo*=1.-wet*.59;
+  s.roughness=mix(s.roughness,.269,wet);
+  return s;
+}
+`;
+
 export const terrainBody = /* wgsl */ `
 if(materialVariant()==1100u){
  return earth(s,f.world,worldDx,worldDy);

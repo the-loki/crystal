@@ -7,6 +7,7 @@
     "@crystal/geometry": "workspace:*",
     "@crystal/gpu": "workspace:*",
     "@crystal/pages": "workspace:*",
+    "@crystal/partition": "workspace:*",
     "@crystal/physics": "workspace:*",
     "@crystal/renderer": "workspace:*",
     "@crystal/resources": "workspace:*",

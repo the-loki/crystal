@@ -1,3 +1,4 @@
+import { Game } from "@crystal/core";
 import { camera, transform } from "@crystal/geometry";
 import { openGPU, type Pixels } from "@crystal/gpu";
 import type { Vec3 } from "@crystal/renderer";
@@ -53,11 +54,15 @@ export async function start() {
   const { device } = surface;
   const memory = new Memory({ vram: 1700 * 1024 ** 2 });
   device.pushErrorScope("validation");
-  const basin = await createBasin(surface, memory);
+  const game = new Game();
+  const basin = await createBasin(surface, memory, { world: game.world });
+  game.use(basin.partition);
   const init = await device.popErrorScope();
   if (init) throw Error(init.message);
   async function snap(shot: Shot) {
     const { eye, look, active = 0, time = 18, rotation = [0, Math.PI, -0.11], gear = 0 } = shot;
+    basin.follow(eye);
+    await game.step(6);
     if (shot.shadow !== undefined) basin.stage.cloudShadows?.configure({ strength: shot.shadow });
     const cam = camera({
       position: eye,
@@ -107,12 +112,77 @@ export async function start() {
       ...(shot.photo && { image: image(pixels) }),
     };
   }
+  async function cross(x = 7008, z = 7352, frames = 144, speed = 310) {
+    device.pushErrorScope("validation");
+    let minActive = 1024,
+      failed = 0;
+    const changes = new Set<string>(),
+      sectors = new Set<number>();
+    const elapsed: number[] = [];
+    const at = (z: number): Vec3 => [x, Math.max(0, basin.heightAt(x, z)) + 8, z];
+    basin.follow(at(z));
+    await game.step(6);
+    const begin = performance.now();
+    for (let i = 0; i < frames; i++) {
+      const position = at(z - (i * speed) / 60);
+      const start = performance.now();
+      basin.follow(position);
+      await game.step();
+      surface.frame((frame) =>
+        basin.render(frame, {
+          camera: camera({
+            position,
+            target: at(position[2] - 90),
+            aspect: width / height,
+            fovY: 1.03,
+            near: 0.29,
+            far: 85000,
+          }),
+          time: 12 + i / 60,
+          active: 0,
+          resetHistory: i === 0,
+        }),
+      );
+      elapsed.push(performance.now() - start);
+      if ((i + 1) % 3 === 0) await device.queue.onSubmittedWorkDone();
+      const { partition, stones } = basin.inspect();
+      minActive = Math.min(minActive, partition.active);
+      sectors.add(Math.floor(position[2] / 1024));
+      changes.add(stones.join(","));
+      failed += partition.blocked + partition.failed;
+    }
+    const wall = performance.now() - begin;
+    await basin.settle();
+    const error = await device.popErrorScope();
+    if (error) throw Error(error.message);
+    const issues = surface.inspect().issues;
+    if (issues.length) throw Error(JSON.stringify(issues));
+    elapsed.sort((a, b) => a - b);
+    const { shadows, relief, scans } = basin.inspect();
+    failed +=
+      shadows.feedbackErrors + relief.failed + scans.reduce((a, s) => a + s.feedback.errors, 0);
+    const ram = memory.status();
+    return {
+      frames,
+      minActive,
+      crossings: sectors.size,
+      viewChanges: changes.size,
+      failed,
+      denied: ram.denied,
+      wall,
+      vram: ram.vram.peak,
+      ram: ram.ram.peak,
+      p50: elapsed[frames >> 1],
+      p95: elapsed[Math.floor(frames * 0.95)],
+    };
+  }
   async function close() {
+    await game.dispose();
     basin.destroy();
     await device.queue.onSubmittedWorkDone();
     memory.close();
     surface.destroy();
     return memory.status();
   }
-  return { snap, close };
+  return { snap, cross, close };
 }

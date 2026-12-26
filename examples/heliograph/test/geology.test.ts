@@ -34,6 +34,13 @@ test("every shipped geology cluster belongs to one of the three surveyed models"
   files.delete("index.cgb");
   for (const part of body.parts) {
     assert.ok(part.manifest.pages.length > 5);
+    const { pages } = part.manifest;
+    const leaves = pages.reduce(
+      (n: number, p: { children: number[]; triangles: number }) =>
+        n + (p.children.length ? 0 : p.triangles),
+      0,
+    );
+    assert.ok(pages[0].triangles < 0.04 * leaves, JSON.stringify(pages[0]));
     for (const item of part.blocks) {
       const file = `${Buffer.from(item.sha256, "base64").toString("base64url")}.cgb`;
       assert.ok(files.delete(file));
