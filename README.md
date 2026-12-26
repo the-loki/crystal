@@ -54,17 +54,17 @@ node --conditions=crystal scripts/agent.mjs tidelight --write --debug
 
 当前通过 pnpm 工作区使用。应用按需用 `workspace:*` 声明所用的 `@crystal/*` 模块。开发条件 `crystal` 直接解析 TypeScript 源码，普通 ESM 导入前执行 `pnpm build`。仓库没有发布 npm 包。推荐从 [ECS 与相机组成的最小 3D 示例](docs/spatial.md)或[绘制第一批 2D 精灵](docs/2d.md)开始。
 
-| 需要做的事     | 入口                                                                                                                                                                 |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 管理游戏状态   | [固定步 ECS、步内事件和回放](docs/gameplay.md) · [输入映射](docs/input.md) · [插件生命周期](docs/engine.md)                                                          |
-| 创建 3D 世界   | [空间层级与批次](docs/spatial.md) · [程序化几何](docs/geometry.md) · [GLB 模型与动画](docs/gltf.md) · [世界分区](docs/partition.md)                                  |
-| 自定义渲染     | [GPU 剔除、间接绘制与材质](docs/renderer.md) · [渲染图与纹理复用](docs/graph.md) · [HDR 与后处理](docs/post.md) · [时域抗锯齿](docs/taa.md)                          |
-| 调整画面 | [可扩展的场景视图](docs/view.md) · [时域超分辨率](docs/tsr.md) · [空间体积](docs/volumes.md) · [高度雾和体积雾](docs/fog.md) |
-| 管理光照       | [分块局部光源](docs/lights.md) · [静态间接光烘焙](docs/lightmap.md) · [虚拟阴影贴图](docs/shadows.md) · [天空与体积云](docs/sky.md) · [环境光探针](docs/environment.md)                                                                |
-| 控制驻留成本   | [异步资产](docs/assets.md) · [RAM、VRAM 与淘汰](docs/resources.md) · [几何流送](docs/streaming.md) · [共享页表](docs/pages.md) · [虚拟纹理](docs/virtual-texture.md) |
-| 增加交互与特效 | [2D 与自绘 UI](docs/2d.md) · [粒子系统](docs/effects.md) · [Jolt 物理](docs/physics.md) · [Worker 并行计算](docs/jobs.md)                                            |
-| 播放动画与声音 | [动画混合与 GPU 蒙皮](docs/animation.md) · [程序音效和空间混音](docs/audio.md) · [原生画布录像](docs/recording.md) |
-| 规划原生扩展   | [FSR、DLSS、XeSS 的宿主契约](docs/temporal.md) · [图形路线](docs/graphics-roadmap.md)                                                                                |
+| 需要做的事     | 入口                                                                                                                                                                    |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 管理游戏状态   | [固定步 ECS、步内事件和回放](docs/gameplay.md) · [输入映射](docs/input.md) · [插件生命周期](docs/engine.md)                                                             |
+| 创建 3D 世界   | [空间层级与批次](docs/spatial.md) · [程序化几何](docs/geometry.md) · [GLB 模型与动画](docs/gltf.md) · [世界分区](docs/partition.md)                                     |
+| 自定义渲染     | [GPU 剔除、间接绘制与材质](docs/renderer.md) · [渲染图与纹理复用](docs/graph.md) · [HDR 与后处理](docs/post.md) · [时域抗锯齿](docs/taa.md)                             |
+| 调整画面       | [可扩展的场景视图](docs/view.md) · [时域超分辨率](docs/tsr.md) · [空间体积](docs/volumes.md) · [高度雾和体积雾](docs/fog.md)                                            |
+| 管理光照       | [分块局部光源](docs/lights.md) · [静态间接光烘焙](docs/lightmap.md) · [虚拟阴影贴图](docs/shadows.md) · [天空与体积云](docs/sky.md) · [环境光探针](docs/environment.md) |
+| 控制驻留成本   | [异步资产](docs/assets.md) · [RAM、VRAM 与淘汰](docs/resources.md) · [几何流送](docs/streaming.md) · [共享页表](docs/pages.md) · [虚拟纹理](docs/virtual-texture.md)    |
+| 增加交互与特效 | [2D 与自绘 UI](docs/2d.md) · [粒子系统](docs/effects.md) · [Jolt 物理](docs/physics.md) · [Worker 并行计算](docs/jobs.md)                                               |
+| 播放动画与声音 | [动画混合与 GPU 蒙皮](docs/animation.md) · [程序音效和空间混音](docs/audio.md) · [原生画布录像](docs/recording.md)                                                      |
+| 规划原生扩展   | [FSR、DLSS、XeSS 的宿主契约](docs/temporal.md) · [图形路线](docs/graphics-roadmap.md)                                                                                   |
 
 浏览器使用原生 WebGPU。当前全局光照支持静态漫反射的一次反弹，虚拟几何支持层级页与地形。厂商超分需要另行提供原生宿主和运行时。涉及 Three.js 的迁移需要改写对象和材质接口。
 
