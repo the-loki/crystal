@@ -128,3 +128,5 @@ export async function checkFireworkTrails(device: GPUDevice) {
   }
   throw Error("Over-budget fireworks allocated");
 }
+
+export * from "./rain.ts";

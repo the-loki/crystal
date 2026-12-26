@@ -72,6 +72,9 @@ async function checkFlight(page) {
     else assert.equal(s.wake.quads, 0);
     if (shot.time === 9.75) {
       assert.ok(s.atmosphere.flash?.color[2] > 1);
+      assert.ok(s.weather.rain.active && s.weather.rain.drops > 8000);
+      assert.ok(s.weather.rain.updates > 0 && s.weather.rain.bytes <= 256);
+      assert.ok(s.weather.rain.vertexBytes <= 8 * 1024 * 1024);
       assert.ok(s.weather.energy > 0.75, JSON.stringify(s.weather));
       assert.ok(s.weather.segments >= 256 && s.weather.lights > 0 && s.weather.lights <= 3);
       assert.ok(s.lights >= s.weather.lights);
@@ -82,6 +85,7 @@ async function checkFlight(page) {
     assert.ok(s.partition.active > 0 && s.partition.active < 35);
     assert.equal(s.partition.failed + s.partition.blocked, 0);
     if (shot.eye[0] === -1340) {
+      assert.ok(!s.weather.rain.active && s.weather.rain.updates === 0);
       assert.ok(s.local.triangles === 2, "Water reflections must use a local two-triangle surface");
       assert.ok(s.flora?.trees > 120 && s.flora.shadows > 100, "Missing oasis canopy or shadows");
       assert.ok(s.flora.ram > 0 && s.flora.ram < 6 * 1024 * 1024);

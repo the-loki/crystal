@@ -94,3 +94,37 @@ const overlay: Frame["overlay"] = (pass, frame) => {
 - 把 `overlay` 放入场景的 `Frame`。世界坐标 `origin` 是爆点，`radius` 是展开半径，`color` 是线性 RGB。年龄以秒计，从 −0.86 秒开始升空，0 秒爆发，约 2.46 秒后熄灭。`willow` 在 0 到 1 之间控制尾迹长度和下坠程度，相同种子和时刻会复现同一组火花。
 - 每次提交前每个实例绘制一次，单次最多 8 枚，每枚 136 颗火星，每颗火星一枚亮点加七段拖尾。使用加色混合与只读深度测试。主深度为 `depth32float`，使用反向 Z 的 `greater-equal` 比较。`msaa: true` 打开四倍采样。时域场景传入 `motion: true`，使用单采样，保留原有速度目标。火花没有独立运动矢量，可能产生时域残影。
 - [千灯山](../examples/momiji/festival.ts)为湖面镜像创建第二个实例，通过 `sparkScale` 调整低分辨率下的火星宽度。每个视图的 CPU 数组和 GPU 常量各占 `FireworkRenderer.bytes` 字节，目前各 464 字节，传入 `memory` 便可共享预算。最后一次提交后调用 `sky.destroy()`，显存等队列完成后退账。
+
+## 跟随视点的三维雨场
+
+`rainMesh` 和 `createRain` 生成索引三角形，交给普通透明材质绘制。每滴雨由 WebGPU 计算生成四个顶点，地形与物体用深度遮挡它们。在相机周围分八组做周期平移，组间速度不同。粒子位置从模拟时间直接求得，倒带和切镜不需要播放历史。每帧在 CPU 端用双精度把位移缩回一周期，再上传 192 字节。
+
+```ts
+import { createRain, rainMesh } from "@crystal/effects";
+import { transform } from "@crystal/geometry";
+import type { Batch } from "@crystal/renderer";
+
+const mesh = renderer.createDynamicMesh(rainMesh(16384), "storage");
+const rain = createRain(device, mesh.vertex, { memory, seed: 72341 });
+const model = transform();
+const batch: Batch = {
+  mesh,
+  pbr,
+  surface: "custom",
+  instances: [{ model }],
+  transparent: true,
+  castShadow: false,
+};
+
+// Encode this before the renderer consumes the mesh.
+if (rain.encode(frame.encoder, { eye, time, velocity, strength, radius: 32 })) {
+  mesh.invalidate([-34, -34, -34], [34, 34, 34]);
+  model.set(eye, 12);
+  batches.push(batch);
+}
+```
+
+- `time`、`shutter` 的单位为秒，`eye`、`radius`、`maxLength` 用米。相机速度 `velocity`、XZ 风速 `wind` 和下落速度 `speed` 用米每秒。默认速度为 12，曝光为 1/90 秒，条纹最长 1.6 米。半宽 `width` 为距离的倍数，默认 0.00076。包围盒半径应覆盖雨场半径、最长条纹的一半及最大半宽。
+- `strength` 取 0 至 1。干燥时 `encode` 返回 `false`，跳过该批次。雨滴只靠相机深度遮挡，室内需由场景体积抑制降雨。每视图单独创建雨场，绘制后先提交再编码新的一帧。
+- 自定义 `pbr` 决定外观。UV 的两个轴从 −1 到 1，横向为雨线半宽，纵向沿雨线。顶点色 R 是淡入淡出后的强度，G 是逐滴随机值，A 为速度系数。参考[飞行示例的雨线着色](../examples/heliograph/weather/rain.ts)。
+- 每滴雨占 192 字节顶点和 24 字节索引。雨场借用网格顶点缓冲，`rain.inspect()` 返回网格容量、计算次数和参数空间。场景退出时调用 `rain.destroy()` 并销毁自有材质和网格。没有导入雨场的应用无需创建这些资源。
