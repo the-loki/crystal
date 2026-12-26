@@ -152,6 +152,7 @@ node --conditions=crystal scripts/agent.mjs tidelight
 | 只指定目录名，如 `tidelight` | 读取场景状态、实体和资源摘要             |
 | 添加 `--debug`               | 额外获取 GPU 诊断、PNG 预览和调试记录    |
 | 千灯山添加 `--taa`           | 启用时域抗锯齿，权限按其他参数单独授予   |
+| 千灯山添加 `--tsr`           | 启用时域超分辨率，和 `--taa` 互斥        |
 | 添加 `--debug --gpu-timing`  | 允许示例在创建设备时申请 GPU 时间戳      |
 | 添加 `--write`               | 额外提交玩法输入、单步、暂停和恢复       |
 | 同时添加 `--debug --write`   | 在同一场景中执行操作，再查看变化后的图像 |
@@ -161,6 +162,8 @@ node --conditions=crystal scripts/agent.mjs tidelight
 ### 查询 GPU 时间戳
 
 千灯山可单独使用 `--taa`，也可叠加在下列命令后。启用后搜索 `garden.taa`，能按当前权限发现 `stats`（读）、`sample`（调试）和 `reset`（写）。[时域对照图与测量条件](taa.md)记录了抖动与页面更新的关系。
+
+选择 `--tsr` 时对应操作前缀为 `garden.tsr`。两种模式和默认 MSAA 都可以通过 `garden.graph.stats` 查看通道、分辨率选择与修订号，通过 `garden.graph.preview` 预览依赖，再按修订号调用 `garden.graph.select`。可搜索 `volumes` 检查体积，使用 `garden.fog`、`garden.exposure` 读取体积格点和测光数据。[画面调试实例](../examples/momiji/README.md#实时调整画面)包含完整的操作顺序。
 
 运行 `node --conditions=crystal scripts/agent.mjs momiji --debug --gpu-timing`。该选项要求 `--debug`，不会授予玩法写权限。浏览器直接打开三个示例时可使用 `?paused&gpuTiming`。两种方式都要通过 `trace.configure` 再开启采样。
 

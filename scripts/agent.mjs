@@ -12,22 +12,25 @@ export function options([name, ...flags], names) {
   const valid = typeof name === "string" && /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(name);
   const gpuTiming = flags.includes("--gpu-timing");
   const taa = flags.includes("--taa");
-  const permissions = flags.filter((f) => f !== "--gpu-timing" && f !== "--taa");
+  const tsr = flags.includes("--tsr");
+  const permissions = flags.filter((f) => !["--gpu-timing", "--taa", "--tsr"].includes(f));
   if (
     !valid ||
     !names.includes(name) ||
     (gpuTiming && !flags.includes("--debug")) ||
-    (taa && name !== "momiji") ||
+    ((taa || tsr) && name !== "momiji") ||
+    (taa && tsr) ||
     permissions.some((f) => f !== "--write" && f !== "--debug")
   )
     throw Error(
-      "Usage: node --conditions=crystal scripts/agent.mjs <scene> [--write] [--debug [--gpu-timing]] [--taa]",
+      "Usage: node --conditions=crystal scripts/agent.mjs <scene> [--write] [--debug [--gpu-timing]] [--taa | --tsr]",
     );
   return {
     name,
     grants: ["read", ...permissions.map((f) => f.slice(2))],
     ...(gpuTiming && { gpuTiming }),
     ...(taa && { taa }),
+    ...(tsr && { tsr }),
   };
 }
 
@@ -90,7 +93,7 @@ function browserAgent(page) {
   };
 }
 
-async function connect(context, origin, { name, grants, gpuTiming, taa }) {
+async function connect(context, origin, { name, grants, gpuTiming, taa, tsr }) {
   await context.route("**/*", (route) => {
     const req = route.request();
     if (!allowedRequest(origin, name, req.url(), req.method()))
@@ -101,7 +104,7 @@ async function connect(context, origin, { name, grants, gpuTiming, taa }) {
   const page = await context.newPage();
   page.on("pageerror", (error) => console.error(error.message));
   await page.goto(
-    `${origin}/${name}/?paused${gpuTiming ? "&gpuTiming" : ""}${taa ? "&taa=1" : ""}`,
+    `${origin}/${name}/?paused${gpuTiming ? "&gpuTiming" : ""}${taa ? "&taa=1" : ""}${tsr ? "&tsr=1" : ""}`,
     {
       waitUntil: "networkidle",
     },

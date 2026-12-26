@@ -85,3 +85,41 @@ await window.crystal.invoke("gpu.preview", { maxWidth: 640 });
 ## 画布尺寸
 
 桌面端按视口与设备像素比绘制，长边上限 2560 像素，总像素上限 2560 × 1440，超出时按同一倍率缩小两边。设备像素比 1、视口 2560 × 1440 时默认路径使用原生 QHD。可用 `gpu.inspect` 核对实际画布尺寸。
+
+## 实时调整画面
+
+从[体积雾、自动曝光和 TSR](http://127.0.0.1:4173/momiji/?fog=volume&exposure=auto&tsr=quality)开始，按 M 对照昼夜。默认使用前向距离雾、固定曝光与全尺寸 MSAA。以下设置只影响画面，录制的玩法输入可以在不同配置之间复用。
+
+| 地址参数                                           | 行为                                                                                                     |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `fog=off`、`height`、`volume`                      | 关闭雾、双层指数高度雾或带灯光散射与虚拟阴影的体积雾。三种模式同时移除镜面相机的距离雾，避免水面重复衰减 |
+| `exposure=auto`                                    | 自动测光。曝光上下限为 0.67 和 1.65                                                                      |
+| `bloom=0`                                          | 关闭辉光并释放对应暂存纹理                                                                               |
+| `tsr=quality`、`balanced`、`performance`、`native` | 按宽高各 2/3、0.58、1/2、1 渲染再做时域解析。`tsr=1` 等于质量档。与 `taa=1` 同时指定时优先使用 TSR       |
+
+[天气配置](climate.ts)把溪流、岸边和塔前的雾放在 ECS 的胶囊、旋转盒与球形体积中。靠近朱雀桥时，第四个体积调整相机的饱和度、辉光和色温。[画面合成](scene.ts)在内置的 [SceneView](../../docs/view.md) 上加入依赖镜面反射的湖面与显示分辨率下的萤火，最后绘制文字和交互界面。镜面通道不再单独计算水面另一侧的体积光路。
+
+用 `?paused&tsr=quality` 打开示例，在浏览器控制台运行下列调用。MCP 客户端可用 `node --conditions=crystal scripts/agent.mjs momiji --tsr --debug --write` 发现相同操作。预览不修改当前选择，旧修订号会被拒绝。
+
+```js
+const invoke = (id, args = {}) => window.crystal.invoke(id, args);
+const selection = { fog: "volume", exposure: "auto", resolution: "balanced" };
+const { value: graph } = await invoke("garden.graph.preview", { selection });
+await invoke("garden.graph.select", { selection, revision: graph.revision });
+await invoke("game.step", { count: 1 });
+await invoke("garden.fog.stats");
+await invoke("garden.fog.sample", { x: 0, y: 0, z: 12 });
+await invoke("garden.exposure.histogram");
+await invoke("volumes.sample", { position: [-5, 0.65, -0.1] });
+await invoke("garden.stats");
+```
+
+`garden.fog.set` 可以覆盖雾层、相函数、局部体积和网格质量。传入空对象清除覆盖并切回距离雾。用 `garden.exposure.lock` 锁定曝光后检查灯光变化，用 `garden.exposure.reset` 在下一帧直接跟随新目标。锁定、切图和改画质均不改变模拟时钟。
+
+### 同机位实测
+
+| [夕照，原生](../../docs/images/momiji-fog-day.webp)      | [月夜，原生](../../docs/images/momiji-fog-night.webp)        | [夕照，TSR 质量档](../../docs/images/momiji-fog-tsr.webp)          |
+| -------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------ |
+| ![夕照下湖边的雾](../../docs/images/momiji-fog-day.webp) | ![夜色中桥灯的散射](../../docs/images/momiji-fog-night.webp) | ![用时域超分辨率重建的夕照](../../docs/images/momiji-fog-tsr.webp) |
+
+三张图均为 Chromium WebGPU 的 2560×1440 交换链读回，保留正常游玩界面。使用 `?paused&fog=volume&exposure=auto`，月夜组在第一步前按 M，TSR 组另加 `&tsr=quality`。初始绘制后按每步一帧推进 15 次。前两组主视图在原生尺寸使用四倍 MSAA，TSR 组把 1707×960 的单采样三维画面重建到全尺寸，UI 仍使用原生分辨率。此时两条路径在资源账本的显存用量分别约为 279 和 199 MiB，包含场景网格、阴影页、反射和历史等已登记资源。未计浏览器和驱动内部开销。

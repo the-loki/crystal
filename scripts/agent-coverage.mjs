@@ -217,9 +217,34 @@ async function play(name, { write, read, debug }) {
     await step();
     assert.equal((await state()).selected, -1);
     await write("garden.reset");
+    await weather({ read, write, debug });
     await step();
     assert.deepEqual((await state()).lit, [false, false, false]);
   }
+}
+
+async function weather({ read, write, debug }) {
+  const { volumes } = await read("volumes.stats");
+  assert.equal((await debug("volumes.list")).items.length, volumes);
+  assert.ok((await debug("volumes.sample", { position: [-5, 0.65, -0.1] })).total > 0);
+  const { revision } = await read("garden.graph.stats");
+  const selection = { fog: "volume", exposure: "auto" };
+  const preview = await debug("garden.graph.preview", { selection });
+  assert.ok(preview.passes.includes("Volumetric fog"));
+  await write("garden.graph.select", { selection, revision });
+  await write("garden.fog.set", { mode: "volume", slices: 32 });
+  await write("game.step", { count: 1 });
+  assert.equal((await read("garden.fog.stats")).slices, 32);
+  const cell = await debug("garden.fog.sample", { x: 0, y: 0, z: 12 });
+  assert.ok(cell.transmittance > 0 && cell.transmittance < 1);
+  assert.ok((await read("garden.exposure.stats")).enabled);
+  const exposure = await debug("garden.exposure.histogram");
+  assert.equal(
+    exposure.histogram.reduce((n, v) => n + v, 0),
+    exposure.samples,
+  );
+  assert.ok((await write("garden.exposure.lock", { locked: true })).locked);
+  await write("garden.exposure.reset");
 }
 
 async function diagnostics({ read, write, debug }, mode) {
@@ -316,30 +341,30 @@ async function audit(name, manifest, shared) {
   return { tools, report };
 }
 
-async function temporal(tools) {
-  const query = "garden.taa.";
+async function temporal(tools, mode) {
+  const query = `garden.${mode}.`;
   const exercised = new Set();
   const { entries, discovered } = await session(
     "momiji",
-    ["--taa", "--debug", "--write"],
+    [`--${mode}`, "--debug", "--write"],
     async (rpc) => {
       assert.deepEqual(rpc.tools, tools);
       const ask = client(rpc);
       const catalog = await discover(ask, query);
       const { read, debug, write } = actions(ask, catalog.entries, exercised);
-      const before = await read("garden.taa.stats");
+      const before = await read(`${query}stats`);
       assert.ok(before.valid && before.historyBytes > 0);
-      const pixel = await debug("garden.taa.sample", { x: 76, y: 19 });
+      const pixel = await debug(`${query}sample`, { x: 76, y: 19 });
       assert.equal(pixel.frame, before.frames);
       assert.ok(pixel.color.every(Number.isFinite));
-      assert.equal((await write("garden.taa.reset")).valid, false);
-      assert.equal((await read("garden.taa.stats")).lastReset, "manual");
+      assert.equal((await write(`${query}reset`)).valid, false);
+      assert.equal((await read(`${query}stats`)).lastReset, "manual");
       return catalog;
     },
   );
   let denied = 0;
   for (const flags of [[], ["--debug"], ["--write"]]) {
-    await session("momiji", ["--taa", ...flags], async (rpc) => {
+    await session("momiji", [`--${mode}`, ...flags], async (rpc) => {
       assert.deepEqual(rpc.tools, tools);
       const visible = await restricted(client(rpc), entries, flags, query);
       denied += entries.size - visible.size;
@@ -358,7 +383,12 @@ export async function coverage() {
     reports.push(row.report);
   }
   assert.ok(tools);
-  return { toolBytes: size(tools), scenes: reports, taa: await temporal(tools) };
+  return {
+    toolBytes: size(tools),
+    scenes: reports,
+    taa: await temporal(tools, "taa"),
+    tsr: await temporal(tools, "tsr"),
+  };
 }
 
 if (import.meta.main) {

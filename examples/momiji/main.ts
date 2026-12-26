@@ -17,7 +17,7 @@ async function start() {
   fitSurface(engine);
   const round = pilgrimage(engine.world, options.get("occlusion") === "1");
   const fx = createParticles<Input>(2048, 818, engine.resources);
-  const garden = scenery(engine, round.status, fx.pool, options.get("taa") === "1");
+  const garden = scenery(engine, round.status, fx.pool, options);
   const hud = interfaceLayer(engine);
   const controls = bind(engine, canvas, hud.ui, round.status);
   engine
@@ -25,7 +25,7 @@ async function start() {
     .use(fx)
     .use({
       name: "garden",
-      systems: [],
+      systems: garden.zones.systems,
       draw(frame) {
         garden.draw(frame);
         hud.draw(frame, round.status());

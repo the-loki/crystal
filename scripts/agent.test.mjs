@@ -118,3 +118,14 @@ test("A temporal preview can be enabled without granting write or debug access",
   });
   assert.throws(() => options(["tidelight", "--taa"], names));
 });
+
+test("Upscaling can be selected only for a supported preview and cannot be combined with TAA", () => {
+  const names = ["momiji", "tidelight"];
+  assert.deepEqual(options(["momiji", "--tsr"], names), {
+    name: "momiji",
+    grants: ["read"],
+    tsr: true,
+  });
+  assert.throws(() => options(["momiji", "--taa", "--tsr"], names));
+  assert.throws(() => options(["tidelight", "--tsr"], names));
+});

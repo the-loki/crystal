@@ -205,12 +205,12 @@ importers:
       '@crystal/engine':
         specifier: workspace:*
         version: link:../../packages/engine
+      '@crystal/fog':
+        specifier: workspace:*
+        version: link:../../packages/fog
       '@crystal/geometry':
         specifier: workspace:*
         version: link:../../packages/geometry
-      '@crystal/graph':
-        specifier: workspace:*
-        version: link:../../packages/graph
       '@crystal/lightmap':
         specifier: workspace:*
         version: link:../../packages/lightmap
@@ -235,9 +235,15 @@ importers:
       '@crystal/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@crystal/view':
+        specifier: workspace:*
+        version: link:../../packages/view
       '@crystal/virtual-texture':
         specifier: workspace:*
         version: link:../../packages/virtual-texture
+      '@crystal/volumes':
+        specifier: workspace:*
+        version: link:../../packages/volumes
 
   examples/pinball:
     dependencies:

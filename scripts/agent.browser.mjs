@@ -124,6 +124,7 @@ test("Every scene operation is discoverable, authorized and exercised, including
   assert.ok(report.toolBytes <= 2048);
   assert.ok(report.scenes.length >= 3);
   assert.deepEqual(report.taa, { discovered: 3, described: 3, exercised: 3, denied: 4 });
+  assert.deepEqual(report.tsr, report.taa);
   for (const row of report.scenes) {
     assert.equal(row.discovered, row.described);
     assert.equal(row.described, row.exercised);

@@ -146,6 +146,7 @@ export async function verify(page) {
   assert.deepEqual({ width, height }, size);
   assert.equal((await call("resources.status")).denied, 0);
   await temporal(page, call, url);
+  await atmosphere(page, call, url);
 }
 
 async function temporal(page, call, url) {
@@ -164,7 +165,7 @@ async function temporal(page, call, url) {
   assert.ok(scene.occluded > 0 && scene.occlusionLevels > 0);
   assert.deepEqual(scene.graph.passes, [
     "Reflection",
-    "Garden",
+    "Forward",
     "TemporalAA",
     "Grade",
     "Fireflies",
@@ -224,4 +225,59 @@ async function temporal(page, call, url) {
   const pages = await call("garden.pages");
   assert.equal(pages.shadow.feedbackErrors, 0);
   assert.equal(pages.tiles.failed, 0);
+}
+
+async function atmosphere(page, call, url) {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  url.searchParams.delete("taa");
+  url.searchParams.set("tsr", "1");
+  url.searchParams.set("fog", "volume");
+  url.searchParams.set("exposure", "auto");
+  await page.goto(url.href, { waitUntil: "networkidle" });
+  await page.waitForFunction(() => document.documentElement.dataset.ready === "true");
+  const stats = () => call("garden.stats");
+  const frame = () => call("game.step", { count: 1 });
+  const initial = await stats();
+  assert.equal(initial.tsr.enabled, true);
+  assert.equal(initial.tsr.renderWidth, 853);
+  assert.equal(initial.tsr.renderHeight, 480);
+  assert.equal(initial.tsr.width, 1280);
+  assert.equal(initial.tsr.height, 720);
+  assert.equal(initial.taa.enabled, false);
+  assert.equal(initial.fog.mode, "volume");
+  assert.ok(initial.fog.volumes >= 3);
+  assert.ok(initial.fog.gridBytes > 0);
+  assert.deepEqual(initial.graph.passes, [
+    "Reflection",
+    "Forward",
+    "Volumetric fog",
+    "TSR",
+    "Grade",
+    "Fireflies",
+  ]);
+  const sky = await call("garden.fog.sample", { x: 10, y: 8, z: 20 });
+  assert.ok(sky.transmittance < 1 && sky.transmittance > 0);
+  assert.ok(sky.scattering.every(Number.isFinite));
+  assert.ok((await call("garden.exposure.stats")).enabled);
+  const pre = await call("garden.graph.preview", {
+    selection: { fog: "height", resolution: "performance", bloom: "off" },
+  });
+  assert.ok(pre.passes.includes("Height fog") && !pre.passes.includes("Volumetric fog"));
+  assert.equal((await stats()).graph.revision, pre.revision);
+  await call("garden.graph.select", { revision: pre.revision, selection: pre.selection });
+  await frame();
+  const after = await stats();
+  assert.equal(after.tsr.renderWidth, 640);
+  assert.equal(after.tsr.renderHeight, 360);
+  assert.equal(after.tsr.sinceReset, 1);
+  assert.equal(after.fog.gridBytes, 0);
+  assert.equal(after.post.transients.vram, 0);
+  assert.equal(after.fog.mode, "height");
+  const opaque = await preview(page, call);
+  await call("garden.fog.set", { mode: "off" });
+  await frame();
+  const light = await preview(page, call);
+  const diff = light.reduce((s, v, i) => s + Math.abs(v - opaque[i]), 0) / light.length;
+  assert.ok(diff > 1, `Atmosphere changed average channels by only ${diff}`);
+  assert.equal((await call("resources.status")).denied, 0);
 }

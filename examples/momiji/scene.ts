@@ -1,13 +1,14 @@
 import { type ParticlePool, ParticleRenderer } from "@crystal/effects";
 import type { Engine, Frame, Memory, Optional, Reservation } from "@crystal/engine";
+import { Fog } from "@crystal/fog";
 import { camera, multiply, plane, transform } from "@crystal/geometry";
-import { compileGraph, type Pass } from "@crystal/graph";
-import { PostProcessor } from "@crystal/post";
-import { type Batch, Renderer, type Frame as View } from "@crystal/renderer";
+import { type Batch, Renderer } from "@crystal/renderer";
 import { VirtualShadows } from "@crystal/shadows";
 import { createTerrain } from "@crystal/streaming";
-import { TemporalAA } from "@crystal/taa";
+import { TemporalAA, TemporalUpscaler } from "@crystal/taa";
+import { SceneView } from "@crystal/view";
 import { clouds, moonlight, sunset, water } from "./atmosphere.ts";
+import { climate } from "./climate.ts";
 import { decor } from "./drift.ts";
 import { festival } from "./festival.ts";
 import { garden } from "./garden.ts";
@@ -62,13 +63,7 @@ function upload(renderer: Renderer, memory: Memory) {
   const perInstance = groups.map((g) => g.mesh.indices.length / 3);
   return { batches, count, triangles, ticket, perInstance };
 }
-interface RenderFrame {
-  frame: Frame;
-  view: View;
-  mirror: ReturnType<ReturnType<typeof mirror>["target"]>;
-}
-
-function projection(taa: TemporalAA, state: () => Progress) {
+function moved(state: () => Progress) {
   let last: Optional<Pick<Progress, "night" | "strength" | "eye"> & { time: number }>;
   return (time: number) => {
     const { night, strength, eye } = state();
@@ -80,136 +75,111 @@ function projection(taa: TemporalAA, state: () => Progress) {
         time - last.time > 0.125 ||
         Math.hypot(eye[0] - last.eye[0], eye[1] - last.eye[1], eye[2] - last.eye[2]) > 2);
     last = { night, strength, eye, time };
-    return { jitter: taa.jitter(), resetHistory };
+    return resetHistory;
   };
 }
 
-function passes(
-  renderer: Renderer,
+function extensions(
+  pipeline: SceneView,
   second: Renderer,
-  post: PostProcessor,
-  tiles: ReturnType<typeof lakeTiles>,
+  reflections: ReturnType<typeof mirror>,
   lake: Batch,
-  state: () => Progress,
+  display: ReturnType<typeof festival>,
   sparks: ParticleRenderer,
   particles: ParticlePool,
-  taa: Optional<TemporalAA>,
-  display: ReturnType<typeof festival>,
 ) {
-  const sample = taa ? projection(taa, state) : undefined;
-  const outputs = taa ? ["scene", "depth", "motion"] : ["scene"];
-  const temporal: Pass<RenderFrame>[] = taa
-    ? [
-        {
-          name: "TemporalAA",
-          reads: outputs,
-          writes: ["accumulated"],
-          run: ({ frame }) =>
-            taa.resolve(frame.encoder, post.sourceTexture(), renderer.temporalInputs()),
-        },
-      ]
-    : [];
-  return compileGraph<RenderFrame>(
-    [
-      {
-        name: "Reflection",
-        writes: ["mirror"],
-        run: ({ view, frame, mirror }) => {
-          const { position, viewProjection } = view.camera;
-          const camera = {
-            position: [position[0], -position[1], position[2]] as const,
-            viewProjection: multiply(viewProjection, flip),
-          };
-          second.render(frame.encoder, mirror.view, {
-            ...view,
-            width: mirror.width,
-            height: mirror.height,
-            camera,
-            clipPlane: [0, 1, 0, 0],
-            msaa: false,
-            overlay: display.reflection,
-            shadows: false,
-          });
-        },
+  pipeline.graph.use("Lake and fireflies", (passes) => [
+    {
+      name: "Reflection",
+      writes: ["mirror"],
+      run: ({ encoder, scene }) => {
+        const { position, viewProjection } = scene.camera;
+        const camera = {
+          position: [position[0], -position[1], position[2]] as const,
+          viewProjection: multiply(viewProjection, flip),
+        };
+        const { width, height, view } = reflections.target(scene.width, scene.height);
+        second.render(encoder, view, {
+          camera,
+          width,
+          height,
+          environment: scene.environment ?? {},
+          batches: scene.batches.filter((batch) => batch !== lake),
+          time: scene.time ?? 0,
+          clipPlane: [0, 1, 0, 0],
+          msaa: false,
+          overlay: display.reflection,
+          shadows: false,
+        });
+        lake.albedoMap = view;
       },
-      {
-        name: "Garden",
-        reads: ["mirror"],
-        writes: outputs,
-        run: ({ view, frame, mirror }) => {
-          tiles.update();
-          lake.albedoMap = mirror.view;
-          renderer.render(frame.encoder, post.source(frame.width, frame.height), {
-            ...view,
-            ...sample?.(frame.time),
-            overlay: display.main,
-            occlusion: state().occlusion,
-            batches: [...view.batches, lake],
-          });
-          const read = tiles.capture(frame.encoder);
-          frame.afterSubmit(() => {
-            void read().catch(console.error);
-          });
-        },
-      },
-      ...temporal,
-      {
-        name: "Grade",
-        reads: [taa ? "accumulated" : "scene"],
-        writes: ["graded"],
-        run: ({ frame }) => {
-          post.render(frame.encoder, frame.view, {
-            bloom: state().night ? 0.275 : 0.162,
-            threshold: 0.8,
-            sharpness: 0.074,
-            saturation: 1.034,
-            contrast: 1.028,
-            vignette: 0.251,
-          });
-        },
-      },
-      {
-        name: "Fireflies",
-        reads: ["graded"],
-        writes: ["screen"],
-        run: ({ frame, view }) => {
-          sparks.render(
-            frame.encoder,
-            frame.view,
-            particles,
-            view.camera.viewProjection,
-            frame.width,
-            frame.height,
-          );
-        },
-      },
-    ],
-    { outputs: ["screen"] },
-  );
+    },
+    ...passes.map((pass) =>
+      pass.name === "Forward" ? { ...pass, reads: [...(pass.reads ?? []), "mirror"] } : pass,
+    ),
+    {
+      name: "Fireflies",
+      reads: ["screen"],
+      sideEffect: true,
+      run: ({ encoder, target, output }) =>
+        sparks.render(
+          encoder,
+          target,
+          particles,
+          output.camera.viewProjection,
+          output.width,
+          output.height,
+        ),
+    },
+  ]);
+}
+
+function configure(view: SceneView, options: URLSearchParams) {
+  const fog = options.get("fog");
+  const scale = options.get("tsr");
+  view.graph.select({
+    ...(fog && ["off", "height", "volume"].includes(fog) ? { fog } : {}),
+    ...(options.get("exposure") === "auto" ? { exposure: "auto" } : {}),
+    ...(options.get("bloom") === "0" ? { bloom: "off" } : {}),
+    ...(scale && ["quality", "balanced", "performance", "native"].includes(scale)
+      ? { resolution: scale }
+      : {}),
+  });
 }
 export function scenery(
   engine: Engine<Input>,
   state: () => Progress,
   particles: ParticlePool,
-  temporal = false,
+  options: URLSearchParams,
 ) {
   const { device, format } = engine.surface;
   const memory = engine.resources;
-  const taa = temporal ? new TemporalAA(device, { memory }) : undefined;
-  const post = new PostProcessor(device, format, { memory, hdr: true });
+  const tsr = ["1", "quality", "balanced", "performance", "native"].includes(
+    options.get("tsr") ?? "",
+  )
+    ? new TemporalUpscaler(device, { memory })
+    : undefined;
+  const taa = !tsr && options.get("taa") === "1" ? new TemporalAA(device, { memory }) : undefined;
+  const temporal = tsr ?? taa;
+  const weather = climate(engine);
+  const changed = moved(state);
   const tiles = lakeTiles(device, memory);
   const lamps = lighting();
   const shadow = new VirtualShadows({ pageSize: 192, maxLevel: 4, capacity: 96, maxWrites: 5 });
-  const renderer = new Renderer(device, post.sceneFormat, {
+  const pipeline = new SceneView(device, format, {
     memory,
     occlusion: true,
-    motion: temporal,
+    ...(temporal ? { temporal } : {}),
+    exposure: { min: 0.67, max: 1.65, gray: 0.135 },
+    fog: new Fog(device, { memory }),
     shadow,
     material: tiles.binding,
     lights: lamps.lights,
     skyWGSL: clouds,
     surfaceWGSL: water,
   });
+  const { renderer, post, graph } = pipeline;
+  configure(pipeline, options);
   const sparks = new ParticleRenderer(device, format, 2048, memory);
   const second = new Renderer(device, mirrorFormat, { memory, shadowSize: 1, skyWGSL: clouds });
   const reflections = mirror(device, memory);
@@ -237,8 +207,8 @@ export function scenery(
     castShadow: false,
     revision: 0,
   };
-  const display = festival(device, memory, temporal);
-  const graph = passes(renderer, second, post, tiles, lake, state, sparks, particles, taa, display);
+  const display = festival(device, memory, !!temporal);
+  extensions(pipeline, second, reflections, lake, display, sparks, particles);
   const viewFor = (width: number, height: number) => {
     const aspect = width / height;
     const fovY = Math.max(0.699, Math.min(1.15, 0.928 / aspect));
@@ -278,6 +248,8 @@ export function scenery(
       occlusionLevels,
       uploadedBytes,
       taa: taa ? { enabled: true, ...taa.inspect() } : { enabled: false },
+      tsr: tsr ? { enabled: true, ...tsr.inspect() } : { enabled: false },
+      fog: pipeline.fog?.inspect(),
       graph: graph.inspect(),
       post: post.inspect(),
       particles: particles.inspect(),
@@ -297,7 +269,7 @@ export function scenery(
     shadow.invalidate();
     tiles.invalidate();
     terrain.retry();
-    taa?.reset();
+    pipeline.reset();
     return { scheduled: true };
   };
   async function warmup(width: number, height: number) {
@@ -313,15 +285,24 @@ export function scenery(
       ...movement(frame.time),
       ...terrain.update(stream),
     ];
+    tiles.update();
     const view = {
+      ...weather.sample(state()),
+      resetHistory: changed(frame.time),
+      occlusion: state().occlusion,
+      overlay: display.main,
       width: frame.width,
       height: frame.height,
       camera: eye,
       environment: state().night ? moonlight : sunset,
-      batches,
+      batches: [...batches, lake],
       time: frame.time,
     };
-    graph.run({ frame, mirror: reflections.target(frame.width, frame.height), view });
+    pipeline.render(frame.encoder, frame.view, view);
+    const read = tiles.capture(frame.encoder);
+    frame.afterSubmit(() => {
+      void read().catch(console.error);
+    });
   }
   function dispose() {
     world.ticket.release();
@@ -330,11 +311,10 @@ export function scenery(
     display.destroy();
     sparks.destroy();
     terrain.destroy();
-    taa?.destroy();
-    post.destroy();
+    weather.dispose();
+    pipeline.destroy();
     reflections.destroy();
     second.destroy();
-    renderer.destroy();
   }
-  return { draw, dispose, stats, warmup, pages, refresh, viewFor, taa };
+  return { draw, dispose, stats, warmup, pages, refresh, viewFor, pipeline, zones: weather.zones };
 }

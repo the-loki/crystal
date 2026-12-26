@@ -6,7 +6,6 @@
     "@crystal/engine": "workspace:*",
     "@crystal/renderer": "workspace:*",
     "@crystal/geometry": "workspace:*",
-    "@crystal/graph": "workspace:*",
     "@crystal/2d": "workspace:*",
     "@crystal/ui": "workspace:*",
     "@crystal/streaming": "workspace:*",
@@ -16,6 +15,9 @@
     "@crystal/taa": "workspace:*",
     "@crystal/shadows": "workspace:*",
     "@crystal/virtual-texture": "workspace:*",
-    "@crystal/lights": "workspace:*"
+    "@crystal/lights": "workspace:*",
+    "@crystal/view": "workspace:*",
+    "@crystal/fog": "workspace:*",
+    "@crystal/volumes": "workspace:*"
   }
 }
