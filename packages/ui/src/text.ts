@@ -1,0 +1,131 @@
+import type { Color, Rect, Sprite } from "@crystal/2d";
+
+export interface TextStyle {
+  font?: string;
+  size?: number;
+  weight?: number | string;
+  italic?: boolean;
+  letterSpacing?: number;
+  color?: Color;
+  align?: "left" | "center" | "right";
+}
+
+export class TextAtlas {
+  #device: GPUDevice;
+  #canvas: OffscreenCanvas;
+  #ctx: OffscreenCanvasRenderingContext2D;
+  #texture: GPUTexture;
+  #density: number;
+  #cache = new Map<string, Rect>();
+  #x = 0;
+  #y = 0;
+  #row = 0;
+  #destroyed = false;
+
+  constructor(device: GPUDevice, size = 1024, density = 2) {
+    if (
+      !Number.isSafeInteger(size) ||
+      size <= 0 ||
+      size > device.limits.maxTextureDimension2D ||
+      !Number.isFinite(density) ||
+      density <= 0
+    )
+      throw new RangeError("Invalid text atlas dimensions.");
+    this.#device = device;
+    this.#density = density;
+    this.#canvas = new OffscreenCanvas(size, size);
+    const context = this.#canvas.getContext("2d");
+    if (!context) throw new Error("Offscreen text rasterization is unavailable.");
+    this.#ctx = context;
+    this.#texture = device.createTexture({
+      label: "Text atlas",
+      size: [size, size],
+      format: "rgba8unorm",
+      usage:
+        GPUTextureUsage.TEXTURE_BINDING |
+        GPUTextureUsage.COPY_DST |
+        GPUTextureUsage.RENDER_ATTACHMENT,
+    });
+  }
+
+  get entries() {
+    return this.#cache.size;
+  }
+
+  #reserve(width: number, height: number): Rect {
+    const size = this.#canvas.width;
+    const wrap = this.#x + width > size;
+    const x = wrap ? 0 : this.#x;
+    const y = wrap ? this.#y + this.#row : this.#y;
+    if (width > size || y + height > size)
+      throw new RangeError(
+        "Text atlas is full. Clear it between frames or allocate a larger atlas.",
+      );
+    this.#row = Math.max(wrap ? 0 : this.#row, height);
+    this.#x = x + width;
+    this.#y = y;
+    return { x, y, width, height };
+  }
+
+  #region(text: string, style: TextStyle) {
+    const size = (style.size ?? 16) * this.#density;
+    const spacing = (style.letterSpacing ?? 0) * this.#density;
+    if (!(size > 0 && Number.isFinite(size + spacing))) throw new RangeError("Invalid text style.");
+    const font = `${style.italic ? "italic" : "normal"} ${style.weight ?? 400} ${size}px ${style.font ?? "sans-serif"}`;
+    const key = JSON.stringify([font, spacing, text]);
+    const cached = this.#cache.get(key);
+    if (cached) return cached;
+    const ctx = this.#ctx;
+    ctx.font = font;
+    ctx.letterSpacing = `${spacing}px`;
+    const metrics = ctx.measureText(text);
+    const left = Math.ceil(Math.max(0, metrics.actualBoundingBoxLeft));
+    const right = Math.ceil(Math.max(metrics.width, metrics.actualBoundingBoxRight));
+    const up = Math.ceil(Math.max(metrics.fontBoundingBoxAscent, metrics.actualBoundingBoxAscent));
+    const down = Math.ceil(
+      Math.max(metrics.fontBoundingBoxDescent, metrics.actualBoundingBoxDescent),
+    );
+    const region = this.#reserve(left + right + 2, up + down + 2);
+    const { x, y, width, height } = region;
+    ctx.fillStyle = "#fff";
+    ctx.fillText(text, x + left + 1, y + up + 1);
+    this.#device.queue.copyExternalImageToTexture(
+      { source: this.#canvas, origin: { x, y } },
+      { texture: this.#texture, origin: { x, y } },
+      [width, height],
+    );
+    this.#cache.set(key, region);
+    return region;
+  }
+
+  label(text: string, x: number, y: number, style: TextStyle = {}): Sprite {
+    if (this.#destroyed) throw new Error("Text atlas was destroyed.");
+    const source = this.#region(text, style);
+    const width = source.width / this.#density,
+      height = source.height / this.#density;
+    const offset = style.align === "right" ? width : style.align === "center" ? width / 2 : 0;
+    return {
+      x: x - offset,
+      y,
+      width,
+      height,
+      texture: this.#texture,
+      mask: true,
+      source: { ...source },
+      color: style.color ?? [1, 1, 1, 1],
+    };
+  }
+
+  clear() {
+    this.#x = this.#y = this.#row = 0;
+    this.#ctx.clearRect(0, 0, this.#canvas.width, this.#canvas.height);
+    this.#cache.clear();
+  }
+
+  destroy() {
+    this.#cache.clear();
+    this.#texture.destroy();
+    this.#canvas.width = this.#canvas.height = 1;
+    this.#destroyed = true;
+  }
+}
