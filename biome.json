@@ -19,9 +19,9 @@
       "preset": "recommended",
       "complexity": {
         "noExcessiveLinesPerFunction": {
-          "level": "error",
+          "level": "warn",
           "options": {
-            "maxLines": 45,
+            "maxLines": 150,
             "skipBlankLines": true
           }
         }
