@@ -73,3 +73,25 @@ test("Windgate keeps a two-way approach clear while its overhead transfer crosse
   assert.ok(top > 472 && top < 536 && towers.size >= 2);
   terminal.destroy();
 });
+
+test("Windgate's turbine pairs spin in opposite directions and stay outside the approach", () => {
+  const { build, points, paints } = inspect();
+  const station = build();
+  const gate = [-2456, 378, -4416] as const;
+  function at(t: number) {
+    const fans = station
+      .update(gate, t, 1, gate, 0)
+      .filter((r) => r.pbr && paints.get(r.pbr) === 2008);
+    const models = fans.flatMap((r) => r.instances.map((i) => i.model.slice()));
+    assert.equal(models.length, 2);
+    points(fans, ([x, y, z]) => {
+      assert.ok(Math.abs(x + 2456) > 104);
+      assert.ok(Math.abs(z + 4416) > 13 && y > 287);
+    });
+    return models.map((m) => Math.atan2(m[1], m[0]));
+  }
+  const a = at(0),
+    b = at(0.01);
+  assert.ok((b[0] - a[0]) * (b[1] - a[1]) < 0);
+  station.destroy();
+});

@@ -21,6 +21,7 @@ import {
   windowpane,
   yellow,
 } from "./routes.ts";
+import { generators } from "./wind.ts";
 export const gateDeck = 271;
 
 function tower(f: Frame, d: number) {
@@ -164,9 +165,11 @@ export function windgate(yard: Landing) {
   span(f);
   apron(f);
   const base: Vec3 = [gate[0], gateDeck, gate[2]];
+  const spin = generators(yard, f, base);
   yard.add(f.finish(), [transform(base)], 2006, 10100);
   const carriage = yard.add(shuttle(), [transform([gate[0], gateDeck + 158, gate[2]])], 2007, 5700);
   return (time: number, active: number) => {
+    spin(time, active);
     const x = Math.fround(gate[0] + 39 * Math.sin(time * 0.23 + active * 0.75));
     const m = carriage.instances[0].model;
     if (m[12] === x) return;
