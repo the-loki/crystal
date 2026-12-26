@@ -1,0 +1,218 @@
+import { type Engine, type Frame, ResourceScope } from "@crystal/engine";
+import { createGrove, floraSurfaceWGSL } from "@crystal/flora";
+import { transform, type Vec3 } from "@crystal/geometry";
+import { interpolatePose, vehicleState } from "@crystal/physics";
+import { type Library, loadScenery } from "@crystal/scenery";
+import { createStage, type Resolution, type Stage } from "@crystal/scenery/stage";
+import { daylight } from "@crystal/sky";
+import { createBeacon, islandGarden } from "./beacon.ts";
+import { raceCamera } from "./camera.ts";
+import { carSurfaceWGSL, createCar, groupCars } from "./car/index.ts";
+import { circuitSurfaceWGSL, createCircuit } from "./circuit.ts";
+import { coastAssets } from "./content.ts";
+import { liveries, type RaceInput, race, racer } from "./field.ts";
+import { createGallery, galleryLights } from "./gallery.ts";
+import { createGates, gateSurfaceWGSL } from "./gates.ts";
+import { createIslands, islandSurfaceWGSL } from "./islands.ts";
+import { createMarina, marinaSurfaceWGSL } from "./marina/index.ts";
+import { createRiviera, rivieraSurfaceWGSL } from "./riviera.ts";
+import { trackPosition } from "./road.ts";
+import { createSea, seaSurfaceWGSL } from "./sea.ts";
+import { createFestival } from "./sprint.ts";
+import { createTown, townSurfaceWGSL } from "./town/index.ts";
+import { createViaduct } from "./viaduct.ts";
+
+const shaders = [
+  circuitSurfaceWGSL,
+  carSurfaceWGSL,
+  gateSurfaceWGSL,
+  seaSurfaceWGSL,
+  islandSurfaceWGSL,
+  marinaSurfaceWGSL,
+  floraSurfaceWGSL,
+  rivieraSurfaceWGSL,
+  townSurfaceWGSL,
+].join("\n");
+
+function landscape(engine: Engine<RaceInput>, stage: Stage, art: Library) {
+  const { device } = engine.surface,
+    memory = engine.resources,
+    { renderer } = stage.view;
+  return ResourceScope.build((scope) => {
+    const circuit = scope.own(createCircuit(renderer, art));
+    const span = scope.own(createViaduct(renderer));
+    const islands = scope.own(createIslands(renderer, art));
+    const beacon = scope.own(createBeacon(renderer));
+    const sea = scope.own(createSea(device, stage.view, memory));
+    const marina = scope.own(createMarina(renderer));
+    const riviera = scope.own(createRiviera(renderer, art));
+    const town = scope.own(createTown(renderer, { device, memory }));
+    const grove = scope.own(
+      createGrove(renderer, [...riviera.plants, ...town.plants, ...islandGarden()], {
+        device,
+        memory,
+        wind: 0.61,
+        seed: 15,
+      }),
+    );
+    const gallery = scope.own(createGallery(renderer, art));
+    const festival = scope.own(createFestival(renderer, device, memory));
+    const permanent = [
+      ...circuit.batches,
+      ...gallery.batches,
+      ...span.batches,
+      ...festival.batches,
+      ...beacon.batches,
+      ...islands.batches,
+      ...sea.batches,
+    ];
+    function update(eye: Vec3, time: number) {
+      beacon.update(time);
+      marina.update(time, eye);
+      riviera.update(eye);
+      town.update(eye);
+      grove.update(eye, time);
+      return [
+        ...permanent,
+        ...riviera.batches,
+        ...town.batches,
+        ...grove.batches,
+        ...marina.batches,
+      ];
+    }
+    function stats() {
+      return {
+        town: town.stats,
+        grove: grove.stats,
+        cliffs: riviera.levels(),
+        harbor: marina.batches.reduce((n, b) => n + b.instances.length, 0),
+      };
+    }
+    return { update, stats };
+  });
+}
+
+function scenery(engine: Engine<RaceInput>, art: Library, stage: Stage) {
+  return ResourceScope.build((scope) => {
+    const { view } = stage,
+      { renderer } = view,
+      world = engine.world;
+    const land = scope.own(landscape(engine, stage, art));
+    const gates = scope.own(createGates(renderer));
+    const cars = liveries.map(({ paint }, index) =>
+      scope.own(createCar(renderer, { paint, id: index, lod: index ? "rival" : "hero" })),
+    );
+    const grid = groupCars(cars),
+      hero = groupCars(cars.slice(0, 1));
+    let cameraKey = "",
+      previous = -1;
+    function draw(frame: Frame) {
+      const { width, height, time } = frame;
+      const s = world.singleton(race);
+      const drivers = s.cars.map((id) => world.require(id, racer));
+      const player = drivers[0];
+      const alpha = engine.inspect().paused ? 1 : frame.alpha;
+      const poses = s.cars.map((id) => interpolatePose(world, id, alpha));
+      for (const [i, car] of cars.entries()) {
+        const state = world.get(s.cars[i], vehicleState);
+        const base = poses[i];
+        car.update(
+          transform(base.position, base.rotation),
+          state?.wheels,
+          drivers[i].brake,
+          drivers[i].boost,
+        );
+      }
+      const cam = raceCamera(s, player, poses[0].position, width / height);
+      const d = player.distance;
+      const batches = land.update(cam.position, time);
+      gates.update(d, player.lastGate);
+      batches.push(...(s.phase === "showcase" ? hero : grid), ...gates.batches);
+      const key = `${s.phase}.${s.camera}.${player.recoveries}`;
+      const reset = key !== cameraKey || Math.abs(time - previous) > 0.125;
+      const focus = trackPosition(d + 23, 0, 0.6);
+      stage.render(frame, {
+        time,
+        camera: cam,
+        batches,
+        lights: galleryLights(d),
+        resetHistory: reset,
+        environment: {
+          sunColor: [4.86, 4.15, 3.39],
+          shadowCenter: focus,
+          shadowRadius: 68,
+          shadowBias: 0.000085,
+          exposure: 1,
+        },
+        fog: {
+          layers: [{ density: 0.00076, height: 22, falloff: 0.003 }],
+          color: [0.295, 0.47, 0.665],
+          sky: false,
+          distance: 2000,
+          sun: 0.006,
+          start: 26,
+          anisotropy: 0.15,
+        },
+        ao: { radius: 1.12, intensity: 1.16 },
+        post: {
+          bloom: 0.076 + player.boost * 0.018,
+          threshold: 1.15,
+          exposure: 1.05,
+          contrast: 1.008,
+          saturation: 1.014,
+          sharpness: 0.18,
+          vignette: 0.17 + player.boost * 0.08,
+        },
+      });
+      previous = time;
+      cameraKey = key;
+      return { session: s, drivers, car: world.get(s.cars[0], vehicleState), time };
+    }
+    async function stats() {
+      const { instances, batches, visible, uploadedBytes, occluded, occlusionLevels } =
+        await renderer.readStats();
+      return {
+        instances,
+        batches,
+        visible,
+        uploadedBytes,
+        occluded,
+        occlusionLevels,
+        assets: art.stats,
+        ...land.stats(),
+        vehicles: cars.map((car) => car.triangles),
+        tsr: view.temporal?.inspect(),
+        lights: await stage.lights.readStats(),
+      };
+    }
+    return { stats, draw };
+  });
+}
+
+export function createScene(
+  engine: Engine<RaceInput>,
+  resolution: Resolution,
+  progress: (fraction: number) => void,
+) {
+  return ResourceScope.load(async (scope) => {
+    const memory = engine.resources;
+    const stage = scope.own(
+      createStage(engine.surface, memory, {
+        sky: {
+          ...daylight,
+          sunDirection: [-0.84, 0.637, -0.427],
+          sunIntensity: 6.6,
+          clouds: { ...daylight.clouds, coverage: 0.42 },
+        },
+        indirect: 1.35,
+        surfaceWGSL: shaders,
+        resolution,
+      }),
+    );
+    const art = scope.own(
+      await loadScenery(engine.surface.device, stage.view.renderer, memory, coastAssets, progress),
+    );
+    const content = scope.own(scenery(engine, art, stage));
+    return { operations: stage.operations(), draw: content.draw, stats: content.stats };
+  });
+}

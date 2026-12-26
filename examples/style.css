@@ -25,6 +25,11 @@ body {
   position: relative;
   background: rgb(var(--base));
 }
+body[data-scene="saltline"] {
+  --gold: #d8ff39;
+  --base: 6, 13, 26;
+  --align: 97%;
+}
 body[data-scene="pinball"] {
   --gold: #ffb396;
   --base: 12, 16, 26;
@@ -172,7 +177,7 @@ main {
 }
 .details {
   margin: auto 0;
-  width: min(38vw, 444px);
+  width: min(38vw, 630px);
   padding: 5vh 0 7vh;
 }
 .category {
@@ -272,10 +277,10 @@ footer,
   justify-content: space-between;
 }
 .choices {
-  gap: clamp(14px, 1.3vw, 24px);
+  gap: clamp(14px, 1.1vw, 22px);
 }
 .choices button {
-  width: clamp(146px, 13vw, 230px);
+  width: clamp(92px, 12vw, 230px);
   aspect-ratio: 1.85;
   position: relative;
   border-radius: 7px;
@@ -657,6 +662,9 @@ html:has(#player[open]) {
   body {
     --gutter: 5vw;
   }
+  body[data-scene="saltline"] {
+    --align: 73%;
+  }
   .details {
     width: 43vw;
   }
@@ -669,6 +677,25 @@ html:has(#player[open]) {
   }
   .actions .play {
     width: 145px;
+  }
+}
+@media (min-width: 781px) and (max-width: 1280px) {
+  .choices span {
+    left: 10px;
+    bottom: 6px;
+    font-size: 13px;
+  }
+  .shelf .switcher {
+    gap: 8px;
+  }
+  .shelf .round {
+    height: 42px;
+    width: 42px;
+  }
+}
+@media (max-width: 942px) {
+  .shelf .position {
+    display: none;
   }
 }
 @media (max-width: 780px), (max-aspect-ratio: 4 / 5) {
@@ -698,10 +725,13 @@ html:has(#player[open]) {
   }
   .art {
     bottom: auto;
-    height: clamp(320px, 61svh, 820px);
+    height: clamp(306px, 57svh, 820px);
   }
   .cover {
     width: 100%;
+  }
+  body[data-scene="saltline"] {
+    --align: 87%;
   }
   .art::after {
     background: linear-gradient(
@@ -757,7 +787,7 @@ html:has(#player[open]) {
   }
   .shelf .switcher {
     position: absolute;
-    top: clamp(224px, calc(27svh + 115px), 510px);
+    top: clamp(170px, calc(27svh + 42px), 480px);
     right: var(--gutter);
   }
   .position,
@@ -779,7 +809,7 @@ html:has(#player[open]) {
     aspect-ratio: 1.5;
   }
   .choices span {
-    font-size: 13px;
+    font-size: 12px;
     bottom: 6px;
     left: 9px;
   }
@@ -790,6 +820,20 @@ html:has(#player[open]) {
   }
 }
 @media (max-width: 540px) {
+  .choices {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .choices button {
+    width: 100%;
+    aspect-ratio: 1.98;
+  }
+  .choices:not(:has(:nth-child(5))) {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .choices:not(:has(:nth-child(5))) button {
+    aspect-ratio: 2.75;
+  }
   header nav a:first-child {
     display: none;
   }
@@ -806,16 +850,13 @@ html:has(#player[open]) {
     display: none;
   }
   .choices button {
-    aspect-ratio: 1.24;
+    aspect-ratio: 1.65;
   }
   .choices span {
     font-size: 12px;
   }
   h1 {
     font-size: 49px;
-  }
-  .shelf .switcher {
-    top: calc(27svh + 105px);
   }
 }
 @media (min-width: 781px) and (max-height: 600px) {
@@ -833,7 +874,7 @@ html:has(#player[open]) {
     margin: 10px 0;
   }
   .choices button {
-    width: 115px;
+    width: min(115px, 12vw);
   }
   footer {
     margin-top: 15px;

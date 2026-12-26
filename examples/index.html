@@ -35,6 +35,7 @@
       <img class="cover" alt="" src="./previews/autumn.webp" fetchpriority="high">
       <img class="cover" alt="" src="./previews/pinball-cover.webp" hidden>
       <img class="cover" alt="" src="./previews/tidelight-cover.webp" hidden>
+      <img class="cover" alt="" src="./previews/saltline-cover.webp" hidden>
     </div>
     <section class="details">
       <div aria-live="polite" aria-atomic="true">
@@ -69,9 +70,12 @@
         <button type="button" data-id="tidelight" aria-pressed="false">
           <img src="./previews/tidelight-cover.webp" alt=""><span>潮光</span>
         </button>
+        <button type="button" data-id="saltline" aria-pressed="false">
+          <img src="./previews/saltline-cover.webp" alt=""><span>风切海岸</span>
+        </button>
       </nav>
       <div class="switcher">
-        <span class="position"><b id="current">01</b><i></i>03</span>
+        <span class="position"><b id="current">01</b><i></i><span id="total"></span></span>
         <button type="button" class="round" data-dir="-1" aria-label="上一个示例"><svg aria-hidden="true"><use href="#prev"/></svg></button>
         <button type="button" class="round" data-dir="1" aria-label="下一个示例"><svg aria-hidden="true"><use href="#next"/></svg></button>
       </div>

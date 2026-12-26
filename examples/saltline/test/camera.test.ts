@@ -52,3 +52,25 @@ test("the launch camera pans out of the showroom and three alternate views stay 
   s.look = [1, 0.43];
   assert.notDeepEqual(get(), before);
 });
+
+test("the finish pan looks out to sea and keeps the car to the right of the result table", () => {
+  const s = session([1], 2),
+    p = driver(0);
+  s.phase = "finish";
+  for (let i = 2; i < 12; i++) {
+    s.summary = i;
+    const d = 2000;
+    p.distance = d;
+    p.heading = road(d).yaw;
+    const at = trackPosition(d, 0, chassisHeight);
+    const { position, viewProjection } = raceCamera(s, p, at, 16 / 9);
+    assert.ok(position[0] > at[0] + 2);
+    const [x, y] = screen(viewProjection, at);
+    assert.ok(x > 0.639 && x < 0.82, `${x},${y}`);
+    for (const side of [-0.975, 0.975])
+      for (const lead of [-2.31, 2.31]) {
+        const [u] = screen(viewProjection, trackPosition(d + lead, side, 0.62));
+        assert.ok(u > 0.427 && u < 0.983, `corner ${u} at ${i} seconds`);
+      }
+  }
+});

@@ -38,7 +38,23 @@ const scenes = [
       ["tidelight-won", "点亮整片海"],
     ],
   },
+  {
+    subtitle: "SALTLINE",
+    genre: "3D 公路竞速",
+    desc: "在山城与海湾间全速冲刺。借前车尾流蓄能，穿过九道增压门，抢先冲线。",
+    tech: "四轮悬挂 · 屏幕空间反射 · 海浪计算",
+    images: [
+      ["saltline", "下坡弯"],
+      ["saltline-coast", "迎风角"],
+      ["saltline-bridge", "跨海桥"],
+      ["saltline-arcade", "山崖拱廊"],
+      ["saltline-harbor", "旧港"],
+      ["saltline-finish", "赛段成绩"],
+    ],
+  },
 ];
+
+document.querySelector("#total").textContent = String(scenes.length).padStart(2, "0");
 
 const cards = [...document.querySelectorAll(".choices button")];
 const covers = document.querySelectorAll(".cover");

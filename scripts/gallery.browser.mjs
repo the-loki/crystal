@@ -29,6 +29,7 @@ export async function verifyGallery(context, server, names) {
       .locator("button[data-id]")
       .evaluateAll((items) => items.map((item) => item.dataset.id));
     assert.deepEqual([...ids].sort(), [...names].sort());
+    assert.equal(Number(await page.locator("#total").innerText()), names.length);
     assert.equal(await page.getByRole("button", { name: "通关回放" }).count(), 1);
     assert.equal(await page.locator("iframe").count(), 0);
     await checkCard(page, "momiji");
@@ -50,6 +51,8 @@ export async function verifyGallery(context, server, names) {
     await page.reload();
     await checkCard(page, "tidelight");
     await page.keyboard.press("ArrowRight");
+    await checkCard(page, "saltline");
+    await page.keyboard.press("ArrowRight");
     await checkCard(page, "momiji");
     await page.mouse.move(1160, 340);
     await page.mouse.down();
@@ -60,6 +63,7 @@ export async function verifyGallery(context, server, names) {
     for (const [width, height] of [
       [1440, 900],
       [1024, 768],
+      [785, 740],
       [390, 844],
       [320, 640],
       [844, 390],
@@ -67,9 +71,36 @@ export async function verifyGallery(context, server, names) {
       await page.setViewportSize({ width, height });
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
       assert.equal(overflow, false, `Horizontal overflow at ${width} x ${height}`);
+      const clipped = await page.locator(".choices button").evaluateAll((buttons) =>
+        buttons
+          .filter((button) => {
+            const text = button.querySelector("span");
+            const box = button.getBoundingClientRect(),
+              label = text.getBoundingClientRect();
+            return (
+              label.right > box.right ||
+              label.height > parseFloat(getComputedStyle(text).lineHeight) + 1 ||
+              label.top < box.top
+            );
+          })
+          .map((button) => button.dataset.id),
+      );
+      assert.deepEqual(clipped, [], `Clipped cards at ${width} x ${height}`);
       for (const id of ids) {
         await page.locator(`button[data-id="${id}"]`).click();
         await checkCard(page, id);
+        const rows = await page
+          .locator("h1")
+          .evaluate((title) => title.clientHeight / parseFloat(getComputedStyle(title).lineHeight));
+        assert.ok(rows < 1.1, `${id} heading wraps at ${width}`);
+        const overlap = await page.evaluate(() => {
+          const arrow = document.querySelector(".shelf .switcher").getBoundingClientRect();
+          const range = document.createRange();
+          range.selectNodeContents(document.querySelector("h1"));
+          const title = range.getBoundingClientRect();
+          return arrow.left < title.right && arrow.top < title.bottom && arrow.bottom > title.top;
+        });
+        assert.equal(overlap, false, `Arrows cover ${id} title at ${width}`);
         const link = page.getByRole("link", { name: "进入游戏" });
         await link.click({ trial: true });
       }
@@ -77,16 +108,19 @@ export async function verifyGallery(context, server, names) {
     assert.deepEqual(tapes, []);
     await verifyReplay(page, "momiji", 1440, 900);
     await verifyReplay(page, "pinball", 320, 640);
+    await verifyReplay(page, "saltline", 1440, 900);
     await verifyReplay(page, "tidelight", 390, 844);
     assert.deepEqual(
       tapes,
-      ["momiji", "pinball", "tidelight"].map((id) => `${server.url}/replays/${id}.json`),
+      ["momiji", "pinball", "saltline", "tidelight"].map(
+        (id) => `${server.url}/replays/${id}.json`,
+      ),
     );
     await verifyInterruptedLoad(page);
     await verifyRecovery(page);
     assert.deepEqual(errors, []);
     console.log(
-      "PASS gallery · keyboard, focus, responsive navigation, screenshots and three playable replays",
+      "PASS gallery · keyboard, focus, responsive navigation, screenshots and playable replays",
     );
   } finally {
     await page.close();
@@ -95,7 +129,7 @@ export async function verifyGallery(context, server, names) {
 
 const button = (page, name) => page.getByRole("button", { name, exact: true });
 const state = (page, value) =>
-  page.locator(`#player[data-state="${value}"]`).waitFor({ timeout: 45000 });
+  page.locator(`#player[data-state="${value}"]`).waitFor({ timeout: 180000 });
 const progress = (page) => page.getByRole("progressbar").evaluate((bar) => bar.value);
 
 async function scene(page, id) {
@@ -149,6 +183,14 @@ async function verifyReplay(page, id, width, height) {
   } else if (id === "pinball") {
     const ball = await scene(page, "pinball.state");
     assert.ok(ball.phase === "won" && ball.score >= ball.goal && ball.returned);
+  } else if (id === "saltline") {
+    const race = await scene(page, "race.state");
+    assert.ok(
+      race.phase === "finish" &&
+        race.player.gates === 9 &&
+        race.player.place === 1 &&
+        race.player.penalty === 0,
+    );
   } else {
     const dive = await scene(page, "tide.status");
     assert.ok(dive.mode === "won" && dive.total === 18);

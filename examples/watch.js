@@ -103,7 +103,7 @@ async function attach(run, id) {
   while (run.screen.contentDocument?.documentElement?.dataset.ready !== "true") {
     signal.throwIfAborted();
     const message = run.screen.contentDocument?.querySelector("output")?.textContent;
-    if (/启动失败|无法启动/.test(message)) throw Error("Scene unavailable");
+    if (/启动失败|无法启动|载入失败/.test(message)) throw Error("Scene unavailable");
     await new Promise((resolve) => {
       run.frame = requestAnimationFrame(resolve);
     });

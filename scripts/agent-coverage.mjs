@@ -106,6 +106,10 @@ async function record(name, { write, read }) {
   assert.equal((await write("game.step", { count: 2 })).tick, 2);
   let state;
   switch (name) {
+    case "saltline":
+      state = "race.state";
+      await write("race.drive", { gas: 1, brake: 0, left: 0, handbrake: false, boost: false });
+      break;
     case "tidelight":
       state = "tide.status";
       await write("tide.aim", { x: 355, y: 140 });
@@ -152,10 +156,13 @@ async function follow(name, { tape, state, value }, tools) {
     const start = await invoke("replay.play", { tape, mode: "load" });
     assert.ok(start.paused && start.tick === 0);
     assert.deepEqual(start.replay, { active: true, endTick: tape.endTick });
-    const live =
-      name === "pinball"
-        ? await invoke("pinball.input", { key: "left", down: true })
-        : await invoke(name === "momiji" ? "garden.reset" : "tide.dash");
+    const [action, args] = {
+      saltline: ["race.control", { action: "recover" }],
+      pinball: ["pinball.input", { key: "left", down: true }],
+      momiji: ["garden.reset", {}],
+      tidelight: ["tide.dash", {}],
+    }[name];
+    const live = await invoke(action, args);
     assert.equal(live.queued, false);
     const step = await invoke("game.step", { count: 2 });
     assert.ok(step.paused && step.tick === 2 && step.replay.active);
@@ -174,7 +181,18 @@ async function follow(name, { tape, state, value }, tools) {
 
 async function play(name, { write, read, debug }) {
   const step = (count = 1) => write("game.step", { count });
-  if (name === "pinball") {
+  if (name === "saltline") {
+    assert.equal((await read("race.state")).phase, "countdown");
+    await write("race.control", { action: "camera" });
+    await write("race.look", { yaw: 0.14, pitch: 0.08 });
+    await step(343);
+    const run = await read("race.state");
+    assert.equal(run.phase, "race");
+    assert.ok(run.player.speed > 12 && run.camera === 1);
+    assert.equal((await debug("race.car", { index: 0 })).telemetry.wheels.length, 4);
+    assert.ok((await debug("race.stats")).visible > 0);
+    await stage({ read, write, debug });
+  } else if (name === "pinball") {
     assert.ok((await read("pinball.state")).power > 0);
     await write("pinball.input", { key: "launch", down: false });
     await step(18);
@@ -245,6 +263,45 @@ async function weather({ read, write, debug }) {
   );
   assert.ok((await write("garden.exposure.lock", { locked: true })).locked);
   await write("garden.exposure.reset");
+}
+
+async function stage({ read, write, debug }) {
+  const { revision } = await read("stage.graph.stats");
+  const selection = { exposure: "auto", fog: "volume", resolution: "quality" };
+  assert.ok((await debug("stage.graph.preview", { selection })).passes.includes("TSR"));
+  await write("stage.graph.select", { selection, revision });
+  await write("stage.fog.set", { mode: "volume", slices: 24 });
+  await write("stage.sky.set", { clouds: false });
+  await write("stage.lights.set", {
+    lights: [
+      { type: "point", position: [0, 2, 0], intensity: 4, color: [1, 0.25, 0.35], radius: 5 },
+    ],
+  });
+  await write("stage.ao.set", { radius: 0.5 });
+  await write("stage.reflections.set", { mode: "half", steps: 24 });
+  await write("stage.probe.configure", { intensity: 1.4 });
+  await write("stage.probe.invalidate");
+  await write("game.step", { count: 1 });
+  assert.equal((await read("stage.lights.list")).total, 1);
+  await debug("stage.lights.grid");
+  assert.ok((await read("stage.sky.stats")).valid);
+  assert.ok((await read("stage.probe.stats")).valid);
+  assert.ok((await read("stage.ao.stats")).valid);
+  assert.ok((await read("stage.tsr.stats")).valid);
+  assert.equal((await read("stage.fog.stats")).slices, 24);
+  assert.ok((await read("stage.reflections.stats")).valid);
+  assert.ok((await read("stage.exposure.stats")).enabled);
+  const xy = { x: 13, y: 16 };
+  await debug("stage.ao.sample", xy);
+  await debug("stage.tsr.sample", xy);
+  await debug("stage.reflections.sample", xy);
+  await debug("stage.sky.sample", xy);
+  await debug("stage.probe.sample", { map: "specular", ...xy });
+  await debug("stage.fog.sample", { x: 1, y: 1, z: 6 });
+  assert.ok((await debug("stage.exposure.histogram")).samples);
+  assert.ok((await write("stage.exposure.lock", { locked: true })).locked);
+  await write("stage.exposure.reset");
+  assert.ok(!(await write("stage.tsr.reset")).valid);
 }
 
 async function sound({ read, write }) {
@@ -391,11 +448,11 @@ async function temporal(tools, mode) {
   return { discovered, described: entries.size, exercised: exercised.size, denied };
 }
 
-export async function coverage() {
+export async function coverage(names = scenes(root)) {
   let tools;
   const shared = new Map();
   const reports = [];
-  for (const scene of scenes(root)) {
+  for (const scene of names) {
     const row = await audit(scene, tools, shared);
     tools ??= row.tools;
     reports.push(row.report);

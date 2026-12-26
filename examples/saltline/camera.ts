@@ -73,11 +73,19 @@ function take(s: Session, p: Driver, aspect: number) {
   }
   if (s.phase === "finish") {
     const w = smooth(0, 1.25, s.summary),
-      u = s.summary * 0.33;
+      u = s.summary * 0.33,
+      yaw = 0.69 + 0.131 * Math.sin(u),
+      shift = smooth(0.91, 1.62, aspect) * 1.97,
+      radius = 9.84;
+
     return {
-      eye: join([0, 2.35, -7], [-4.13 - 1.3 * Math.sin(u), 1.11, -6.1 + 1.2 * Math.sin(u)], w),
-      target: join([0, 1, 2], [1.04, 0.784, -0.44], w),
-      fov: blend(0.871, 0.587, w) + smooth(1.21, 0.67, aspect) * 0.477,
+      eye: join(
+        [0, 2.35, -7],
+        [radius * Math.sin(yaw), 1.87 + 0.17 * Math.sin(u), -radius * Math.cos(yaw)],
+        w,
+      ),
+      target: join([0, 1, 2], [shift * Math.cos(yaw), 0.93, shift * Math.sin(yaw)], w),
+      fov: blend(0.871, 0.599, w) + smooth(1.21, 0.67, aspect) * 0.477,
     };
   }
   return chase;

@@ -2,7 +2,7 @@
 
 面向开发者和智能体的 TypeScript 游戏引擎，使用 WebGPU 绘制 2D 与 3D 游戏。实体、关卡进度和玩法状态都在同一个 ECS 世界中。玩家与智能体可以提交相同的动作、逐步重放，并检查对应画面和 GPU 开销。
 
-[![Crystal 示例集，夕阳下的千灯山与三个可玩场景](docs/images/gallery.webp)](examples/momiji/README.md)
+[![Crystal 示例集，夕阳下的千灯山与可玩场景](docs/images/gallery.webp)](examples/momiji/README.md)
 
 [2K 试玩录像](docs/recording.md#试玩录像) · [实机截图](https://github.com/the-loki/crystal/issues/1#issuecomment-8085348739) · [从一个场景开始](docs/engine.md) · [智能体操作](docs/agent.md) · [验收清单](docs/acceptance.md) · [能力规划](docs/roadmap.md) · [调研地图](https://github.com/the-loki/crystal/issues/1)
 
@@ -16,6 +16,16 @@ pnpm dev
 ```
 
 打开 [127.0.0.1:4173](http://127.0.0.1:4173/) 即可切换示例。支持键盘、鼠标和触屏。按 V 启用音效。按左右键在示例之间切换，打开「查看实机截图」可浏览日夜和[竖屏视图](docs/images/gallery-phone.webp)。服务仅绑定本机。远程托管需要 HTTPS，运行时没有 WebGL 回退。
+
+### [风切海岸 · SALTLINE](examples/saltline/README.md)
+
+[![冲向跨海大桥的海岸公路赛车](examples/previews/saltline-cover.webp)](examples/saltline/)
+
+[驾驶赛车](http://127.0.0.1:4173/saltline/) · [看夺冠回放](http://127.0.0.1:4173/#saltline) · [浏览赛道](examples/previews/saltline-coast.webp)
+
+从五车队尾出发，穿过山城、跨海桥和海崖拱廊。W 给油，A、D 转向，穿过增压门后按空格加速。C 切换机位。
+
+### 更多示例
 
 | [千灯山](examples/momiji/README.md)                                                                                | [宵祭](examples/pinball/README.md)                                                                         | [潮光](examples/tidelight/README.md)                                                                 |
 | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
