@@ -287,6 +287,28 @@ importers:
         specifier: workspace:*
         version: link:../core
 
+  packages/assets:
+    dependencies:
+      '@crystal/core':
+        specifier: workspace:*
+        version: link:../core
+      '@crystal/resources':
+        specifier: workspace:*
+        version: link:../resources
+    devDependencies:
+      '@crystal/agent':
+        specifier: workspace:*
+        version: link:../agent
+      '@crystal/gltf':
+        specifier: workspace:*
+        version: link:../gltf
+      '@crystal/partition':
+        specifier: workspace:*
+        version: link:../partition
+      '@crystal/renderer':
+        specifier: workspace:*
+        version: link:../renderer
+
   packages/core: {}
 
   packages/effects:
