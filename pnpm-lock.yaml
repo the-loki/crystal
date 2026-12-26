@@ -368,21 +368,51 @@ importers:
 
   examples/scenery:
     dependencies:
+      '@crystal/agent':
+        specifier: workspace:*
+        version: link:../../packages/agent
+      '@crystal/ao':
+        specifier: workspace:*
+        version: link:../../packages/ao
+      '@crystal/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@crystal/environment':
+        specifier: workspace:*
+        version: link:../../packages/environment
+      '@crystal/fog':
+        specifier: workspace:*
+        version: link:../../packages/fog
       '@crystal/gltf':
         specifier: workspace:*
         version: link:../../packages/gltf
       '@crystal/gpu':
         specifier: workspace:*
         version: link:../../packages/gpu
+      '@crystal/lights':
+        specifier: workspace:*
+        version: link:../../packages/lights
+      '@crystal/reflections':
+        specifier: workspace:*
+        version: link:../../packages/reflections
       '@crystal/renderer':
         specifier: workspace:*
         version: link:../../packages/renderer
       '@crystal/resources':
         specifier: workspace:*
         version: link:../../packages/resources
+      '@crystal/sky':
+        specifier: workspace:*
+        version: link:../../packages/sky
+      '@crystal/taa':
+        specifier: workspace:*
+        version: link:../../packages/taa
       '@crystal/textures':
         specifier: workspace:*
         version: link:../../packages/textures
+      '@crystal/view':
+        specifier: workspace:*
+        version: link:../../packages/view
 
   examples/sound:
     dependencies:

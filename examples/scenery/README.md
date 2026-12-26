@@ -20,3 +20,9 @@
 - 从 Diffuse、OpenGL 法线与 ARM 文件导出 WebP。底色最长边 2048，法线最长边 1536，遮蔽、粗糙度和金属度共用一张最长边 768 的数据图。GPU 按三种用途分别[生成多级纹理](../../docs/textures.md)。仅游戏选用的贴图和模型会进入相应示例目录。
 - [海岸](../saltline/content.ts)与[遗迹](../veilward/content.ts)各自固定派生文件的大小、解包上限和 SHA-256。加载器限制同源、拒绝跳转、最多同时读取三个文件，通过浏览器完整性检查后才会解码。解包尺寸超出或少于声明值都会失败。解析完毕释放临时 CPU 数组。游戏拥有上传的网格和贴图，场景销毁时释放。长期保留量计入统一预算，下载缓存与驱动内部开销由浏览器管理。
 - `pnpm test` 核对所有本地摘要并解析完整几何。`pnpm test:browser` 在临时目录启动只含这两组素材的服务，验证上传、错误完整性和中途取消后的内存释放。
+
+## 共用的实机视图
+
+两个大型示例从 `@crystal/scenery/stage` 导入 `createStage`。该入口组合现有的 `SceneView`、HDR 大气、环境探针、Forward+、屏幕空间反射、环境遮蔽、雾和时域重建。独立的素材入口仍可单独打包。每帧先更新光照输入，再执行视图的渲染图。天空以每秒 12 次跟随相机，环境探针每半秒重新滤波一次。手工换天会立即使缓存失效。原生分辨率是默认选项，按需选择较小的内部尺寸，界面始终在最终分辨率绘制。
+
+`stage.operations()` 注册可搜索的 `stage.graph`、`stage.fog`、`stage.ao`、`stage.exposure`、`stage.tsr`、`stage.reflections`、`stage.lights`、`stage.sky` 和 `stage.probe` 操作。智能体可按需读取一块屏幕的时域采样或光照数据。天空和灯组的覆盖设置接受空对象来恢复该游戏的配置。画质设置和调试覆盖独立于游戏输入带。使用 `node scripts/scenery.browser.mjs` 验证读写操作和释放。

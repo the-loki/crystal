@@ -2,12 +2,25 @@
   "name": "@crystal/scenery",
   "private": true,
   "type": "module",
-  "exports": "./index.ts",
+  "exports": {
+    ".": "./index.ts",
+    "./stage": "./stage.ts"
+  },
   "dependencies": {
-    "@crystal/gpu": "workspace:*",
+    "@crystal/agent": "workspace:*",
+    "@crystal/ao": "workspace:*",
+    "@crystal/core": "workspace:*",
+    "@crystal/environment": "workspace:*",
+    "@crystal/fog": "workspace:*",
     "@crystal/gltf": "workspace:*",
+    "@crystal/gpu": "workspace:*",
+    "@crystal/lights": "workspace:*",
+    "@crystal/reflections": "workspace:*",
     "@crystal/renderer": "workspace:*",
     "@crystal/resources": "workspace:*",
-    "@crystal/textures": "workspace:*"
+    "@crystal/sky": "workspace:*",
+    "@crystal/taa": "workspace:*",
+    "@crystal/textures": "workspace:*",
+    "@crystal/view": "workspace:*"
   }
 }

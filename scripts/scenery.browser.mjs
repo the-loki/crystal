@@ -32,6 +32,11 @@ export async function verifyScenery(context) {
               return exercise(location.pathname === "/saltline/", test);
             }, broken);
           const bytes = await run(false);
+          if (scene === "saltline")
+            await page.evaluate(async () => {
+              const { checkStage } = await import("/browser.js");
+              await checkStage();
+            });
           await page.route("**/*-orm.webp", (route) =>
             route.fulfill({ contentType: "image/webp", body: "changed" }),
           );
