@@ -4,6 +4,7 @@ import { ResourceScope } from "@crystal/resources";
 import type { HeightAt } from "../flight/terrain.ts";
 import type { Row } from "../solar/frame.ts";
 import { freight } from "./cargo.ts";
+import { dock } from "./dock.ts";
 import { engines } from "./engines.ts";
 import { gondola } from "./keel.ts";
 import { aerostat } from "./lift.ts";
@@ -54,6 +55,7 @@ export function createTraffic(
     gondola(yard);
     freight(yard);
     const rotate = engines(yard);
+    const unload = dock(yard);
     function update(
       eye: Vec3,
       time: number,
@@ -64,6 +66,7 @@ export function createTraffic(
       if (closed) throw Error("Air traffic released");
       layers.length = 0;
       rotate(time, active);
+      unload(time, active);
       for (const { row, range } of groups) {
         for (const { model: m } of row.instances) {
           const dx = m[12] - eye[0],

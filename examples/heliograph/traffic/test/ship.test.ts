@@ -134,7 +134,8 @@ test("A continuous load keel and glazed command gondola sit below the pressure e
   let nose = -Infinity,
     deck = Infinity;
   const stations = new Set<number>();
-  points(ship.update(eye, 2, 1, eye, 0), ([x, y, z], id) => {
+  const airframe = ship.update(eye, 2, 1, eye, 0).filter((b) => b.instances[0].model[13] === 376);
+  points(airframe, ([x, y, z], id) => {
     if (id !== 2001) return;
     const u = 0.94275466 * (x + 1024) - 0.33348709 * (z - 2680);
     const v = 0.33348709 * (x + 1024) + 0.94275466 * (z - 2680);

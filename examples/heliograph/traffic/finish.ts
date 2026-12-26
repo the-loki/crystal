@@ -104,7 +104,7 @@ if(materialVariant()==2004u){
  s.roughness=.54-.125*flake;
  return s;
 }
-if(materialVariant()==2001u||materialVariant()==2003u){
+if(materialVariant()==2001u||materialVariant()==2003u||materialVariant()==2005u){
  let code=round(f.color.a*10.);
  let fleck=noise(p*2.37);
  let fade=noise(p*.211);
