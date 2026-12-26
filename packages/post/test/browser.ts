@@ -1,5 +1,6 @@
 import { type PostOptions, PostProcessor } from "@crystal/post";
 import { Renderer } from "@crystal/renderer";
+import { BudgetError, Memory } from "@crystal/resources";
 
 const identity = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 const center = 32 * 260;
@@ -177,4 +178,72 @@ export async function checkPostFormats(device: GPUDevice) {
       scene.destroy();
     }
   }
+}
+
+function denied(action: () => void) {
+  try {
+    action();
+  } catch (error) {
+    if (error instanceof BudgetError) return;
+    throw error;
+  }
+  throw Error("Exceeded post-processing budget");
+}
+
+export async function checkPostBudget(device: GPUDevice) {
+  const format = "rgba8unorm";
+  const memory = new Memory({ vram: 16432 });
+  const post = new PostProcessor(device, format, { memory });
+  const target = device.createTexture({
+    format,
+    size: [64, 64],
+    usage: GPUTextureUsage.RENDER_ATTACHMENT,
+  });
+  const draw = (bloom: number) => {
+    const encoder = device.createCommandEncoder();
+    post.render(encoder, target.createView(), { bloom });
+    device.queue.submit([encoder.finish()]);
+  };
+  try {
+    post.source(64, 64);
+    denied(() => post.source(66, 66));
+    draw(0);
+    denied(() => draw(1));
+    check(post.inspect().passes.length === 1, "Denied bloom destroyed the old render plan");
+    check(memory.status().vram.used === 16432, "Scene or uniforms missing");
+    draw(0);
+  } finally {
+    target.destroy();
+    post.destroy();
+  }
+  await device.queue.onSubmittedWorkDone();
+  check(memory.status().count === 0, "Post leak after budget failure");
+}
+
+export async function checkPostResize(device: GPUDevice) {
+  const memory = new Memory();
+  const format = "bgra8unorm";
+  const post = new PostProcessor(device, format, { memory });
+  const target = device.createTexture({
+    format,
+    size: [64, 64],
+    usage: GPUTextureUsage.RENDER_ATTACHMENT,
+  });
+  try {
+    post.source(31, 31);
+    const encoder = device.createCommandEncoder();
+    post.render(encoder, target.createView(), { bloom: 0.2 });
+    device.queue.submit([encoder.finish()]);
+    check(memory.status().vram.used === 6612, "Odd-sized bloom allocation mismatch");
+    post.source(1, 1);
+    check(memory.status().vram.pending === 6564, "Old scene released before GPU completion");
+    await device.queue.onSubmittedWorkDone();
+    check(memory.status().vram.used === 52, "Resize retained the old bloom chain");
+  } finally {
+    target.destroy();
+    post.destroy();
+    post.destroy();
+  }
+  await device.queue.onSubmittedWorkDone();
+  check(memory.status().count === 0, "Post leak after resize");
 }

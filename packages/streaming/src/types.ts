@@ -1,4 +1,5 @@
 import type { MeshData, Renderer, SurfaceKind, Vec3 } from "@crystal/renderer";
+import type { Memory } from "@crystal/resources";
 
 export interface Cluster {
   readonly id: string;
@@ -35,6 +36,7 @@ export interface View {
 }
 
 export interface StreamOptions {
+  memory?: Memory;
   maxBytes?: number;
   maxLoads?: number;
   surface?: SurfaceKind;

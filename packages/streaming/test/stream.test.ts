@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
-import { GeometryStream, terrainSource } from "@crystal/streaming";
+import { BudgetError, Memory } from "@crystal/resources";
+import { createTerrain, GeometryStream, terrainSource } from "@crystal/streaming";
 
 const near = { position: [-1, 2, -1], height: 720, fovY: Math.PI / 3, errorPixels: 3 } as const;
 const far = { ...near, position: [0, 1000, 0] } as const;
@@ -140,4 +141,77 @@ test("Changing load priority keeps the batch order stable for an unchanged page 
   await stream.settle({ ...near, position: [3, 0, 3] });
   assert.deepEqual(stream.stats().selected, west);
   stream.destroy();
+});
+
+test("RAM covers pending and ready pages until upload, even when a loader ignores abort", async () => {
+  const source = flat();
+  const bytes = source.root.bytes;
+  const memory = new Memory({ ram: 2 * bytes });
+  const responses: (() => void)[] = [];
+  const stream = new GeometryStream(
+    factory(),
+    {
+      ...source,
+      load: () => new Promise((resolve) => responses.push(() => resolve(source.initial))),
+    },
+    { memory },
+  );
+  assert.equal(memory.status().ram.used, 0);
+  assert.equal(memory.status().ram.peak, bytes);
+  stream.update(near);
+  assert.equal(memory.status().ram.used, 2 * bytes);
+  assert.equal(responses.length, 2);
+  responses[0]();
+  await setImmediate();
+  assert.equal(stream.stats().ready, 1);
+  assert.equal(memory.status().ram.used, 2 * bytes);
+  stream.update(far);
+  assert.equal(memory.status().ram.used, bytes);
+  assert.equal(memory.status().ram.pending, bytes);
+  stream.destroy();
+  assert.equal(memory.status().ram.pending, bytes);
+  responses[1]();
+  await setImmediate();
+  assert.equal(memory.status().count, 0);
+});
+
+test("Constrained page uploads serialize without charging mesh VRAM twice", async () => {
+  const source = flat();
+  const bytes = source.root.bytes;
+  const memory = new Memory({ ram: bytes, vram: 0 });
+  assert.throws(
+    () => new GeometryStream(factory(), source, { memory: new Memory({ ram: bytes - 1 }) }),
+    BudgetError,
+  );
+  const stream = new GeometryStream(factory(), source, { memory });
+  const pressure = memory.reserve("Busy", { ram: bytes });
+  assert.equal((await stream.settle(near)).length, 1);
+  assert.ok(stream.stats().budgetLimited > 0);
+  pressure.release();
+  assert.equal((await stream.settle(near)).length, 4);
+  assert.equal(memory.status().ram.peak, bytes);
+  assert.equal(memory.status().vram.peak, 0);
+  assert.equal(memory.status().count, 0);
+  stream.destroy();
+});
+
+test("Terrain reserves the root payload before generating the first vertex", () => {
+  const memory = new Memory({ ram: 128 });
+  let vertices = 0;
+  assert.throws(
+    () =>
+      createTerrain(factory(), {
+        center: [0, 0],
+        size: 128,
+        memory,
+        height: () => 0,
+        color: () => {
+          vertices++;
+          return [1, 1, 1];
+        },
+      }),
+    BudgetError,
+  );
+  assert.equal(vertices, 0);
+  assert.equal(memory.status().count, 0);
 });

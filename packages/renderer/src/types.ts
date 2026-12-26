@@ -1,3 +1,4 @@
+import type { Memory } from "@crystal/resources";
 export type Vec3 = readonly [number, number, number];
 export interface MeshData {
   vertices: Float32Array;
@@ -62,6 +63,7 @@ export interface Frame {
 }
 
 export interface RendererOptions {
+  memory?: Memory;
   shadowSize?: number;
   surfaceWGSL?: string;
   skyWGSL?: string;

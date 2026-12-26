@@ -271,6 +271,9 @@ importers:
       '@crystal/graph':
         specifier: workspace:*
         version: link:../graph
+      '@crystal/resources':
+        specifier: workspace:*
+        version: link:../resources
     devDependencies:
       '@crystal/renderer':
         specifier: workspace:*
@@ -284,6 +287,9 @@ importers:
       '@crystal/graph':
         specifier: workspace:*
         version: link:../graph
+      '@crystal/resources':
+        specifier: workspace:*
+        version: link:../resources
 
   packages/resources:
     dependencies:
@@ -299,6 +305,9 @@ importers:
       '@crystal/renderer':
         specifier: workspace:*
         version: link:../renderer
+      '@crystal/resources':
+        specifier: workspace:*
+        version: link:../resources
 
   packages/temporal:
     dependencies:

@@ -1,10 +1,13 @@
+import type { Optional } from "@crystal/core";
 import { compileGraph } from "@crystal/graph";
+import { BudgetError, type Memory, textureBytes } from "@crystal/resources";
+import { Allocation } from "./allocation.ts";
 import { DrawBatch, drawStride, visibility } from "./batch.ts";
 import { writeFrame } from "./frame.ts";
 import { Geometry } from "./mesh.ts";
 import { type Pipelines, pipelines } from "./pipeline.ts";
 import { Targets } from "./targets.ts";
-import type { Frame, Mesh, MeshData, RendererOptions } from "./types.ts";
+import type { Batch, Frame, Mesh, MeshData, RendererOptions } from "./types.ts";
 
 export type {
   Batch,
@@ -23,6 +26,7 @@ interface Context {
   attachments: GPURenderPassDescriptor;
   msaa: boolean;
   batches: readonly DrawBatch[];
+  materials: readonly Batch[];
   programs: Pipelines;
 }
 
@@ -57,13 +61,14 @@ function shadows({ encoder, batches, programs }: Context) {
   pass.end();
 }
 
-function forward({ encoder, batches, attachments, programs, msaa }: Context) {
+function forward({ encoder, batches, attachments, programs, msaa, materials }: Context) {
   const pass = encoder.beginRenderPass(attachments);
   const mode = programs.shaders(msaa);
   pass.setPipeline(mode.forward);
   pass.setBindGroup(1, programs.shadow.group);
   for (const batch of batches) {
-    pass.setBindGroup(2, programs.maps.get(batch.lightmap, batch.albedoMap));
+    const { lightmap, albedoMap } = materials[batch.index];
+    pass.setBindGroup(2, programs.maps.get(lightmap, albedoMap));
     batch.encode(pass);
   }
   pass.setPipeline(mode.background);
@@ -97,7 +102,9 @@ export class Renderer {
   private readonly frame: GPUBuffer;
   private readonly device: GPUDevice;
   private readonly targets: Targets;
-  private readonly uniforms = new Float32Array(64);
+  private readonly uniforms: Float32Array<ArrayBuffer>;
+  private readonly allocation: Allocation;
+  private readonly memory: Optional<Memory>;
   private destroyed = false;
   private uploadedBytes = 0;
   private total = 0;
@@ -107,26 +114,66 @@ export class Renderer {
     if (!Number.isInteger(size) || size < 1 || size > device.limits.maxTextureDimension2D)
       throw RangeError("Invalid shadow map size");
     this.device = device;
-    this.frame = device.createBuffer({
-      size: this.uniforms.byteLength,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    });
-    this.targets = new Targets(device, format);
-    this.programs = pipelines(
+    this.memory = options.memory;
+    const depth = textureBytes({ width: size, height: size, format: "depth32float" });
+    const constantBytes = 64 * Float32Array.BYTES_PER_ELEMENT;
+    this.allocation = new Allocation(
       device,
-      format,
-      this.frame,
-      size,
-      options.surfaceWGSL,
-      options.skyWGSL,
+      this.memory,
+      "Renderer frame, shadow and material defaults",
+      {
+        ram: constantBytes,
+        vram: constantBytes + depth + 8,
+      },
     );
+    try {
+      this.uniforms = new Float32Array(64);
+      this.frame = this.allocation.buffer({
+        size: this.uniforms.byteLength,
+        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+      });
+      this.targets = new Targets(device, format, this.memory);
+      this.programs = pipelines(
+        this.allocation,
+        device,
+        format,
+        this.frame,
+        size,
+        options.surfaceWGSL,
+        options.skyWGSL,
+      );
+    } catch (error) {
+      this.allocation.destroy();
+      throw error;
+    }
   }
   private active() {
     if (this.destroyed) throw Error("The renderer has been destroyed");
   }
   createMesh(data: MeshData): Mesh {
     this.active();
-    return new Geometry(this.device, data, this.meshes);
+    return new Geometry(this.device, data, this.meshes, this.memory);
+  }
+
+  private updateBatch(index: number, mesh: Geometry, batch: Batch) {
+    const previous = this.batches[index];
+    const count = batch.instances.length;
+    const shrink = previous?.shrink(count);
+    if (previous && previous.capacity >= count && !shrink)
+      return previous.update(this.device.queue, mesh, batch);
+    let next: Optional<DrawBatch>;
+    try {
+      next = new DrawBatch(this.device, this.programs, this.frame, mesh, count, this.memory);
+      const bytes = next.update(this.device.queue, mesh, batch);
+      this.batches[index] = next;
+      previous?.destroy();
+      return bytes;
+    } catch (error) {
+      next?.destroy();
+      if (shrink && error instanceof BudgetError)
+        return previous.update(this.device.queue, mesh, batch);
+      throw error;
+    }
   }
 
   private prepare({ batches }: Frame) {
@@ -138,15 +185,8 @@ export class Renderer {
       if (!(mesh instanceof Geometry) || !mesh.usableOn(this.device))
         throw Error("Unknown or destroyed mesh");
       if (!instances.length) continue;
-      let draw = this.batches[index];
-      if (!draw || draw.capacity < instances.length) {
-        const previous = draw;
-        draw = new DrawBatch(this.device, this.programs, this.frame, mesh, instances.length);
-        previous?.destroy();
-        this.batches[index] = draw;
-      }
-      draw.index = source;
-      this.uploadedBytes += draw.update(this.device.queue, mesh, batch);
+      this.uploadedBytes += this.updateBatch(index, mesh, batch);
+      this.batches[index].index = source;
       index++;
     }
     while (this.batches.length > index) this.batches.pop()?.destroy();
@@ -171,6 +211,7 @@ export class Renderer {
       attachments,
       msaa: frame.msaa ?? true,
       batches: this.batches,
+      materials: frame.batches,
       programs: this.programs,
     });
   }
@@ -179,7 +220,7 @@ export class Renderer {
     const instances = this.batches.reduce((sum, batch) => sum + batch.count, 0);
     const batches = this.batches.length;
     const uploadedBytes = this.uploadedBytes;
-    const visibleByBatch = await visibility(this.device, this.batches, this.total);
+    const visibleByBatch = await visibility(this.device, this.batches, this.total, this.memory);
     const visible = visibleByBatch.reduce((sum, n) => sum + n, 0);
     return { instances, batches, uploadedBytes, visibleByBatch, visible };
   }
@@ -189,9 +230,7 @@ export class Renderer {
     for (const mesh of this.meshes) mesh.destroy();
     for (const batch of this.batches) batch.destroy();
     this.batches.length = 0;
-    this.frame.destroy();
-    this.programs.shadow.texture.destroy();
-    this.programs.maps.destroy();
+    this.allocation.destroy();
     this.targets.destroy();
   }
 }

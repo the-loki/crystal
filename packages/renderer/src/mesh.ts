@@ -1,3 +1,6 @@
+import type { Optional } from "@crystal/core";
+import type { Memory } from "@crystal/resources";
+import { Allocation } from "./allocation.ts";
 import type { Mesh, MeshData } from "./types.ts";
 
 const stride = 12;
@@ -22,8 +25,12 @@ function bounds(data: MeshData) {
   return [...center, 0, ...extent, 0];
 }
 
-function upload(device: GPUDevice, source: Float32Array | Uint32Array, usage: GPUBufferUsageFlags) {
-  const buffer = device.createBuffer({
+function upload(
+  allocation: Allocation,
+  source: Float32Array | Uint32Array,
+  usage: GPUBufferUsageFlags,
+) {
+  const buffer = allocation.buffer({
     label: "Mesh data",
     size: source.byteLength,
     usage,
@@ -42,25 +49,34 @@ export class Geometry implements Mesh {
   readonly count: number;
   readonly bounds: number[];
   private readonly device: GPUDevice;
-  private readonly owner: Set<Geometry>;
+  private owner: Optional<Set<Geometry>>;
+  private readonly allocation: Allocation;
 
-  constructor(device: GPUDevice, data: MeshData, owner: Set<Geometry>) {
+  constructor(device: GPUDevice, data: MeshData, owner: Set<Geometry>, memory?: Memory) {
     if (Math.max(data.vertices.byteLength, data.indices.byteLength) > device.limits.maxBufferSize)
       throw RangeError("Mesh exceeds device buffer limits");
     this.device = device;
     this.bounds = bounds(data);
-    this.vertex = upload(device, data.vertices, GPUBufferUsage.VERTEX);
-    this.index = upload(device, data.indices, GPUBufferUsage.INDEX);
+    this.allocation = new Allocation(device, memory, "Mesh vertices and indices", {
+      vram: data.vertices.byteLength + data.indices.byteLength,
+    });
+    try {
+      this.vertex = upload(this.allocation, data.vertices, GPUBufferUsage.VERTEX);
+      this.index = upload(this.allocation, data.indices, GPUBufferUsage.INDEX);
+    } catch (error) {
+      this.allocation.destroy();
+      throw error;
+    }
     this.count = data.indices.length;
     this.owner = owner;
     owner.add(this);
   }
   usableOn(device: GPUDevice) {
-    return this.device === device && this.owner.has(this);
+    return this.device === device && this.owner?.has(this);
   }
   destroy() {
-    if (!this.owner.delete(this)) return;
-    this.vertex.destroy();
-    this.index.destroy();
+    if (!this.owner?.delete(this)) return;
+    this.owner = undefined;
+    this.allocation.destroy();
   }
 }

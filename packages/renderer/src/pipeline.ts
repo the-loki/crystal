@@ -1,3 +1,4 @@
+import type { Allocation } from "./allocation.ts";
 import { cullSource, meshSource, skySource } from "./shaders.ts";
 
 const vertexLayout: GPUVertexBufferLayout = {
@@ -22,12 +23,13 @@ function batchLayout(device: GPUDevice) {
 }
 
 function shadowPass(
+  allocation: Allocation,
   device: GPUDevice,
   module: GPUShaderModule,
   batch: GPUBindGroupLayout,
   shadowSize: number,
 ) {
-  const texture = device.createTexture({
+  const texture = allocation.texture({
     label: "Sun depth",
     format: "depth32float",
     size: [shadowSize, shadowSize],
@@ -58,10 +60,10 @@ function shadowPass(
       { binding: 1, resource: sampler },
     ],
   });
-  return { texture, view, pipeline, layout, group };
+  return { view, pipeline, layout, group };
 }
 
-function lightmaps(device: GPUDevice) {
+function lightmaps(device: GPUDevice, allocation: Allocation) {
   const layout = device.createBindGroupLayout({
     entries: [
       { binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: "float" } },
@@ -74,14 +76,14 @@ function lightmaps(device: GPUDevice) {
     magFilter: "linear",
     mipmapFilter: "linear",
   });
-  const texture = device.createTexture({
+  const texture = allocation.texture({
     label: "No baked light",
     size: [1, 1],
     format: "rgba8unorm",
     usage: GPUTextureUsage.TEXTURE_BINDING,
   });
   const blank = texture.createView();
-  const neutral = device.createTexture({
+  const neutral = allocation.texture({
     label: "Neutral albedo",
     size: [1, 1],
     format: "rgba8unorm",
@@ -110,17 +112,11 @@ function lightmaps(device: GPUDevice) {
     }
     return group;
   }
-  return {
-    get,
-    layout,
-    destroy() {
-      texture.destroy();
-      neutral.destroy();
-    },
-  };
+  return { get, layout };
 }
 
 export function pipelines(
+  allocation: Allocation,
   device: GPUDevice,
   format: GPUTextureFormat,
   uniform: GPUBuffer,
@@ -136,8 +132,8 @@ export function pipelines(
   const mesh = device.createShaderModule({ label: "Mesh", code: meshSource(surfaceWGSL) });
   const sky = device.createShaderModule({ label: "Sky", code: skySource(skyWGSL) });
   const batch = batchLayout(device);
-  const shadow = shadowPass(device, mesh, batch, shadowSize);
-  const maps = lightmaps(device);
+  const shadow = shadowPass(allocation, device, mesh, batch, shadowSize);
+  const maps = lightmaps(device, allocation);
   const layout = device.createPipelineLayout({
     bindGroupLayouts: [batch, shadow.layout, maps.layout],
   });

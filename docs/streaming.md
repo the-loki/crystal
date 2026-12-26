@@ -53,3 +53,22 @@ renderer.render(encoder, target, {
 `new GeometryStream(renderer, source, options)` 接受 `GeometrySource`。根元数据 `root` 对应同步提供的 `initial` 网格。`load(cluster, signal)` 异步返回同一世界坐标系中的 `MeshData`，可从文件、网络或工作线程获取。这里的 `signal` 是平台的 `AbortSignal`。加载器应响应取消并及时结束。内置 `terrainSource(options)` 在当前线程异步生成四叉树页面，计算昂贵时可替换其加载器。
 
 每个簇有全局唯一的 `id`、`depth`、世界包围盒 `min/max`、世界误差 `error`、准确的顶点与索引总字节数 `bytes`，以及按需返回下一层的 `children()`。叶子返回空数组。内容生产方需保证每组子页可完整替换父页，边界兼容。当前实现支持层级页面，不包含任意模型的自动分簇、压缩或软件光栅化。
+
+## 共享资源预算
+
+使用同一个 `engine.resources` 创建渲染器和地形。局部 `maxBytes` 控制选页范围，全局 RAM 和 VRAM 由[共享预算](resources.md)独立约束。
+
+```ts
+const memory = engine.resources;
+const renderer = new Renderer(device, format, { memory });
+const hills = createTerrain(renderer, {
+  memory,
+  center: [0, 0],
+  size: 128,
+  height: (x, z) => Math.sin(x) + Math.cos(z),
+});
+```
+
+- `createTerrain` 先为根页申请 RAM 再生成顶点。自定义源提供的 `initial` 在安装期间计费，外部长期缓存、解压工作区和网络副本需由来源自行登记。根页无法容纳时构造器抛出 `BudgetError`。
+- 子页在启动加载前按声明的 `bytes` 占用 RAM，等待安装时继续计费。上传完成、丢弃或加载失败后归还。取消中的请求即使已从 `stats().pending` 移除，也会在共享 RAM 的 `pending` 中保留到加载函数结束。忽略取消且从不结束的加载器会持续占用预算。
+- 余下 RAM 不够下一页时暂停派发，`budgetLimited` 增加一次，下一轮 `update` 再尝试。只有一页可用时也可以依次完成整组加载。网格 VRAM 只由渲染器申请，上传失败保留父页，查看 `stats().failed` 并在容量恢复后调用 `retry()`。释放的网格按 GPU 队列完成时间归还显存。

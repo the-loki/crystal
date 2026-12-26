@@ -1,4 +1,5 @@
 import { type Batch, type Frame, type Mesh, Renderer } from "@crystal/renderer";
+import { Memory } from "@crystal/resources";
 
 function matrix(x = 0, y = 0, z = 0) {
   return new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]);
@@ -410,4 +411,109 @@ export async function checkTexture(device: GPUDevice) {
     scene.destroy();
     texture.destroy();
   }
+}
+
+export async function checkRendererBudget(device: GPUDevice) {
+  const tooSmall = new Memory({ vram: 4000 });
+  await rejects(
+    () => new Renderer(device, "rgba8unorm", { memory: tooSmall, shadowSize: 32 }),
+    "vram",
+  );
+  check(tooSmall.status().count === 0, "Failed initialization retained memory");
+  const memory = new Memory({ vram: 4576 });
+  const renderer = new Renderer(device, "rgba8unorm", { memory, shadowSize: 32 });
+  check(memory.status().vram.used === 4360, "Missing uniform, depth or material texture");
+  const mesh = renderer.createMesh(quad);
+  check(memory.status().vram.used === 4576, "Mesh or index allocation missing");
+  await rejects(() => renderer.createMesh(quad), "vram");
+  mesh.destroy();
+  mesh.destroy();
+  check(memory.status().vram.pending === 216, "Mesh released before GPU completion");
+  await device.queue.onSubmittedWorkDone();
+  check(memory.status().vram.used === 4360, "Stale mesh after GPU completion");
+  renderer.destroy();
+  renderer.destroy();
+  await device.queue.onSubmittedWorkDone();
+  check(memory.status().count === 0, "Stale renderer allocation");
+}
+
+function budgetScene(device: GPUDevice, memory: Memory) {
+  const renderer = new Renderer(device, "rgba8unorm", { memory, shadowSize: 32 });
+  const mesh = renderer.createMesh(quad);
+  const target = device.createTexture({
+    format: "rgba8unorm",
+    size: [64, 64],
+    usage: GPUTextureUsage.RENDER_ATTACHMENT,
+  });
+  function draw(batches: Batch[], msaa = false) {
+    const encoder = device.createCommandEncoder();
+    renderer.render(encoder, target.createView(), { ...base, batches, msaa });
+    device.queue.submit([encoder.finish()]);
+  }
+  return {
+    mesh,
+    renderer,
+    draw,
+    destroy() {
+      renderer.destroy();
+      target.destroy();
+    },
+  };
+}
+
+export async function checkInstanceBudget(device: GPUDevice) {
+  const memory = new Memory();
+  const scene = budgetScene(device, memory);
+  try {
+    const batch: Batch = {
+      mesh: scene.mesh,
+      instances: Array(4096).fill({ model: matrix(4, 0, 0.5) }),
+      revision: 1,
+    };
+    scene.draw([batch]);
+    const full = memory.status();
+    check(
+      full.ram.peak >= 4096 * 96 && full.ram.used === 256,
+      "Static instance upload retained its staging memory",
+    );
+    check(full.vram.used === 447016, "Missing instance buffers, draw arguments or depth");
+    const small = plain(scene.mesh);
+    scene.draw([small]);
+    check(memory.status().vram.used === full.vram.used, "Single quiet frame discarded hot buffers");
+    check(memory.status().ram.used === 352, "Small dynamic batch retained peak-sized staging");
+    for (let i = 0; i < 35; i++) scene.draw([small]);
+    await device.queue.onSubmittedWorkDone();
+    check(memory.status().vram.used === 21136, "Peak instance capacity retained");
+    const stats = await scene.renderer.readStats();
+    check(stats.visible === 1, "Lost draw count after shrinking");
+    scene.draw([], true);
+    await device.queue.onSubmittedWorkDone();
+    check(memory.status().vram.used === 135648, "MSAA color or depth allocation missing");
+  } finally {
+    scene.destroy();
+  }
+  await device.queue.onSubmittedWorkDone();
+  check(memory.status().count === 0, "Leaked draw or target memory");
+}
+
+export async function checkRendererPressure(device: GPUDevice) {
+  const memory = new Memory({ ram: 352, vram: 23000 });
+  const scene = budgetScene(device, memory);
+  const one = plain(scene.mesh);
+  const two = { ...one, instances: [...one.instances, ...one.instances] };
+  try {
+    await rejects(() => scene.draw([two]), "ram");
+    await device.queue.onSubmittedWorkDone();
+    check(memory.status().vram.used === 4576, "Failed upload retained GPU buffers");
+    scene.draw([one]);
+    await rejects(() => scene.draw([one], true), "vram");
+    await rejects(() => scene.renderer.readStats(), "ram");
+    scene.draw([{ ...one, revision: 1 }]);
+    check(memory.status().ram.used === 256, "Switching to static retained dynamic staging");
+    check((await scene.renderer.readStats()).visible === 1, "Missing draw after pressure");
+  } finally {
+    scene.destroy();
+  }
+  await device.queue.onSubmittedWorkDone();
+  check(memory.status().count === 0, "Failed allocation leaked memory");
 }

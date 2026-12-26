@@ -1,4 +1,5 @@
 import { Renderer } from "@crystal/renderer";
+import { Memory } from "@crystal/resources";
 import { createTerrain } from "@crystal/streaming";
 
 export async function checkTerrain(device: GPUDevice) {
@@ -67,4 +68,40 @@ export async function checkTerrain(device: GPUDevice) {
     stream.destroy();
     renderer.destroy();
   }
+}
+
+export async function checkTerrainBudget(device: GPUDevice) {
+  const memory = new Memory({ ram: 1360, vram: 9880 });
+  const renderer = new Renderer(device, "rgba8unorm", { memory, shadowSize: 32 });
+  const stream = createTerrain(renderer, {
+    center: [0, 0],
+    size: 8,
+    segments: 2,
+    maxDepth: 1,
+    height: () => 0,
+    rootError: 1,
+    memory,
+  });
+  const view = { position: [0, 1, 0], height: 128, fovY: 1 } as const;
+  const held = memory.reserve("Other mesh", { vram: 1104 });
+  try {
+    if ((await stream.settle(view)).length !== 1)
+      throw Error("Missing parent fallback at VRAM limit");
+    if (Object.keys(stream.stats().failed).length !== 1)
+      throw Error("Unexpected failed page count");
+    held.release();
+    stream.retry();
+    if ((await stream.settle(view)).length !== 4) throw Error("Parent did not refine after retry");
+    if (memory.status().vram.used !== 9880 || memory.status().ram.used !== 256)
+      throw Error("Duplicate terrain charge or stale CPU pages");
+    stream.update({ ...view, position: [0, 1000, 0] });
+    if (memory.status().vram.pending !== 4416)
+      throw Error("Child meshes retired before completion");
+  } finally {
+    held.release();
+    stream.destroy();
+    renderer.destroy();
+  }
+  await device.queue.onSubmittedWorkDone();
+  if (memory.status().count !== 0) throw Error("Leaked terrain allocation");
 }

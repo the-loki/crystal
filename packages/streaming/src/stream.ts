@@ -1,18 +1,26 @@
+import type { Optional } from "@crystal/core";
 import type { Batch, MeshData, SurfaceKind } from "@crystal/renderer";
+import { BudgetError, type Memory, type Reservation } from "@crystal/resources";
 import { type Resident, select, validate } from "./select.ts";
 import type { Cluster, GeometrySource, MeshFactory, StreamOptions, View } from "./types.ts";
 
-type Request = { controller: AbortController; done: Promise<void> };
+type Request = {
+  controller: AbortController;
+  done: Promise<void>;
+  reservation: Optional<Reservation>;
+};
+type Ready = { data: MeshData; reservation: Optional<Reservation> };
 
 export class GeometryStream {
   private readonly renderer: MeshFactory;
   private readonly load: GeometrySource["load"];
+  private readonly memory: Optional<Memory>;
   private readonly maxBytes: number;
   private readonly maxLoads: number;
   private readonly surface: SurfaceKind;
   private readonly resident = new Map<string, Resident>();
   private readonly pending = new Map<string, Request>();
-  private readonly ready = new Map<string, MeshData>();
+  private readonly ready = new Map<string, Ready>();
   private readonly failed = new Map<string, string>();
   private readonly root: Resident;
   private selected: Resident[] = [];
@@ -32,9 +40,19 @@ export class GeometryStream {
     if (!Number.isSafeInteger(this.maxLoads) || this.maxLoads < 1)
       throw RangeError("Invalid page load limit");
     validate(source.root);
-    this.root = this.install(source.root, source.initial);
+    this.memory = options.memory;
+    const reservation = this.reserve(source.root);
+    try {
+      this.root = this.install(source.root, source.initial);
+    } finally {
+      reservation?.release();
+    }
     this.selected = [this.root];
     this.reserved = source.root.bytes;
+  }
+
+  private reserve(page: Cluster) {
+    return this.memory?.reserve(`Geometry page ${page.id}`, { ram: page.bytes });
   }
 
   private install(page: Cluster, data: MeshData): Resident {
@@ -63,17 +81,23 @@ export class GeometryStream {
     for (const [id, request] of this.pending) {
       if (needed.has(id)) continue;
       request.controller.abort();
+      request.reservation?.release(request.done);
       this.pending.delete(id);
     }
-    for (const id of this.ready.keys()) if (!needed.has(id)) this.ready.delete(id);
+    for (const [id, item] of this.ready) {
+      if (needed.has(id)) continue;
+      this.ready.delete(id);
+      item.reservation?.release();
+    }
     for (const id of this.failed.keys()) if (!needed.has(id)) this.failed.delete(id);
   }
 
-  private async receive(page: Cluster, signal: AbortSignal) {
+  private async receive(page: Cluster, signal: AbortSignal, reservation: Optional<Reservation>) {
     try {
       const data = await this.load(page, signal);
-      if (!signal.aborted) this.ready.set(page.id, data);
+      if (!signal.aborted) this.ready.set(page.id, { data, reservation });
     } catch (error) {
+      reservation?.release();
       if (!signal.aborted) this.failed.set(page.id, String(error));
     }
   }
@@ -82,12 +106,20 @@ export class GeometryStream {
     for (const [id, page] of needed) {
       if (this.pending.size >= this.maxLoads) break;
       if (this.resident.has(id) || this.pending.has(id) || this.failed.has(id)) continue;
+      let reservation: Optional<Reservation>;
+      try {
+        reservation = this.reserve(page);
+      } catch (error) {
+        if (!(error instanceof BudgetError)) throw error;
+        return 1;
+      }
       const controller = new AbortController();
-      const done = this.receive(page, controller.signal).finally(() => {
+      const done = this.receive(page, controller.signal, reservation).finally(() => {
         if (!controller.signal.aborted) this.pending.delete(id);
       });
-      this.pending.set(id, { controller, done });
+      this.pending.set(id, { controller, done, reservation });
     }
+    return 0;
   }
 
   update(view: View): readonly Batch[] {
@@ -96,20 +128,22 @@ export class GeometryStream {
     let plan = select(this.root, this.resident, view, this.maxBytes);
     this.discard(plan.needed);
     if (this.ready.size) {
-      for (const [id, data] of this.ready) {
+      for (const [id, { data, reservation }] of this.ready) {
         const page = plan.needed.get(id);
         if (!page) continue;
         try {
           this.install(page, data);
         } catch (error) {
           this.failed.set(id, String(error));
+        } finally {
+          reservation?.release();
         }
       }
       this.ready.clear();
       plan = select(this.root, this.resident, view, this.maxBytes);
       this.discard(plan.needed);
     }
-    this.request(plan.needed);
+    const throttled = this.request(plan.needed);
     if (
       this.selected.length !== plan.draw.size ||
       !this.selected.every((item) => plan.draw.has(item))
@@ -117,7 +151,7 @@ export class GeometryStream {
       this.selected = [...plan.draw].sort((a, b) => (a.page.id < b.page.id ? -1 : 1));
     }
     this.reserved = plan.reserved;
-    this.limited = plan.budgetLimited;
+    this.limited = plan.budgetLimited + throttled;
     return this.selected.map((item) => item.batch);
   }
 

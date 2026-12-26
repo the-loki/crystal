@@ -1,14 +1,48 @@
 import type { Optional } from "@crystal/core";
+import { type Memory, textureBytes } from "@crystal/resources";
+import { Allocation } from "./allocation.ts";
 import type { Frame } from "./types.ts";
 
 export class Targets {
-  private depth: Optional<GPUTexture>;
-  private color: Optional<GPUTexture>;
+  private current: Optional<{
+    depth: GPUTexture;
+    color: Optional<GPUTexture>;
+    allocation: Allocation;
+  }>;
   private readonly device: GPUDevice;
   private readonly format: GPUTextureFormat;
-  constructor(device: GPUDevice, format: GPUTextureFormat) {
+  private readonly memory: Optional<Memory>;
+
+  constructor(device: GPUDevice, format: GPUTextureFormat, memory?: Memory) {
     this.device = device;
     this.format = format;
+    this.memory = memory;
+  }
+
+  private resize(width: number, height: number, sampleCount: number) {
+    const bytes = (format: GPUTextureFormat) =>
+      textureBytes({ width, height, format, sampleCount });
+    const msaa = sampleCount > 1;
+    const allocation = new Allocation(this.device, this.memory, "Forward depth and MSAA color", {
+      vram: bytes("depth24plus") + (msaa ? bytes(this.format) : 0),
+    });
+    const make = (format: GPUTextureFormat) =>
+      allocation.texture({
+        label: format,
+        size: [width, height],
+        sampleCount,
+        format,
+        usage: GPUTextureUsage.RENDER_ATTACHMENT,
+      });
+    try {
+      const depth = make("depth24plus");
+      const color = msaa ? make(this.format) : undefined;
+      this.destroy();
+      return { depth, color, allocation };
+    } catch (error) {
+      allocation.destroy();
+      throw error;
+    }
   }
 
   attachment(
@@ -17,25 +51,15 @@ export class Targets {
   ): GPURenderPassDescriptor {
     const sampleCount = msaa ? 4 : 1;
     if (
-      this.depth?.width !== width ||
-      this.depth.height !== height ||
-      this.depth.sampleCount !== sampleCount
-    ) {
-      this.destroy();
-      const make = (format: GPUTextureFormat) =>
-        this.device.createTexture({
-          label: format,
-          size: [width, height],
-          sampleCount,
-          format,
-          usage: GPUTextureUsage.RENDER_ATTACHMENT,
-        });
-      this.depth = make("depth24plus");
-      this.color = msaa ? make(this.format) : undefined;
-    }
-    const attachment: GPURenderPassColorAttachment = this.color
+      this.current?.depth.width !== width ||
+      this.current.depth.height !== height ||
+      this.current.depth.sampleCount !== sampleCount
+    )
+      this.current = this.resize(width, height, sampleCount);
+    const { depth, color } = this.current;
+    const attachment: GPURenderPassColorAttachment = color
       ? {
-          view: this.color.createView(),
+          view: color.createView(),
           resolveTarget: target,
           loadOp: "clear",
           storeOp: "discard",
@@ -45,7 +69,7 @@ export class Targets {
       label: "Forward",
       colorAttachments: [attachment],
       depthStencilAttachment: {
-        view: this.depth.createView(),
+        view: depth.createView(),
         depthLoadOp: "clear",
         depthClearValue: 1,
         depthStoreOp: "discard",
@@ -53,7 +77,7 @@ export class Targets {
     };
   }
   destroy() {
-    this.depth?.destroy();
-    this.color?.destroy();
+    this.current?.allocation.destroy();
+    this.current = undefined;
   }
 }
