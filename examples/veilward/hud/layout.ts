@@ -1,0 +1,154 @@
+import type { Rect } from "@crystal/2d";
+import type { Optional } from "@crystal/core";
+
+export type HudAction =
+  | "start"
+  | "retry"
+  | "restart"
+  | "pause"
+  | "hud"
+  | "attack"
+  | "dodge"
+  | "parry"
+  | "burst"
+  | "lock"
+  | "move"
+  | "jump"
+  | "heal";
+
+export interface HudState {
+  phase: "title" | "play" | "down" | "victory";
+  stage: "approach" | "court" | "bridge" | "heart" | "warden";
+  paused: boolean;
+  touch: boolean;
+  hud: boolean;
+  time: number;
+  elapsed: number;
+  health: number;
+  stamina: number;
+  energy: number;
+  combo: number;
+  best: number;
+  kills: number;
+  deaths: number;
+  flasks: number;
+  damage: number;
+  parry: number;
+  flash: number;
+  message: string;
+  boss?: Optional<{ health: number; stage: 1 | 2 }>;
+  targets: readonly { x: number; y: number; health: number; lock: boolean; boss: boolean }[];
+  stick?: Optional<{ x: number; y: number; dx: number; dy: number }>;
+}
+
+export interface Button extends Rect {
+  action: HudAction;
+  round?: boolean;
+}
+export type View = ReturnType<typeof viewport>;
+export const radius = 54;
+
+export function viewport(width: number, height: number, touch: boolean) {
+  if (!(width > 0 && height > 0 && Number.isFinite(width + height)))
+    throw RangeError("Invalid HUD size");
+  const portrait = width / height < 1.04;
+  const compact = touch || portrait || width < 980 || height < 540;
+  const scale = portrait
+    ? Math.min(width / 390, height / 600)
+    : compact
+      ? Math.min(width / 778, height / 380)
+      : Math.min(width / 1440, height / 756);
+  const w = width / scale,
+    h = height / scale;
+  const center = portrait ? w * 0.5 : Math.max(w * 0.242, w * 0.5 - (compact ? 216 : 403));
+  return { w, h, scale, touch, compact, portrait, center };
+}
+
+export function stickRadius(width: number, height: number) {
+  return radius * viewport(width, height, true).scale;
+}
+
+export function wardRank(elapsed: number, deaths: number, best: number) {
+  const adjusted = elapsed + 16 * deaths - 0.8 * Math.min(20, best);
+  if (!deaths && best >= 8 && adjusted <= 70) return "S";
+  return adjusted <= 102 ? "A" : adjusted <= 142 ? "B" : "C";
+}
+
+function button(action: HudAction, x: number, y: number, width: number, height: number): Button {
+  return { action, x: x - width / 2, y: y - height / 2, width, height };
+}
+function pad(action: HudAction, x: number, y: number, r: number): Button {
+  return { ...button(action, x, y, r * 2, r * 2), round: true };
+}
+
+function touchPads({ w, h, portrait }: View, pause: Button): Button[] {
+  return [
+    pause,
+    pad("attack", w - 70, h - 78, 43),
+    pad("dodge", w - 150, h - 51, 31),
+    pad("parry", w - 149, h - 125, 32),
+    pad("jump", w - 54, h - 160, 28),
+    pad("burst", w - 121, h - 197, 28),
+    pad("lock", w - 45, h - 227, 24),
+    pad("heal", 53, h - 193, 26),
+    { action: "move", x: 0, y: h * 0.5, width: w * (portrait ? 0.46 : 0.42), height: h * 0.5 },
+  ];
+}
+function pauseMenu(v: View) {
+  const { w, h, compact } = v;
+  const size = compact ? 306 : 394;
+  const y = h / 2 + (v.portrait ? 128 : compact ? 78 : 151);
+  const keys = ["retry", "restart", "hud"] as const;
+  return [
+    button("pause", w / 2, y, size, compact ? 50 : 66),
+    ...keys.map((action, i) =>
+      button(
+        action,
+        w / 2 + ((i - 1) * size) / 3,
+        y + (compact ? 55 : 72),
+        size / 3 - 4,
+        compact ? 45 : 57,
+      ),
+    ),
+  ];
+}
+
+export function controls(v: View, s: Pick<HudState, "phase" | "hud" | "paused">): Button[] {
+  if (s.paused) return pauseMenu(v);
+  const { w, h, compact, portrait, center } = v;
+  const pause = pad("pause", w - 36, 36, 23);
+  if (!s.hud) return v.touch ? [pause] : [];
+  if (s.phase === "title")
+    return [
+      button(
+        "start",
+        center,
+        h * (portrait ? 0.795 : compact ? 0.74 : 0.696),
+        portrait ? 277 : compact ? 216 : 338,
+        compact ? 56 : 72,
+      ),
+    ];
+  if (s.phase === "down" || s.phase === "victory") {
+    const action = s.phase === "down" ? "retry" : "restart";
+    return [
+      button(action, w / 2, h * (portrait ? 0.758 : 0.824), compact ? 252 : 326, compact ? 54 : 68),
+    ];
+  }
+  return v.touch ? touchPads(v, pause) : [];
+}
+
+export function hit(
+  targets: readonly Button[],
+  x: number,
+  y: number,
+  scale: number,
+): Optional<HudAction> {
+  const u = x / scale,
+    v = y / scale;
+  for (const b of targets) {
+    const dx = (u - b.x) / b.width - 0.5,
+      dy = (v - b.y) / b.height - 0.5;
+    if (b.round ? dx * dx + dy * dy <= 0.25 : Math.max(Math.abs(dx), Math.abs(dy)) <= 0.5)
+      return b.action;
+  }
+}
