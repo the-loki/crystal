@@ -8,6 +8,7 @@ import { marina } from "./depot.ts";
 import { dock } from "./dock.ts";
 import { engines } from "./engines.ts";
 import { windgate } from "./gate.ts";
+import { loadingDock } from "./jetty.ts";
 import { gondola } from "./keel.ts";
 import { aerostat } from "./lift.ts";
 import { eastport } from "./port.ts";
@@ -62,6 +63,7 @@ export function createTraffic(
     marina(yard);
     const cross = windgate(yard);
     eastport(yard);
+    const transfer = loadingDock(yard);
     function update(
       eye: Vec3,
       time: number,
@@ -74,6 +76,7 @@ export function createTraffic(
       rotate(time, active);
       unload(time, active);
       cross(time, active);
+      transfer(time, active);
       for (const { row, range } of groups) {
         for (const { model: m } of row.instances) {
           const dx = m[12] - eye[0],

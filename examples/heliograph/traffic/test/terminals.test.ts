@@ -120,3 +120,32 @@ test("Eastport has a raised circular deck and leaves a clear 100 m descent colum
   assert.ok(samples > 104 && quadrants.size >= 4);
   traffic.destroy();
 });
+
+test("The east transfer arm clears the landing and its rail reaches a loaded barge on water", () => {
+  const { build, points, paints } = inspect();
+  const traffic = build();
+  const port = [8224, 158, -2016] as const;
+  let reach = 0,
+    wet = 0,
+    nearest = Infinity,
+    lo = Infinity,
+    hi = -Infinity;
+  for (const t of [0, 6, 15, 27, 32, 40, 51]) {
+    const rows = traffic.update(port, t, 1, port, 0);
+    const load = rows.find((r) => r.pbr && paints.get(r.pbr) === 2010);
+    assert.ok(load);
+    hi = Math.max(hi, load.instances[0].model[14]);
+    lo = Math.min(lo, load.instances[0].model[14]);
+    points(rows, ([x, y, z], id) => {
+      const u = x - 8224,
+        v = z + 2016;
+      if (Math.abs(u) > 200 || v > 465 || v < -135 || id < 2006 || id > 2011) return;
+      if (y > 108) nearest = Math.min(nearest, Math.hypot(u, v));
+      reach = Math.max(v, reach);
+      if (v > 334 && y < 3 && heightAt(x, z) < -1.6) wet++;
+    });
+  }
+  assert.ok(nearest > 54 && wet > 128 && reach > 380);
+  assert.ok(hi - lo > 74);
+  traffic.destroy();
+});
