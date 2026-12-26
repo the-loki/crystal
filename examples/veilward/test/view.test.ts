@@ -5,6 +5,7 @@ import { frameCamera, project } from "../camera.ts";
 import { cast } from "../cast.ts";
 import { startWard } from "../combat/index.ts";
 import { trial } from "../combat/test/trial.ts";
+import { foeSockets } from "../foes/index.ts";
 
 test("the title is a quiet portrait with the actor clear of the lettering", () => {
   const game = new Game();
@@ -98,4 +99,47 @@ test("a finisher stays on the last combat angle until the defeated warden drops"
   assert.ok(view().camera.position[2] < hero.body.z);
   s.tick = 252;
   assert.ok(view().camera.position[2] > hero.body.z);
+});
+
+test("the duelling camera separates helmets and leaves paving below both feet", async () => {
+  const { s } = await trial();
+  s.stage = "court";
+  s.tick = 180;
+  for (const yaw of [0, 0.81, 2.42, -1.36]) {
+    s.yaw = s.previousYaw = yaw;
+    const forward = Math.cos(yaw);
+    const left = Math.sin(yaw);
+    const hero = { position: [0, 0, 0] as const, yaw, time: 3 };
+    const { camera } = frameCamera(s, hero, 16 / 9, 1);
+    const knight = project(camera.viewProjection, [0, 1.91, 0]);
+    const boots = project(camera.viewProjection, [0, 0, 0]);
+    const sentry = project(camera.viewProjection, [1.45 * left, 1.91, 1.45 * forward]);
+    assert.ok(knight && sentry && sentry.x - knight.x > 0.073, JSON.stringify({ knight, sentry }));
+    assert.ok(boots && boots.y < 0.88);
+    assert.ok(boots.y - knight.y > 0.36);
+  }
+});
+
+test("a locked overhead strike keeps both the raised axe and the knight in frame", async () => {
+  const { s } = await trial();
+  s.stage = "warden";
+  s.tick = 250;
+  s.target = s.foes[5];
+  const hero = { position: [0, 0, 47] as const, yaw: 0, time: 3 };
+  for (const aspect of [16 / 9, 4 / 3, 9 / 19.5]) {
+    for (let i = 19; i <= 59; i++) {
+      const boss = {
+        position: [0, 0, 48.78] as const,
+        yaw: Math.PI,
+        action: "slam" as const,
+        phase: i / 97,
+        time: 3,
+      };
+      const { camera } = frameCamera(s, hero, aspect, 1, boss);
+      const peak = project(camera.viewProjection, foeSockets(5, boss).tip);
+      const boots = project(camera.viewProjection, hero.position);
+      assert.ok(peak && peak.y > 0.037, JSON.stringify({ aspect, i, peak }));
+      assert.ok(boots && boots.y < 0.85);
+    }
+  }
 });
