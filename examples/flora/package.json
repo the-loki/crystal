@@ -1,0 +1,15 @@
+{
+  "name": "@crystal/flora",
+  "private": true,
+  "type": "module",
+  "exports": "./index.ts",
+  "dependencies": {
+    "@crystal/geometry": "workspace:*",
+    "@crystal/renderer": "workspace:*",
+    "@crystal/resources": "workspace:*"
+  },
+  "devDependencies": {
+    "@crystal/gpu": "workspace:*",
+    "@crystal/sky": "workspace:*"
+  }
+}
