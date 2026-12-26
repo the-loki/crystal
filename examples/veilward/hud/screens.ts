@@ -151,15 +151,6 @@ const gestures = [
   ["pause", "Pause"],
 ] as const;
 
-function veil(p: Paint, v: View, s: HudState) {
-  const { w, h } = v;
-  p.rect(0, 0, w, h, tint(ink, s.paused ? 0.658 : 0.56));
-  p.glow(w / 2, h / 2, w * 0.53, h * 0.91, tint(ink, 0.88));
-  if (!s.paused && s.phase === "down")
-    p.fade(0, 0, w, h, tint(rose, 0), tint(rose, 0.14), "radial");
-  const side = Math.min(w * 0.96, h * 0.92);
-  p.art(p.wheel, w * 0.5, h * 0.466, side, side, tint(gold, 0.051), s.time * 0.015);
-}
 function rule(p: Paint, x: number, y: number, w: number) {
   for (const sign of [-1, 1]) {
     p.line(x + 13 * sign, y, x + w * 0.5 * sign, y, tint(gold, 0.69), 0.9);
@@ -194,6 +185,10 @@ function guidebook(p: Paint, v: View) {
 
 function pause(p: Paint, v: View, s: HudState, buttons: Button[]) {
   const { compact, portrait, w, h } = v;
+  p.rect(0, 0, w, h, tint(ink, 0.658));
+  p.glow(w / 2, h / 2, w * 0.53, h * 0.91, tint(ink, 0.88));
+  const side = Math.min(w * 0.96, h * 0.92);
+  p.art(p.wheel, w * 0.5, h * 0.466, side, side, tint(gold, 0.051), s.time * 0.015);
   const k = compact ? 0.74 : 1;
   const y = h / 2 - (portrait ? 145 : compact ? 151 : 222);
   p.text("Journey paused", w / 2, y, 43 * k, bone, "center", 2.1 * k);
@@ -209,22 +204,7 @@ function pause(p: Paint, v: View, s: HudState, buttons: Button[]) {
   });
 }
 
-function fallen(p: Paint, v: View, s: HudState, b: Button) {
-  const { compact, w, h } = v;
-  const x = w / 2,
-    k = compact ? 0.681 : 1;
-  const y = h * 0.457;
-  p.glow(x, y - 98 * k, 232 * k, 124 * k, tint(rose, 0.084));
-  p.art(p.wheel, x, y - 98 * k, 132 * k, 132 * k, tint(rose, 0.89), -s.time * 0.091);
-  p.icon("blade", x, y - 98 * k, 81 * k, rose, Math.PI);
-  p.text("The veil falls", x, y + 6 * k, 59 * k, bone, "center", 3.4 * k, w * 0.9);
-  rule(p, x, y + 53 * k, 324 * k);
-  p.text(shrines[s.stage], x, y + 93 * k, 24 * k, gold, "center", 1.78 * k);
-  p.text(clock(s.elapsed), x, y + 127 * k, 18 * k, bone, "center", 1 * k);
-  primary(p, b, s.touch, s.time);
-}
-
-function salute(p: Paint, v: View, s: HudState) {
+function backdrop(p: Paint, v: View, s: HudState) {
   const { w, h, portrait } = v;
   const { x, y, width, k } = results(v);
   if (portrait) {
@@ -236,13 +216,54 @@ function salute(p: Paint, v: View, s: HudState) {
     p.glow(x, y + h * 0.07, w * 0.347, h * 0.789, tint(ink, 0.94));
     p.art(p.wheel, x, y, width * 1.27, width * 1.27, tint(gold, 0.063), -s.time * 0.022);
   }
-  const size = (portrait ? 142 : 231) * k;
-  const heading = y - (portrait ? 113 : 167) * k;
+  return { x, y, width, k };
+}
+
+function fallen(p: Paint, v: View, s: HudState, b: Button) {
+  const { x, y, width, k } = backdrop(p, v, s);
+  const size = k * (v.portrait ? 127 : 197);
+  const title = y - size * 0.758;
+  p.text(
+    "The veil falls",
+    x,
+    title,
+    k * (v.portrait ? 39 : 54),
+    bone,
+    "center",
+    2.13 * k,
+    width * 0.945,
+  );
+  p.glow(x, y, size * 0.876, size * 0.812, tint(rose, 0.118));
+  p.art(p.wheel, x, y, size, size, tint(rose, 0.883), -s.time * 0.091);
+  p.icon("blade", x, y, size * 0.62, rose, Math.PI);
+  p.icon("jewel", x, y - size * 0.049, size * 0.22, bone);
+  const row = y + size * 0.604;
+  rule(p, x, row, width * 0.82);
+  p.ink(x, row + 42 * k, width * 1.26, 83 * k, tint(ink, 0.743));
+  if (s.message)
+    p.text(s.message, x, row + 23 * k, 24 * k, bone, "center", 0.64 * k, width * 0.908);
+  p.text(
+    `${shrines[s.stage]}   ·   ${clock(s.elapsed)}`,
+    x,
+    row + 61 * k,
+    19 * k,
+    gold,
+    "center",
+    1.17 * k,
+    width * 0.84,
+  );
+  primary(p, b, s.touch, s.time);
+}
+
+function salute(p: Paint, v: View, s: HudState) {
+  const { x, y, width, k } = backdrop(p, v, s);
+  const size = (v.portrait ? 142 : 231) * k;
+  const heading = y - (v.portrait ? 113 : 167) * k;
   p.text(
     "Vigil complete",
     x,
     heading,
-    (portrait ? 42 : 53) * k,
+    (v.portrait ? 42 : 53) * k,
     bone,
     "center",
     2.76 * k,
@@ -267,11 +288,11 @@ function salute(p: Paint, v: View, s: HudState) {
   p.icon("star", x, y - rim * 0.46, rim * (0.126 + 0.067 * stamp), jade);
   p.icon("jewel", x, y + rim * 0.46, rim * 0.116, jade);
   p.text(rank, x, y - size * 0.009, size * (0.381 - 0.074 * turn + 0.043 * stamp), bone);
+  return { x, y, width, k };
 }
 
 function victory(p: Paint, v: View, s: HudState, b: Button) {
-  salute(p, v, s);
-  const { x, y, width, k } = results(v);
+  const { x, y, width, k } = salute(p, v, s);
   const row = y + (v.portrait ? 101 : 164) * k;
   const age = s.salute?.age ?? 2;
   p.ink(x, row + 15 * k, width * 1.243, 87 * k, tint(ink, 0.61));
@@ -307,7 +328,6 @@ function victory(p: Paint, v: View, s: HudState, b: Button) {
 
 export function compose(p: Paint, v: View, s: HudState, buttons: Button[]) {
   if (!s.hud && !s.paused) return drawActions(p, v, s, buttons);
-  if (s.paused || s.phase === "down") veil(p, v, s);
   if (s.paused) return pause(p, v, s, buttons);
   if (s.phase === "title") return title(p, v, s, buttons[0]);
   if (s.phase === "down") return fallen(p, v, s, buttons[0]);

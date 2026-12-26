@@ -116,3 +116,24 @@ test("the meridian flare meets the lifted sword and fades to a steady glow", asy
   assert.ok(peak > held * 1.34 && held > low * 2);
   assert.equal(low, sample(0));
 });
+
+test("a blow casts a red rim that recedes before retry and leaves the blade dim", async () => {
+  const { s, game } = await trial();
+  s.phase = "down";
+  s.ended = s.tick;
+  const tip = [0, 0.03, 0] as const;
+  const sample = (age: number) => {
+    s.tick = s.ended + age;
+    const actors = cast(game.world, s.tick / 60, 1);
+    const lights = lanterns(s, actors, tip);
+    const rim = lights.find((l) => l.color[0] > l.color[1] * 4);
+    const blade = lights.find((l) => l.position === tip);
+    assert.ok(blade && rim);
+    return { rim: rim.intensity, blade: blade.intensity, sky: conditions(s, actors).post };
+  };
+  const start = sample(0),
+    end = sample(92);
+  assert.ok(start.rim > end.rim * 2 && start.blade > end.blade * 2);
+  assert.ok(start.sky.saturation > end.sky.saturation);
+  assert.deepEqual(sample(0), start);
+});

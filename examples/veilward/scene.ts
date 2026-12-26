@@ -10,7 +10,7 @@ import { createStage, type Stage } from "@crystal/scenery/stage";
 import { chime } from "./audio/mix.ts";
 import { templeLight } from "./bounce.ts";
 import { frameCamera } from "./camera.ts";
-import { cast, finishing } from "./cast.ts";
+import { cast, finishing, portrait } from "./cast.ts";
 import { clamp } from "./combat/path.ts";
 import { projectiles } from "./combat/projectiles.ts";
 import { warnings } from "./combat/threats.ts";
@@ -97,7 +97,7 @@ function production(game: Game, stage: Stage, scans: Scans) {
       results = false;
     function step(step: Turn) {
       const s = world.singleton(ward);
-      const complete = s.phase === "victory" && !finishing(s);
+      const complete = portrait(s);
       if (s.revision !== revision || complete !== results) {
         results = complete;
         effects.reset();

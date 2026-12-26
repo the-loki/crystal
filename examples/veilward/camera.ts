@@ -31,27 +31,39 @@ function title(aspect: number, time: number) {
     0.812 + tall * 0.38,
   );
 }
-function conclusion(s: Encounter, hero: HeroInput, aspect: number, now: number) {
+function victory(hero: HeroInput, aspect: number, age: number) {
   const [x, , z] = hero.position;
-  const win = s.phase === "victory";
-  const age = Math.max(0, (now - s.ended - (win ? finale : 0)) / 60);
   const tall = aspect < 1.04;
   const focus = ease(0, 1.89, age);
-  const angle =
-    hero.yaw +
-    (win
-      ? 0.26 + 0.31 * focus + 0.045 * Math.sin(age * 0.89)
-      : -0.87 + 0.16 * Math.sin(age * 0.54));
-  const range = win ? 4.313 + (tall ? 1.824 : 0.368) * (1 - focus) : 4.63 + 0.44 * Math.exp(-age);
-  const eye: Vec3 = [x + Math.sin(angle) * range, win ? 1.03 : 2.17, z + Math.cos(angle) * range];
-  const fov = win ? (tall ? 1.313 : 0.879) : 0.76 + 0.42 * clamp(1.32 - aspect);
-  const space = win
-    ? tall
-      ? 0
-      : range * Math.tan(fov / 2) * Math.min(1.32, aspect * 0.456)
-    : clamp((aspect - 0.72) * 0.94) * 1.17;
-  const height = win ? (tall ? 2.193 : 1.585) : 0.72;
+  const angle = hero.yaw + 0.26 + 0.31 * focus + 0.045 * Math.sin(age * 0.89);
+  const range = 4.313 + (tall ? 1.824 : 0.368) * (1 - focus);
+  const eye: Vec3 = [x + Math.sin(angle) * range, 1.03, z + Math.cos(angle) * range];
+  const fov = tall ? 1.313 : 0.879;
+  const space = tall ? 0 : range * Math.tan(fov / 2) * Math.min(1.32, aspect * 0.456);
+  const height = tall ? 2.193 : 1.585;
   return lens(eye, [x - Math.cos(angle) * space, height, z + Math.sin(angle) * space], aspect, fov);
+}
+function fallen(hero: HeroInput, aspect: number, age: number) {
+  const [x, h, z] = hero.position;
+  const tall = aspect < 1.04;
+  const drop = ease(0.18, 0.857, age);
+  const settle = ease(0.02, 2.33, age);
+  const angle = hero.yaw - 0.48 - 0.44 * settle;
+  const dx = Math.sin(angle),
+    dz = Math.cos(angle);
+  const range = 2.774 - 1.227 * settle;
+  const rise = 2.38 + 0.86 * settle;
+  const fov =
+    2 * Math.atan(tall ? Math.max(0.62, 0.424 / aspect) : Math.max(0.432, 0.891 / aspect));
+  const offset = tall
+    ? 0
+    : Math.hypot(range, rise) * Math.tan(fov * 0.5) * Math.min(1.14, aspect * 0.448);
+  const back = 0.166 + 0.53 * drop;
+  const centerX = x - 0.417 * Math.cos(hero.yaw) - back * Math.sin(hero.yaw) - offset * dz;
+  const centerZ = z + 0.417 * Math.sin(hero.yaw) - back * Math.cos(hero.yaw) + offset * dx;
+  const y = h + 0.857 - 0.56 * drop + (tall ? 0.593 : 0);
+  const eye: Vec3 = [centerX + dx * range, y + rise, centerZ + dz * range];
+  return lens(eye, [centerX, y, centerZ], aspect, fov);
 }
 export function frameCamera(
   s: Encounter,
@@ -62,7 +74,9 @@ export function frameCamera(
 ) {
   const now = s.tick + t - 1;
   if (s.phase === "title") return title(aspect, hero.time);
-  if (s.phase !== "play" && !finishing(s)) return conclusion(s, hero, aspect, now);
+  if (s.phase === "down") return fallen(hero, aspect, Math.max(0, (now - s.ended) / 60));
+  if (s.phase === "victory" && !finishing(s))
+    return victory(hero, aspect, Math.max(0, (now - s.ended - finale) / 60));
   const [x, h, z] = hero.position;
   let yaw = s.previousYaw + deltaYaw(s.previousYaw, s.yaw) * t;
   const restore = s.phase === "victory" ? ease(3, finale, now - s.ended) : 0;
