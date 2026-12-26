@@ -458,3 +458,33 @@ test("Only an active observatory extends the coronal sensors above the rim durin
   assert.equal(ready, crest(1, 0));
   station.destroy();
 });
+
+test("The night watch follows the tilted rim, lights nearby work areas and powers down out of range", () => {
+  const { renderer } = lab();
+  const station = createSolar(renderer, () => 180);
+  const shot = (eye: Vec3, active: number, eclipse: number) => {
+    station.update(eye, 11, active, eclipse);
+    return structuredClone(station.lights());
+  };
+  const point: Vec3 = [1080, 308, -7750];
+  const asleep = shot(point, 0, 0);
+  const total = shot(point, 1, 1);
+  assert.ok(total.length >= 20 && total.length <= 32);
+  assert.ok(
+    total.every(
+      (p) =>
+        p.type === "point" &&
+        p.radius > 0 &&
+        p.intensity > 0 &&
+        [...p.position, ...p.color, p.intensity, p.radius].every(Number.isFinite),
+    ),
+  );
+  const brightest = (lights: typeof total) => Math.max(...lights.map((p) => p.intensity));
+  assert.ok(brightest(total) > brightest(asleep) * 2);
+  assert.ok(total.some(({ position: [x, y, z] }) => y > 600 && x > 980 && x < 1430 && z > -8750));
+  const close = shot(solarSite, 1, 1);
+  assert.ok(close.some(({ position: [x, y, z] }) => Math.hypot(x - 1200, y - 252, z + 8360) < 38));
+  assert.equal(shot([-5000, 400, 5460], 1, 1).length, 0);
+  assert.deepEqual(shot(point, 1, 1), total);
+  station.destroy();
+});

@@ -76,10 +76,9 @@ function barrel() {
   }
   return f.finish();
 }
-export function instrument(site: Site): Update {
+export function instrument(site: Site, axis: Float32Array): Update {
   forks(site);
-  const axis = transform(hub),
-    row = site.add(barrel(), [axis]);
+  const row = site.add(barrel(), [axis]);
   const adjust = shutter(site, axis),
     unfold = corona(site, axis);
   let last = NaN;
