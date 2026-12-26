@@ -19,6 +19,12 @@ import {
 export const receiver: Vec3 = [684, 505, -9100];
 const height = 16.8;
 const parked = 0.071;
+export const spacing = 56;
+export const belts = [
+  [835, 9],
+  [1430, 11],
+  [2110, 11],
+] as const;
 
 // This transit has a fixed azimuth. Derive the attitude from the shaft
 // columns even when parked, so seeking back reproduces the same float32 pose.
@@ -51,13 +57,9 @@ function focus(x: number, y: number, z: number, delay: number) {
 function layout({ heightAt }: Site) {
   const heads: ReturnType<typeof focus>[] = [],
     feet: Float32Array[] = [];
-  for (const [zone, start, lines] of [
-    [0, 835, 9],
-    [1, 1430, 11],
-    [2, 2110, 11],
-  ]) {
+  for (const [zone, [start, lines]] of belts.entries()) {
     for (let j = 0; j < lines; j++) {
-      const r = start + j * 56;
+      const r = start + j * spacing;
       for (let sector = 0; sector < 12; sector++) {
         // Leave service roads, two transformer yards and a clearing for the northern approach.
         if (zone === 0 && (sector === 6 || sector === 10) && r < 966) continue;

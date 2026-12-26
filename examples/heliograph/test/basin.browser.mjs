@@ -52,6 +52,7 @@ async function checkFlight(page) {
     assert.ok(s.map.levels >= 8);
     assert.ok(s.shadows.feedback > 0, JSON.stringify(s.shadows));
     assert.equal(s.shadows.feedbackErrors, 0);
+    if (shot.transit === 0.5) assert.ok(s.lights >= 20, "Unlit sun crown");
     assert.ok(s.relief.wanted > 0, JSON.stringify(s.relief));
     assert.equal(s.ram.denied, 0);
     assert.equal(s.clouds.attached, true);

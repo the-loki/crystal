@@ -94,8 +94,12 @@ test("Destroying the station or aborting its assembly releases every owned mesh 
     const { renderer, data, types } = lab(limit);
     if (limit === Infinity) {
       const station = createSolar(renderer, () => 180);
+      const rows = station.update(approach, 20, 1, 0);
+      const field = rows.find((row) => row.instances.length > 5000);
+      assert.ok(field);
       station.destroy();
       station.destroy();
+      assert.equal(rows.length + field.instances.length, 0);
       assert.throws(() => station.update(approach, 0, 0, 0), /destroyed/);
     } else assert.throws(() => createSolar(renderer, () => 180), /mesh budget/);
     assert.equal(data.size + types.size, 0);
@@ -432,5 +436,55 @@ test("Steam starts above the fans, takes no shadow pages, and follows thermal lo
   const revision = steam.revision;
   station.update(approach, 5, 1, 0);
   assert.equal(steam.revision, revision);
+  station.destroy();
+});
+
+test("Only an active observatory extends the coronal sensors above the rim during totality", () => {
+  const { renderer, inspect, types } = lab();
+  const station = createSolar(renderer, () => 180);
+  function crest(active: number, obscuration: number) {
+    let peak = 0;
+    for (const row of station.update(approach, 3, active, obscuration)) {
+      if (!row.pbr || types.get(row.pbr) !== 1409) continue;
+      inspect(row, ([, height]) => {
+        peak = Math.max(peak, height);
+      });
+    }
+    return peak;
+  }
+  const ready = crest(1, 0);
+  assert.equal(crest(0, 1), crest(0, 0));
+  assert.ok(ready > 690 && crest(1, 1) > ready + 27);
+  assert.equal(ready, crest(1, 0));
+  station.destroy();
+});
+
+test("The night watch follows the tilted rim, lights nearby work areas and powers down out of range", () => {
+  const { renderer } = lab();
+  const station = createSolar(renderer, () => 180);
+  const shot = (eye: Vec3, active: number, eclipse: number) => {
+    station.update(eye, 11, active, eclipse);
+    return structuredClone(station.lights());
+  };
+  const point: Vec3 = [1080, 308, -7750];
+  const asleep = shot(point, 0, 0);
+  const total = shot(point, 1, 1);
+  assert.ok(total.length >= 20 && total.length <= 32);
+  assert.ok(
+    total.every(
+      (p) =>
+        p.type === "point" &&
+        p.radius > 0 &&
+        p.intensity > 0 &&
+        [...p.position, ...p.color, p.intensity, p.radius].every(Number.isFinite),
+    ),
+  );
+  const brightest = (lights: typeof total) => Math.max(...lights.map((p) => p.intensity));
+  assert.ok(brightest(total) > brightest(asleep) * 2);
+  assert.ok(total.some(({ position: [x, y, z] }) => y > 600 && x > 980 && x < 1430 && z > -8750));
+  const close = shot(solarSite, 1, 1);
+  assert.ok(close.some(({ position: [x, y, z] }) => Math.hypot(x - 1200, y - 252, z + 8360) < 38));
+  assert.equal(shot([-5000, 400, 5460], 1, 1).length, 0);
+  assert.deepEqual(shot(point, 1, 1), total);
   station.destroy();
 });

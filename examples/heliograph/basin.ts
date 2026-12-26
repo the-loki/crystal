@@ -49,9 +49,16 @@ const materials: SurfaceProgram = (variant) => {
   };
 };
 
-function forecast({ sky, transit }: Observation): SkyOptions {
+function forecast({ sky, transit }: Observation, eclipse: number): SkyOptions {
+  const clouds = clear.clouds;
+  const opening = eclipse * eclipse * (3 - 2 * eclipse);
   return {
     ...clear,
+    clouds: {
+      ...clouds,
+      coverage: clouds.coverage - 0.192 * opening,
+      cirrus: clouds.cirrus * (1 - opening),
+    },
     ...sky,
     ...(transit !== undefined && { eclipse: { progress: transit, inclination: 0.16 } }),
   };
@@ -127,8 +134,9 @@ export function createBasin(
         time,
         camera,
         batches,
-        sky: forecast(shot),
-        post,
+        lights: solar.lights(),
+        sky: forecast(shot, eclipse),
+        post: { ...post, exposure: post.exposure * (1 + 1.95 * eclipse ** 6) },
         fog: haze,
         resetHistory: !!shot.resetHistory,
         environment: { shadowCenter: [eye[0], 0, eye[2]], shadowRadius: 16384 },
@@ -149,6 +157,7 @@ export function createBasin(
         shadows: shadow.stats(),
         relief: relief.stats(),
         clouds: clouds.inspect(),
+        lights: stage.lights.count,
       };
     }
     return { operations, stage, heightAt, render, settle, inspect };
