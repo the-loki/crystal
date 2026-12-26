@@ -73,3 +73,11 @@
 ## 车辆反馈
 
 [速度特效](fx/README.md)与仪表、赛道读取同一次物理模拟。尾焰按插值后的车体位置绘制，地面亮斑和胎痕跟随道路横坡。冲线时的彩纸、穿门信号、轮胎烟和碰撞火星各有固定容量。重开时本局粒子和随机流重置。用 `race.stats` 的 `effects` 检查活跃数量和丢弃数。
+
+## 路面和车漆
+
+![日间光照下路面磨损、补丁、桥面伸缩缝和排水口的前后对照](../../docs/images/saltline-asphalt.webp)
+
+对照图左侧是原路面，右侧是第十轮实机结果。路面保留物理碰撞曲线，在同一套道路坐标上生成接缝、轮迹与油漆磨损。运行 `node examples/saltline/test/finish.browser.mjs` 检查 WebGPU 材质取样。
+
+车辆附近的[局部反射](../../docs/environment.md#让屏幕外的物体映在车身上)包含中等精度街屋、连廊、拱门、桥和赛道。对比[只开天空与屏幕反射](http://127.0.0.1:4173/saltline/?reflections=sky)时留意车尾、格栅与车窗。沿路静态实例有独立的上传余量，`stage.local.stats` 的 `uploads` 和 `captures` 分别记录实例表刷新和立方图捕获。

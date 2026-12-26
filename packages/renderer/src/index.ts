@@ -33,6 +33,7 @@ export type {
   IndirectMesh,
   IndirectOcclusion,
 } from "./indirect.ts";
+export { type IndexedGeometry, indexedGeometry } from "./mesh.ts";
 export { shared as instanceWGSL } from "./shaders.ts";
 export type {
   Batch,

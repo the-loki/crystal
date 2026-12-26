@@ -16,6 +16,8 @@ export async function verify(page) {
   await verifyScans(page, call, 1);
   await verifyLighting(call, 6);
   assert.equal((await read()).phase, "showcase");
+  const probe = await call("stage.local.stats");
+  assert.ok(probe.valid && probe.instances > 0 && probe.instances <= probe.capacity);
   const initial = await call("race.stats");
   assert.ok(initial.visible > 50 && initial.town.buildings > 490 && initial.grove.plants > 10000);
   assert.equal((await call("stage.graph.stats")).selection.resolution, "native");
@@ -40,6 +42,7 @@ export async function verify(page) {
   await step(66);
   const run = await read();
   assert.equal(run.phase, "race");
+  assert.ok((await call("stage.local.stats")).captures > probe.captures);
   assert.ok(run.player.speed > 15 && run.player.lane > 0.6);
   await page.keyboard.up("Space");
   await page.keyboard.up("w");

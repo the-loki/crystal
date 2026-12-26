@@ -1,7 +1,7 @@
 import type { Optional } from "@crystal/core";
 import type { Memory } from "@crystal/resources";
 import { Allocation } from "./allocation.ts";
-import type { DynamicMesh, MeshData, Vec3 } from "./types.ts";
+import type { DynamicMesh, Mesh, MeshData, Vec3 } from "./types.ts";
 
 const stride = 12;
 
@@ -180,4 +180,18 @@ export class Geometry implements DynamicMesh {
     this.staging = undefined;
     this.allocation.destroy();
   }
+}
+
+/** A borrowed view of the renderer’s indexed vertex layout for additional passes. */
+export interface IndexedGeometry {
+  readonly vertex: GPUBuffer;
+  readonly index: GPUBuffer;
+  readonly bounds: readonly number[];
+  readonly count: number;
+}
+
+export function indexedGeometry(device: GPUDevice, mesh: Mesh): IndexedGeometry {
+  if (!(mesh instanceof Geometry) || !mesh.usableOn(device))
+    throw Error("Expected a live indexed mesh on this device");
+  return mesh;
 }

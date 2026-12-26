@@ -115,6 +115,10 @@ test("Camera cuts select shared geometry, retain the bell tower and release all 
   assert.ok(town.plants.length >= 250);
   assert.ok(memory.status().ram.used > 0);
   assert.ok(renderer.meshes.length < 64);
+  const facades = town.reflections.flatMap((b) => b.instances);
+  assert.equal(facades.length, town.stats.buildings);
+  assert.ok(new Set(facades).size === facades.length);
+  assert.ok(town.reflections.length < 16);
   for (const { vertices, indices } of renderer.meshes) {
     assert.ok(
       indices.length > 0 &&
@@ -136,6 +140,11 @@ test("Camera cuts select shared geometry, retain the bell tower and release all 
     else assert.ok(stats.near > 0);
     assert.equal(stats.near + stats.mid + stats.far + stats.skipped, stats.buildings);
     assert.ok(town.batches.every((b) => b.instances.length > 0));
+    const shared = new Set(facades);
+    assert.equal(
+      town.batches.flatMap((b) => b.instances).filter((i) => shared.has(i)).length,
+      stats.buildings - stats.skipped,
+    );
     const batches = town.batches.slice();
     const ids = batches.map((b) => b.revision);
     town.update([...p]);
@@ -150,6 +159,7 @@ test("Camera cuts select shared geometry, retain the bell tower and release all 
   assert.equal(memory.status().count, 0);
   assert.equal(renderer.active.size, 0);
   assert.equal(town.batches.length, 0);
+  assert.equal(town.reflections.length, 0);
   assert.throws(() => town.update([0, 0, 0]), /destroyed/);
 });
 

@@ -1,6 +1,7 @@
 import type { Optional } from "@crystal/core";
 import { EnvironmentProbe } from "@crystal/environment";
-import { environmentOperations } from "@crystal/environment/agent";
+import { environmentOperations, localReflectionOperations } from "@crystal/environment/agent";
+import type { LocalReflections } from "@crystal/environment/local";
 import type { GPUFrame, Surface } from "@crystal/gpu";
 import { ForwardPlus, type Light } from "@crystal/lights";
 import { lightOperations } from "@crystal/lights/agent";
@@ -9,7 +10,7 @@ import { motionOperations } from "@crystal/motion/agent";
 import { FilmGrade, type FilmOptions } from "@crystal/post/film";
 import { Reflections } from "@crystal/reflections";
 import { reflectionOperations } from "@crystal/reflections/agent";
-import type { Irradiance, Vec3 } from "@crystal/renderer";
+import type { Batch, Irradiance, Vec3 } from "@crystal/renderer";
 import { type Memory, ResourceScope } from "@crystal/resources";
 import { Atmosphere, type SkyOptions } from "@crystal/sky";
 import { skyOperations } from "@crystal/sky/agent";
@@ -27,6 +28,7 @@ interface StageOptions {
   panorama?: number;
   surfaceWGSL?: string;
   indirect?: number;
+  local?: (probe: EnvironmentProbe) => LocalReflections;
   strength?: number;
   shadowSize?: number;
   resolution?: Resolution;
@@ -35,6 +37,12 @@ interface StageOptions {
 interface Shot extends Omit<ViewFrame, "width" | "height" | "time"> {
   time: number;
   lights?: readonly Light[];
+  reflection?: {
+    position: Vec3;
+    threshold: number;
+    staticRevision?: number;
+    batches: readonly Batch[];
+  };
 }
 
 function weather(
@@ -59,13 +67,14 @@ export function createStage(
     const sky = scope.own(new Atmosphere(device, { width: options.panorama ?? 2048, memory }));
     const probe = scope.own(new EnvironmentProbe(device, { memory, size: 128, samples: 96 }));
     probe.configure({ intensity: options.indirect ?? 1 });
+    const local = options.local ? scope.own(options.local(probe)) : undefined;
     const grid = new ForwardPlus({ maxLights: 128, maxPerTile: 24 });
     const view = scope.own(
       createStandardView(device, format, {
         memory,
         lights: grid,
         sky,
-        indirect: probe,
+        indirect: local ?? probe,
         ...(options.irradiance && { irradiance: options.irradiance }),
         ...(options.grade && { grade: new FilmGrade(options.grade) }),
         shadowSize: options.shadowSize ?? 4096,
@@ -87,10 +96,12 @@ export function createStage(
       return [
         ...viewOperations(view, "stage"),
         ...environmentOperations(probe, "stage.probe"),
+        ...(local ? localReflectionOperations(local, "stage.local") : []),
         ...skyOperations(sky, "stage.sky", (value) => {
           overrides = value;
           skyStep = -1;
           probe.invalidate();
+          local?.invalidate();
           view.reset();
         }),
         ...reflectionOperations(reflections, "stage.reflections"),
@@ -102,7 +113,7 @@ export function createStage(
       ];
     }
     function render({ encoder, view: target, width, height }: GPUFrame, shot: Shot) {
-      const { time, camera, lights, ...content } = shot;
+      const { time, camera, lights, reflection, ...content } = shot;
       const step = Math.floor(time * 12);
       if (step !== skyStep || shot.resetHistory || !sky.inspect().valid) {
         const position: Vec3 = [
@@ -126,6 +137,13 @@ export function createStage(
       }
       if (overrides.sunDirection || overrides.moonDirection)
         environment.sunDirection = lighting.sunDirection;
+      if (
+        local &&
+        reflection &&
+        (shot.resetHistory || local.needsCapture(reflection.position, reflection.threshold))
+      ) {
+        local.capture(encoder, { ...reflection, lighting: environment });
+      }
       view.render(encoder, target, { ...content, camera, time, width, height, environment });
     }
     return { view, operations, render, lights: grid, sky, probe, reflections, motion };

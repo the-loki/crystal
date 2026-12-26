@@ -35,3 +35,9 @@
 用 `node --conditions=crystal scripts/agent.mjs veilward --write --debug` 启动暂停的浏览器。搜索 `ward.`，调用 `ward.input` 时传入 `{"action":{"type":"start"}}`，再通过 `game.step` 推进模拟。读取 `ward.state` 和 `ward.foe` 查看双方位置、动作进度与资源，`ward.threats` 返回预警和弹丸，`ward.stats` 查看场景几何、特效与灯光。其余接口可按 `ability.`、`stage.`、`gpu.` 和 `resources.` 发现。
 
 [战斗](combat/README.md)在同一个 ECS 世界内处理输入、技能、生效窗口和伤害。角色姿态在绘制时插值，[特效](fx/README.md)和音频订阅战斗事件。录像只保存输入，重放不依赖视频文件。
+
+## 背光庭院的石缝
+
+![同机位对比地砖环境遮蔽，左边是原始素材，右边按高度重建](../../docs/images/veilward-floor.webp)
+
+前殿与终殿使用相同机位和时域采样顺序，只替换地面数据纹理。在前殿画面右侧 530×440 的背光区域，8 位 RGB 均值由 35.80 恢复到 73.24。原素材的红通道全为零，现用[同组高度图烘焙石缝遮蔽](../scenery/README.md)，保留原光源与水面反射。

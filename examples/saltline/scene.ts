@@ -1,4 +1,5 @@
 import { type Engine, type Frame, ResourceScope } from "@crystal/engine";
+import { LocalReflections } from "@crystal/environment/local";
 import { createGrove, floraSurfaceWGSL } from "@crystal/flora";
 import { transform, type Vec3 } from "@crystal/geometry";
 import { interpolatePose, interpolateWheels, vehicleState } from "@crystal/physics";
@@ -95,7 +96,14 @@ function landscape(engine: Engine<RaceInput>, stage: Stage, art: Library) {
         harbor: marina.batches.reduce((n, b) => n + b.instances.length, 0),
       };
     }
-    return { update, stats };
+    const reflected = [
+      ...town.reflections,
+      ...gallery.batches,
+      ...festival.batches,
+      ...span.batches,
+      ...circuit.batches,
+    ];
+    return { update, stats, reflected };
   });
 }
 
@@ -153,6 +161,12 @@ function scenery(engine: Engine<RaceInput>, scans: Scans, stage: Stage) {
         batches,
         lights: galleryLights(d),
         resetHistory: reset,
+        reflection: {
+          position: trackPosition(d, player.lane, 0.97),
+          threshold: 0.2,
+          staticRevision: 0,
+          batches: land.reflected,
+        },
         environment: {
           shadowCenter: focus,
           shadowRadius: 68,
@@ -220,11 +234,23 @@ export function createScene(engine: Engine<RaceInput>, screen: Screen) {
     const lighting = scope.own(
       await createLighting(engine.surface.device, memory, [10, 6, 14], arcadeLight()),
     );
+    const params = new URLSearchParams(location.search);
     const stage = scope.own(
       createStage(engine.surface, memory, {
         motion: { mode: blur ? "half" : "off" },
-        ...coastLight(new URLSearchParams(location.search).get("light") ?? ""),
+        ...coastLight(params.get("light") ?? ""),
         indirect: 1.35,
+        ...(params.get("reflections") !== "sky" && {
+          local: (probe) => {
+            const capture = new LocalReflections(engine.surface.device, probe, {
+              size: 128,
+              capacity: 4096,
+              memory,
+            });
+            capture.configure({ range: 54, radius: 10, strength: 0.67 });
+            return capture;
+          },
+        }),
         irradiance: lighting.volume,
         surfaceWGSL: shaders,
         resolution,
