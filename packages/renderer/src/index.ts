@@ -64,6 +64,8 @@ export type {
 } from "./types.ts";
 
 interface Context {
+  separate: boolean;
+  foreground: boolean;
   frame: Frame;
   encoder: GPUCommandEncoder;
   attachments: GPURenderPassDescriptor;
@@ -162,19 +164,25 @@ function shadows({ encoder, batches, programs, frame, uniforms }: Context) {
 }
 
 function forwardMeshes(
-  { batches, programs, frame }: Context,
+  context: Context,
   pass: GPURenderPassEncoder,
   count: number,
-  transparent: boolean,
+  layer: boolean | "foreground",
 ) {
+  const { batches, programs, frame, separate } = context;
   let previous: Optional<GPURenderPipeline>;
   pass.setBindGroup(1, programs.shadow.group);
   for (const batch of batches) {
     const source = frame.batches[batch.index];
-    if (Boolean(source.transparent) !== transparent) continue;
+    const target =
+      separate && source.transparent === "foreground" ? "foreground" : Boolean(source.transparent);
+    if (target !== layer) {
+      if (target === "foreground") context.foreground = true;
+      continue;
+    }
     const { lightmap, albedoMap, materialGroup, pbr } = source;
     const variant = batch.surfaces.variant(!!pbr, Boolean(batch.mesh.extra));
-    const pipeline = variant.forward(count, transparent);
+    const pipeline = variant.forward(count, Boolean(layer));
     if (previous !== pipeline) pass.setPipeline(pipeline);
     previous = pipeline;
     if (programs.material) pass.setBindGroup(3, materialGroup ?? programs.material.group);
@@ -192,6 +200,28 @@ function forward(context: Context) {
     pass.setBindGroup(0, mode.environment);
     pass.draw(3);
     forwardMeshes(context, pass, mode.count, true);
+    if (!context.foreground) frame.overlay?.(pass, frame);
+  } finally {
+    pass.end();
+  }
+}
+
+function drawForeground(context: Context) {
+  const { encoder, attachments, frame } = context;
+  const colors = Array.from(attachments.colorAttachments, (attachment) =>
+    attachment ? { ...attachment, loadOp: "load" as const } : null,
+  );
+  const depth = attachments.depthStencilAttachment;
+  if (!depth) throw Error("Missing foreground depth");
+  const pass = encoder.beginRenderPass(
+    timedPass(encoder, {
+      label: "Foreground",
+      colorAttachments: colors,
+      depthStencilAttachment: { ...depth, depthLoadOp: "load" },
+    }),
+  );
+  try {
+    forwardMeshes(context, pass, 1, "foreground");
     frame.overlay?.(pass, frame);
   } finally {
     pass.end();
@@ -266,6 +296,7 @@ export class Renderer {
   private readonly memory: Optional<Memory>;
   private history: Optional<Snapshot>;
   private recorded = false;
+  private serial = 0;
   private destroyed = false;
   private uploadedBytes = 0;
   private total = 0;
@@ -388,7 +419,35 @@ export class Renderer {
     while (this.batches.length > index) this.batches.pop()?.destroy();
   }
   render(encoder: GPUCommandEncoder, target: GPUTextureView, frame: Frame): void {
+    this.record(encoder, target, frame, false);
+  }
+  /** Record the scene now and draw foreground effects once, before resolving the same encoder. */
+  renderLayers(
+    encoder: GPUCommandEncoder,
+    target: GPUTextureView,
+    frame: Frame,
+  ): Optional<() => void> {
+    if (!this.targets.retained || frame.msaa !== false)
+      throw Error("Foreground requires retained single-sample depth");
+    const context = this.record(encoder, target, frame, true);
+    if (!context.foreground) return;
+    const serial = this.serial;
+    return () => {
+      this.active();
+      if (this.serial !== serial || !this.recorded || !context.foreground)
+        throw Error("Expired foreground layer");
+      context.foreground = false;
+      drawForeground(context);
+    };
+  }
+  private record(
+    encoder: GPUCommandEncoder,
+    target: GPUTextureView,
+    frame: Frame,
+    separate: boolean,
+  ) {
     this.active();
+    this.serial++;
     this.recorded = false;
     for (const dimension of [frame.width, frame.height]) {
       if (
@@ -426,11 +485,12 @@ export class Renderer {
       this.device.queue.writeBuffer(this.frame, 0, this.uniforms);
       if (this.targets.retained || this.programs.shadow.abort)
         onFrameAbort(encoder, this.abortFrame);
-      this.encode(encoder, attachments, projected, selected);
+      const context = this.encode(encoder, attachments, projected, selected, separate);
       next?.commit(frame);
       if (next !== this.history) this.history?.destroy();
       this.history = next;
       this.recorded = true;
+      return context;
     } catch (error) {
       if (next !== this.history) next?.destroy();
       throw error;
@@ -459,17 +519,22 @@ export class Renderer {
     attachments: GPURenderPassDescriptor,
     frame: Frame,
     selected: ReturnType<typeof plans>,
+    separate: boolean,
   ) {
     const plan = frame.shadows === false ? selected.unshadowed : selected.lit;
-    plan.run({
+    const context: Context = {
+      separate,
+      foreground: separate && !!frame.overlay,
       frame,
       encoder,
       attachments,
       batches: this.batches,
       uniforms: this.uniforms,
       programs: this.programs,
-    });
+    };
+    plan.run(context);
     if (frame.shadows !== false) this.programs.shadow.capture?.(encoder);
+    return context;
   }
   screenInputs(): ScreenInputs {
     this.active();

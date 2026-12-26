@@ -356,3 +356,9 @@ fn surfaceNormal(rg: vec2f) -> vec3f {
 ### 自定义材质的纹理足迹
 
 `surfaceWGSL` 可直接读取 `uvWidth`，类型为 `vec2f`。它是渲染器在贴图裁切与表面分支之前计算的 `fwidth(f.uv)`。例如条纹沿 U 轴每十个单位重复一次时，可用 `uvWidth.x / 10.` 估算像素在周期中的覆盖宽度，平滑远处边缘。程序化表面应避免在非一致分支内直接取屏幕导数。
+
+### 单独合成透明前景
+
+如果自己编排图，可在启用 `sampleDepth`、`surfaceData` 或 `motion` 的渲染器上调用 `renderer.renderLayers(encoder, target, { ...frame, msaa: false })`。它与 `render` 共享剔除、间接绘制和实例缓冲。返回值是可选的一次性绘制函数。先执行需要不透明深度的全屏效果，然后在同一编码器、同一目标上调用 `drawForeground?.()`，最后解析时域和调色。此时绘制标注 `transparent: "foreground"` 的实例及 `overlay`，后者始终在末尾。重复调用、编码新帧后再调用或销毁后调用都会报错。
+
+普通 `render` 会将这些批次视作常规透明材质，并保留一次绘制和 MSAA 的使用方式。使用 `SceneView` 可[让视图自动编排](view.md#雾前的透明标记)。

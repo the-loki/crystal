@@ -118,6 +118,7 @@ export class AerialClouds {
     if (this.attachment) throw Error("Aerial clouds are already attached");
     const remove = view.graph.use("aerial", (passes) => {
       const resolve =
+        passes.find((p) => p.writes?.includes("foreground")) ??
         passes.find((p) => p.writes?.includes("resolved")) ??
         passes.find((p) => p.writes?.includes("screen"));
       const color = resolve?.reads?.[0];

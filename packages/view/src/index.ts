@@ -10,6 +10,7 @@ import { passes, type Temporal, type ViewContext, type ViewFrame } from "./passe
 
 export type { Temporal, ViewContext, ViewFrame } from "./passes.ts";
 export interface SceneViewOptions extends Omit<RendererOptions, "motion"> {
+  foreground?: boolean;
   initial?: GraphSettings;
   grade?: FilmGrade;
   fog?: Fog;
@@ -40,6 +41,7 @@ export class SceneView {
   readonly renderer: Renderer;
   readonly post: PostProcessor;
   readonly temporal: Optional<Temporal>;
+  readonly foreground: boolean;
   readonly surfaceData: boolean;
   readonly fog: Optional<Fog>;
   readonly ao: Optional<AmbientOcclusion>;
@@ -53,13 +55,15 @@ export class SceneView {
   private destroyed = false;
 
   constructor(device: GPUDevice, format: GPUTextureFormat, options: SceneViewOptions = {}) {
-    const { memory, temporal, fog, ao, exposure, grade, initial, ...rendererOptions } = options;
+    const { memory, temporal, fog, ao, exposure, grade, initial, foreground, ...rendererOptions } =
+      options;
     this.fog = fog;
     this.ao = ao;
     this.temporal = temporal;
     this.exposure = { ...exposure };
+    this.foreground = !!foreground;
     this.surfaceData = !!(options.surfaceData || ao);
-    const sampled = !!(fog || temporal || options.sampleDepth || this.surfaceData);
+    const sampled = !!(foreground || fog || temporal || options.sampleDepth || this.surfaceData);
     this.post = new PostProcessor(device, format, {
       hdr: true,
       ...(memory && { memory }),
@@ -144,7 +148,7 @@ export class SceneView {
         : Math.max(0, input.time - this.time);
     const scene: Frame = { ...input, width, height };
     delete scene.resetHistory;
-    if (this.surfaceData) scene.msaa = false;
+    if (this.surfaceData || this.foreground) scene.msaa = false;
     if (graph.selection.fog && graph.selection.fog !== "distance")
       scene.environment = { ...input.environment, fogDensity: 0 };
     const color = post.source(input.width, input.height);
