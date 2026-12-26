@@ -35,8 +35,8 @@ export function replayOperations<Input>(
 ) {
   const { scene, input, maxTicks = 3600 } = structuredClone(options);
   if (!scene.trim() || scene.length > 128) throw RangeError("Invalid replay scene identifier");
-  if (!Number.isSafeInteger(maxTicks) || maxTicks < 1 || maxTicks > 10_800)
-    throw RangeError("Replay maxTicks must be an integer from 1 to 10800");
+  if (!Number.isSafeInteger(maxTicks) || maxTicks < 1 || maxTicks > 36_000)
+    throw RangeError("Replay maxTicks must be an integer from 1 to 36000");
   const contract = format(scene, input, maxTicks);
   let finish: Optional<() => Tape<Input>>;
   function start() {

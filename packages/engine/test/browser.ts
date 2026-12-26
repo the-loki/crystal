@@ -814,10 +814,10 @@ export async function checkReplayOperations() {
 export async function checkReplaySpan() {
   const source = await createEngine<string>(new OffscreenCanvas(4, 4));
   const player = await createEngine<string>(new OffscreenCanvas(4, 4));
-  const config = { scene: "trial/v1", input: s.enum(["left"]), maxTicks: 10800 };
+  const config = { scene: "trial/v1", input: s.enum(["left"]), maxTicks: 36000 };
   const seen: number[] = [];
   try {
-    for (const n of [0, -1, 1.5, NaN, Infinity, 10801]) {
+    for (const n of [0, -1, 1.5, NaN, Infinity, 36001]) {
       let rejected = false;
       try {
         replayOperations(source, { ...config, maxTicks: n });
@@ -844,22 +844,22 @@ export async function checkReplaySpan() {
       "replay.start",
     );
     expect(
-      limits.maxTicks === 10800 && limits.maxInputs === 1024 && limits.maxBytes === 131072,
+      limits.maxTicks === 36000 && limits.maxInputs === 1024 && limits.maxBytes === 131072,
       "Unexpected replay limits",
     );
-    await source.step(10799);
+    await source.step(35999);
     source.send("left");
     await source.step(2);
     const tape = await record<ReplayTape<string>>("replay.finish");
     expect(
-      tape.truncated && tape.endTick === 10800 && tape.events[0]?.tick === 10800,
+      tape.truncated && tape.endTick === 36000 && tape.events[0]?.tick === 36000,
       "Lost the final valid input or kept an extra tick",
     );
     const writer = player.connect(["write"]);
     for (const mode of [{}, { mode: "load" }]) {
       const reply = await writer.invoke("replay.play", {
         ...mode,
-        tape: { ...tape, endTick: 10801 },
+        tape: { ...tape, endTick: 36001 },
       });
       expect(
         !reply.ok && reply.error.code === "INVALID_ARGUMENT",
@@ -868,10 +868,10 @@ export async function checkReplaySpan() {
     }
     const play = requests(writer);
     await play("replay.play", { tape, mode: "load" });
-    await player.step(10799);
+    await player.step(35999);
     await play("game.step", { count: 1 });
     expect(
-      seen.join(",") === "10800,10800" && player.tick === 10800 && !player.inspect().replay?.active,
+      seen.join(",") === "36000,36000" && player.tick === 36000 && !player.inspect().replay?.active,
       "The last input missed its step",
     );
   } finally {

@@ -11,7 +11,7 @@ import { promisify } from "node:util";
 
 const run = promisify(execFile);
 
-test("An opted-in game exports late input and sound past one minute without leaving scratch files", async (t) => {
+test("An opted-in game exports late input and sound past three minutes without leaving scratch files", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "crystal-long-replay-"));
   t.after(() => rm(root, { recursive: true, force: true }));
   const scene = join(root, "examples", "trial");
@@ -29,17 +29,24 @@ test("An opted-in game exports late input and sound past one minute without leav
   await writeFile(
     join(scene, "main.ts"),
     `
- import {createEngine,replayOperations,schema} from "../../packages/engine/src/index.ts";
+ import {createEngine,replayOperations,operation,schema} from "../../packages/engine/src/index.ts";
  import {Mixer,audioPlugin,sound} from "../../packages/audio/src/index.ts";
- const engine=await createEngine(document.querySelector("canvas"));
+ const engine=await createEngine(document.querySelector("canvas"),{hz:120});
  engine.resize(innerWidth,innerHeight);
  const mixer=new Mixer({context:window.crystalOfflineMix});
  mixer.add("impact",{kind:"impact"});
+ let draws=0,pages=0;
  engine.use({
   name:"trial",
-  operations:replayOperations(engine,{scene:"trial/v1",input:schema.enum(["impact"]),maxTicks:10800}),
+  operations:[...replayOperations(engine,{scene:"trial/v1",input:schema.enum(["impact"]),maxTicks:36000}),
+   operation({id:"stage.geometry.settle",permission:"write",summary:"Wait for the trial surface",input:schema.object({}),run(){
+    if(engine.tick!==0||draws===pages)throw Error("Request outside the warmup window");
+    return ++pages;
+   }})],
   systems:[{phase:"update",run({events,inputs}){for(const clip of inputs)events.emit(sound,{clip})}}],
   draw({encoder,view,tick}){
+   if(tick===0)draws++;
+   if(tick>0&&pages<8)throw Error("Missing opening geometry");
    const clearValue=[.2,tick%60/60,.4,1];
    encoder.beginRenderPass({colorAttachments:[{view,loadOp:"clear",storeOp:"store",clearValue}]}).end();
   }
@@ -52,27 +59,38 @@ test("An opted-in game exports late input and sound past one minute without leav
     tape,
     JSON.stringify({
       scene: "trial/v1",
-      hz: 60,
+      hz: 120,
       seed: 1,
       plugins: ["trial", "audio"],
-      endTick: 3660,
-      events: [{ tick: 3601, inputs: ["impact"] }],
+      endTick: 21720,
+      events: [{ tick: 21601, inputs: ["impact"] }],
     }),
   );
   const movie = join(dir, "test.mp4");
   const { stdout } = await run(
     process.execPath,
-    ["scripts/record.mjs", "trial", movie, "--tape", tape, "--audio", "--size", "32x18"],
+    [
+      "scripts/record.mjs",
+      "trial",
+      movie,
+      "--tape",
+      tape,
+      "--audio",
+      "--size",
+      "32x18",
+      "--fps",
+      "30",
+    ],
     { cwd: root, env: { ...process.env, TMPDIR: dir } },
   );
   const info = JSON.parse(stdout);
   assert.deepEqual(
     [info.tick, info.frames, info.duration, info.audio.samples],
-    [3660, 3660, 61, 61 * 48000],
+    [21720, 5430, 181, 181 * 48000],
   );
   const { stdout: tail } = await run(
     "ffmpeg",
-    ["-v", "error", "-ss", "60", "-i", movie, "-map", "0:a:0", "-f", "s16le", "pipe:1"],
+    ["-v", "error", "-ss", "180", "-i", movie, "-map", "0:a:0", "-f", "s16le", "pipe:1"],
     { encoding: "buffer" },
   );
   assert.ok(tail.some((_, i) => i % 4 === 0 && Math.abs(tail.readInt16LE(i)) > 500));

@@ -27,7 +27,7 @@ node scripts/record.mjs momiji ./festival.mp4 --audio
 | `--encoder h264_nvenc` | 用支持 NVENC 的本机显卡和 FFmpeg，采用 p6、VBR、CQ 16。默认 `libx264` 使用 medium、CRF 16。                                                                  |
 | `--audio`              | 加入 48 kHz 双声道 AAC 音轨，目标码率 192 kbit/s。需要游戏已接入离线混音，并且本机 FFmpeg 支持 AAC 编码。                                                    |
 
-输入录像须符合场景注册的 `maxTicks`（默认 3,600 步），并同时满足导出工具的两项上限，最多 10,800 步且不超过 180 秒。60 Hz 场景放宽至 10,800 步时最多可导出 180 秒，120 Hz 场景在相同步数下最多 90 秒。`--frames` 只截取已通过校验的录像。
+输入录像须符合场景注册的 `maxTicks`（默认 3,600 步），并同时满足导出工具的两项上限，最多 36,000 步且不超过 600 秒。60 Hz 场景放宽至 36,000 步时最多可导出 600 秒，120 Hz 场景在相同步数下最多 300 秒。`--frames` 只截取已通过校验的录像。导出前会探测 `stage.geometry.settle` 和 `terrain.relief.settle`。如果存在流送资源，录制器在第零步重新绘制十二次，每次等待已提交的请求。预热帧不写进视频，不消耗玩家输入。
 
 例如，在 30 fps 下导出自录挑战的前 3 秒。
 
