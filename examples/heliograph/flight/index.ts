@@ -169,5 +169,5 @@ export function createFlight<Input = never>(world: World, options: FlightOptions
       world.destroy(id);
     },
   };
-  return { id, physics, plugin, canWarp: land.accepts };
+  return { id, physics, plugin, canWarp: land.accepts, sight: land.sight };
 }

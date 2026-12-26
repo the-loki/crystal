@@ -184,6 +184,25 @@ export function landscape(world: World, { heightAt, colliders, memory }: FlightO
       if (box.top > level && box.top < y && box.overlaps(x, z)) level = box.top;
     return level;
   }
+  // Sample a buffered corridor. Even thin rotated walls occupy more than one stride.
+  function sight([x, y, z]: Vec3, end: Vec3) {
+    const dx = end[0] - x,
+      dy = end[1] - y,
+      dz = end[2] - z;
+    const steps = Math.ceil(Math.hypot(dx, dy, dz) / 0.46);
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps,
+        u = x + dx * t,
+        v = y + dy * t,
+        w = z + dz * t;
+      if (v < 0.52 + Math.max(0, heightAt(u, w))) return (i - 1) / steps;
+      for (const item of cells.get(key(cell(u), cell(w))) ?? []) {
+        if (v > item.bottom - 0.46 && v < item.top + 0.46 && item.overlaps(u, w, 0.46))
+          return (i - 1) / steps;
+      }
+    }
+    return 1;
+  }
   function accepts({ position, heading }: Warp) {
     if (
       !Array.isArray(position) ||
@@ -217,6 +236,7 @@ export function landscape(world: World, { heightAt, colliders, memory }: FlightO
     move: live.move,
     floor,
     accepts,
+    sight,
     dispose() {
       live.clear();
       cells.clear();

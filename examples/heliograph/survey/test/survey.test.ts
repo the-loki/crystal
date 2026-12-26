@@ -106,6 +106,7 @@ test("Flying the route without transmitting never claims the first contact", asy
   await game.step(300);
   assert.equal(contacts[0].signal, 1);
   assert.equal(log.filter((type) => type === "link").length, 1);
+  assert.equal(s.cut, 2, "Entering and leaving the instrument view each reset temporal history");
   assert.equal(s.leg, 1);
   game.send({ type: "recover" });
   await game.step(2);
