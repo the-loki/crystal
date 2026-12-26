@@ -1,6 +1,8 @@
 // Reserved variants share the same bind group and mesh vertex layout.
 export const heroSurfaceWGSL = /* wgsl */ `
 if (materialVariant() >= 400u && materialVariant() < 500u) {
+  let rise=f.material.z;
+  s.emission=vec3f(0.);
   let finish=i32(round(f.color.a*10.));
   let viewDir=unit(frame.eye.xyz-f.world);
   let edge=pow(1.-abs(dot(viewDir,s.normal)),3.);
@@ -75,6 +77,15 @@ if (materialVariant() >= 400u && materialVariant() < 500u) {
     let strands=noise(uv*vec2f(334.,17.));
     s.albedo*=.54+strands*1.23;
     s.roughness=.24+strands*.32;s.metallic=.13;
+  }
+  if(rise>0. && (finish==6 || finish==9)){
+    let wave=(rise-.21)*2.32-uv.y;
+    let front=1.-smoothstep(.02,.24,abs(wave));
+    let trail=smoothstep(.0,.25,wave);
+    let jade=vec3f(.094,1.47,1.31);
+    let gilt=vec3f(1.74,.76,.093);
+    let heat=select(gilt*.38,jade*3.29,finish==6);
+    s.emission+=heat*(trail*.74+front*2.57)+front*frame.radiance.rgb*.21;
   }
   let tangent=unit(cross(s.normal,vec3f(.031,.996,.018)));
   let bitangent=cross(s.normal,tangent);

@@ -93,3 +93,26 @@ test("the court and shrine post lights sit at the glass, flicker in place and re
     assert.ok(lamp.intensity > 5 && lamp.radius > y * 2);
   }
 });
+
+test("the meridian flare meets the lifted sword and fades to a steady glow", async () => {
+  const { game, s } = await trial();
+  s.phase = "victory";
+  s.ended = 0;
+  s.stage = "warden";
+  s.tick = 190;
+  const actors = cast(game.world, 3.17, 1);
+  const tip = [4.91, 3.08, 51.84] as const;
+  function sample(phase: number) {
+    actors.hero.phase = phase;
+    const lights = lanterns(s, actors, tip);
+    assert.equal(lights.length, 27);
+    const beam = lights.find((l) => l.position === tip);
+    assert.ok(beam);
+    return beam.intensity;
+  }
+  const low = sample(0),
+    peak = sample(0.67),
+    held = sample(1);
+  assert.ok(peak > held * 1.34 && held > low * 2);
+  assert.equal(low, sample(0));
+});

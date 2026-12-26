@@ -13,6 +13,8 @@ import {
 } from "./combat/world.ts";
 import type { FoeAction, FoeInput } from "./foes/index.ts";
 import type { HeroAction, HeroInput } from "./hero/index.ts";
+import { ease } from "./seals/gold.ts";
+import { courts } from "./temple/ground.ts";
 
 function smooth(p: Actor, time: number, t: number) {
   const a = p.previous;
@@ -25,8 +27,9 @@ function smooth(p: Actor, time: number, t: number) {
     distance: mix(a.distance, p.distance),
   };
 }
+export const finale = 76;
 export function finishing(s: Encounter) {
-  return s.phase === "victory" && s.tick - s.ended < 76;
+  return s.phase === "victory" && s.tick - s.ended < finale;
 }
 function knight(s: Encounter, hero: Combatant, time: number, t: number): HeroInput {
   if (s.phase === "title") return { time, position: [-0.33, 0, 16.91], yaw: 2.36 };
@@ -34,8 +37,14 @@ function knight(s: Encounter, hero: Combatant, time: number, t: number): HeroInp
     base = smooth(p, time, t);
   const tick = s.tick - 1 + t;
   if (s.phase === "down") return { ...base, action: "down", phase: clamp((tick - s.ended) / 63) };
-  if (s.phase === "victory" && !finishing(s))
-    return { ...base, action: "victory", phase: clamp((tick - s.ended - 76) / 114) };
+  if (s.phase === "victory" && !finishing(s)) {
+    // The portrait faces back into the open court as the knight nears a wall.
+    const [x, , z] = base.position;
+    const dz = courts[1].z - z;
+    const toward = Math.atan2(-x, dz) - 0.543;
+    const yaw = base.yaw + deltaYaw(base.yaw, toward) * ease(3.1, 11.34, Math.hypot(x, dz));
+    return { ...base, yaw, action: "victory", phase: clamp((tick - s.ended - finale) / 114) };
+  }
   const skill = active(hero)?.skill;
   if (tick - s.riposte < 34)
     return { ...base, action: "parry", phase: clamp((tick - s.riposte) / 34) };

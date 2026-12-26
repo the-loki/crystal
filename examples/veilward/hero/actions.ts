@@ -170,9 +170,9 @@ export function act(m: Motion, action: Act, t: number) {
       const k = ease(Math.min(1, t * 1.52));
       m.spine = [-0.09 * k, 0.28 * k, -0.01];
       m.head = [-0.28 * k, -0.38 * k, 0];
-      m.rightArm = [0.15 - 3.03 * k, -0.11, -0.27];
+      m.rightArm = [0.15 - 3.03 * k, -0.11, -0.27 + 0.439 * k];
       m.rightBend = -0.48 + 0.24 * k;
-      m.blade = [-0.44 + 1.81 * k, -1.75 + 0.87 * k, 0.24];
+      m.blade = [-0.44 + 1.81 * k, -1.75 + 0.87 * k, 0.24 + 1.273 * k];
       break;
     }
   }

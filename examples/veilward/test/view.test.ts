@@ -6,6 +6,7 @@ import { cast } from "../cast.ts";
 import { startWard } from "../combat/index.ts";
 import { trial } from "../combat/test/trial.ts";
 import { foeSockets } from "../foes/index.ts";
+import { pose } from "../hero/pose.ts";
 
 test("the title is a quiet portrait with the actor clear of the lettering", () => {
   const game = new Game();
@@ -201,5 +202,52 @@ test("the finishing shot keeps both meridian anchors on screen from a diagonal p
       at && at.x > 0.035 && at.x < 0.965 && at.y > 0.048 && at.y < 0.35,
       JSON.stringify(at),
     );
+  }
+});
+
+test("victory portraits keep the raised sword in frame and the lens inside the arena", async () => {
+  const { game, s, hero } = await trial();
+  s.phase = "victory";
+  s.stage = "warden";
+  s.ended = 100;
+  for (const r of [0, 14, 18.28]) {
+    for (let i = 0; i < 8; i++) {
+      const angle = (i * Math.PI) / 4;
+      const body = hero.body;
+      body.x = r * Math.sin(angle);
+      body.z = 54 + r * Math.cos(angle);
+      body.yaw = angle;
+      for (const aspect of [16 / 9, 844 / 390, 390 / 844, 9 / 21, 1]) {
+        for (const age of [76, 98, 122, 141, 169, 196, 262, 334]) {
+          s.tick = s.ended + age;
+          const { hero: knight } = cast(game.world, s.tick / 60, 1);
+          const { camera } = frameCamera(s, knight, aspect, 1);
+          const [x, , z] = camera.position;
+          assert.ok(Math.hypot(x, z - 54) < 19.48, JSON.stringify({ x, z, r, angle }));
+          const {
+            bones,
+            sockets: { tip, feet, chest, grip },
+          } = pose(knight);
+          if (age >= 169 && aspect === 16 / 9) {
+            const jaw = project(camera.viewProjection, chest);
+            const hand = project(camera.viewProjection, grip);
+            assert.ok(jaw && hand && jaw.x - hand.x > 0.035, "sword hand obscures the visor");
+            const v = camera.position.map((c, i) => c - grip[i]);
+            const facing =
+              v.reduce((sum, c, i) => sum + c * bones.blade[8 + i], 0) / Math.hypot(...v);
+            assert.ok(Math.abs(facing) > 0.72, "blade is edge-on");
+          }
+          for (const p of [tip, ...feet, chest]) {
+            const at = project(camera.viewProjection, p);
+            assert.ok(
+              at && at.y > 0.034 && at.y < 0.959 && at.x > 0.012 && at.x < 0.988,
+              JSON.stringify({ at, p, aspect, r, age }),
+            );
+          }
+          const mark = project(camera.viewProjection, chest);
+          assert.ok(mark && (aspect < 1.04 ? mark.y > 0.49 : mark.x > 0.658), JSON.stringify(mark));
+        }
+      }
+    }
   }
 });
