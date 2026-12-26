@@ -34,6 +34,7 @@ export async function verify(page) {
   const status = () => call("garden.state");
   await call("game.pause");
   const regular = await call("garden.stats");
+  assert.equal(regular.fireworks.active, 0);
   const baseline = await preview(page, call);
   assert.deepEqual(regular.taa, { enabled: false });
   assert.ok(!regular.graph.passes.includes("TemporalAA"));
@@ -96,9 +97,28 @@ export async function verify(page) {
   assert.ok(stats.lights.lights > 60 && stats.lights.dropped === 0);
   assert.ok(stats.visible > 5000 && stats.visible <= stats.instances);
   assert.ok(stats.triangles > 1000000 && stats.particles.alive > 0);
+  await page.keyboard.press("p");
+  await step(120);
+  const end = await status();
+  assert.ok(end.won && end.night && end.photo && end.festival > 3);
+  const show = await call("garden.stats");
+  assert.ok(show.fireworks.active >= 2 && show.fireworks.bytes > 0 && show.particles.dropped === 0);
+  const festival = await preview(page, call);
+  let trails = 0;
+  for (let i = 0; i < festival.length / 4; i += 4) {
+    const x = (i / 4) % 256;
+    if (x > 110 && x < 176 && festival[i] > 155 && festival[i] > festival[i + 2] * 1.15) trails++;
+  }
+  assert.ok(trails > 25, "The finale is missing above the lake");
+  await preview(page, call);
+  assert.equal((await status()).festival, end.festival);
+  assert.deepEqual((await call("garden.stats")).fireworks, show.fireworks);
+  await page.keyboard.press("p");
+  await step(1);
   await page.keyboard.press("r");
   await step(1);
   assert.equal((await status()).won, false);
+  assert.equal((await call("garden.stats")).fireworks.bytes, 0);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => new Promise(requestAnimationFrame));
   await step(2);
@@ -113,6 +133,9 @@ export async function verify(page) {
   assert.ok((await status()).lit[1]);
   const memory = await call("resources.status");
   assert.equal(memory.denied, 0);
+  // Collect the previous shadow feedback after switching back to daylight.
+  await call("gpu.sample", { x: 1, y: 1 });
+  await call("gpu.sample", { x: 1, y: 1 });
   const pages = await call("garden.pages");
   assert.ok(pages.shadow.feedback > 0 && pages.tiles.failed === 0);
   await temporal(page, call, url);
@@ -188,6 +211,9 @@ async function temporal(page, call, url) {
   assert.equal(resized.historyBytes, 477 * 711 * 24);
   assert.equal(resized.lastReset, "resize");
   assert.equal((await call("resources.status")).denied, 0);
+  // Collect the previous shadow feedback after switching back to daylight.
+  await call("gpu.sample", { x: 1, y: 1 });
+  await call("gpu.sample", { x: 1, y: 1 });
   const pages = await call("garden.pages");
   assert.equal(pages.shadow.feedbackErrors, 0);
   assert.equal(pages.tiles.failed, 0);

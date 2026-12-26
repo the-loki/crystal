@@ -9,6 +9,7 @@ import { createTerrain } from "@crystal/streaming";
 import { TemporalAA } from "@crystal/taa";
 import { clouds, moonlight, sunset, water } from "./atmosphere.ts";
 import { decor } from "./drift.ts";
+import { festival } from "./festival.ts";
 import { garden } from "./garden.ts";
 import { landmarks } from "./landmarks.ts";
 import { landing, lighting } from "./lighting.ts";
@@ -93,6 +94,7 @@ function passes(
   sparks: ParticleRenderer,
   particles: ParticlePool,
   taa: Optional<TemporalAA>,
+  display: ReturnType<typeof festival>,
 ) {
   const sample = taa ? projection(taa, state) : undefined;
   const outputs = taa ? ["scene", "depth", "motion"] : ["scene"];
@@ -125,6 +127,7 @@ function passes(
             camera,
             clipPlane: [0, 1, 0, 0],
             msaa: false,
+            overlay: display.reflection,
             shadows: false,
           });
         },
@@ -139,6 +142,7 @@ function passes(
           renderer.render(frame.encoder, post.source(frame.width, frame.height), {
             ...view,
             ...sample?.(frame.time),
+            overlay: display.main,
             occlusion: state().occlusion,
             batches: [...view.batches, lake],
           });
@@ -233,7 +237,8 @@ export function scenery(
     castShadow: false,
     revision: 0,
   };
-  const graph = passes(renderer, second, post, tiles, lake, state, sparks, particles, taa);
+  const display = festival(device, memory, temporal);
+  const graph = passes(renderer, second, post, tiles, lake, state, sparks, particles, taa, display);
   const viewFor = (width: number, height: number) => {
     const aspect = width / height;
     const fovY = Math.max(0.699, Math.min(1.15, 0.928 / aspect));
@@ -276,6 +281,7 @@ export function scenery(
       graph: graph.inspect(),
       post: post.inspect(),
       particles: particles.inspect(),
+      fireworks: display.stats(),
       lights: await lamps.lights.readStats(),
     };
   };
@@ -300,6 +306,7 @@ export function scenery(
   function draw(frame: Frame) {
     const { eye, stream } = viewFor(frame.width, frame.height);
     lamps.update(state(), world.batches);
+    display.update(state(), frame.width / frame.height, stream.fovY);
     const batches = [
       ...world.batches,
       porch.batch,
@@ -320,6 +327,7 @@ export function scenery(
     world.ticket.release();
     porch.destroy();
     tiles.destroy();
+    display.destroy();
     sparks.destroy();
     terrain.destroy();
     taa?.destroy();

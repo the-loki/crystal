@@ -701,3 +701,33 @@ export async function checkScreenInputs(device: GPUDevice) {
   }
   rejects(motion);
 }
+
+export async function checkOverlayFailure(device: GPUDevice) {
+  const format = "rgba8unorm";
+  const renderer = new Renderer(device, format);
+  const target = device.createTexture({
+    size: [64, 64],
+    format,
+    usage: GPUTextureUsage.RENDER_ATTACHMENT,
+  });
+  const encoder = device.createCommandEncoder();
+  const failure = Error("Overlay aborted");
+  try {
+    let caught = false;
+    try {
+      renderer.render(encoder, target.createView(), {
+        ...base,
+        overlay: () => {
+          throw failure;
+        },
+      });
+    } catch (error) {
+      caught = error === failure;
+    }
+    check(caught, "Overlay failure was swallowed");
+    encoder.finish();
+  } finally {
+    target.destroy();
+    renderer.destroy();
+  }
+}

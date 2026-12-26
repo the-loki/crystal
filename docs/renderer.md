@@ -217,3 +217,9 @@ const inputs = renderer.screenInputs();
 `inputs.depth` 是当前前向通道的深度纹理，`depth.sampleCount` 为 1 或 4。单采样用 WGSL 的 `texture_depth_2d`，四倍 MSAA 用 `texture_depth_multisampled_2d`。相机矩阵来自本帧实际投影，已含时域抖动。`@crystal/geometry` 提供 `invert(matrix)`，可以和 `transformPoint` 配合，将投影空间的 x、y 和 WebGPU 深度还原为世界坐标。矩阵和 GPU 对象均为借用对象，只能在本帧提交前读取，禁止销毁和改写。未记录、已取消的受管帧、已销毁的渲染器或未保留深度时会拒绝访问。
 
 可选的 `lights` 和 `shadow` 分别提供 WGSL 与匹配的绑定项。前者在绑定组 0 占用 3 至 5，可用 `tileOffset(pixel)`、`tileCount(offset)` 和 `tileLamp(offset, index)` 遍历 [Forward+](lights.md) 已剔除的光源。后者在组 1 提供 `sunVisibility(uv, depth)`，由调用方用 `lightProjection` 投影，限制在有效范围，并应用 `shadowBias`。常规阴影和[虚拟阴影](shadows.md)共用该入口。虚拟阴影只读当前驻留页，可退到祖先页，不能写入反馈。未启用光源、未绘制阴影或插件没有暴露读接口时，相应字段缺省。
+
+## 在场景通道内补绘
+
+`Frame.overlay(pass, projectedFrame)` 在天空绘制完成后、结束前向通道前同步执行。传入相机已应用本帧的投影抖动。[烟花示例](effects.md#烟花与拖尾)在此处使用场景深度测试，让火花参与 HDR 辉光和镜面反射。没有启用时不会创建额外附件。
+
+回调自行绑定管线和资源，并匹配附件的格式、采样数与深度类型。它不能结束通道或提交编码器。需要运动向量的场景还要匹配第二个颜色目标。回调抛出异常时渲染器关闭通道并向调用方传播异常，由宿主放弃该帧。
