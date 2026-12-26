@@ -59,6 +59,19 @@ node scripts/record.mjs pinball ./challenge.mp4 --tape ./my-run.json --fps 30 --
 
 ## 试玩录像
 
+### 风切海岸与雨幕遗庭的完整试玩
+
+| 从原片取出的画面                                                                                                                                                      | 下载 2560 × 1440、60 帧、双声道录像                                                                                                                                                                             | 重放同一段操作                                                                                                                                                                                                                                     |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [![加速驶离发车区](images/saltline-movie.webp)](https://raw.githubusercontent.com/the-loki/crystal/6d958bffad7e6f1f49513e80b709863dddedbf64/video/saltline.mp4?raw=1) | [风切海岸 · 47.58 秒，92.0 MiB](https://raw.githubusercontent.com/the-loki/crystal/6d958bffad7e6f1f49513e80b709863dddedbf64/video/saltline.mp4?raw=1) · 辅助驾驶开启，依次通过九道门，36.189 秒夺冠             | [2,855 帧的输入](https://github.com/the-loki/crystal/blob/6d958bffad7e6f1f49513e80b709863dddedbf64/video/inputs/saltline.json) · [使用的场景](https://github.com/the-loki/crystal/tree/5e008e2619dd71a60d75da7498fa4ba17401ba53/examples/saltline) |
+| [![内殿的守时者](images/veilward-movie.webp)](https://raw.githubusercontent.com/the-loki/crystal/6d958bffad7e6f1f49513e80b709863dddedbf64/video/veilward.mp4?raw=1)   | [雨幕遗庭 · 54.78 秒，91.9 MiB](https://raw.githubusercontent.com/the-loki/crystal/6d958bffad7e6f1f49513e80b709863dddedbf64/video/veilward.mp4?raw=1) · 击败六名敌人，弹反 11 次，最长 15 连击，零倒地取得 S 级 | [3,287 帧的输入](https://github.com/the-loki/crystal/blob/6d958bffad7e6f1f49513e80b709863dddedbf64/video/inputs/veilward.json) · [使用的场景](https://github.com/the-loki/crystal/tree/5e008e2619dd71a60d75da7498fa4ba17401ba53/examples/veilward) |
+
+两段都在上述版本中以原生 2560 × 1440 回放输入，每个模拟步渲染一帧，包含开始界面和结算。赛车途中切换到车头机位再切回追车机位。运行 `node scripts/record.mjs saltline ./race.mp4 --audio --size 2560x1440 --fps 60 --encoder h264_nvenc` 可重新导出。战斗使用场景名 `veilward`。没有 NVENC 时省略编码器参数即可。
+
+控制单个下载文件的体积时，保留原 AAC 音轨，采用 x264 双遍编码，平均目标分别为 15.8 和 13.8 Mbps。和导出原片逐帧比较，视频整体 SSIM 分别为 0.975 和 0.944。两段均检查解码后的帧数、分辨率、色彩与音画时长。赛车倒计时 4.57 至 5 秒的机位几乎静止，逐帧核对可见观众和环境仍在变化。可下载[校验值](https://github.com/the-loki/crystal/blob/6d958bffad7e6f1f49513e80b709863dddedbf64/video/SHA256SUMS)对照。另见[两个游戏的原片截图与迭代对比](game-captures.md)。
+
+### 千灯山、宵祭与潮光
+
 在[此版本](https://github.com/the-loki/crystal/tree/fb802ff2567c79418708974d4b955d406516885c)的 Chromium 中，用键盘和鼠标操作 2560×1440 原生画布。每个场景在暂停模式中由固定步推进，保存操作与最终步数，再用同一版本逐帧渲染。未启用分辨率重建。输出为每秒 60 帧、BT.709 SDR、双声道 AAC 48 kHz。每帧带游戏当时显示的 HUD。声音偏好控件属于页面，录制时隐藏。视频帧率由采样时钟决定，独立于机器的实时帧率。
 
 | 视频与代表帧                                                                                                                                                          | 游玩记录                                                                                                                                                                         | 输入                                                                                                                                |

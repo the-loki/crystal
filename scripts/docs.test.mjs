@@ -66,6 +66,16 @@ test("Geometry and depth comparisons retain the native 2560 by 1440 capture size
     "veilward-bridge",
     "veilward-warden",
     "veilward-thunder",
+    "saltline-movie",
+    "saltline-cables",
+    "saltline-portico",
+    "saltline-marina",
+    "saltline-result",
+    "veilward-duel",
+    "veilward-lanterns",
+    "veilward-movie",
+    "veilward-wings",
+    "veilward-result",
   ];
   for (const name of captures) {
     const webp = readFileSync(`docs/images/${name}.webp`);

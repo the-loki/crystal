@@ -4,6 +4,13 @@
 
 ## 风切海岸
 
+[下载完整夺冠录像 · 47.58 秒](https://raw.githubusercontent.com/the-loki/crystal/6d958bffad7e6f1f49513e80b709863dddedbf64/video/saltline.mp4?raw=1) · [保存同一段输入](recording.md#风切海岸与雨幕遗庭的完整试玩)
+
+| 第 1285 步，桥上加速至 230 km/h                                    | 第 1898 步，进入领跑位置                                    |
+| ------------------------------------------------------------------ | ----------------------------------------------------------- |
+| ![前车、拉索与海面](images/saltline-cables.webp)                   | ![海边拱廊下第六道门](images/saltline-portico.webp)         |
+| ![第 2295 步，沿港口驶入最后一个赛段](images/saltline-marina.webp) | ![最终结果，36.189 秒，零罚时](images/saltline-result.webp) |
+
 对照取自同一段[键盘记录](../examples/replays/saltline.json)。第 307 步比较起跑时的阳光、看台和海面。第 2855 步比较结算画面里的帆船与水色。发车计时和比赛成绩可以分别在图中核对。
 
 | 原画面                                      | 迭代后                                                           |
@@ -18,6 +25,13 @@
 看台特写使用独立机位，便于检查观众在倾斜台阶上的着座高度。沿途检查、驾驶和辅助设置见[风切海岸](../examples/saltline/README.md)。
 
 ## 雨幕遗庭
+
+[下载完整通关录像 · 54.78 秒](https://raw.githubusercontent.com/the-loki/crystal/6d958bffad7e6f1f49513e80b709863dddedbf64/video/veilward.mp4?raw=1) · [保存同一段输入](recording.md#风切海岸与雨幕遗庭的完整试玩)
+
+| 第 416 步，贴近盾卫                                       | 第 883 步，踏上长桥                                                  |
+| --------------------------------------------------------- | -------------------------------------------------------------------- |
+| ![前庭近战火花和雨水反光](images/veilward-duel.webp)      | ![赶往桥头，两侧的灯笼倒映在湿木板上](images/veilward-lanterns.webp) |
+| ![第 2251 步，守时者展开双翼](images/veilward-wings.webp) | ![S 级通关，十一记弹反，十五连击](images/veilward-result.webp)       |
 
 沿[同一段输入](../examples/replays/veilward.json)重走从前庭到内殿的路线。第 70 步，检查披风是否穿过肩甲，背光处是否能分辨门环与头盔。
 
