@@ -2,6 +2,7 @@ import type { Vec3 } from "@crystal/geometry";
 import { clamp } from "./combat/path.ts";
 import type { Encounter } from "./combat/world.ts";
 import { type FoeInput, state } from "./foes/motion.ts";
+import { foeSpecs } from "./foes/pose.ts";
 import { ease } from "./seals/gold.ts";
 import { courts } from "./temple/ground.ts";
 import { gates } from "./temple/thresholds.ts";
@@ -43,11 +44,35 @@ function armor(x: number, z: number, dx: number, dz: number, length: number, bos
   return 1 - crossed * (1 - clamp((distance - 2.38) / length, 0.097, 1));
 }
 
-export function armScale(s: Encounter, now: number, [x, , z]: Vec3, eye: Vec3, boss?: FoeInput) {
+export type CameraFoes = Readonly<Partial<Record<number, FoeInput>>>;
+
+function formation(x: number, z: number, dx: number, dz: number, length: number, foes: CameraFoes) {
+  let limit = armor(x, z, dx, dz, length, foes[5]);
+  for (let i = 0; i < 5; i++) {
+    const foe = foes[i];
+    if (!foe || foe.visible === false) continue;
+    const vx = foe.position[0] - x,
+      vz = foe.position[2] - z;
+    const along = (vx * dx + vz * dz) / length;
+    if (along <= -0.39) continue;
+    const across = (vx * dz - vz * dx) / length;
+    const wing = foeSpecs[i].kind === "wing";
+    const radius = wing ? 1.21 : 0.827;
+    // Distance to the segment includes the far cap when a guard is behind the lens.
+    const lateral = Math.hypot(across, Math.max(0, along - length));
+    const standing = foe.dead ? ease(0.91, 0.18, foe.phase ?? 0) : 1;
+    const crossed = ease(-0.39, 0.75, along) * ease(radius + 2.28, radius, lateral) * standing;
+    const room = clamp((along - radius - 0.41) / length, 0.127, 1);
+    limit = Math.min(limit, 1 - crossed * (1 - room));
+  }
+  return limit;
+}
+
+export function armScale(s: Encounter, now: number, [x, , z]: Vec3, eye: Vec3, foes?: CameraFoes) {
   const dx = eye[0] - x,
     dz = eye[2] - z;
   const length = Math.hypot(dx, dz),
-    limit = Math.min(seal(s, now, z, dz), armor(x, z, dx, dz, length, boss));
+    limit = Math.min(seal(s, now, z, dz), foes ? formation(x, z, dx, dz, length, foes) : 1);
   let t = 0;
   // Advance by the free distance rather than testing only the lens. A bounded
   // march keeps grazing turns conservative and independent of frame rate.

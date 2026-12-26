@@ -100,12 +100,12 @@ test("A turn behind the warden stops before his armor without affecting the lock
   const hero = { position, time: 3, yaw: 0 };
   const boss = { position: [0, 0, 54.8] as Vec3, time: 3, yaw: Math.PI };
   const normal = frameCamera(s, hero, 16 / 9, 1);
-  const locked = frameCamera(s, hero, 16 / 9, 1, boss);
+  const locked = frameCamera(s, hero, 16 / 9, 1, { 5: boss });
   assert.deepEqual(normal.camera.viewProjection, locked.camera.viewProjection);
   s.yaw = s.previousYaw = Math.PI;
-  const reverse = frameCamera(s, hero, 16 / 9, 1, boss).camera;
+  const reverse = frameCamera(s, hero, 16 / 9, 1, { 5: boss }).camera;
   assert.ok(reverse.position[2] < 53.45, JSON.stringify(reverse.position));
-  const hidden = frameCamera(s, hero, 16 / 9, 1, { ...boss, visible: false }).camera;
+  const hidden = frameCamera(s, hero, 16 / 9, 1, { 5: { ...boss, visible: false } }).camera;
   assert.ok(hidden.position[2] > 57);
 });
 
@@ -124,6 +124,74 @@ test("The axe side of the orbit stays in front of the warden during a windup", a
     action: "slam" as const,
     phase: 0.03,
   };
-  const { position } = frameCamera(s, hero, 16 / 9, 1, boss).camera;
+  const { position } = frameCamera(s, hero, 16 / 9, 1, { 5: boss }).camera;
   assert.ok(Math.hypot(position[0] - 8.79, position[2] - 70.05) < 2.75, JSON.stringify(position));
+});
+
+test("the court orbit clears the hovering wing across the gallery", async () => {
+  const { s } = await trial();
+  s.stage = "court";
+  s.entered = 0;
+  s.tick = 317;
+  s.previousYaw = s.yaw = 2.94;
+  s.previousPitch = s.pitch = -0.12;
+  const hero = { position: [-1, 0, 4] as Vec3, time: 5.29, yaw: s.yaw };
+  const wing = { position: [0.3, 0, 7.3] as Vec3, time: 5.29, yaw: Math.PI };
+  const view = (visible: boolean) =>
+    frameCamera(s, hero, 16 / 9, 1, { 3: { ...wing, visible } }).camera;
+  const before = view(false);
+  const {
+    position: [x, y, z],
+  } = view(true);
+  assert.ok(Math.hypot(x - 0.3, y - 2, z - 7.3) > 1.57, JSON.stringify({ x, y, z }));
+  assert.deepEqual(view(false), before);
+  assert.deepEqual(view(true).position, [x, y, z]);
+});
+
+test("shield and wing close-ups avoid the knight's chest during a continuous turn", async () => {
+  const { s } = await trial();
+  s.stage = "court";
+  s.tick = 317;
+  s.entered = 0;
+  for (const slot of [0, 3]) {
+    for (const dist of [1.31, 2.414, 3.86, 4.4]) {
+      const foe = { position: [0, 0, dist] as Vec3, time: 5.29, yaw: Math.PI };
+      for (const aspect of [16 / 9, 390 / 844]) {
+        for (const pitch of [-0.69, -0.12, 0.24]) {
+          s.previousPitch = s.pitch = pitch;
+          let last: Vec3 = [0, 0, 0];
+          for (let i = 0; i <= 144; i++) {
+            s.yaw = s.previousYaw = (i * Math.PI) / 72;
+            const hero = { position: [0, 0, 0] as Vec3, time: 5.29, yaw: s.yaw };
+            const { camera } = frameCamera(s, hero, aspect, 1, { [slot]: foe });
+            const [x, y, z] = camera.position;
+            const t = Math.max(0, Math.min(1, (z * dist) / (x * x + z * z)));
+            const across = Math.hypot(t * x, t * z - dist);
+            const height = 1.23 + t * (y - 1.23);
+            const clip =
+              across < (slot === 3 ? 0.815 : 0.63) &&
+              height < (slot === 3 ? 2.65 : 2.2) &&
+              t > 0.05;
+            assert.ok(
+              !clip,
+              JSON.stringify({ x, y, z, slot, dist, aspect, pitch, i, across, height }),
+            );
+            for (const h of [0, 1.97]) {
+              const mark = project(camera.viewProjection, [0, h, 0]);
+              assert.ok(
+                mark && mark.y > 0.014 && mark.y < 0.963 && mark.x > 0.03 && mark.x < 0.97,
+                JSON.stringify({ mark, x, y, z, slot, aspect, pitch }),
+              );
+            }
+            if (i)
+              assert.ok(
+                Math.hypot(x - last[0], y - last[1], z - last[2]) < 0.49,
+                "sudden camera step",
+              );
+            last = camera.position;
+          }
+        }
+      }
+    }
+  }
 });

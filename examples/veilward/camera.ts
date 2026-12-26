@@ -1,9 +1,8 @@
 import { camera, type Vec3 } from "@crystal/geometry";
 import { finale, finishing } from "./cast.ts";
-import { armScale, reframe } from "./clearance.ts";
+import { armScale, type CameraFoes, reframe } from "./clearance.ts";
 import { clamp, deltaYaw } from "./combat/path.ts";
 import type { Encounter } from "./combat/world.ts";
-import type { FoeInput } from "./foes/index.ts";
 import type { HeroInput } from "./hero/index.ts";
 import { ease } from "./seals/gold.ts";
 import { dialCenter } from "./temple/clock.ts";
@@ -70,9 +69,10 @@ export function frameCamera(
   hero: HeroInput,
   aspect: number,
   t: number,
-  warden?: FoeInput,
+  foes?: CameraFoes,
 ) {
   const now = s.tick + t - 1;
+  const warden = foes?.[5];
   if (s.phase === "title") return title(aspect, hero.time);
   if (s.phase === "down") return fallen(hero, aspect, Math.max(0, (now - s.ended) / 60));
   if (s.phase === "victory" && !finishing(s))
@@ -127,7 +127,7 @@ export function frameCamera(
     z + dz * focus,
   ];
   const fov = 0.925 + 0.166 * boss + 0.094 * lift + 0.36 * tall + 0.047 * pulse - 0.061 * restore;
-  const reach = armScale(s, now, hero.position, eye, warden);
+  const reach = armScale(s, now, hero.position, eye, foes);
   if (reach >= 1) return lens(eye, target, aspect, fov);
   const shot = reframe(hero.position, eye, target, fov, boss, reach, warden);
   return lens(shot.position, shot.aim, aspect, shot.fov);
