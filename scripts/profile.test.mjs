@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { options, replayStart, summarize, workload } from "./profile.mjs";
+import { options, replayStart, summarize, variants, workload } from "./profile.mjs";
+import { geometryMetrics, transfers, versusClassic } from "./profile-geometry.mjs";
 
 function frame(sequence, status, ms) {
   return {
@@ -107,4 +108,191 @@ test("The replay window follows tape length and excludes startup and settlement"
   assert.throws(() => replayStart(null));
   assert.throws(() => replayStart({ hz: 60, endTick: 240 }));
   assert.throws(() => replayStart({ hz: 120, endTick: 2855 }));
+});
+
+test("Geometry comparisons run only replayable games with the selected profile", () => {
+  const scenes = ["momiji", "saltline", "veilward"];
+  const parse = (...args) => options(args, scenes);
+  assert.deepEqual(parse("--geometry", "compare"), {
+    names: ["saltline", "veilward"],
+    geometry: "compare",
+  });
+  for (const geometry of ["classic", "default", "full", "compare"]) {
+    assert.deepEqual(parse("saltline", "--profile=native", "--geometry", geometry), {
+      names: ["saltline"],
+      resolution: "native",
+      viewport: { width: 2560, height: 1440 },
+      geometry,
+    });
+  }
+  assert.throws(() => parse("momiji", "--geometry=compare"), /geometry/);
+  assert.throws(() => parse("--geometry=unknown"), /geometry/);
+});
+
+test("Geometry accounting separates selected triangles, heap occupancy, IO totals and the sampled window", () => {
+  const scene = (n) => ({ camera: { triangles: n } });
+  assert.deepEqual(geometryMetrics("classic", scene(8), scene(12)), {
+    mode: "classic",
+    camera: { triangles: [8, 12] },
+  });
+  assert.throws(() => geometryMetrics("full", {}, {}));
+  const part = (n) => ({
+    camera: { triangles: n, pages: 3, meshlets: 5, fallback: 1 },
+    shadow: { triangles: 2 * n, pages: 4, meshlets: 6, fallback: 2 },
+    resident: n,
+    residentBytes: n * 100,
+    maxBytes: 4096,
+    pages: 24,
+    leaves: 12,
+    failed: {},
+    display: "shaded",
+    errorPixels: 2,
+    shadowErrorPixels: 2,
+    budgetLimited: 0,
+    feedback: { completed: 10, errors: 0, skipped: 0 },
+  });
+  const sample = (n) => ({
+    parts: [part(n), part(7)],
+    io: { downloaded: n * 30, loads: n, cachedBytes: 100, errors: 0 },
+  });
+  const metrics = geometryMetrics("default", sample(4), sample(5));
+  assert.deepEqual(metrics.camera, {
+    triangles: [11, 12],
+    pages: [6, 6],
+    meshlets: [10, 10],
+    fallback: [2, 2],
+  });
+  assert.deepEqual(metrics.shadow.triangles, [22, 24]);
+  assert.equal(metrics.heap.maxBytes, 8192);
+  assert.deepEqual(metrics.heap.residentBytes, [1100, 1200]);
+  assert.deepEqual(metrics.heap.resident, [11, 12]);
+  assert.equal(metrics.heap.pages, 48);
+  assert.equal(metrics.heap.leaves, 24);
+  assert.deepEqual(metrics.io, {
+    downloaded: 150,
+    loads: 5,
+    cachedBytes: 100,
+    windowBytes: 30,
+    windowLoads: 1,
+  });
+  assert.throws(() => geometryMetrics("default", sample(5), sample(4)));
+  assert.throws(() => geometryMetrics("default", sample(4), { ...sample(5), parts: [] }));
+  const end = sample(5);
+  end.parts[0].failed = { 0: "Network error" };
+  assert.throws(() => geometryMetrics("default", sample(4), end), /failed/i);
+});
+
+test("Deltas use the same simulation endpoints and unavailable timestamps stay unavailable", () => {
+  const sample = (mode, n) => ({
+    playback: { start: { meter: 50 }, end: { meter: 65 } },
+    row: {
+      geometry: { mode, camera: { triangles: [n, n + 5] } },
+      gpuMs: { p50: n / 10, p95: n / 9 },
+      vram: { max: 1024 * n },
+    },
+  });
+  const original = sample("classic", 50);
+  const streamed = sample("default", 41);
+  assert.deepEqual(versusClassic(original, streamed), {
+    cameraTriangles: [-9, -9],
+    vramBytes: -9216,
+    gpuMs: { p50: -0.9, p95: -1 },
+  });
+  streamed.row.gpuMs = null;
+  assert.equal(versusClassic(original, streamed).gpuMs, null);
+  streamed.playback.end.meter = 64;
+  assert.throws(() => versusClassic(original, streamed), /replay/i);
+});
+
+test("The comparison emits independent classic, default and full runs grouped by replay", () => {
+  const names = ["saltline", "veilward"];
+  assert.deepEqual(variants({ names, geometry: "compare" }), [
+    { name: "saltline", geometry: "classic" },
+    { name: "saltline", geometry: "default" },
+    { name: "saltline", geometry: "full" },
+    { name: "veilward", geometry: "classic" },
+    { name: "veilward", geometry: "default" },
+    { name: "veilward", geometry: "full" },
+  ]);
+  assert.deepEqual(variants({ names: ["saltline"], geometry: "full" }), [
+    { name: "saltline", geometry: "full" },
+  ]);
+  assert.deepEqual(variants({ names: ["tidelight"] }), [{ name: "tidelight" }]);
+  assert.equal(variants({ names: ["momiji"] }).length, 4);
+});
+
+test("Explicit geometry runs use the cliff road and the bridge combat while ordinary profiles stay at 52%", () => {
+  const race = { hz: 60, endTick: 2855 },
+    combat = { hz: 60, endTick: 3287 };
+  assert.equal(replayStart(race, "saltline"), 1799);
+  assert.equal(replayStart(combat, "veilward"), 1052);
+  assert.equal(replayStart(race), 1485);
+  assert.equal(replayStart(combat), 1709);
+  const warrior = {
+    phase: "play",
+    stage: "bridge",
+    hero: { health: 74 },
+    opponents: [],
+    bursts: 1,
+    parries: 2,
+    kills: 4,
+  };
+  const after = { ...warrior, stage: "heart", hero: { health: 100 }, kills: 5 };
+  assert.deepEqual(workload("veilward", warrior, after).kills, [4, 5]);
+});
+
+test("Only transferred geometry response bodies count toward the model download total", () => {
+  const record = (file, encodedBodySize) => ({
+    name: `https://example.test/play/assets/${file}`,
+    encodedBodySize,
+  });
+  assert.deepEqual(
+    transfers([
+      record("cliff-far.glb.gz", 150),
+      record("blocks/index.cgb?v=45", 50),
+      record("blocks/missing.cgb", 0),
+      record("blocks/page.cgb", 400),
+      record("cliff-normal.webp", 200),
+      record("menu.js", 35),
+    ]),
+    {
+      glb: { requests: 1, bytes: 150 },
+      blocks: { requests: 3, bytes: 450 },
+      requests: 4,
+      bytes: 600,
+    },
+  );
+  assert.throws(() => transfers([record("menu.js", 120)]), /geometry/i);
+});
+
+test("Pressure, missed GPU feedback and actual pixel targets are visible alongside selection", () => {
+  const side = { triangles: 120, pages: 3, meshlets: 8, fallback: 1 };
+  const stats = (v) => ({
+    parts: [
+      {
+        camera: side,
+        shadow: side,
+        errorPixels: 2.5,
+        shadowErrorPixels: 4,
+        display: "shaded",
+        budgetLimited: v,
+        feedback: { completed: 10, skipped: 3 * v, errors: 0 },
+        resident: 4,
+        residentBytes: 300,
+        maxBytes: 512,
+        pages: 7,
+        leaves: 4,
+        failed: {},
+      },
+    ],
+    io: { downloaded: 300, loads: 2, cachedBytes: 128, errors: 0 },
+  });
+  const report = geometryMetrics("default", stats(1), stats(2));
+  assert.deepEqual(report.heap.budgetLimited, [1, 2]);
+  assert.equal(report.skippedFeedback, 3);
+  assert.equal(report.errorPixels, 2.5);
+  assert.equal(report.shadowErrorPixels, 4);
+  const wrong = stats(2);
+  wrong.parts[0].display = "residency";
+  assert.throws(() => geometryMetrics("default", stats(1), wrong), /shaded/);
 });
