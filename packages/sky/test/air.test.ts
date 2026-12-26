@@ -105,3 +105,30 @@ test("the thinnest allowed dust layer retains its authored optical depth at zeni
     assert.ok(Math.abs(-Math.log(air.sunColor[1]) - 1) < 0.001);
   }
 });
+
+test("A cloud flash uses world coordinates and a radius in metres without invalidating the air table", () => {
+  const data = new Float32Array(parameterBytes / 4);
+  const options = { position: [1200, 2000, -100] as const, metersPerUnit: 0.5, clouds: true };
+  pack(data, options);
+  const flash = {
+    position: [1000, 2600, -200] as const,
+    radius: 500,
+    color: [0.25, 1, 2] as const,
+  };
+  assert.equal(
+    pack(data, { ...options, clouds: { flash, wind: [12, 8] }, time: 40 }, data.slice()),
+    false,
+  );
+  assert.deepEqual(
+    Array.from(data.slice(64, 71), (v) => Number(v.toFixed(3))),
+    [-0.1, 0.3, -0.05, 2, 0.25, 1, 2],
+  );
+  for (const invalid of [
+    { radius: 0 },
+    { color: [1, 2, -1] as const },
+    { position: [0, Number.NaN, 1] as const },
+  ])
+    assert.throws(() => pack(data, { clouds: { flash: { ...flash, ...invalid } } }), RangeError);
+  pack(data, { clouds: { coverage: 0, flash } });
+  assert.ok(data.slice(64).every((n) => n === 0));
+});

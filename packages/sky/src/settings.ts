@@ -6,6 +6,8 @@ export interface CloudOptions {
   distance?: number;
   convection?: number;
   storm?: number;
+  /** Local cloud emission. Position is in world units, radius in metres and color is linear radiance. */
+  flash?: { position: Vec3; radius: number; color: Vec3 };
   cirrus?: number;
   base?: number;
   thickness?: number;
@@ -66,7 +68,7 @@ export const night = {
   clouds: { coverage: 0.34, steps: 36, density: 8, scale: 0.9 },
 } as const satisfies SkyOptions;
 
-export const parameterBytes = 64 * 4;
+export const parameterBytes = 72 * 4;
 export function bounded(n: number, min: number, max: number) {
   if (!Number.isFinite(n) || n < min || n > max) throw RangeError("Invalid atmospheric parameter");
   return n;
@@ -178,6 +180,26 @@ function clouds(data: Float32Array, options: SkyOptions, altitude: number, unit:
   }
 }
 
+function emission(data: Float32Array, options: SkyOptions, unit: number) {
+  data.fill(0, 64);
+  const flash = typeof options.clouds === "object" && options.clouds.flash;
+  if (!flash) return;
+  if (flash.position.length !== 3 || flash.color.length !== 3)
+    throw RangeError("Expected a cloud light position and color");
+  const eye = options.position ?? [0, 0, 0];
+  const radius = bounded(flash.radius, 1, 250000);
+  for (let k = 0; k < 3; k++) {
+    const position = bounded(flash.position[k], -1e9, 1e9);
+    const color = bounded(flash.color[k], 0, 256);
+    if (data[34]) {
+      data[64 + k] = (position - eye[k]) * unit;
+      data[68 + k] = color;
+    }
+  }
+  if (data[34] && (data[68] || data[69] || data[70])) data[67] = 1000 / radius;
+  else data.fill(0, 64);
+}
+
 function sameAir(data: Float32Array, previous?: Float32Array) {
   if (!previous || previous[48] !== data[48] || previous[55] !== data[55]) return false;
   if (previous[56] !== data[56] || previous[57] !== data[57]) return false;
@@ -199,6 +221,7 @@ export function pack(data: Float32Array, options: SkyOptions, previous?: Float32
   const changed = !sameAir(data, previous);
   if (changed) lighting(data);
   clouds(data, options, altitude, unit);
+  emission(data, options, unit);
   if (
     (data[34] || data[51]) &&
     (changed || previous?.[32] !== data[32] || previous?.[33] !== data[33])

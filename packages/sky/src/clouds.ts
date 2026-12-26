@@ -107,6 +107,14 @@ fn sunlight(p:vec3f)->f32{
   return s*tau;
 }
 
+fn cloudEmission(p:vec3f)->vec3f{
+  if(weather.emitter.w==0.){return vec3f(0.);}
+  let v=(p-weather.origin.xyz-weather.emitter.xyz)*weather.emitter.w;
+  let r2=dot(v,v);
+  let edge=max(0.,1.-r2);
+  return weather.emission.rgb*(edge*edge/(1.+7.3*r2));
+}
+
 fn radiance(d:vec3f,p:vec3f,density:f32)->vec3f{
   let h=clamp((p.y-weather.layer.x)/weather.layer.y,0.,1.);
   let mu=dot(d,weather.key.xyz);
@@ -118,7 +126,8 @@ fn radiance(d:vec3f,p:vec3f,density:f32)->vec3f{
   let bounce=weather.ambient.rgb*vec3f(.73,.84,1.)*(.33+.69*h);
   let strength=select(0.,weather.optics.w,enhancedClouds!=0u);
   let lift=max(weather.profile.z,strength);
-  if(lift==0.){return light+bounce;}
+  let emission=cloudEmission(p);
+  if(lift==0.){return light+bounce+emission;}
   let powder=1.-exp(-density*.28);
   let angle=smoothstep(-.5,.93,mu);
   let shadow=.53*exp(-tau*.375)+.14*exp(-tau*.104);
@@ -133,7 +142,7 @@ fn radiance(d:vec3f,p:vec3f,density:f32)->vec3f{
     let cell=stormLight(h,tau,phase,mu,diffusion,powder);
     result=mix(result,cell,strength);
   }
-  return mix(light+bounce,result,lift);
+  return mix(light+bounce,result,lift)+emission;
 }
 
 ${opticalCoefficients}

@@ -12,6 +12,13 @@ const clouds = s.object({
   distance: s.optional(s.number({ minimum: 1000, maximum: 250000 })),
   convection: s.optional(fraction),
   storm: s.optional(fraction),
+  flash: s.optional(
+    s.object({
+      position: s.vector(3, { minimum: -1e9, maximum: 1e9 }),
+      radius: s.number({ minimum: 1, maximum: 250000 }),
+      color: s.vector(3, { minimum: 0, maximum: 256 }),
+    }),
+  ),
   cirrus: s.optional(fraction),
   coverage: s.optional(fraction),
   base: s.optional(s.number({ minimum: 10, maximum: 32000 })),

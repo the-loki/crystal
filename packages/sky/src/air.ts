@@ -19,6 +19,8 @@ struct Weather {
   solar: vec4f,
   optics: vec4f,
   twilight: vec4f,
+  emitter: vec4f,
+  emission: vec4f,
 }
 const skyPi=3.141592654;
 const earth=6360.;

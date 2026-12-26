@@ -287,3 +287,38 @@ export async function checkStormStandalone(device: GPUDevice) {
     sky.destroy();
   }
 }
+
+export async function checkCloudFlash(device: GPUDevice) {
+  const { sky, shot } = setup(device, 256);
+  const eye: Vec3 = [2000, 1540, 600];
+  const overcast = { storm: 0.91, coverage: 0.87 };
+  const flash = { position: [2000, 2630, 600] as Vec3, radius: 1950, color: [0.25, 1, 3] as Vec3 };
+  try {
+    const clear = await shot(eye, overcast);
+    const before = sky.inspect();
+    const lit = await shot(eye, { ...overcast, flash });
+    const after = sky.inspect();
+    let up = 0,
+      edge = 0;
+    for (let i = 0; i < lit.length; i += 4) {
+      const delta = lit[i + 2] - clear[i + 2];
+      check(lit[i + 3] === clear[i + 3], "A flash changed cloud transmittance");
+      check(delta >= 0, "A flash darkened the cloud");
+      if (i < 256 * 4 * 20) up += delta;
+      if (i > 256 * 4 * 58) edge += delta;
+    }
+    check(up > 52 && edge < up * 0.01, `Local cloud light did not reach the zenith: ${up}/${edge}`);
+    check(
+      after.updates === before.updates + 1 && after.atmosphereUpdates === before.atmosphereUpdates,
+      "A flash invalidated the wrong lookup table",
+    );
+    check(after.flash?.radius === flash.radius, "The agent cannot inspect cloud lighting");
+    const reset = await shot(eye, overcast);
+    check(
+      reset.every((v, i) => v === clear[i]),
+      "A previous flash remained in the sky",
+    );
+  } finally {
+    sky.destroy();
+  }
+}
