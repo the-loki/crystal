@@ -1,5 +1,6 @@
 const swell = /* wgsl */ `
-  let pixel=max(uvWidth.x,uvWidth.y);
+  let span=abs(worldDx.xz)+abs(worldDy.xz);
+  let pixel=max(span.x,span.y);
   let w=f.world.xz;
   let wind=mat2x2f(.8,.6,-.6,.8)*w;
   let gust=worldNoise(wind*.038+vec2f(-.45,.21)*time);
@@ -14,6 +15,7 @@ const swell = /* wgsl */ `
   let strength=f.material.y;
   let exposure=smoothstep(0.,.16,strength);
   var swellHeight=0.;
+  var seaFoam=0.;
   var surfaceWidth=0.;
   var slope=vec2f(0.);
   if(exposure<1.){
@@ -21,7 +23,7 @@ const swell = /* wgsl */ `
     let kx=vec4f(.3,-.62,1.24,-2.16);
     let kz=vec4f(.18,.91,.46,3.5);
     let phase=comb.x*kx+comb.y*kz-time*vec4f(1.855,3.286,3.602,6.351)+crest*1.4;
-    let footprint=abs(kx)*uvWidth.x+abs(kz)*uvWidth.y;
+    let footprint=abs(kx)*span.x+abs(kz)*span.y;
     let wave=cos(phase)*vec4f(.008,.009,.011,.009)*(1.-smoothstep(vec4f(.46),vec4f(1.88),footprint));
     slope=vec2f(dot(wave,vec4f(.86,-.56,.94,-.52)),dot(wave,vec4f(.51,.82,.35,.85)));
     let chop=wind*vec2f(.19,.58)+vec2f(-.21,.59)*time+vec2f(gust,breakUp);
@@ -34,9 +36,12 @@ const swell = /* wgsl */ `
     slope*=.59+.74*gust;
   }
   if(strength>0.){
-    let waves=waterWaves(w,worldDx.xz,worldDy.xz,time,vec2f(.95578,.294086)*strength);
-    slope=mix(slope,-waves.xy,exposure);
-    swellHeight=waves.z*exposure;
+    let breeze=vec2f(.95578,.294086)*strength;
+    let waves=waterWaves(w,worldDx.xz,worldDy.xz,time,breeze);
+    let surf=waterBreakers(w,worldDx.xz,worldDy.xz,time,breeze,f.color.a*80.-8.,f.uv,waves);
+    slope=mix(slope,-waves.xy-surf.xy,exposure);
+    swellHeight=(waves.z+surf.z)*exposure;
+    seaFoam=surf.w;
     surfaceWidth=waves.w;
   }
 `;
@@ -102,7 +107,8 @@ const optics = /* wgsl */ `
   let transmission=exp(-path*vec3f(.56,.215,.18));
   let basin=mix(vec3f(.005,.075,.102),vec3f(.022,.31,.318),saturate(channel*.44+.83-.043*depth));
   let sprayLine=1.-smoothstep(.16,.82,abs(depth+.13*light+.37*ripple));
-  let foam=saturate(wash+swash*(.56+1.08*stones)+sprayLine*(.26+.84*stones));
+  let bubbles=1.+micro*(1.48*(foamNoise-.5)+.38*ripple);
+  let foam=saturate(wash+swash*(.56+1.08*stones)+mix(sprayLine*(.26+.84*stones),seaFoam*bubbles,exposure));
   s.albedo=mix(mix(basin,chalk,transmission),vec3f(.87,.96,.915),foam);
   s.occlusion=1.-.38*shadow;
   s.albedo*=1.-.26*shadow;
