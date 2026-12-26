@@ -1,5 +1,5 @@
 import { camera, type Vec3 } from "@crystal/geometry";
-import { finishing } from "./cast.ts";
+import { finale, finishing } from "./cast.ts";
 import { armScale, reframe } from "./clearance.ts";
 import { clamp, deltaYaw } from "./combat/path.ts";
 import type { Encounter } from "./combat/world.ts";
@@ -33,22 +33,25 @@ function title(aspect: number, time: number) {
 }
 function conclusion(s: Encounter, hero: HeroInput, aspect: number, now: number) {
   const [x, , z] = hero.position;
-  const finish = s.phase === "victory",
-    age = Math.max(0, (now - s.ended) / 60);
-  const angle = hero.yaw + (finish ? 0.42 : -0.87) + 0.16 * Math.sin(age * 0.54);
-  const range = (finish ? 4.22 : 4.63) + 0.44 * Math.exp(-age);
-  const eye: Vec3 = [
-    x + Math.sin(angle) * range,
-    finish ? 1.24 : 2.17,
-    z + Math.cos(angle) * range,
-  ];
-  const space = clamp((aspect - 0.72) * 0.94) * (finish ? 1.47 : 1.17);
-  return lens(
-    eye,
-    [x - Math.cos(angle) * space, finish ? 1.25 : 0.72, z + Math.sin(angle) * space],
-    aspect,
-    0.76 + 0.42 * clamp(1.32 - aspect),
-  );
+  const win = s.phase === "victory";
+  const age = Math.max(0, (now - s.ended - (win ? finale : 0)) / 60);
+  const tall = aspect < 1.04;
+  const focus = ease(0, 1.89, age);
+  const angle =
+    hero.yaw +
+    (win
+      ? 0.26 + 0.31 * focus + 0.045 * Math.sin(age * 0.89)
+      : -0.87 + 0.16 * Math.sin(age * 0.54));
+  const range = win ? 4.313 + (tall ? 1.824 : 0.368) * (1 - focus) : 4.63 + 0.44 * Math.exp(-age);
+  const eye: Vec3 = [x + Math.sin(angle) * range, win ? 1.03 : 2.17, z + Math.cos(angle) * range];
+  const fov = win ? (tall ? 1.313 : 0.879) : 0.76 + 0.42 * clamp(1.32 - aspect);
+  const space = win
+    ? tall
+      ? 0
+      : range * Math.tan(fov / 2) * Math.min(1.32, aspect * 0.456)
+    : clamp((aspect - 0.72) * 0.94) * 1.17;
+  const height = win ? (tall ? 2.193 : 1.585) : 0.72;
+  return lens(eye, [x - Math.cos(angle) * space, height, z + Math.sin(angle) * space], aspect, fov);
 }
 export function frameCamera(
   s: Encounter,
@@ -62,7 +65,7 @@ export function frameCamera(
   if (s.phase !== "play" && !finishing(s)) return conclusion(s, hero, aspect, now);
   const [x, h, z] = hero.position;
   let yaw = s.previousYaw + deltaYaw(s.previousYaw, s.yaw) * t;
-  const restore = s.phase === "victory" ? ease(3, 76, now - s.ended) : 0;
+  const restore = s.phase === "victory" ? ease(3, finale, now - s.ended) : 0;
   if (restore) {
     const turn = deltaYaw(yaw, Math.atan2(dialCenter[0] - x, dialCenter[2] - z));
     yaw += turn * ease(1.14, 0.397, Math.abs(turn)) * 0.614 * restore;

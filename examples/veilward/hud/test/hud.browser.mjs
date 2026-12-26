@@ -37,6 +37,8 @@ export {openGPU,readPixels} from "../../packages/gpu/src/index.ts";
     assert.ok(result.title.drawCalls < 35 && result.play.drawCalls < 45, JSON.stringify(result));
     assert.ok(result.jade > 600 && result.vermilion > 1200, JSON.stringify(result));
     assert.ok(result.screens.every((count) => count > 3000));
+    assert.equal(result.untouched, true, "the results veil covers the knight");
+    assert.ok(result.resultDraws < 43);
     assert.equal(result.clear.sprites, 0);
   });
 });
@@ -122,7 +124,7 @@ async function inspectHud() {
   for (const scene of [{ phase: "play", paused: true }, { phase: "down" }, { phase: "victory" }]) {
     draw(scene);
     const sample = await readPixels(device, target, {
-      x: 776,
+      x: scene.phase === "victory" ? 131 : 776,
       y: 208,
       width: 1008,
       height: 774,
@@ -131,6 +133,9 @@ async function inspectHud() {
     for (let i = 0; i < sample.data.length; i += 4) if (sample.data[i] > 162) count++;
     screens.push(count);
   }
+  const victory = draw({ phase: "victory", salute: { age: 2.1, parries: 11 } });
+  const region = await readPixels(device, target, { x: 1664, y: 128, width: 728, height: 1216 });
+  const untouched = region.data.every((n, i) => i % 4 === 3 || n === 0);
   const clear = draw({ phase: "play", hud: false });
   for (let i = 0; i < 105; i++) {
     draw(
@@ -160,6 +165,8 @@ async function inspectHud() {
   surface.destroy();
   return {
     screens,
+    untouched,
+    resultDraws: victory.drawCalls,
     jade,
     vermilion,
     title,

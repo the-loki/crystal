@@ -1,6 +1,7 @@
 import type { World } from "@crystal/core";
 import type { Vec3 } from "@crystal/geometry";
 import { project } from "./camera.ts";
+import { finale } from "./cast.ts";
 import { clamp, distance } from "./combat/path.ts";
 import { combatant, unit, ward } from "./combat/world.ts";
 import type { Menu } from "./controls/bindings.ts";
@@ -60,6 +61,9 @@ export function display(
     damage: clamp(1 - (s.tick - hero.body.hurt) / 27),
     parry: clamp(1 - (s.tick - s.riposte) / 32),
     flash: clamp((s.expires - s.tick) / 18),
+    ...(phase === "victory" && {
+      salute: { age: Math.max(0, time - (s.ended + finale) / 60), parries: s.parries },
+    }),
     ...(stage === "warden" && {
       boss: { health: unit(combatant(world, s.foes[5])), stage: s.fury ? 2 : 1 },
     }),

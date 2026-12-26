@@ -2,6 +2,7 @@ import { camera } from "@crystal/geometry";
 import { Renderer, type Vec3, worldNoiseWGSL } from "@crystal/renderer";
 import { Memory, ResourceScope } from "@crystal/resources";
 import { proceduralTiles, VirtualTexture } from "@crystal/virtual-texture";
+import { waterWGSL } from "@crystal/water";
 import { createLagoon, lagoonSurfaceWGSL } from "../index.ts";
 
 const size = 512;
@@ -21,7 +22,7 @@ function lab(device: GPUDevice, memory: Memory) {
         material: terrain.binding,
         shadowSize: 8,
         surfaceWGSL: () => ({
-          functions: worldNoiseWGSL,
+          functions: worldNoiseWGSL + waterWGSL,
           body: `${lagoonSurfaceWGSL}s.albedo*=virtualSample(uv,0u).rgb;`,
         }),
       }),
@@ -40,7 +41,14 @@ function lab(device: GPUDevice, memory: Memory) {
         usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
       }),
     );
-    async function frame(eye: Vec3, craft: Vec3, time: number, active = 0) {
+    async function frame(
+      eye: Vec3,
+      craft: Vec3,
+      time: number,
+      active = 0,
+      wind = 0,
+      sunlight = false,
+    ) {
       const encoder = device.createCommandEncoder();
       renderer.render(encoder, image.createView(), {
         width: size,
@@ -48,17 +56,18 @@ function lab(device: GPUDevice, memory: Memory) {
         msaa: false,
         shadows: false,
         time,
-        batches: lagoon.update(eye, time, active, craft),
+        batches: lagoon.update(eye, time, active, craft, wind),
         camera: camera({
           position: eye,
           target: [eye[0], 0, eye[2]],
           up: [0, 0, -1],
           aspect: 1,
-          fovY: Math.PI / 2,
+          fovY: sunlight ? 0.68 : Math.PI / 2,
         }),
         environment: {
           ambient: [1, 1, 1],
-          sunColor: [0, 0, 0],
+          sunDirection: [0.16, 0.988, 0.03],
+          sunColor: sunlight ? [3.2, 3.2, 3.2] : [0, 0, 0],
           skyTop: [0, 0, 0],
           skyHorizon: [0, 0, 0],
           fogDensity: 0,
@@ -107,6 +116,20 @@ async function scan({ frame }: ReturnType<typeof lab>) {
   if (lit < 2300) throw Error("The active scan pulse failed to reach the lake");
 }
 
+async function checkGusts({ frame }: ReturnType<typeof lab>) {
+  const eye: Vec3 = [3990, 13, 3330],
+    craft: Vec3 = [3990, 52, 3330];
+  const light = await frame(eye, craft, 32, 0, 0.34, true);
+  const gale = await frame(eye, craft, 32, 0, 0.9, true);
+  const repeat = await frame(eye, craft, 32, 0, 0.34, true);
+  let changed = 0;
+  for (let i = 0; i < light.length; i += 4) {
+    if (Math.abs(gale[i] - light[i]) > 10) changed++;
+    if (light[i] !== repeat[i]) throw Error("A wind edit left stale reflections");
+  }
+  if (changed < size * size * 0.05) throw Error("No wind variation on sunlit water");
+}
+
 export async function verify() {
   const request = () => navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
   let adapter = await request();
@@ -123,6 +146,7 @@ export async function verify() {
     try {
       await wake(test);
       await scan(test);
+      await checkGusts(test);
     } finally {
       test.destroy();
     }

@@ -35,6 +35,7 @@ export interface HudState {
   damage: number;
   parry: number;
   flash: number;
+  salute?: { age: number; parries: number };
   message: string;
   boss?: Optional<{ health: number; stage: 1 | 2 }>;
   targets: readonly {
@@ -131,6 +132,20 @@ export function wardRank(elapsed: number, deaths: number, best: number) {
 function button(action: HudAction, x: number, y: number, width: number, height: number): Button {
   return { action, x: x - width / 2, y: y - height / 2, width, height };
 }
+export function results({ w, h, portrait, compact }: View) {
+  const x = w * (portrait ? 0.5 : 0.256);
+  const y = h * (portrait ? 0.163 : 0.394);
+  const width = portrait ? Math.min(w * 0.94, 495) : Math.min(w * 0.433, compact ? 414 : 625);
+  const k = portrait ? Math.min(width / 507, h / 943, 0.81) : Math.min(width / 552, h / 731, 1.106);
+  const restart = button(
+    "restart",
+    x,
+    h * (portrait ? 0.925 : 0.824),
+    compact ? 252 : 326,
+    compact ? 54 : 68,
+  );
+  return { x, y, width, k, restart };
+}
 function pad(action: HudAction, x: number, y: number, r: number): Button {
   return { ...button(action, x, y, r * 2, r * 2), round: true };
 }
@@ -182,10 +197,16 @@ export function controls(v: View, s: Pick<HudState, "phase" | "hud" | "paused">)
         compact ? 56 : 72,
       ),
     ];
-  if (s.phase === "down" || s.phase === "victory") {
-    const action = s.phase === "down" ? "retry" : "restart";
+  if (s.phase === "victory") return [results(v).restart];
+  if (s.phase === "down") {
     return [
-      button(action, w / 2, h * (portrait ? 0.758 : 0.824), compact ? 252 : 326, compact ? 54 : 68),
+      button(
+        "retry",
+        w / 2,
+        h * (portrait ? 0.758 : 0.824),
+        compact ? 252 : 326,
+        compact ? 54 : 68,
+      ),
     ];
   }
   return v.touch ? touchPads(v, pause) : [];
