@@ -1,0 +1,100 @@
+# 在 WebGPU 帧内绘制 3D 场景
+
+`@crystal/renderer` 接收宿主的设备、命令编码器和单采样目标视图。宿主控制提交时机，可以继续在同一编码器上叠加 UI。下面的函数复用一次上传的网格和静态批次。
+
+```ts
+import { type Batch, type Frame, type MeshData, Renderer } from "@crystal/renderer";
+
+function makeScene(
+  device: GPUDevice,
+  format: GPUTextureFormat,
+  data: MeshData,
+  model: Float32Array,
+) {
+  const renderer = new Renderer(device, format, { shadowSize: 2048 });
+  const mesh = renderer.createMesh(data);
+  const timber: Batch = {
+    mesh,
+    surface: "wood",
+    revision: 0,
+    instances: [{ model, tint: [0.36, 0.12, 0.046], roughness: 0.67 }],
+  };
+
+  return {
+    draw(
+      view: GPUTextureView,
+      width: number,
+      height: number,
+      camera: Frame["camera"],
+      time: number,
+    ) {
+      const encoder = device.createCommandEncoder();
+      renderer.render(encoder, view, {
+        width,
+        height,
+        camera,
+        time,
+        batches: [timber],
+        environment: { sunDirection: [0.6, 0.7, -0.3], shadowRadius: 22 },
+      });
+      device.queue.submit([encoder.finish()]);
+    },
+    readStats: () => renderer.readStats(),
+    destroy: () => renderer.destroy(),
+  };
+}
+```
+
+同一个 `Renderer` 复用帧缓冲。**先提交上一帧，再编码下一帧**。多个独立视口若要在一次提交中使用不同相机，分别创建渲染器。建议目标格式使用 `rgba8unorm`、`bgra8unorm` 或它们的 sRGB 视图，传给构造器的格式须与目标视图一致。目标的尺寸使用物理像素。渲染器执行色调映射，sRGB 目标由硬件编码，普通 UNORM 目标由着色器编码。
+
+## 几何与批次
+
+- `MeshData` 是三角形列表。`indices` 为 Uint32Array，`vertices` 为 Float32Array，每个顶点依次为位置 3、法线 3、UV 2、线性 RGBA 4。A 控制间接光遮蔽，1 表示无遮挡。当前路径绘制双面不透明表面。
+- `model` 与 `camera.viewProjection` 是列主序的 16 元素 Float32Array，前者使用仿射变换。右手世界以 Y 为上，相机深度由近至远映射到 0 至 1。`camera.position` 是世界坐标，`time` 以秒计。
+- 一个批次共用网格、表面类型和可选灯光贴图。实例的 `tint` 是线性 RGB 乘数，`roughness` 和 `metallic` 是 0 到 1 的标量，`emissive` 按底色倍数加光。
+- 省略 `revision` 每帧重新上传。静态批次应保持同一对象、非空批次顺序和版本，改动实例时递增版本。即便跳过上传，GPU 仍按当帧相机重新剔除。超出单个存储绑定或调度上限时须拆批。
+- `mesh.destroy()` 释放单个网格。`renderer.destroy()` 一并释放余下网格、批次缓冲和内部目标，两者均可重复调用。设备、目标视图和外部灯光贴图由宿主维护。设备丢失后应重建渲染器和网格。
+
+## 可见性与统计
+
+渲染图先清空间接参数的实例数字段，每 64 个实例分配一个工作组。计算着色器把六个裁面变换到局部空间，保守测试局部包围盒，分别压紧相机与太阳的可见 ID。两次绘制各读一个 20 字节的 `drawIndexedIndirect` 记录。画外物体也可以投影。这里做视锥剔除，遮挡关系由深度测试处理。每个非空批次仍需 CPU 编码命令。
+
+常规绘制无需读回。提交后按需调用 `await renderer.readStats()`。
+
+| 字段             | 含义                                                     |
+| ---------------- | -------------------------------------------------------- |
+| `instances`      | 输入实例总数                                             |
+| `batches`        | 非空批次数                                               |
+| `visible`        | GPU 写入相机间接参数的实例总数，包含被其他物体遮住的实例 |
+| `visibleByBatch` | 按原始批次顺序读取的相机实例数，空批次为 0               |
+| `uploadedBytes`  | 此帧实际写入实例缓冲的字节数，不含网格、常量和间接参数   |
+
+## 光照与材质
+
+`msaa` 和 `shadows` 默认开启，分别控制 4 倍多重采样和单张平行光深度图。关闭阴影会裁掉阴影绘制，深度图保留用于再次开启。`environment` 可覆盖以下参数。
+
+| 参数                                         | 调整方式                                                                                                                                        |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sunDirection`、`sunColor`                   | 世界空间中从物体指向太阳的非零方向与线性辐射颜色。直接光采用 GGX、Smith 遮蔽与 Schlick 菲涅耳近似。                                             |
+| `shadowCenter`、`shadowRadius`、`shadowBias` | 光源正交投影中心、半宽和归一化深度偏差。默认半宽 30，偏差 0.00035。出现自阴影条纹时先缩小覆盖范围，再小幅增加偏差。偏差过大会让阴影与物体分离。 |
+| `ambient`、`skyTop`、`skyHorizon`            | 半球漫反射、天空顶部和地平线的线性颜色。环境镜面反射使用解析天空近似。                                                                          |
+| `fogColor`、`fogDensity`、`exposure`         | 距离雾的线性颜色、密度与全局曝光乘数。雾密度设为 0 可禁用。                                                                                     |
+
+`Batch.lightmap` 接受支持过滤的二维纹理视图，使用 UV0 提供额外的烘焙漫反射辐照度。先扣除烘焙中重复计算的直接光，避免同一盏灯重复照明。灯光贴图和天空近似不会随场景变化重新求解多次反弹。
+
+`surface` 默认 `solid`。可选 `wood`、`stone`、`tile`、`foliage`、`metal` 和 `water`。水面随时间改变法线，反射来自解析环境。选择 `custom` 时执行构造器提供的受信 WGSL 代码段。
+
+```ts
+const renderer = new Renderer(device, format, {
+  surfaceWGSL: `
+    let pulse = 0.6 + 0.4 * sin(time * 2.0 + f.uv.y * 6.283185);
+    s.emission = s.albedo * pulse;
+  `,
+});
+```
+
+可读取 `f.world`、`f.normal`、`f.uv`、`f.color` 和 `time`，修改 `s.albedo`、`s.normal`、`s.roughness`、`s.metallic`、`s.emission` 和 `s.occlusion`。插槽属于片元材质求值，法线应归一化。它不改变顶点、剔除包围盒或投影轮廓。编译错误由 WebGPU 的验证错误范围报告。
+
+## 验证
+
+`packages/renderer/test/browser.ts` 导出 `checkRenderer(device)`。在浏览器的真实 WebGPU 设备上，它读取离屏像素与间接计数，覆盖 8,193 实例单批次、画外投影、版本缓存、全剔除、空批次、抗锯齿、输出格式、灯光贴图、程序表面、生命周期和验证错误。每次读回都等待 GPU，测试耗时不代表正常渲染帧率。
