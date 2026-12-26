@@ -83,19 +83,22 @@ async function verifyHarbor(page, call, step) {
   const tape = JSON.parse(
     await readFile(new URL("../../replays/saltline.json", import.meta.url), "utf8"),
   );
-  const events = tape.events
-    .filter((e) => e.tick <= 1278)
-    .map((e) => ({ ...e, inputs: e.inputs.filter((i) => i.type === "drive") }))
-    .filter((e) => e.inputs.length);
+  const events = tape.events.filter((e) => e.tick <= 1278);
   events.push({
     tick: 1279,
     inputs: [
       { type: "drive", left: 0, gas: 0, brake: 1, boost: false, handbrake: false },
+      { type: "camera" },
+      { type: "camera" },
       { type: "hud" },
     ],
   });
   await call("replay.play", { tape: { ...tape, events, endTick: 1730 }, mode: "load" });
-  for (const count of [500, 500, 278, 386]) await step(count);
+  for (const count of [500, 500, 124]) await step(count);
+  for (let i = 0; i < 8; i++) await step(1);
+  await checkBridge(call);
+  await step(146);
+  await step(386);
   const state = await call("race.state");
   assert.ok(Math.abs(state.player.distance - 864.15) < 0.1);
   for (let i = 0; i < 19; i++) await step(1);
@@ -114,4 +117,17 @@ async function verifyHarbor(page, call, step) {
       high = Math.max(...lamp);
     assert.ok(low > 68 && high - low < 30, `Flickering shop windows: ${JSON.stringify(lamps)}`);
   }
+}
+
+// Sample the asphalt across the hood, including the low sun's reflection.
+async function checkBridge(call) {
+  const samples = [];
+  for (const y of [857, 927])
+    for (let x = 808; x <= 1788; x += 49) {
+      const { rgba } = await call("gpu.sample", { x, y });
+      samples.push(Math.max(...rgba.slice(0, 3)));
+    }
+  const clipped = samples.filter((v) => v >= 250).length;
+  assert.ok(clipped <= 3, `Bridge glare clipped ${clipped}/${samples.length} samples`);
+  assert.ok(Math.max(...samples) - Math.min(...samples) > 68, "Lost light and shade on the bridge");
 }

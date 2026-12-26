@@ -2,7 +2,7 @@ import { type MeshData, merge, surface, transform, type Vec3 } from "@crystal/ge
 import type { Renderer } from "@crystal/renderer";
 import type { Library } from "@crystal/scenery";
 import { mount, SetBuilder } from "./build.ts";
-import { bridgeDeck, repairs, runoff, wheelWear } from "./pavement.ts";
+import { bridgeDeck, microfacetWidth, repairs, runoff, wheelWear } from "./pavement.ts";
 import { bridge, halfWidth, laneWidth, roadEnd, roadStart, trackPosition } from "./road.ts";
 import { roadEdge } from "./road-edge.ts";
 import { roadPaint } from "./road-paint.ts";
@@ -214,6 +214,7 @@ export const circuitSurfaceWGSL = /* wgsl */ `
    ${roadPaint}
    ${runoff}
    ${bridgeDeck}
+   ${microfacetWidth}
    return s;
  }
  ${roadEdge}
