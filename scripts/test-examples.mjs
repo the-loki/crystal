@@ -1,10 +1,24 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { withBrowser } from "./browser.mjs";
 import { buildExamples, scenes } from "./examples.mjs";
 import { serve } from "./server.mjs";
+
+async function checkIsolation(context, server) {
+  const probe = await context.newPage();
+  try {
+    await probe.goto(server.url + "/probe.html");
+    const registered = await probe.evaluate(async () => {
+      await navigator.serviceWorker.register("/probe.js");
+      return (await navigator.serviceWorker.getRegistrations()).length;
+    });
+    assert.equal(registered, 0, "Unexpected persistent background worker");
+  } finally {
+    await probe.close();
+  }
+}
 
 const names = process.argv.length > 2 ? process.argv.slice(2) : scenes();
 const out = await mkdtemp(join(tmpdir(), "crystal-examples-"));
@@ -62,9 +76,12 @@ try {
         false,
       );
   }
+  await writeFile(join(out, "probe.html"), "<!doctype html><title>Worker policy</title>");
+  await writeFile(join(out, "probe.js"), "");
   const server = await serve(out, 0);
   try {
     await withBrowser(async (context) => {
+      await checkIsolation(context, server);
       for (const name of names) await verifyScene(context, server, name);
     });
   } finally {

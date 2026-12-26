@@ -19,6 +19,7 @@ export async function withBrowser(run) {
     const context = await chromium.launchPersistentContext(dir, {
       executablePath: process.env.CHROMIUM_PATH ?? chromium.executablePath(),
       headless: true,
+      serviceWorkers: "block",
       args,
       viewport: { width: 1440, height: 900 },
       deviceScaleFactor: 1,
