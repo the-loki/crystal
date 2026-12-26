@@ -127,3 +127,23 @@ test("Each moving fan has a free sweep in front of the stationary shaft and behi
   assert.ok(gap > 21.79, `Rotor obstructed at ${gap}m`);
   ship.destroy();
 });
+
+test("A continuous load keel and glazed command gondola sit below the pressure envelope", () => {
+  const { build, points } = inspect();
+  const ship = build();
+  let nose = -Infinity,
+    deck = Infinity;
+  const stations = new Set<number>();
+  points(ship.update(eye, 2, 1, eye, 0), ([x, y, z], id) => {
+    if (id !== 2001) return;
+    const u = 0.94275466 * (x + 1024) - 0.33348709 * (z - 2680);
+    const v = 0.33348709 * (x + 1024) + 0.94275466 * (z - 2680);
+    if (Math.abs(v) > 51 || y > 304) return;
+    if (u > 146 && y < 284) nose = Math.max(nose, u);
+    if (u > 100 && u < 226) deck = Math.min(deck, y);
+    if (u > -160 && u < 110) stations.add(Math.round(u / 25));
+  });
+  assert.ok(nose > 210 && deck < 268 && deck > 203);
+  assert.ok(stations.size >= 11);
+  ship.destroy();
+});
