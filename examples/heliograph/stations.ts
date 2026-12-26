@@ -7,7 +7,8 @@ import { createPort, portColliders, portSurfaceWGSL } from "./port/index.ts";
 import { createQuarry, quarryColliders, quarrySurfaceWGSL } from "./quarry/index.ts";
 import { createRidge, ridgeColliders, ridgeSurfaceWGSL } from "./ridge/index.ts";
 import { createSolar, solarColliders, solarSurfaceWGSL } from "./solar/index.ts";
-
+import { allowsRock } from "./terrain/rocks.ts";
+import { createTraffic, trafficColliders, trafficSurfaceWGSL } from "./traffic/index.ts";
 export const stationMaterials = [
   quarrySurfaceWGSL,
   lagoonSurfaceWGSL,
@@ -15,9 +16,10 @@ export const stationMaterials = [
   ridgeSurfaceWGSL,
   gorgeSurfaceWGSL,
   portSurfaceWGSL,
+  trafficSurfaceWGSL,
 ];
 export type Readings = Partial<Record<"lagoon" | "quarry" | "solar" | "ridge" | "gorge", number>>;
-export function stationHulls() {
+export function stationHulls(heightAt: HeightAt) {
   return [
     ...quarryColliders(),
     ...lagoonColliders(),
@@ -25,6 +27,7 @@ export function stationHulls() {
     ...ridgeColliders(),
     ...gorgeColliders(),
     ...portColliders(),
+    ...trafficColliders(heightAt),
   ];
 }
 interface Activity {
@@ -43,6 +46,7 @@ export function createStations(renderer: Renderer, heightAt: HeightAt) {
     const quarry = scope.own(createQuarry(renderer, heightAt));
     const port = scope.own(createPort(renderer, heightAt));
     const gorge = scope.own(createGorge(renderer, heightAt));
+    const traffic = scope.own(createTraffic(renderer, heightAt, allowsRock));
     const ridge = scope.own(createRidge(renderer, heightAt));
     function update({ eye, time, active, craft, throttle, eclipse, readings }: Activity) {
       return [
@@ -50,6 +54,7 @@ export function createStations(renderer: Renderer, heightAt: HeightAt) {
         ...quarry.update(eye, time, readings.quarry ?? active),
         ...lagoon.update(eye, time, readings.lagoon ?? active, craft),
         ...gorge.update(eye, time, readings.gorge ?? active, craft),
+        ...traffic.update(eye, time, active, craft, eclipse),
         ...port.update(eye, time, active, craft, throttle, eclipse),
         ...ridge.update(eye, time, readings.ridge ?? active, craft, eclipse),
       ];
@@ -61,6 +66,7 @@ export function createStations(renderer: Renderer, heightAt: HeightAt) {
         ...ridge.lights(),
         ...gorge.lights(),
         ...port.lights(),
+        ...traffic.lights(),
       ];
     }
     return { update, lights, water: lagoon.water };

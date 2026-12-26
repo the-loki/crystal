@@ -88,7 +88,7 @@ export async function tour() {
   const { heightAt } = await withPackedBytes({ ...survey, url }, memory, (bytes) =>
     heightmap({ ...plateau, values: decodeRelief(bytes, side) }),
   );
-  const colliders = [...stationHulls(), ...outcrops(heightAt)];
+  const colliders = [...stationHulls(heightAt), ...outcrops(heightAt)];
   const { id, physics, plugin, canWarp } = createFlight<SurveyInput>(world, {
     heightAt,
     colliders,
