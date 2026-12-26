@@ -80,9 +80,7 @@ export function bindings(
   const depth = inputs.depth.createView();
   const stages = mips.map((view, i) => {
     const pipeline = i ? program.level : program.start;
-    const bindings = i
-      ? group(device, pipeline, mips[i - 1], view)
-      : group(device, pipeline, depth, view, { buffer: params });
+    const bindings = group(device, pipeline, i ? mips[i - 1] : depth, view);
     return (encoder: GPUCommandEncoder) =>
       dispatch(encoder, pipeline, bindings, pyramid.width >> i, pyramid.height >> i);
   });

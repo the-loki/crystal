@@ -1,6 +1,7 @@
 /// <reference lib="es2025.float16" />
 import { type Batch, type Frame, type MaterialOptions, Renderer } from "@crystal/renderer";
 import { BudgetError, Memory } from "@crystal/resources";
+import { projection } from "./projection.ts";
 
 function check(value: unknown, reason: string): asserts value {
   if (!value) throw Error(reason);
@@ -55,7 +56,7 @@ function setup(device: GPUDevice, surfaceWGSL = "") {
   async function draw(batches: Batch[], options: Partial<Frame> = {}) {
     const encoder = device.createCommandEncoder();
     renderer.render(encoder, view, {
-      camera: { viewProjection: model(0, 0), position: [0, 0, -1] },
+      camera: { viewProjection: projection(), position: [0, 0, -1] },
       width: 64,
       height: 64,
       msaa: false,
@@ -314,7 +315,7 @@ export async function checkSurfaceData(device: GPUDevice) {
       usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
     });
     const frame: Frame = {
-      camera: { viewProjection: model(0, 0), position: [0, 0, -2] },
+      camera: { viewProjection: projection(), position: [0, 0, -2] },
       width: 33,
       height: 33,
       environment: {

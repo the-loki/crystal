@@ -42,7 +42,7 @@
 
 ### 旧港窗口的深度回归
 
-浏览器测试用原生 2560×1440 重放前半程，在第 1279 步刹车。车身在赛道约 864 米处缓慢移动时，连续 16 帧检查桥后商店二楼的两处暖光。运行 `node scripts/test-examples.mjs saltline` 即可复测。用 `race.stats` 核对 `invertedDepth` 和 `tsr.invertedDepth`。
+浏览器测试用原生 2560×1440 重放前半程，在第 1279 步刹车。车身在赛道约 864 米处缓慢移动时，连续 16 帧检查桥后商店二楼的两处暖光。运行 `node scripts/test-examples.mjs saltline` 即可复测。
 
 [![上排为修复前的四帧，下排为对应的反向深度画面](../../docs/images/saltline-depth.webp)](../../docs/images/saltline-depth-scene.webp)
 

@@ -13,8 +13,6 @@ export async function verify(page) {
   await verifySound(page);
   assert.equal((await read()).phase, "showcase");
   const initial = await call("race.stats");
-  assert.equal(initial.invertedDepth, true);
-  assert.equal(initial.tsr.invertedDepth, true);
   assert.ok(initial.visible > 50 && initial.town.buildings > 490 && initial.grove.plants > 10000);
   assert.equal((await call("stage.graph.stats")).selection.resolution, "native");
   await page.keyboard.down("w");
@@ -29,7 +27,7 @@ export async function verify(page) {
   await step(34);
   await step(1);
   const motion = await call("stage.motion.stats");
-  assert.ok(motion.valid && motion.invertedDepth && motion.layerBytes > 0);
+  assert.ok(motion.valid && motion.layerBytes > 0);
   await call("stage.motion.set", { mode: "off" });
   assert.equal((await call("stage.motion.stats")).layerBytes, 0);
   const jets = (await call("race.stats")).effects;

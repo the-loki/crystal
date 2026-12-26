@@ -26,8 +26,7 @@ function cameraInputs({ camera, deltaMs, jitter, preExposure, motion, colorSpace
     !positive(camera.far) ||
     Math.fround(camera.near) >= Math.fround(camera.far) ||
     !positive(camera.fovY) ||
-    Math.fround(camera.fovY) >= Math.PI ||
-    typeof camera.invertedDepth !== "boolean"
+    Math.fround(camera.fovY) >= Math.PI
   )
     throw RangeError("Invalid perspective camera");
   for (const matrix of [camera.projection, camera.view]) {

@@ -35,7 +35,7 @@ function draw(encoder, target, frame) {
 
 ## 高度与透射
 
-世界 Y 轴向上。每层在高度 `height` 处的消光系数为 `density`，沿高度按 `density × exp(−falloff × (y − height))` 变化。`density` 和 `falloff` 的单位都是世界长度的倒数。衰减为零表示均匀介质。两层共享散射颜色，光学厚度相加。沿视线在 `start` 和场景交点之间积分，最多至 `distance`。几乎水平的射线采用极限展开，避免小量相减。`sky: false` 保留背景。默认天空深度为 1，渲染器和相机同时启用 `invertedDepth: true` 时为 0。高度雾和体积雾按相机提供的方向生成透视或平行射线，直接用原始深度和对应的逆矩阵还原世界空间交点。方向光的常规阴影与虚拟阴影仍按光源的正向深度采样。
+世界 Y 轴向上。每层在高度 `height` 处的消光系数为 `density`，沿高度按 `density × exp(−falloff × (y − height))` 变化。`density` 和 `falloff` 的单位都是世界长度的倒数。衰减为零表示均匀介质。两层共享散射颜色，光学厚度相加。沿视线在 `start` 和场景交点之间积分，最多至 `distance`。几乎水平的射线采用极限展开，避免小量相减。`sky: false` 保留背景。场景深度为 `depth32float`，近面为 1，天空为 0。高度雾和体积雾按相机提供的方向生成透视或平行射线，直接用原始深度和对应的逆矩阵还原世界空间交点。
 
 `color` 是线性环境散射色。`sun` 控制定向光贡献，`anisotropy` 控制散射方向，范围为 −0.95 到 0.95，零为各向同性。正值在朝向光源时产生较强光晕。此路径直接积分密度，不对每个采样点求阴影。两个层级和取值含义参考 [Exponential Height Fog](https://dev.epicgames.com/documentation/en-us/unreal-engine/exponential-height-fog-in-unreal-engine)。参数单位按 Crystal 的世界坐标约定。
 

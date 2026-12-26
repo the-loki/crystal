@@ -29,9 +29,9 @@ struct Neighborhood {
 fn neighborhood(p:vec2i,at:vec2f,limit:vec2i)->Neighborhood{
   let center=textureLoad(depth,p,0);
   var z=center;
-  var sides=vec2f(1.);
-  var ends=vec2f(-1.);
-  var corners=vec2f(-1.);
+  var sides=vec2f(0.);
+  var ends=vec2f(1.);
+  var corners=vec2f(1.);
   var nearest=p;
   var lo=vec3f(65504.);
   var hi=vec3f(0.);
@@ -45,22 +45,21 @@ fn neighborhood(p:vec2i,at:vec2f,limit:vec2i)->Neighborhood{
       lo=min(lo,sample);
       hi=max(hi,sample);
       let d=textureLoad(depth,q,0);
-      let key=order(d);
-      if(key<order(z)){nearest=q;z=d;}
-      if(x!=0&&y==0){sides.x=min(sides.x,key);ends.x=max(ends.x,key);}
-      if(x==0&&y!=0){sides.y=min(sides.y,key);ends.y=max(ends.y,key);}
-      if(x*y==1){corners.x=max(corners.x,key);}
-      if(x*y == -1){corners.y=max(corners.y,key);}
+      if(d>z){nearest=q;z=d;}
+      if(x!=0&&y==0){sides.x=max(sides.x,d);ends.x=min(ends.x,d);}
+      if(x==0&&y!=0){sides.y=max(sides.y,d);ends.y=min(ends.y,d);}
+      if(x*y==1){corners.x=min(corners.x,d);}
+      if(x*y == -1){corners.y=min(corners.y,d);}
       let k=1.-smoothstep(vec2f(0.),vec2f(1.),abs(vec2f(tap)-at));
       spatial+=sample*k.x*k.y;
       sum+=k.x*k.y;
     }
   }
-  let threshold=vec2f(order(center)+tolerance(center));
-  let thin=(sides>threshold)&(ends.yx<=threshold);
+  let threshold=vec2f(center-tolerance(center));
+  let thin=(sides<threshold)&(ends.yx>=threshold);
   // Require two opposite ends of just one diagonal. Reject checkerboards and solid edges.
-  let along=corners<=threshold;
-  let diagonal=select(0.,select(1.,-1.,along.x),all(sides>threshold)&&(along.x!=along.y));
+  let along=corners>=threshold;
+  let diagonal=select(0.,select(1.,-1.,along.x),all(sides<threshold)&&(along.x!=along.y));
   return Neighborhood(clamp(spatial/max(sum,.00001),lo,hi),lo,hi,nearest,z,thin,diagonal);
 }
 
@@ -98,7 +97,7 @@ fn diagonalSample(n:Neighborhood,p:vec2i,delta:vec2f,pixel:vec2i)->Result{
     if(length(motion-other)>.25){return fresh;}
   }
   var response=0.;
-  if((u32(controls.y)&2u)!=0u){response=textureLoad(reactive,p,0).x;}
+  if(controls.y>0.){response=textureLoad(reactive,p,0).x;}
   if(response>=1.){return fresh;}
   let delta=(at-vec2f(p))*scale;
   let distance=abs(delta);
@@ -122,7 +121,7 @@ fn diagonalSample(n:Neighborhood,p:vec2i,delta:vec2f,pixel:vec2i)->Result{
     let pixel=vec2i(position.xy);
     let z=textureLoad(historyDepth,pixel,0).x;
     // Consume a previous thin sample once. The positive depth cannot trigger another hold.
-    if(z<0. && order(n.z)>=order(-z)){
+    if(z<0. && n.z<=-z){
       let saved=textureLoad(history,pixel,0);
       let supported=min(saved.rgb*controls.x,vec3f(65504));
       return result(supported,saved.a,-z);

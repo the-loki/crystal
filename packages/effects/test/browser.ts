@@ -72,7 +72,7 @@ export async function checkFireworkTrails(device: GPUDevice) {
   });
   const depth = device.createTexture({
     size: [151, 131],
-    format: "depth24plus",
+    format: "depth32float",
     usage: GPUTextureUsage.RENDER_ATTACHMENT,
   });
   const view = target.createView();
@@ -84,7 +84,7 @@ export async function checkFireworkTrails(device: GPUDevice) {
       colorAttachments: [{ view, loadOp: "clear", storeOp: "store" }],
       depthStencilAttachment: {
         view: z,
-        depthClearValue: covered ? 0 : 1,
+        depthClearValue: covered ? 1 : 0,
         depthLoadOp: "clear",
         depthStoreOp: "discard",
       },

@@ -22,7 +22,6 @@ export interface Camera {
   near: number;
   far: number;
   fovY: number;
-  invertedDepth: boolean;
 }
 
 export interface NativeCommands {

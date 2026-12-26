@@ -292,7 +292,6 @@ export class Renderer {
         format,
         this.frame,
         size,
-        this.targets.mode,
         options,
         custom,
         lights,
@@ -369,8 +368,6 @@ export class Renderer {
   render(encoder: GPUCommandEncoder, target: GPUTextureView, frame: Frame): void {
     this.active();
     this.recorded = false;
-    if ((frame.camera.invertedDepth ?? false) !== this.targets.mode.inverted)
-      throw RangeError("Camera and renderer must use the same depth direction");
     for (const dimension of [frame.width, frame.height]) {
       if (
         !Number.isInteger(dimension) ||
@@ -464,7 +461,6 @@ export class Renderer {
       camera: {
         viewProjection: u.subarray(0, 16),
         position: [u[16], u[17], u[18]],
-        invertedDepth: this.targets.mode.inverted,
       },
       sunDirection: [u[20], u[21], u[22]],
       sunColor: [u[24], u[25], u[26]],
@@ -484,7 +480,6 @@ export class Renderer {
       jitter,
       preExposure,
       reset,
-      invertedDepth: this.targets.mode.inverted,
     };
   }
   async readStats() {

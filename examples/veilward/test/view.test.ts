@@ -15,7 +15,6 @@ test("the title is a quiet portrait with the actor clear of the lettering", () =
   const { camera } = frameCamera(s, actors.hero, 16 / 9, 1);
   const badge = project(camera.viewProjection, [-0.33, 1.48, 16.91]);
   assert.ok(badge && badge.x > 0.57 && badge.x < 0.84);
-  assert.equal(camera.invertedDepth, true);
 });
 
 test("the display and the hero follow the same pose at half a fixed update", async () => {

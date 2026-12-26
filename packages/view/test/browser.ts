@@ -70,7 +70,8 @@ export async function checkSceneView(device: GPUDevice) {
       draw();
       check(seen === 1, "Nested reflection skipped");
       check(
-        renderer.screenInputs().depth.sampleCount === (mode === "msaa" ? 4 : 1),
+        renderer.screenInputs().depth.format === "depth32float" &&
+          renderer.screenInputs().depth.sampleCount === (mode === "msaa" ? 4 : 1),
         "Unexpected depth sampling",
       );
       const original = graph.inspect();

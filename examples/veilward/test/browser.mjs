@@ -37,7 +37,6 @@ export async function verify(page) {
   await step(1);
   const stats = await call("ward.stats");
   assert.ok(stats.visible > 80 && stats.grove.plants > 4300);
-  assert.equal(stats.invertedDepth, true);
   assert.equal(stats.effects.rejected, 0);
   assert.ok((await call("stage.motion.stats")).valid);
   await call("ward.input", { action: { type: "restart" } });

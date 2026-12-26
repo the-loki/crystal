@@ -27,14 +27,13 @@ interface History {
 }
 
 function configuration(frame: TemporalFrame) {
-  const { quality, output, color, camera, exposure, responsive } = frame;
+  const { quality, output, color, exposure, responsive } = frame;
   return JSON.stringify([
     quality,
     color.width,
     color.height,
     output.width,
     output.height,
-    camera.invertedDepth,
     Boolean(exposure),
     Boolean(responsive),
   ]);

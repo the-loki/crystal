@@ -117,7 +117,7 @@ export async function checkMotion(device: GPUDevice) {
     const first = await read([batch]);
     check(first.reset, "First frame did not reset history");
     first.pixel(32, 32, 0.375, 0, 0);
-    first.pixel(0, 0, 1, 0, 0);
+    first.pixel(0, 0, 0, 0, 0);
     const camera = { position: [0.125, 0.25, -1], viewProjection: matrix(-0.125, -0.25) } as const;
     const moved = await read([batch], { camera, jitter: [0.25, -0.375] });
     check(!moved.reset, "Unexpected camera reset");
@@ -185,7 +185,7 @@ function perspective(x: number, y: number, yaw = 0) {
   const viewProjection = new Float32Array([
     c,
     0,
-    -1.5 * s,
+    0.5 * s,
     -s,
     0,
     1,
@@ -193,11 +193,11 @@ function perspective(x: number, y: number, yaw = 0) {
     0,
     -s,
     0,
-    -1.5 * c,
+    0.5 * c,
     -c,
     -x * c,
     -y,
-    1.5 * x * s - 0.75,
+    0.75 - 0.5 * x * s,
     x * s,
   ]);
   return { viewProjection, position: [x, y, 0] } as const;
@@ -215,18 +215,18 @@ export async function checkMotionPerspective(device: GPUDevice) {
       camera: perspective(0.25, -0.125),
       jitter: [-0.375, 0.25],
     });
-    moved.pixel(28, 26, 0.75, 4, 6);
-    moved.pixel(4, 4, 1, 0, 0);
+    moved.pixel(28, 26, 0.25, 4, 6);
+    moved.pixel(4, 4, 0, 0, 0);
     const rotation = await read([], { camera: perspective(0, 0, Math.atan(0.125)) });
-    rotation.pixel(32, 32, 1, -3.993, 0);
+    rotation.pixel(32, 32, 0, -3.993, 0);
     const reset = await read([], { camera: perspective(0, 0), resetHistory: true });
-    reset.pixel(32, 32, 1, 0, 0);
+    reset.pixel(32, 32, 0, 0, 0);
     const edge = [{ mesh, instances: [{ model: matrix(0.375 / 32, 0, -1) }] }];
     const still = await read(edge, { camera: perspective(0, 0) });
-    still.pixel(24, 32, 0.75, 0, 0);
+    still.pixel(24, 32, 0.25, 0, 0);
     const jittered = await read(edge, { camera: perspective(0, 0), jitter: [0.375, 0] });
-    jittered.pixel(24, 32, 1, 0, 0);
-    jittered.pixel(25, 32, 0.75, 0, 0);
+    jittered.pixel(24, 32, 0, 0, 0);
+    jittered.pixel(25, 32, 0.25, 0, 0);
   } finally {
     await destroy();
   }
@@ -238,15 +238,15 @@ export async function checkMotionVisibility(device: GPUDevice) {
     motionId,
     model: matrix(4, 0, 0.5),
   }));
-  const front = { model: matrix(0, 0, 0.25) };
-  const back = { model: matrix(0.0625, 0, 0.75) };
+  const front = { model: matrix(0, 0, 0.75) };
+  const back = { model: matrix(0.0625, 0, 0.25) };
   try {
     await read([{ mesh, instances: [back, ...hidden, front] }]);
     front.model[12] = 0.125;
     back.model[12] = -0.125;
     const moved = await read([{ mesh, instances: [...hidden, front, back] }]);
-    moved.pixel(32, 32, 0.25, -4, 0);
-    moved.pixel(21, 32, 0.75, 6, 0);
+    moved.pixel(32, 32, 0.75, -4, 0);
+    moved.pixel(21, 32, 0.25, 6, 0);
   } finally {
     await destroy();
   }
