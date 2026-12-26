@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { verifySound } from "../../sound/test/controls.mjs";
 
 export async function verify(page) {
+  await verifySound(page);
   const call = async (id, input = {}) => {
     const result = await page.evaluate(
       ([op, args]) => window.crystal.invoke(op, args),

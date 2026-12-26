@@ -5,6 +5,7 @@ import { interfaceLayer } from "./hud.ts";
 import { operations } from "./operations.ts";
 import { type Input, pilgrimage } from "./play.ts";
 import { scenery } from "./scene.ts";
+import { sounds } from "./sounds.ts";
 
 async function start() {
   const canvas = document.querySelector("canvas");
@@ -20,22 +21,25 @@ async function start() {
   const garden = scenery(engine, round.status, fx.pool, options);
   const hud = interfaceLayer(engine);
   const controls = bind(engine, canvas, hud.ui, round.status);
+  const audio = sounds(engine, round.status);
   engine
     .use(round)
     .use(fx)
     .use({
       name: "garden",
-      systems: garden.zones.systems,
+      systems: [...garden.zones.systems, audio.system],
       draw(frame) {
         garden.draw(frame);
         hud.draw(frame, round.status());
+        audio.visible(!round.status().photo);
       },
       dispose() {
         controls.abort();
         hud.destroy();
         garden.dispose();
+        return audio.dispose();
       },
-      operations: operations(engine, round, garden),
+      operations: [...operations(engine, round, garden), ...audio.operations],
     });
   Object.assign(window, { crystal: engine.connect(["read", "debug", "write"]) });
   await garden.warmup(canvas.width, canvas.height);

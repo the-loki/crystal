@@ -1,9 +1,14 @@
 import type { UI, UINode } from "@crystal/ui";
 import type { Progress } from "./play.ts";
 
-export function layout(ui: UI, s: Progress, w: number, h: number) {
+export function padding(w: number, h: number) {
   const small = w < 664 || h < 486;
   const pad = small ? 13 : 30;
+  return { small, pad };
+}
+
+export function layout(ui: UI, s: Progress, w: number, h: number) {
+  const { small, pad } = padding(w, h);
   const nodes: UINode[] = [];
   const button = (id: string, x: number, y: number, width = 42, height = 42) =>
     nodes.push({ id, x, y, width, height, interactive: true });

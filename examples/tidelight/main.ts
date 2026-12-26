@@ -9,6 +9,7 @@ import { UI } from "@crystal/ui";
 import { bindInput } from "./input.ts";
 import { arena, dive, type Input, type Snapshot } from "./play.ts";
 import { presentation } from "./render.ts";
+import { sounds } from "./sounds.ts";
 import { viewport } from "./view.ts";
 
 function operations(engine: Engine<Input>, status: () => Snapshot) {
@@ -83,6 +84,7 @@ async function launch() {
     );
     let view = viewport(innerWidth, innerHeight);
     const input = bindInput(canvas, engine, ui, () => view);
+    const audio = sounds(engine);
     const resize = () => {
       view = viewport(innerWidth, innerHeight);
       engine.resize(innerWidth, innerHeight, Math.min(2, devicePixelRatio));
@@ -90,11 +92,13 @@ async function launch() {
     };
     engine.use({
       ...scene,
-      operations: operations(engine, scene.status),
+      systems: [...scene.systems, audio.system],
+      operations: [...operations(engine, scene.status), ...audio.operations],
       draw: (frame) => visuals.draw(frame, scene.status()),
       dispose: () => {
         input.abort();
         visuals.destroy();
+        return audio.dispose();
       },
     });
     resize();

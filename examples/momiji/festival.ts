@@ -9,10 +9,10 @@ const rose = [1, 0.011, 0.053] as const;
 const jade = [0.006, 0.716, 0.435] as const;
 const lilac = [0.31, 0.081, 1] as const;
 const view = lookAt(home.eye, home.look);
-const period = 7.2;
+export const period = 7.2;
 type Cue = readonly [number, Vec3, number, Vec3, Vec3];
 // Each framing sets a center and radius in the overview before moving the eye.
-const cues: Cue[] = [
+export const cues: Cue[] = [
   [1.61, gold, 0.87, [0.554, 0.139, 0.127], [0.53, 0.206, 0.113]],
   [1.96, rose, 0.31, [0.249, 0.148, 0.086], [0.212, 0.153, 0.071]],
   [2.065, jade, 0.18, [0.642, 0.273, 0.078], [0.787, 0.278, 0.059]],

@@ -1,5 +1,6 @@
 import { type Color, type Sprite, SpriteBatch, SpriteTextures } from "@crystal/2d";
 import type { Engine, Frame } from "@crystal/engine";
+import { showControls } from "@crystal/example-sound";
 import { TextAtlas, type TextStyle, UI } from "@crystal/ui";
 import { icons } from "./icons.ts";
 import { sites } from "./landmarks.ts";
@@ -144,9 +145,10 @@ export function interfaceLayer(engine: Engine<Input>) {
       });
       text("秋", offset + 147, y + 1, 15, paper, "center", true);
       const n = s.lit.filter(Boolean).length;
-      glyph("hold", w - pad - 202, y + 1, 24);
-      text(`${n} / 3`, w - pad - 155, y + 1, 17, paper, "center", false, 2);
-      add.push({ x: w - pad - 115, y: y - 12, width: 1, height: 24, color: line });
+      const right = w - pad - (showControls() ? 51 : 0);
+      glyph("hold", right - 202, y + 1, 24);
+      text(`${n} / 3`, right - 155, y + 1, 17, paper, "center", false, 2);
+      add.push({ x: right - 115, y: y - 12, width: 1, height: 24, color: line });
     }
   }
   function overview(w: number, top: number, s: Progress, small: boolean) {

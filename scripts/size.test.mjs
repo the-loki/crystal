@@ -25,6 +25,7 @@ test("The 2D game excludes 3D rendering, streaming, physics and vendor code", as
         "engine",
         "core",
         "agent",
+        "audio",
         "gpu",
         "graph",
         "input",

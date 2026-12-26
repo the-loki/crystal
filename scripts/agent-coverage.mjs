@@ -247,6 +247,22 @@ async function weather({ read, write, debug }) {
   await write("garden.exposure.reset");
 }
 
+async function sound({ read, write }) {
+  const initial = await read("audio.status");
+  assert.equal(initial.state, "locked");
+  assert.ok(initial.bytes > 0 && initial.clips.length > 0);
+  await write("audio.mix", { group: "fx", volume: 0.7 });
+  const result = await write("audio.play", { clip: initial.clips[0].id, group: "fx", pan: 0 });
+  assert.equal(result.played, false);
+  assert.equal((await write("audio.move", { id: 1, to: 0.5 })).moved, false);
+  assert.equal((await write("audio.listener", { position: [0, 0, 0] })).updated, false);
+  assert.equal((await write("audio.stop", { id: 1 })).stopped, false);
+  const final = await read("audio.status");
+  assert.equal(final.groups.fx, 0.7);
+  assert.equal(final.state, "locked");
+  assert.equal(final.active, 0);
+}
+
 async function diagnostics({ read, write, debug }, mode) {
   const { entities } = await read("world.entities", { limit: 1 });
   assert.equal(entities.length, 1);
@@ -299,6 +315,7 @@ async function audit(name, manifest, shared) {
     const mode = await api.debug("trace.configure", { enabled: true, gpu: true });
     const recording = await record(name, api);
     const gpuPasses = await diagnostics(api, mode.gpu);
+    await sound(api);
     await play(name, api);
     assert.equal((await api.write("game.resume")).paused, false);
     assert.equal((await api.write("game.pause")).paused, true);

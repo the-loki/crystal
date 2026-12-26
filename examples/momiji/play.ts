@@ -45,7 +45,7 @@ function initial(occlusion: boolean) {
 }
 export type Progress = ReturnType<typeof initial>;
 const journey = component<Progress>("garden.journey");
-const kindled = event<{ site: number }>("garden.kindled");
+export const kindled = event<{ site: number }>("garden.kindled");
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
 function mark(state: Progress, index: number) {
