@@ -308,6 +308,62 @@ export async function checkVolumeGrid(device: GPUDevice) {
   }
 }
 
+export async function checkAdvectedFog(device: GPUDevice) {
+  const { paint, destroy } = fixture(device);
+  const cloud = {
+    shape: { type: "box", center: [0, 0, 2], halfExtents: [6, 6, 2] },
+    density: 0.26,
+  } as const;
+  const settings: FogOptions = {
+    mode: "volume",
+    distance: 4,
+    tileSize: 4,
+    slices: 64,
+    color: [0, 0, 0],
+    layers: [],
+  };
+  const sample = async (time: number, scale = 3, amount = 1, offset = 0) => {
+    const noise = {
+      scale: [scale, scale, scale] as const,
+      velocity: [1, 0, 0] as const,
+      offset: [offset, 0, 0] as const,
+      amount,
+    };
+    return (await paint({ ...settings, time, volumes: [{ ...cloud, noise }] }))[0];
+  };
+  try {
+    const fixed = (await paint({ ...settings, volumes: [cloud] }))[0];
+    const points = [];
+    for (let i = 0; i < 15; i++) points.push(await sample(i));
+    if (Math.max(...points) - Math.min(...points) < 0.17)
+      throw Error("Expected visible variation in drifting fog");
+    close(await sample(8), points[8], 0.0001);
+    close(await sample(3, 3, 1, 5), points[8], 0.0001);
+    close(await sample(8 + 4096 * 3 * 1e6), points[8], 0.0001);
+    close(await sample(-4096 * 3 + 8), points[8], 0.001);
+    close(await sample(4, 3, 0), fixed, 0.0001);
+    close((await paint({ ...settings, volumes: [cloud] }))[0], fixed, 0.0001);
+    close(await sample(4, 0.0001), fixed, 0.004);
+    for (const args of [
+      [1, 0, 1],
+      [0, 1, -1],
+      [Infinity, 1, 1],
+      [0, 1, NaN],
+    ] as const) {
+      let invalid = false;
+      try {
+        await sample(args[0], args[1], args[2]);
+      } catch (e) {
+        if (!(e instanceof RangeError)) throw e;
+        invalid = true;
+      }
+      if (!invalid) throw Error("Invalid flow altered fog");
+    }
+  } finally {
+    await destroy();
+  }
+}
+
 export async function checkVolumeShapes(device: GPUDevice) {
   const { paint, destroy } = fixture(device);
   const center = [0, 0, 2] as const;
@@ -482,6 +538,7 @@ export async function checkVolumeAgent(device: GPUDevice) {
       throw Error("Fog permission escape");
     for (const bad of [
       { slices: 500 },
+      { volumes: [{ shape: { type: "global" }, density: 0.2, noise: { scale: [2, 3, 0] } }] },
       { mode: "volume", distance: 3, start: 8 },
       { color: [2, 3] },
       {
@@ -508,6 +565,13 @@ export async function checkVolumeAgent(device: GPUDevice) {
     const sample = await admin.invoke("air.sample", { x: 4, y: 4, z: 32 });
     if (!sample.ok) throw Error("Fog sample unavailable");
     close((sample.value as { transmittance: number }).transmittance, Math.exp(-1));
+    const noisy = {
+      shape: { type: "global" },
+      density: 0.2,
+      noise: { scale: [2, 3, 5], amount: 0.72, velocity: [1, 0, -1] },
+    };
+    if (!(await admin.invoke("air.set", { volumes: [noisy] })).ok)
+      throw Error("Valid fog noise could not be applied");
     if ((await admin.invoke("air.sample", { x: 9, y: 4, z: 0 })).ok)
       throw Error("Accepted out-of-range sample");
   } finally {

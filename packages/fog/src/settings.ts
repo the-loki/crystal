@@ -2,10 +2,18 @@ import { invert, type Vec3 } from "@crystal/geometry";
 import type { ScreenInputs } from "@crystal/renderer";
 import type { Volume } from "@crystal/volumes";
 
+export interface FogNoise {
+  scale: Vec3;
+  velocity?: Vec3;
+  offset?: Vec3;
+  amount?: number;
+}
+
 export interface FogVolume extends Pick<Volume, "shape" | "weight" | "blendRadius" | "enabled"> {
   density: number;
   albedo?: Vec3;
   emission?: Vec3;
+  noise?: FogNoise;
 }
 
 export interface HeightLayer {
@@ -17,6 +25,7 @@ export interface HeightLayer {
 export interface FogOptions {
   mode?: "height" | "off" | "volume";
   volumes?: readonly FogVolume[];
+  time?: number;
   tileSize?: number;
   slices?: number;
   lights?: number;

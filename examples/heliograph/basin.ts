@@ -111,6 +111,7 @@ async function setup(
   const stage = scope.own(
     createStage(surface, memory, {
       sky: clear,
+      skyHz: 60,
       motion: { mode: options.blur === false ? "off" : "half" },
       ...(light && { irradiance: light.volume }),
       ...(options.local !== false && {

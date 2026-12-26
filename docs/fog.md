@@ -48,6 +48,7 @@ function draw(encoder, target, frame) {
 ```ts
 fog.render(encoder, post.sourceTexture(), renderer.screenInputs(), {
   mode: "volume",
+  time: frame.time ?? 0,
   layers: [{ height: 0, density: 0.01, falloff: 0.12 }],
   tileSize: 12,
   slices: 48,
@@ -65,15 +66,17 @@ fog.render(encoder, post.sourceTexture(), renderer.screenInputs(), {
       blendRadius: 0.6,
       albedo: [1, 0.85, 0.7],
       emission: [0.03, 0.01, 0],
+      noise: { scale: [2, 0.8, 1.5], velocity: [0.3, 0.02, 0], amount: 0.8 },
     },
   ],
 });
 ```
 
 - 最多 32 个局部介质。球、旋转盒、胶囊和无限区域与 [ECS 体积](volumes.md)共用形状、过渡半径和权重。可将 `zones.entries()` 的世界空间条目附上 `density` 等介质属性再传入。后处理按相机位置和优先级混合。局部雾按每段的世界位置累加密度、散射与自发光，交换输入顺序不改变光学意义。纯局部雾传 `layers: []`。
+- `noise` 为可选的世界空间密度场。`scale` 指三个轴上单个格子的长度，`offset` 是初始位移，`velocity` 是每秒移动的世界距离。形状边界保持不动，内部的消光、散射与自发光随场移动。`amount` 默认 1，设为 0 恢复均匀密度。三层噪声按采样格子的世界跨度逐级衰减，超出分辨能力时回到平均密度。噪声每轴以 4096 格为周期。独立调用时 `time` 为秒，缺省是 0。标准视图复用帧时间，也可以从 `stage.fog.set` 指定 `time` 来冻结和复查一个时刻。
 - `albedo` 取 0 到 1，`emission` 是单位长度内的线性发光量，密度为零的粒子也可发光。`lights` 调节点光和聚光对雾的影响。`lightRadius` 限制灯心附近的衰减峰值。方向光遮挡使用当前帧的常规阴影或虚拟阴影。体积采样点经光源矩阵投影后，在光源的反向 Z 深度上加 `shadowBias` 再比较。光源范围外视为受光。关闭 `shadows` 可跳过阴影采样。局部灯目前不投射阴影。
 - `tileSize` 为 4 至 64 像素，`slices` 为 4 至 192。第 z 个边界的世界距离为 `start + (distance − start) × (z / slices)²`。每条射线保存起点和所有段的终点。分段内对两层高度密度做解析积分，在中点采样局部形状和照明。过薄的局部雾、强光和窄阴影可能需要减小跨度或提高切片数。这里采用单次散射，没有体积自投影、多次散射和独立跨帧雾历史。
-- 配置 `tileSize: 12, slices: 48` 在 2560 × 1440 下占用 214 × 120 × 49 × 8 = 10,066,560 字节三维纹理。另有 CPU 与 GPU 各 256 字节帧参数和 2,560 字节局部介质参数。网格大小变更先申请后替换，预算拒绝时旧网格仍有效。切回高度模式或关闭时释放网格和局部参数，队列中的资源完成后归还预算。
+- 配置 `tileSize: 12, slices: 48` 在 2560 × 1440 下占用 214 × 120 × 49 × 8 = 10,066,560 字节三维纹理。另有 CPU 与 GPU 各 256 字节帧参数和 3,584 字节局部介质参数。网格大小变更先申请后替换，预算拒绝时旧网格仍有效。切回高度模式或关闭时释放网格和局部参数，队列中的资源完成后归还预算。
 
 可以在提交后通过 `await fog.readCell(x, y, z)` 读回单个格点。原始读回在预曝光与色调映射之前。取消的受管帧不能采样。通过 `@crystal/fog/agent` 导出的 `fogOperations(fog, "air", apply)` 可以注册 `air.stats`、`air.sample` 以及 `air.set`，分别要求读取、调试和写入权限。宿主的 `apply` 接收新的一组覆盖值，在下一次绘制前替换旧值。传空对象恢复关卡配置，省略回调则不提供写入操作。宿主还应按照可用预算限制参数。
 

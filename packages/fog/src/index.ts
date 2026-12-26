@@ -9,7 +9,7 @@ import { dimensions, packRegions, regionBytes } from "./regions.ts";
 import { type FogOptions, frameBytes, packFrame, validate } from "./settings.ts";
 import { composite } from "./shaders.ts";
 
-export type { FogOptions, FogVolume, HeightLayer } from "./settings.ts";
+export type { FogNoise, FogOptions, FogVolume, HeightLayer } from "./settings.ts";
 
 function name(volume: boolean) {
   return volume ? "Fog composite" : "Exponential height fog";

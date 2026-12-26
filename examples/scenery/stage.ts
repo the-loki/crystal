@@ -25,6 +25,7 @@ interface StageOptions extends Pick<RendererOptions, "shadow" | "material" | "su
   foreground?: boolean;
   motion?: MotionOptions;
   sky: SkyOptions;
+  skyHz?: number;
   cloudShadows?: (sky: Atmosphere) => CloudShadows;
   irradiance?: Irradiance;
   grade?: FilmOptions;
@@ -66,6 +67,8 @@ export function createStage(
   memory: Memory,
   options: StageOptions,
 ) {
+  const hz = options.skyHz ?? 12;
+  if (!Number.isFinite(hz) || hz <= 0) throw RangeError("Invalid sky update frequency");
   return ResourceScope.build((scope) => {
     const sky = scope.own(new Atmosphere(device, { width: options.panorama ?? 2048, memory }));
     const probe = scope.own(new EnvironmentProbe(device, { memory, size: 128, samples: 96 }));
@@ -123,14 +126,14 @@ export function createStage(
     }
     function render({ encoder, view: target, width, height }: GPUFrame, shot: Shot) {
       const { time, camera, lights, reflection, sky: conditions, ...content } = shot;
-      const step = Math.floor(time * 12);
+      const step = Math.floor(time * hz + 1e-6);
       if (step !== skyStep || shot.resetHistory || !sky.inspect().valid) {
         const position: Vec3 = [
           camera.position[0],
           Math.max(0, camera.position[1]),
           camera.position[2],
         ];
-        sky.update(encoder, weather(conditions ?? options.sky, overrides, position, step / 12));
+        sky.update(encoder, weather(conditions ?? options.sky, overrides, position, step / hz));
         const next = sky.inspect().obscuration;
         if (shot.resetHistory || next !== coverage) {
           probe.invalidate();
@@ -139,7 +142,10 @@ export function createStage(
         coverage = next;
         skyStep = step;
       }
-      if (coverage && content.fog?.color) {
+      const lighting = sky.environment();
+      if (content.fog && !content.fog.color) {
+        content.fog = { ...content.fog, color: lighting.fogColor };
+      } else if (coverage && content.fog?.color) {
         const [r, g, b] = content.fog.color;
         const t = 1 - coverage;
         content.fog = {
@@ -148,7 +154,6 @@ export function createStage(
         };
       }
       cloudShadows?.update(encoder);
-      const lighting = sky.environment();
       probe.update(encoder, sky.texture(), Math.floor(time * 2));
       grid.setLights(lamps ?? lights ?? []);
       const environment = { ...lighting, ...shot.environment };
