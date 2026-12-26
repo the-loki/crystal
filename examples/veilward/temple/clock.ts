@@ -19,7 +19,7 @@ import {
 } from "./masonry.ts";
 
 const face: Vec3 = [Math.PI / 2, 0, 0];
-const center: Vec3 = [0, 17.7, 86];
+export const dialCenter: Vec3 = [0, 17.7, 86];
 const brass: Color = [0.536, 0.281, 0.083, 0.8];
 
 function hoop(f: Mason, r: number, w: number, d: number, z: number, color: Color) {
@@ -281,23 +281,35 @@ function turn(model: Float32Array, angle: number) {
   model[9] = -c * tiltSin;
 }
 export function clock(site: Site): Update {
-  const place = (roll: number) => transform(center, [0, Math.PI, roll]);
-  site.add("bronze", rim(), [place(0)]);
+  const place = (roll: number) => transform(dialCenter, [0, Math.PI, roll]);
+  const outer = site.add("bronze", rim(), [place(0)]);
   const moving = site.add("bronze", gear(), [place(0)]);
-  site.add("bronze", sun(), [place(0)]);
+  const eye = site.add("bronze", sun(), [place(0)]);
   const ring = new Mason();
   ring.halo([0, 0, 0], 7.315, 0.159, brass, face, 91);
   ring.halo([0, 0, 0.156], 7.266, 0.046, runic, face, 91);
   ring.halo([0, 0, 0.22], 7.71, 0.059, copper, face, 91);
-  const tilted = () => transform(center, [0.681, Math.PI, 0]);
+  const tilted = () => transform(dialCenter, [0.681, Math.PI, 0]);
   const orbit = site.add("bronze", ring.finish(), [tilted(), tilted()]);
-  let last = NaN;
-  return (_eye, t) => {
-    if (last === t) return;
+  const parts = [outer, eye, moving, orbit];
+  let last = NaN,
+    open = NaN;
+  return (_eye, t, storm = 0) => {
+    if (last === t && open === storm) return;
+    if (open !== storm) {
+      open = storm;
+      turn(eye.instances[0].model, Math.PI * 0.5 * storm);
+      for (const row of parts) {
+        for (const instance of row.instances) instance.emissive = storm;
+      }
+      eye.revision++;
+      outer.revision++;
+    }
     last = t;
-    turn(moving.instances[0].model, -t * 0.039);
+    turn(moving.instances[0].model, -t * 0.039 - storm * Math.PI * 0.75);
     moving.revision++;
-    for (let i = 0; i < 2; i++) turn(orbit.instances[i].model, (i * Math.PI) / 2 + t * 0.184);
+    for (let i = 0; i < 2; i++)
+      turn(orbit.instances[i].model, (i * Math.PI) / 2 + t * 0.184 + storm * Math.PI);
     orbit.revision++;
   };
 }

@@ -53,8 +53,8 @@ function valley(game: Game, stage: Stage, art: Library) {
     );
     const seals = scope.own(createSeals(renderer, { memory }));
     const fixed = [...temple.batches, ...wild.batches];
-    function update(s: Encounter, eye: Vec3, time: number) {
-      temple.update(eye, time);
+    function update(s: Encounter, eye: Vec3, time: number, storm: number) {
+      temple.update(eye, time, storm);
       wild.update(eye, time);
       grove.update(eye, time);
       const opened = (tick: number) => (tick < 0 ? 0 : clamp((time * 60 - tick) / 51));
@@ -120,15 +120,16 @@ function production(game: Game, stage: Stage, scans: Scans) {
       );
       const key = `${s.revision}.${finishing(s) ? "play" : s.phase}`;
       const resetHistory = key !== cut || Math.abs(time - previous) > 0.125;
-      const batches = valleyScene.update(s, camera.position, time);
+      const { storm, ...climate } = conditions(s, actors);
+      const batches = valleyScene.update(s, camera.position, time, storm);
       const sockets = hero.update(actors.hero);
       const enemies = foes.update(actors.foes);
-      rain.update(camera.position, target, time, 0.72);
+      rain.update(camera.position, target, time, 0.72 + 0.28 * storm);
       effects.update(camera.position, time);
       batches.push(...hero.batches, ...foes.batches, ...rain.batches, ...effects.batches);
       displayed = batches;
       stage.render(frame, {
-        ...conditions(s, actors),
+        ...climate,
         camera,
         time,
         batches,

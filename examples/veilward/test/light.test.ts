@@ -47,3 +47,26 @@ test("sunlit paving gives way to blue shade on the crossing without a cut at eit
     last = now;
   }
 });
+
+test("the shrine darkens with the unfolding wings and clears after the final blow", async () => {
+  const { game, s } = await trial();
+  s.stage = "warden";
+  const actors = cast(game.world, 3, 1);
+  actors.hero.position = [0, 0, 52];
+  const sky = () => conditions(s, actors);
+  const bright = sky();
+  const guardian = actors.foes[5];
+  Object.assign(guardian, { action: "awaken", stage: 2, phase: 0 });
+  assert.deepEqual(sky(), bright);
+  guardian.phase = 0.47;
+  const dusk = sky();
+  guardian.phase = 1;
+  const storm = sky();
+  assert.ok(storm.environment.sunColor[2] > storm.environment.sunColor[0] * 1.85);
+  assert.ok(bright.environment.sunColor[0] > dusk.environment.sunColor[0]);
+  assert.ok(storm.environment.sunColor[0] < dusk.environment.sunColor[0]);
+  s.phase = "victory";
+  s.ended = 90;
+  s.tick = 180;
+  assert.deepEqual(sky().environment.sunColor, bright.environment.sunColor);
+});
