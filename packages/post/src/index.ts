@@ -6,6 +6,7 @@ import {
   type ExposureFrame,
   exposureSettings,
 } from "./exposure-settings.ts";
+import type { FilmGrade } from "./film.ts";
 import { plan, programs } from "./graph.ts";
 import { targets } from "./targets.ts";
 
@@ -111,6 +112,7 @@ function canvas(
 export class PostProcessor {
   private readonly device: GPUDevice;
   readonly sceneFormat: GPUTextureFormat;
+  readonly grade: Optional<FilmGrade>;
   private readonly gpu: ReturnType<typeof programs>;
   private graph: Optional<ReturnType<typeof plan>>;
   private scene: Optional<ReturnType<typeof canvas>>;
@@ -123,17 +125,26 @@ export class PostProcessor {
   constructor(
     device: GPUDevice,
     format: GPUTextureFormat,
-    options: { memory?: Memory; hdr?: boolean } = {},
+    options: { memory?: Memory; hdr?: boolean; grade?: FilmGrade } = {},
   ) {
     if (!/^(bgra|rgba)8unorm(-srgb)?$/.test(format))
       throw RangeError("Expected an 8-bit RGBA or BGRA display format");
+    if (options.grade && !options.hdr) throw RangeError("Film grading requires an HDR scene");
     this.device = device;
     this.sceneFormat = options.hdr ? "rgba16float" : format;
     this.memory = options.memory;
-    this.reservation = this.memory?.reserve("Post settings", { ram: 48, vram: 48 });
+    this.grade = options.grade;
+    const count = 12 + (this.grade?.values.length ?? 0);
+    this.reservation = this.memory?.reserve("Post settings", { ram: count * 4, vram: count * 4 });
     try {
-      this.values = new Float32Array(12);
-      this.gpu = programs(device, format, options.hdr ?? false);
+      this.values = new Float32Array(count);
+      this.gpu = programs(
+        device,
+        format,
+        options.hdr ?? false,
+        this.values.byteLength,
+        this.grade?.wgsl,
+      );
     } catch (error) {
       this.reservation?.release();
       throw error;
@@ -206,6 +217,7 @@ export class PostProcessor {
     if (!this.scene || target === this.scene.attachment)
       throw Error("Expected separate scene and output views");
     controls(options, this.values, this.sceneFormat === "rgba16float");
+    if (this.grade) this.values.set(this.grade.values, 12);
     this.meter?.prepare(frame ?? {}, this.values[0]);
     const enabled = (options.bloom ?? 0) > 0;
     if (this.graph?.enabled !== enabled) {

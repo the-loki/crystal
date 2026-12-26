@@ -37,7 +37,9 @@ post.render(encoder, target, { bloom: 0.08, threshold: 1.2, exposure: 1 });
 drawUI(encoder, target);
 ```
 
-开启 `hdr` 后，`post.sceneFormat` 为 `rgba16float`，场景的天空、灯光和自发光都保留超过 1 的亮度。渲染器先乘以 `environment.exposure` 做预曝光。后处理按预曝光后的亮度提取辉光，把光晕加回场景，再调整曝光和颜色，最后使用和渲染器 SDR 路径相同的色调映射曲线。想单独调整显示亮度而不改变辉光阈值，可设置后处理的 `exposure`。最终格式仍由构造器的 `format` 指定，适用于普通 SDR 屏幕。
+开启 `hdr` 后，`post.sceneFormat` 为 `rgba16float`，场景的天空、灯光和自发光都保留超过 1 的亮度。渲染器先乘以 `environment.exposure` 做预曝光。后处理按预曝光后的亮度提取辉光，把光晕加回场景，再调整曝光和颜色，默认使用和渲染器 SDR 路径相同的色调映射曲线。想单独调整显示亮度而不改变辉光阈值，可设置后处理的 `exposure`。最终格式仍由构造器的 `format` 指定，适用于普通 SDR 屏幕。
+
+需要分开控制暗部、高光、日光白平衡和分离色调时，可在创建 HDR 处理器或视图时传入[电影调色](film.md)模块。它复用最终显示通道，给已有常量缓冲增加 64 字节。
 
 调用 `source` 后可借用 `post.sourceTexture()` 取得场景单采样颜色纹理，包括开启 MSAA 时的解析结果。可在同一编码器中采样或复制该纹理。它由后处理器持有，下一帧会覆盖内容，调整尺寸或销毁处理器会使旧纹理失效。
 
@@ -149,7 +151,7 @@ engine.use({
 
 ## 共享资源预算
 
-`new PostProcessor(device, format, { memory: engine.resources })` 可与渲染器使用同一份[共享预算](resources.md)。常量各占 48 字节 RAM 和 VRAM。场景颜色按每像素 SDR 4 字节或 HDR 8 字节计，辉光的四个 RGBA16F 中间目标按各级实际像素数乘 8 计，奇数边长向上取整。关闭辉光无需这些中间目标。
+`new PostProcessor(device, format, { memory: engine.resources })` 可与渲染器使用同一份[共享预算](resources.md)。基础常量各占 48 字节 RAM 和 VRAM。装入电影调色后各占 112 字节。场景颜色按每像素 SDR 4 字节或 HDR 8 字节计，辉光的四个 RGBA16F 中间目标按各级实际像素数乘 8 计，奇数边长向上取整。关闭辉光无需这些中间目标。
 
 调整尺寸或开启辉光前会先申请新目标，预算不足抛出 `BudgetError`，原有尺寸和计划继续有效。可保持原尺寸、关闭辉光重新编码。替换或销毁的纹理在 GPU 队列完成前继续计入显存。最终画布或离屏输出由调用者维护。
 

@@ -8,9 +8,15 @@ interface Context {
   target: GPUTextureView;
 }
 
-export function programs(device: GPUDevice, format: GPUTextureFormat, hdr: boolean) {
+export function programs(
+  device: GPUDevice,
+  format: GPUTextureFormat,
+  hdr: boolean,
+  size: number,
+  grade?: string,
+) {
   const glare = device.createShaderModule({ label: "Bloom", code: bloom });
-  const screen = device.createShaderModule({ label: "Display", code: composite });
+  const screen = device.createShaderModule({ label: "Display", code: composite(grade) });
   function pipeline(module: GPUShaderModule, entryPoint: string, output: GPUTextureFormat) {
     return device.createRenderPipeline({
       label: entryPoint,
@@ -34,7 +40,7 @@ export function programs(device: GPUDevice, format: GPUTextureFormat, hdr: boole
     sampler: device.createSampler({ magFilter: "linear", minFilter: "linear" }),
     uniform: device.createBuffer({
       label: "Post settings",
-      size: 48,
+      size,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     }),
   };

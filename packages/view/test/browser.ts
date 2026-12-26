@@ -3,6 +3,7 @@ import { AmbientOcclusion } from "@crystal/ao";
 import { Fog } from "@crystal/fog";
 import { box, camera, transform } from "@crystal/geometry";
 import { submitCommands } from "@crystal/gpu";
+import { FilmGrade } from "@crystal/post/film";
 import { Memory } from "@crystal/resources";
 import { TemporalAA, TemporalUpscaler } from "@crystal/taa";
 import { SceneView, type ViewFrame } from "@crystal/view";
@@ -485,4 +486,34 @@ export async function checkFailedViewConstruction(device: GPUDevice) {
       }),
     /resolution/,
   );
+}
+
+export async function checkViewFilmGrade(device: GPUDevice) {
+  const memory = new Memory();
+  const grade = new FilmGrade({ stops: 0.35 });
+  const view = createStandardView(device, "rgba8unorm", { grade, memory, shadowSize: 4 });
+  const catalog = new Catalog();
+  const remove = catalog.install(viewOperations(view, "camera"));
+  try {
+    check(view.post.grade === grade, "View lost the film grade");
+    const controls = catalog.connect(["read", "write"]);
+    check((await controls.invoke("camera.grade.set", { stops: -0.4 })).ok, "Grade control missing");
+    check(grade.inspect().stops === -0.4, "Control did not update this camera");
+    check((await controls.invoke("camera.grade.reset")).ok, "Grade reset failed");
+    check(grade.inspect().stops === 0.35, "Control reset lost authored exposure");
+  } finally {
+    remove();
+    view.destroy();
+  }
+  const plain = new SceneView(device, "rgba8unorm", { memory, shadowSize: 4 });
+  try {
+    check(
+      !viewOperations(plain).some((op) => op.id.startsWith("view.grade.")),
+      "Unused grade controls exposed",
+    );
+  } finally {
+    plain.destroy();
+  }
+  await device.queue.onSubmittedWorkDone();
+  check(memory.status().count === 0, "Graded views retained budget after disposal");
 }
