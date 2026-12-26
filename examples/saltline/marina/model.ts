@@ -28,7 +28,18 @@ export function path(n: number, fn: (v: number) => Vec3) {
   return Array.from({ length: n + 1 }, (_, k) => fn(k / n));
 }
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t;
-export const finishes = { enamel: 0, metal: 1, glass: 2, plank: 3, canvas: 4, light: 5, rubber: 6 };
+export const finishes = {
+  enamel: 0,
+  metal: 1,
+  glass: 2,
+  plank: 3,
+  canvas: 4,
+  light: 5,
+  rubber: 6,
+  aft: 7,
+  main: 8,
+  fore: 9,
+};
 type Kind = keyof typeof finishes;
 const unit = box([1, 1, 1]),
   orb = sphere(1, 14, 7);
