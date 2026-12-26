@@ -38,6 +38,12 @@ enableSound.addEventListener("click", async (event) => {
 - 同一段 PCM 可以重复使用，每次触发都会创建一次性音源。播放成功返回数字句柄，跳过返回 `undefined`。复音上限默认 24，范围 1 至 128。优先级为 0 至 255，默认 0。满载时先替换最低优先级中最早播放的声音，优先级低于所有现有声音的新请求会被丢弃。`audio.remove(id)` 会停止该片段的所有声音并释放预算。[一次性音源的播放与循环](https://www.w3.org/TR/webaudio-1.0/#dom-audiobuffersourcenode-start)
 - 每个声源的 `volume`、分组和 `master` 的增益依次相乘，单项范围 0 至 1，可定义最多 32 个分组。叠加多个大音量效果时应为混音留出余量。`audio.volume("sea", 0.1, 0.5)` 用半秒过渡到目标增益。`audio.stop(id, 0.2)` 在 0.2 秒内淡出并停止。播放速度 `rate` 可设为 0.125 至 8。[Web Audio 参数的线性渐变](https://www.w3.org/TR/webaudio-1.0/#dom-audioparam-linearramptovalueattime)
 
+## 连续变调
+
+引擎声和风声可各启动一个循环，保留返回的数字句柄。用 `audio.modulate(id, { volume: 0.45, rate: 1.3 }, 0.06, audio.time(step))` 在 60 毫秒内改变音量与播放速率，音源保持运行。两个目标至少传一个，范围与 `play` 相同。改变速率也会改变音高，原始采样为每分钟 4000 转时可将 `rate` 设为当前转速除以 4000。按每个参数的起始时间排序，新的渐变会从上一段曲线当前值继续。一次性声音、已停止或正在淡出停止的循环、失效句柄均返回 `false`。诊断中的 `volume` 和 `rate` 是最后排入的目标值。
+
+`audio.time(step)` 返回实时上下文的当前秒数，离线时返回固定步起点 `(tick - 1) × dt`。首步用 `audio.play("motor", { loop: true, at: audio.time(step) })`，后续将同一时基传给渐变、移动和停止操作。持续音源按需控制更新频率，避免长录像产生过密的自动化曲线。
+
 ## 空间与时序
 
 ```ts
@@ -85,6 +91,7 @@ if (context && "createMediaStreamDestination" in context) {
 | `audio.status`                 | read  | 查看锁定状态、声源句柄、替换或丢弃总数、分组目标增益及 PCM 字节。片段每页默认 16 条，最多 64 条，将 `nextOffset` 作为下一页的 `offset`。 |
 | `audio.mix`                    | write | 设置分组或主音量与过渡秒数。                                                                                                             |
 | `audio.play`                   | write | 播放已注册片段，返回是否播放及成功时的 `id`。                                                                                            |
+| `audio.modulate`               | write | 按句柄设置循环的 `volume`、`rate` 和可选过渡时间 `seconds`。                                                                             |
 | `audio.move`、`audio.listener` | write | 移动声源，或调整三维监听者的位置与方向。                                                                                                 |
 | `audio.stop`                   | write | 按句柄停止，可设 `fadeOut` 秒数。                                                                                                        |
 

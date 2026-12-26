@@ -5,6 +5,7 @@ export function audioOperations(mixer: Mixer) {
   const name = s.string({ minLength: 1, maxLength: 64 });
   const id = s.integer({ minimum: 1 });
   const gain = s.number({ minimum: 0, maximum: 1 });
+  const rate = s.optional(s.number({ minimum: 0.125, maximum: 8 }));
   const seconds = s.optional(s.number({ minimum: 0, maximum: 30 }));
   const pan = s.number({ minimum: -1, maximum: 1 });
   const point = s.vector(3, { minimum: -1e8, maximum: 1e8 });
@@ -40,7 +41,7 @@ export function audioOperations(mixer: Mixer) {
         group: s.optional(name),
         volume: s.optional(gain),
         loop: s.optional(s.boolean()),
-        rate: s.optional(s.number({ minimum: 0.125, maximum: 8 })),
+        rate,
         fadeIn: seconds,
         priority: s.optional(s.number({ minimum: 0, maximum: 255 })),
         pan: s.optional(pan),
@@ -52,6 +53,13 @@ export function audioOperations(mixer: Mixer) {
         const voice = mixer.play(args.clip, args);
         return voice === undefined ? { played: false } : { played: true, id: voice };
       },
+    }),
+    operation({
+      id: "audio.modulate",
+      summary: "Adjust a running loop's volume, rate or both, optionally over seconds.",
+      permission: "write",
+      input: s.object({ id, volume: s.optional(gain), rate, seconds }),
+      run: ({ id, seconds, ...targets }) => ({ updated: mixer.modulate(id, targets, seconds) }),
     }),
     operation({
       id: "audio.move",

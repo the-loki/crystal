@@ -239,3 +239,46 @@ export async function checkAudioUnload() {
   const data = rendered.getChannelData(0);
   for (let i = 0; i < data.length; i++) close(data[i], i >= 4800 && i < 6000 ? 0.8 : 0);
 }
+
+export async function checkAudioModulation() {
+  const context = new OfflineAudioContext(2, rate / 2, rate);
+  const mixer = new Mixer({ context });
+  mixer.add("steady", pulse(context));
+  const tone = context.createBuffer(1, 480, rate);
+  const samples = tone.getChannelData(0);
+  for (let i = 0; i < samples.length; i++)
+    samples[i] = Math.sin((2 * Math.PI * i) / samples.length);
+  mixer.add("sine", tone);
+  const left = mixer.play("steady", { loop: true, pan: -1, volume: 0.25 });
+  const right = mixer.play("sine", { loop: true, pan: 1 });
+  const shot = mixer.play("steady", { volume: 0 });
+  check(left && right && shot, "Missing modulation sources");
+  const agent = new Catalog();
+  agent.install(audioPlugin(mixer).operations);
+  const writer = agent.connect(["write"]);
+  const tuned = await writer.invoke("audio.modulate", { id: right, rate: 2, seconds: 0.1 });
+  check(tuned.ok, "Agent could not tune a loop");
+  check(!mixer.modulate(shot, { rate: 0.5 }), "A one-shot lost its scheduled end");
+  check(mixer.modulate(left, { volume: 0.75 }, 0.2, 0.1), "Cannot fade a running loop");
+  mixer.modulate(left, { volume: 0.2 }, 0.1, 0.2);
+  mixer.modulate(right, { rate: 0.5 }, 0.05, 0.25);
+  mixer.stop(left, 0.04, 0.4);
+  check(!mixer.modulate(left, { volume: 1 }, 0, 0.41), "Stop was overwritten");
+  const rendered = await context.startRendering();
+  const gain = rendered.getChannelData(0);
+  close(gain[2400], 0.2);
+  close(gain[7200], 0.3);
+  close(gain[9600], 0.4);
+  close(gain[12000], 0.28);
+  close(gain[16800], 0.16);
+  close(gain[22000], 0);
+  const signal = rendered.getChannelData(1);
+  function cycles(from: number) {
+    let count = 0;
+    for (let i = from; i < from + 4800; i++) if (signal[i] <= 0 && signal[i + 1] > 0) count++;
+    return count;
+  }
+  close(cycles(6300), 20, 1);
+  close(cycles(16800), 5, 1);
+  await mixer.dispose();
+}
