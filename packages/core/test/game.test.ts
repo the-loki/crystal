@@ -385,3 +385,26 @@ test("A recording filter failure truncates the tape without interrupting the gam
   assert.equal(tape.endTick, 0);
   assert.equal(tape.truncated, true);
 });
+
+test("A first failed tick can mutate the world and no longer qualifies as a replay target", async () => {
+  const game = new Game();
+  game.use({
+    name: "broken",
+    systems: [
+      {
+        phase: "input",
+        run({ world }) {
+          world.create();
+          throw Error("incomplete");
+        },
+      },
+    ],
+  });
+  await assert.rejects(game.step(), /incomplete/);
+  assert.equal(game.tick, 0);
+  assert.throws(() => game.record(), /fresh/);
+  await assert.rejects(
+    game.replay({ hz: 60, seed: 1, plugins: ["broken"], endTick: 1, events: [] }),
+    /fresh/,
+  );
+});

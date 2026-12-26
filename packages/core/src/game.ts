@@ -67,6 +67,7 @@ export class Game<Input = never> {
   #random: () => number;
   #recording: Optional<(inputs: Input[]) => Optional<() => void>>;
   #tick = 0;
+  #started = false;
   #lastEvents: { name: string; count: number }[] = [];
   #running: "idle" | "step" | "replay" = "idle";
   #disposed = false;
@@ -164,7 +165,7 @@ export class Game<Input = never> {
 
   #fresh() {
     this.#ready();
-    if (this.#tick || this.#pending.length || this.#recording)
+    if (this.#started || this.#pending.length || this.#recording)
       throw Error("A fresh game is required");
   }
 
@@ -231,6 +232,7 @@ export class Game<Input = never> {
 
   async #simulate(times: number, trace?: Trace, replay?: TapeEvent<Input>[]) {
     this.#running = replay ? "replay" : "step";
+    if (times) this.#started = true;
     let next = 0;
     try {
       for (let i = 0; i < times; i++) {

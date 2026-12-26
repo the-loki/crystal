@@ -4,7 +4,7 @@ import { type PassTiming, tracePasses } from "@crystal/graph";
 import type { Memory } from "@crystal/resources";
 import type { Frame } from "./index.ts";
 
-export type FrameSource = "clock" | "step" | "render" | "capture";
+export type FrameSource = "clock" | "step" | "render" | "capture" | "replay";
 type Host = { readonly tick: number; readonly resources: Memory };
 type Draw = (frame: Frame) => void;
 type DrawTiming = { plugin: string; cpuEncodeMs: number; failed: boolean };

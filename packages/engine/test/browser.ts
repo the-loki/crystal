@@ -513,3 +513,62 @@ export async function checkAtomicInstall() {
     await engine.dispose();
   }
 }
+
+export async function checkEngineReplay() {
+  const target = async () => {
+    const engine = await createEngine<number>(new OffscreenCanvas(8, 8), { seed: 3 });
+    const score = component<number>("score");
+    const player = engine.world.create();
+    const draws: number[] = [];
+    engine.world.set(player, score, 0);
+    engine.use({
+      name: "trial",
+      systems: [
+        {
+          phase: "update",
+          run({ world, inputs }) {
+            for (const points of inputs) world.set(player, score, world.singleton(score) + points);
+          },
+        },
+      ],
+      draw({ tick }) {
+        draws.push(tick);
+      },
+    });
+    return { engine, draws, score: () => engine.world.singleton(score) };
+  };
+  const first = await target();
+  const second = await target();
+  try {
+    const baseline = first.engine.connect(["write"]);
+    expect(!baseline.describe("replay.start").ok, "Unconfigured replay exposed");
+    const finish = first.engine.record();
+    first.engine.send(42);
+    await first.engine.step(2);
+    const tape = finish();
+    const call = requests(second.engine.connect(["debug"]));
+    await call("trace.configure", { enabled: true });
+    const run = second.engine.replay(tape);
+    tape.events[0].inputs[0] = 99;
+    await run;
+    expect(
+      second.score() === 42 && second.draws.join(",") === "2",
+      "Engine replay did not restore the same final frame",
+    );
+    const { items } = await call<TracePage>("trace.frames");
+    expect(
+      items[0].source === "replay" && items[0].tick === 2 && items[0].systems === 2,
+      "Untraceable replay",
+    );
+    let rejected = false;
+    try {
+      await second.engine.replay(tape);
+    } catch {
+      rejected = true;
+    }
+    expect(rejected && second.score() === 42, "Played over a used world");
+  } finally {
+    await first.engine.dispose();
+    await second.engine.dispose();
+  }
+}
