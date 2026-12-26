@@ -28,6 +28,7 @@ function helmet(kit: Kit) {
   kit.oval("trim", [center, y, z], [0.118, 0.134, 0.14], ivory);
   kit.oval("trim", [center, 0.951, -0.051], [0.113, 0.074, 0.114], ivory, [0.18, 0, 0]);
   kit.patch("metal", 42, 8, visor, [0.013, 0.031, 0.05]);
+  if (!kit.hero) return;
   for (const v of [0, 1])
     kit.line(
       "trim",
@@ -87,6 +88,11 @@ function arms(kit: Kit, sign: number) {
   const shoulder: Vec3 = [center + sign * 0.136, 0.864, -0.126];
   const elbow: Vec3 = [center + sign * 0.182, 0.763, 0.065];
   const hand: Vec3 = [center + sign * 0.115, 0.857, 0.26];
+  if (!kit.hero) {
+    kit.line("trim", [shoulder, elbow, hand], 0.049, suit);
+    kit.oval("trim", hand, [0.039, 0.05, 0.046], ivory);
+    return;
+  }
   const sleeve = curve([
     shoulder,
     [center + sign * 0.182, 0.816, -0.036],

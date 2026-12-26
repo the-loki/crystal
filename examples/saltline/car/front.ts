@@ -192,24 +192,67 @@ function splitter(kit: Kit) {
     0.0024,
     gold,
   );
-  kit.patch(
+  kit.patch("carbon", 42, 4, (u, v) => at(0.876 * u, 0.115 + 0.067 * v, -0.011), dark);
+  const end = (u: number, v: number): Vec3 => [
+    0.914 + 0.011 * Math.sin(u * Math.PI) - 0.017 * v,
+    0.129 + 0.012 * u + v * (0.041 + 0.109 * u ** 1.4),
+    1.856 + 0.276 * u - 0.017 * v,
+  ];
+  kit.patch("carbon", 12, 5, end, carbon);
+  kit.line(
     "carbon",
-    8,
-    6,
-    (u, v) => [0.907 - 0.022 * u, 0.144 + 0.126 * u * v, mix(1.873, 2.176, u)],
+    path(12, (t) => end(t, 1)),
+    0.008,
     carbon,
   );
+  kit.line(
+    "carbon",
+    path(8, (t) => end(1, t)),
+    0.009,
+    carbon,
+  );
+  kit.patch(
+    "carbon",
+    14,
+    6,
+    (u, v) => {
+      const [x, y, z] = end(u, 0);
+      return [x - 0.146 * v, y - 0.02 * v, z];
+    },
+    dark,
+  );
+  if (kit.hero) {
+    for (const p of [0.277, 0.841]) {
+      const [x, y, z] = end(p, 0.64);
+      kit.oval("metal", [x + 0.003, y, z], [0.004, 0.009, 0.009], steel);
+    }
+    kit.line(
+      "gold",
+      path(14, (t) => {
+        const [x, y, z] = end(t, 0.783);
+        return [x + 0.003, y, z];
+      }),
+      0.0033,
+      gold,
+    );
+  }
   for (const y of [0.235, 0.327]) {
-    kit.strip(
+    const wing = (u: number, v: number): Vec3 => [
+      0.801 + 0.079 * u + v * (0.043 + 0.043 * u),
+      y + 0.016 * u + 0.057 * u * u + 0.014 * v,
+      2.088 - 0.176 * u + 0.068 * v * (1 - 1.4 * u),
+    ];
+    kit.patch("carbon", 12, 4, wing, carbon);
+    kit.line(
       "carbon",
-      [
-        [0.791, y, 2.116],
-        [0.891, y + 0.023, 1.945],
-      ],
-      [
-        [0.84, y, 2.16],
-        [0.962, y + 0.039, 1.926],
-      ],
+      path(12, (t) => wing(t, 1)),
+      0.0068,
+      carbon,
+    );
+    kit.line(
+      "carbon",
+      path(6, (t) => wing(1, t)),
+      0.007,
       carbon,
     );
   }
