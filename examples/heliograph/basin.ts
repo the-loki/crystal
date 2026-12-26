@@ -155,6 +155,7 @@ export function createBasin(
           active,
           eclipse,
           craft: pose?.position ?? [0, 6000, 0],
+          throttle: pose?.throttle ?? 0,
           readings: shot.readings ?? {},
         }),
         ...(pose ? craft.batches : []),

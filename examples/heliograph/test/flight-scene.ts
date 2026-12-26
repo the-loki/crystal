@@ -16,6 +16,7 @@ interface Shot {
   vehicle?: Vec3;
   rotation?: Vec3;
   gear?: number;
+  throttle?: number;
   active?: number;
   transit?: number;
   sky?: SkyOptions;
@@ -76,7 +77,7 @@ export async function start() {
     const craft = {
       model: transform(position, rotation),
       position,
-      throttle: 0.65,
+      throttle: shot.throttle ?? 0.65,
       hover: gear,
       boost: 0.3,
       bank: rotation[2],

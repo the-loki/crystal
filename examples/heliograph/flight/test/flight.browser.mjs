@@ -54,4 +54,21 @@ await withBrowser(async (context) => {
     ]),
   );
   console.log("PASS HR-07 over the basin", metrics);
+  const trip = await page.evaluate(async () =>
+    Promise.race([
+      (await import("/check.js")).tour(),
+      new Promise((_, reject) => setTimeout(() => reject(Error("Survey failed to finish")), 45000)),
+    ]),
+  );
+  if (
+    trip.ticks > 60 * 480 ||
+    trip.leg !== 5 ||
+    trip.recoveries ||
+    trip.range < 80000 ||
+    trip.phase !== "report" ||
+    !trip.under ||
+    trip.jump
+  )
+    throw Error(JSON.stringify(trip));
+  console.log("PASS HR-07 six contacts", trip);
 });

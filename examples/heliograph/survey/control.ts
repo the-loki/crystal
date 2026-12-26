@@ -1,0 +1,156 @@
+import type { Step } from "@crystal/core";
+import { pose, type Vec3 } from "@crystal/physics";
+import { flight, type Pilot, pilot } from "../flight/index.ts";
+import { neutral } from "../flight/state.ts";
+import { checkpoint, type Safety, steer } from "./director.ts";
+import {
+  type Axes,
+  type Mission,
+  reading,
+  rest,
+  type SurveyInput,
+  start,
+  station,
+  survey,
+  surveyEvent,
+} from "./state.ts";
+
+function hand(p: Pilot, axes: Axes, assist: boolean) {
+  const { thrust, turn, lift, pitch, boost, brake } = axes;
+  Object.assign(p, {
+    throttle: thrust,
+    turn,
+    lift,
+    pitch,
+    boost,
+    hover: brake || (!boost && thrust < 0.015),
+    assist,
+  });
+}
+
+function reset({ world }: Step<SurveyInput>, s: Mission, p: Pilot, at: Vec3) {
+  p.reset = true;
+  delete p.warp;
+  const cut = s.cut + 1;
+  Object.assign(s, start(s.pilot, s.stations, at), { cut });
+  for (const [i, id] of s.stations.entries()) Object.assign(world.require(id, station), reading(i));
+}
+
+function animate(s: Mission, input: SurveyInput) {
+  switch (input.type) {
+    case "hud":
+      s.hud = !s.hud;
+      break;
+    case "map":
+      s.map = !s.map;
+      break;
+    case "camera":
+      s.camera = (s.camera + 1) % 3;
+      s.cut++;
+      break;
+    case "look":
+      s.look = { yaw: input.yaw, pitch: input.pitch };
+      break;
+    case "scan":
+      s.scanning = input.down && s.locked;
+      if (input.down && !s.locked) s.blockedUntil = s.elapsed + 98;
+      break;
+    case "skip":
+      if (s.phase === "link" || s.phase === "totality") s.age = 1e4;
+      break;
+  }
+}
+function command(
+  step: Step<SurveyInput>,
+  s: Mission,
+  p: Pilot,
+  at: Vec3,
+  input: SurveyInput,
+  safety: Safety,
+) {
+  function launch(director: boolean) {
+    s.phase = "flight";
+    s.age = 0;
+    s.director = director;
+    s.map = false;
+    s.look = { yaw: 0, pitch: 0 };
+    step.events.emit(surveyEvent, { type: "launch", leg: 0, point: at });
+  }
+  switch (input.type) {
+    case "restart":
+      reset(step, s, p, at);
+      break;
+    case "launch":
+      if (s.phase === "dock") launch(true);
+      else if (s.phase === "link" || s.phase === "totality") s.age = 1e4;
+      else if (s.phase === "report") reset(step, s, p, at);
+      break;
+    case "guide":
+      if (s.phase === "dock") launch(true);
+      else if (s.phase === "flight") s.director = !s.director;
+      break;
+    case "assist":
+      s.assist = !s.assist;
+      break;
+    case "axes": {
+      const { type: _, ...axes } = input;
+      s.axes = axes;
+      if (s.phase === "dock" && (axes.thrust > 0.1 || axes.boost || axes.lift > 0.1)) launch(false);
+      if (
+        axes.thrust > 0.05 ||
+        axes.brake ||
+        axes.boost ||
+        Math.max(Math.abs(axes.turn), Math.abs(axes.lift), Math.abs(axes.pitch)) > 0.07
+      )
+        s.director = false;
+      break;
+    }
+    case "roam":
+      if (s.phase === "report" || s.phase === "dock") {
+        s.phase = "roam";
+        s.director = false;
+        s.age = 0;
+        s.cut++;
+        s.map = false;
+        step.events.emit(surveyEvent, { type: "roam", leg: s.leg, point: at });
+      }
+      break;
+    case "recover":
+      if (s.phase === "flight" || s.phase === "roam") {
+        if (s.phase === "roam") p.reset = true;
+        else p.warp = checkpoint(safety, s);
+        s.director = s.phase === "flight";
+        s.axes = rest();
+        s.recoveries++;
+        s.locked = false;
+        s.scanning = false;
+        step.events.emit(surveyEvent, { type: "recover", leg: s.leg, point: at });
+      }
+      break;
+    case "jump":
+      if (!safety.canWarp(input.warp)) break;
+      p.warp = input.warp;
+      s.phase = "roam";
+      s.practice = true;
+      s.age = 0;
+      s.director = false;
+      s.locked = false;
+      s.axes = rest();
+      break;
+    default:
+      animate(s, input);
+  }
+}
+
+export function control(step: Step<SurveyInput>, safety: Safety) {
+  const { world } = step;
+  const s = world.singleton(survey);
+  const p = world.require(s.pilot, pilot);
+  const f = world.require(s.pilot, flight);
+  const at = world.require(s.pilot, pose).position;
+  for (const input of step.inputs) command(step, s, p, at, input, safety);
+  if (p.reset || p.warp || f.crashed) return;
+  if (s.phase === "flight" && s.director) steer(s, f, p, at);
+  else if (s.phase === "flight" || s.phase === "roam") hand(p, s.axes, s.assist);
+  else Object.assign(p, neutral());
+}
