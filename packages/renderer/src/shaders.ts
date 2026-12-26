@@ -1,5 +1,6 @@
 import { mappedSurface, mappedVertex, type Variant } from "./pbr.ts";
 import { surfaces } from "./surfaces.ts";
+import type { ShadowMap } from "./types.ts";
 
 export function shared(motion = false) {
   return /* wgsl */ `
@@ -39,7 +40,7 @@ struct Draw {
 }
 struct Bounds {
   center: vec4f, // .w stores the number of active instances.
-  extent: vec4f,
+  extent: vec4f, // .w selects both (0), camera only (-1) or sun only (1).
 }
 @group(0) @binding(2) var<storage, read_write> visible: array<u32>;
 struct Commands {
@@ -67,10 +68,10 @@ fn cull(@builtin(global_invocation_id) id: vec3u) {
   if (id.x >= u32(bounds.center.w)) { return; }
   // Even slots feed the camera. Odd slots keep off-camera shadow casters.
   let model=instances[id.x].model;
-  if (inside(frame.camera * model)${test ? " && survives(model)" : ""}) {
+  if (bounds.extent.w <= 0.0 && inside(frame.camera * model)${test ? " && survives(model)" : ""}) {
     visible[2u*atomicAdd(&commands.draw[0].count,1u)] = id.x;
   }
-  if (frame.sun.w>0.0 && inside(frame.light*model)) {
+  if (frame.sun.w>0.0 && bounds.extent.w >= 0.0 && inside(frame.light*model)) {
     visible[2u*atomicAdd(&commands.draw[1].count,1u)+1u] = id.x;
   }
 }
@@ -309,7 +310,13 @@ function result(motion: boolean, extra: boolean) {
     vec4f(packedNormal(s.normal),s.roughness,1.))`;
 }
 
-function shadeSource(local: string, motion: boolean, extra: boolean, irradiance: string) {
+function shadeSource(
+  local: string,
+  motion: boolean,
+  extra: boolean,
+  irradiance: string,
+  receiverNormal = false,
+) {
   return /* wgsl */ `
 ${irradiance}
 override translucent:bool=false;
@@ -321,7 +328,7 @@ fn shadow(world:vec3f,n:vec3f)->f32 {
   if(edge>=1.0){return 1.0;}
   let slope=1.0-saturate(dot(n,normalize(frame.sun.xyz)));
   let depth=pos.z+frame.ambient.w*(1.0+3.0*slope);
-  return mix(filterShadow(uv,depth),1.0,smoothstep(0.92,1.0,edge));
+  return mix(filterShadow(uv,depth${receiverNormal ? ",n" : ""}),1.0,smoothstep(0.92,1.0,edge));
 }
 ${extra ? extraOutputs(motion) : ""}
 @fragment fn shade(f:Fragment) -> ${extra ? "SurfaceOutput" : output(motion)} {
@@ -342,7 +349,7 @@ ${extra ? extraOutputs(motion) : ""}
       : "let baked=textureSample(lightmap,mapSampler,f.uv).rgb;"
   }
   if(dot(vec4f(f.world,1.0),frame.clipPlane)<0.0){discard;}
-  let visibility=shadow(f.world,s.normal);
+  let visibility=shadow(f.world,${receiverNormal ? "unit(f.normal)" : "s.normal"});
   let l=normalize(frame.sun.xyz);
   let sun=directLight(s,v,f0,nv,l,frame.radiance.rgb);
   var indirect=bounce(f,s,v,f0,nv,baked);
@@ -370,7 +377,7 @@ ${extra ? extraOutputs(motion) : ""}
 
 export function meshSource(
   custom: string,
-  shadow = standardShadow,
+  shadow?: ShadowMap,
   local = "",
   motion = false,
   variant: Variant = "plain",
@@ -382,13 +389,13 @@ export function meshSource(
   const attributes = variant === "attributes";
   return (
     lighting(motion) +
-    shadow +
+    (shadow?.wgsl ?? standardShadow) +
     vertexSource(motion, attributes, pull) +
     (variant === "plain" ? "" : mappedSurface(attributes, !!pull)) +
     surfaces(custom, variant) +
     brdf +
     indirect +
     local +
-    shadeSource(local, motion, extra, irradiance)
+    shadeSource(local, motion, extra, irradiance, shadow?.receiverNormal)
   );
 }

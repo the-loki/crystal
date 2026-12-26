@@ -1,6 +1,6 @@
 import type { Optional } from "@crystal/core";
 import { pageCount } from "@crystal/pages";
-import type { ShadowFrame, ShadowMap, ShadowPass } from "@crystal/renderer";
+import type { ShadowFrame, ShadowMap, ShadowPass, Vec3 } from "@crystal/renderer";
 import type { Memory } from "@crystal/resources";
 import { ShadowCache } from "./cache.ts";
 import { gpu } from "./gpu.ts";
@@ -12,6 +12,13 @@ export interface ShadowOptions {
   pageSize?: number;
   capacity?: number;
   maxWrites?: number;
+  /** Align a moving sun volume to a page grid and reuse overlapping world cells. */
+  snapLevel?: number;
+}
+
+function writeBudget(value: number) {
+  if (!Number.isSafeInteger(value) || value < 1) throw RangeError("Invalid shadow write budget");
+  return value;
 }
 
 function options({
@@ -19,18 +26,29 @@ function options({
   pageSize = 128,
   capacity = Math.min(64, pageCount(maxLevel)),
   maxWrites = 8,
+  snapLevel,
 }: ShadowOptions) {
   const total = pageCount(maxLevel);
   if (!Number.isSafeInteger(pageSize) || pageSize < 4) throw RangeError("Invalid shadow page size");
   if (!Number.isSafeInteger(capacity) || capacity < 1 || capacity > total)
     throw RangeError("Invalid shadow capacity");
-  if (!Number.isSafeInteger(maxWrites) || maxWrites < 1)
-    throw RangeError("Invalid shadow write budget");
-  return { maxLevel, pageSize, capacity, maxWrites };
+  if (
+    snapLevel !== undefined &&
+    (!Number.isInteger(snapLevel) || snapLevel < 1 || snapLevel > maxLevel)
+  )
+    throw RangeError("Invalid shadow snap level");
+  return {
+    maxLevel,
+    pageSize,
+    capacity,
+    maxWrites: writeBudget(maxWrites),
+    snapLevel: snapLevel ?? 0,
+  };
 }
 
 export class VirtualShadows implements ShadowMap {
   readonly wgsl: string;
+  readonly receiverNormal = true;
   readonly #options: Required<ShadowOptions>;
   #gpu: Optional<ReturnType<typeof gpu>>;
   #feedback = new Feedback();
@@ -51,17 +69,29 @@ export class VirtualShadows implements ShadowMap {
     this.#cache = cache;
     this.#feedback = feedback;
     this.#writes = 0;
+    const resolution = this.#options.pageSize * 2 ** this.#options.maxLevel;
     return {
       ...resources,
-      resolution: this.#options.pageSize * 2 ** this.#options.maxLevel,
+      alignProjection: (light) => {
+        const { snapLevel } = this.#options;
+        if (!snapLevel) return;
+        const step = 2 / 2 ** snapLevel;
+        light[12] = Math.round(light[12] / step) * step;
+        light[13] = Math.round(light[13] / step) * step;
+        // Depth must be identical on retained pages, including during vertical motion.
+        light[14] = Math.round(light[14] * 4) / 4;
+      },
+      resolution,
+      defaultBias: Math.min(0.00035, 0.25 / resolution),
       record: (frame: ShadowFrame) => {
         feedback.begin();
         try {
-          if (cache.update(frame)) feedback.reset(device, resources.table);
+          const translate = cache.update(frame);
+          if (translate) feedback.reset(device, resources.table, translate);
           const wanted = priorities(feedback.ids, this.#options.capacity - 1, frame);
           const writes = resources.table.update(wanted, this.#options.maxWrites);
           for (const page of writes) {
-            resources.render(page, frame);
+            resources.render(page, frame, cache.include(page.id, frame));
             cache.mark(page);
           }
           this.#writes = writes.length;
@@ -101,16 +131,30 @@ export class VirtualShadows implements ShadowMap {
     return this.#feedback.collect();
   }
 
+  setWriteBudget(maxWrites: number) {
+    this.#options.maxWrites = writeBudget(maxWrites);
+  }
+
+  probe(position: Vec3) {
+    if (!this.#cache) throw Error("Virtual shadows detached");
+    return this.#cache.probe(position, this.#options.pageSize);
+  }
+
   stats() {
-    const table = this.#gpu?.table;
-    if (!table) throw Error("Virtual shadows detached");
+    if (!this.#gpu || !this.#cache) throw Error("Virtual shadows detached");
+    const { table, vram } = this.#gpu;
+    const { maxLevel, maxWrites, pageSize, snapLevel } = this.#options;
     let fallback = 0;
     for (const id of this.#feedback.ids) if (!table.pool.table[id]) fallback++;
     return {
       ...table.stats(),
+      ...this.#cache.stats(),
+      maxLevel,
+      maxWrites,
+      pageSize,
+      ...(snapLevel ? { snapLevel } : {}),
+      vram,
       writes: this.#writes,
-      invalidated: this.#cache?.invalidated ?? 0,
-      maxResidentLevel: this.#cache?.maxResidentLevel() ?? 0,
       fallback,
       feedback: this.#feedback.ids.length,
       feedbackErrors: this.#feedback.errors,

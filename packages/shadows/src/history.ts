@@ -31,7 +31,7 @@ interface Snapshot {
   bounds: readonly number[];
   transforms: Float32Array;
   ticket: Optional<Reservation>;
-  batch: Optional<WeakRef<Batch>>;
+  batch: WeakRef<Batch>;
   revision: Optional<number>;
 }
 
@@ -50,7 +50,7 @@ function snapshot(batch: Batch, frame: ShadowFrame, memory?: Memory): Snapshot {
       bounds: frame.bounds(batch.mesh),
       transforms: new Float32Array(length),
       ticket,
-      batch: undefined,
+      batch: new WeakRef(batch),
       revision: undefined,
     };
   } catch (error) {
@@ -69,19 +69,48 @@ function remove(old: Snapshot, dirty: Dirty, from = 0) {
   old.ticket?.release();
 }
 
+// A streamed partition can enter anywhere in the array. Match stable identities first,
+// then compare newly built batches with the remaining snapshots in submission order.
+function reorder(history: Optional<Snapshot>[], batches: readonly Batch[]) {
+  const slots = new Map<Batch, number>();
+  let count = 0;
+  for (const batch of batches) if (batch.instances.length) slots.set(batch, count++);
+  const matched = new Map<number, Snapshot>();
+  const others: Snapshot[] = [];
+  for (const old of history) {
+    if (!old) continue;
+    const batch = old.batch.deref();
+    const slot = batch && slots.get(batch);
+    if (slot === undefined || matched.has(slot)) others.push(old);
+    else matched.set(slot, old);
+  }
+  let next = 0;
+  const end = Math.max(count, history.length);
+  for (let i = 0; i < end; i++) history[i] = matched.get(i) ?? others[next++];
+}
+
 export class Casters {
-  readonly #history: Snapshot[] = [];
+  readonly #history: Optional<Snapshot>[] = [];
   readonly #memory: Optional<Memory>;
 
   constructor(memory?: Memory) {
     this.#memory = memory;
   }
 
-  update(frame: ShadowFrame, dirty: Dirty) {
+  update(frame: ShadowFrame, dirty: Dirty, changed: (batch: Batch) => void) {
     let index = 0;
+    let matched = false;
     for (const batch of frame.batches) {
       if (!batch.instances.length) continue;
-      this.#update(index++, batch, frame, dirty);
+      if (
+        !matched &&
+        index < this.#history.length &&
+        this.#history[index]?.batch.deref() !== batch
+      ) {
+        reorder(this.#history, frame.batches);
+        matched = true;
+      }
+      if (this.#update(index++, batch, frame, dirty)) changed(batch);
     }
     while (this.#history.length > index) {
       const old = this.#history.pop();
@@ -102,9 +131,10 @@ export class Casters {
       !deformed &&
       batch.revision !== undefined &&
       batch.revision === last.revision &&
-      batch === last.batch?.deref()
+      batch === last.batch.deref()
     )
-      return;
+      return false;
+    let changed = !reuse || deformed || last.batch.deref() !== batch;
     const oldBounds = last?.bounds;
     const next = reuse ? last : snapshot(batch, frame, this.#memory);
     this.#history[index] = next;
@@ -122,8 +152,10 @@ export class Casters {
         offset >= last.transforms.length ||
         !unchanged(last.transforms, offset, current)
       ) {
-        if (match && offset < last.transforms.length) dirty(oldBounds, last.transforms, offset);
+        if (match && oldBounds && offset < last.transforms.length)
+          dirty(oldBounds, last.transforms, offset);
         dirty(next.bounds, current, 0);
+        changed = true;
       } else {
         if (maskChanged) dirty(next.bounds, current, 0);
         if (reuse) continue;
@@ -131,12 +163,19 @@ export class Casters {
       next.transforms.set(current, offset);
     }
     if (last && !reuse) remove(last, dirty, match ? count * 16 : 0);
-    next.batch = batch.revision === undefined ? undefined : new WeakRef(batch);
+    if (next.batch.deref() !== batch) next.batch = new WeakRef(batch);
     next.revision = batch.revision;
+    return changed;
+  }
+
+  bytes() {
+    let bytes = 0;
+    for (const item of this.#history) bytes += item?.transforms.byteLength ?? 0;
+    return bytes;
   }
 
   destroy() {
-    for (const item of this.#history) item.ticket?.release();
+    for (const item of this.#history) item?.ticket?.release();
     this.#history.length = 0;
   }
 }
