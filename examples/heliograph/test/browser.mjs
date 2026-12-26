@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { verifyLighting } from "../../scenery/test/lighting.mjs";
+import { verifySound } from "../../sound/test/controls.mjs";
 
 async function complete(page, call) {
   const step = (count) => call("game.step", { count });
@@ -75,6 +76,8 @@ export async function verify(page) {
   };
   await page.setViewportSize({ width: 2560, height: 1440 });
   await call("gpu.sample", { x: 16, y: 16 });
+  await verifySound(page);
+  assert.equal((await call("audio.status")).state, "suspended");
   const step = (count) => call("game.step", { count });
   const state = () => call("survey.state");
   assert.equal((await state()).phase, "dock");
@@ -83,6 +86,8 @@ export async function verify(page) {
   await verifyLighting(call, 9);
   const status = await call("survey.stats");
   assert.ok(status.local.valid && status.shadows.feedbackErrors === 0);
+  assert.ok(status.visible > 0 && status.occluded >= 0 && status.instances >= status.visible);
+  assert.equal(status.geometry.mode, "virtual");
   assert.equal((await call("stage.graph.stats")).selection.resolution, "native");
   const recorder = await call("replay.start");
   assert.equal(recorder.maxTicks, 36000);
@@ -94,7 +99,7 @@ export async function verify(page) {
     score: final.score,
     end: tape.endTick,
   });
-  await page.keyboard.press("v");
+  await page.keyboard.press("t");
   await step(1);
   assert.equal((await state()).phase, "roam");
   const jump = { x: 2048, y: 630, z: 8470, heading: 0.72 };

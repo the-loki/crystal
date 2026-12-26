@@ -48,7 +48,7 @@ export const surveyCommand = s.anyOf([
 
 export function surveyOperations(
   engine: Engine<SurveyInput>,
-  basin: Pick<Basin, "inspect" | "heightAt">,
+  basin: Pick<Basin, "stats" | "heightAt">,
   canWarp: (warp: Warp) => boolean,
 ) {
   return [
@@ -128,7 +128,7 @@ export function surveyOperations(
       permission: "debug",
       summary: "Inspect terrain, resident detail, shadow pages, sky and streaming budgets.",
       input: s.object({}),
-      run: basin.inspect,
+      run: basin.stats,
     }),
   ];
 }

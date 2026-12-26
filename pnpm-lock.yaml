@@ -221,6 +221,9 @@ importers:
       '@crystal/agent':
         specifier: workspace:*
         version: link:../../packages/agent
+      '@crystal/audio':
+        specifier: workspace:*
+        version: link:../../packages/audio
       '@crystal/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -233,6 +236,9 @@ importers:
       '@crystal/environment':
         specifier: workspace:*
         version: link:../../packages/environment
+      '@crystal/example-sound':
+        specifier: workspace:*
+        version: link:../sound
       '@crystal/geometry':
         specifier: workspace:*
         version: link:../../packages/geometry

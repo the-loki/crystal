@@ -5,10 +5,12 @@
   "dependencies": {
     "@crystal/2d": "workspace:*",
     "@crystal/agent": "workspace:*",
+    "@crystal/audio": "workspace:*",
     "@crystal/core": "workspace:*",
     "@crystal/effects": "workspace:*",
     "@crystal/engine": "workspace:*",
     "@crystal/environment": "workspace:*",
+    "@crystal/example-sound": "workspace:*",
     "@crystal/geometry": "workspace:*",
     "@crystal/gpu": "workspace:*",
     "@crystal/input": "workspace:*",

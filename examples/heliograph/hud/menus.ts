@@ -44,7 +44,7 @@ export function choices(p: Pen, v: View, controls: Button[]) {
   p.stroke(x, y, w, h, tint(white, 0.53), 3);
   p.mark("wing", x + 22, mid, 18);
   p.label("自由飞行", x + 39, mid - 0.5, w < 146 ? 14.5 : 16.5, white, "left", 1);
-  if (!v.touch) keycap(p, "V", x + w - 24, mid);
+  if (!v.touch) keycap(p, "T", x + w - 24, mid);
   const py = map.y + map.height * 0.5;
   p.mark("map", map.x + 10, py, 17, muted);
   p.label("航图", map.x + 27, py, 14, white, "left", 1.3);

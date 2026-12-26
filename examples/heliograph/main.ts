@@ -1,5 +1,6 @@
 import type { Engine } from "@crystal/engine";
 import { mount, type Screen } from "@crystal/scenery/mount";
+import { createFlightAudio } from "./audio/index.ts";
 import { controls } from "./controls.ts";
 import { createHud } from "./hud/index.ts";
 import { installScene } from "./scene.ts";
@@ -7,6 +8,8 @@ import type { SurveyInput } from "./survey/index.ts";
 
 async function install(engine: Engine<SurveyInput>, screen: Screen) {
   const scene = await installScene(engine, screen);
+  const audio = createFlightAudio(engine, scene.heightAt);
+  engine.use(audio);
   const hud = createHud(
     engine.surface.device,
     engine.surface.format,
@@ -25,11 +28,11 @@ async function install(engine: Engine<SurveyInput>, screen: Screen) {
       const state = scene.draw(frame);
       hud.draw(frame, { ...state, ...menu });
       const { phase, hud: visible } = state.session;
-      if (link)
-        link.hidden = !(
-          menu.paused ||
-          (visible && !state.session.map && (phase === "dock" || phase === "report"))
-        );
+      const show =
+        menu.paused || (visible && !state.session.map && (phase === "dock" || phase === "report"));
+      if (link) link.hidden = !show;
+      audio.visible(show);
+      audio.paused(menu.paused);
     },
   });
   engine.use(controls(engine, screen.canvas, hud, menu));

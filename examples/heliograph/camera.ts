@@ -102,7 +102,7 @@ function frameTarget(t: (typeof contracts)[number], f: Flight, at: Vec3) {
     ease((at[1] - t.approach[1] + 111) / 58) *
     ease(((ship ? 234 : 109) - f.speed) / (ship ? 87 : 91));
   if (!weight) return;
-  const yaw=port?-.63:ship?-Math.PI*.5:wrap(bearing(at,t.position)-f.heading);
+  const yaw = port ? -0.63 : ship ? -Math.PI * 0.5 : wrap(bearing(at, t.position) - f.heading);
   weight *= ease((Math.PI - Math.abs(yaw)) / 0.8);
   return {
     weight,

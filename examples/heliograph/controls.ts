@@ -24,7 +24,7 @@ const flightKeys = {
   assist: ["key:KeyG", "button:13"],
   hud: ["key:KeyH", "button:11"],
   map: ["key:KeyM", "button:8"],
-  roam: ["key:KeyV", "button:15"],
+  roam: ["key:KeyT", "button:15"],
   skip: [],
   zoomIn: ["key:Equal", "key:NumpadAdd"],
   zoomOut: ["key:Minus", "key:NumpadSubtract"],

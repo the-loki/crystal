@@ -213,6 +213,7 @@ export function createBasin(
       ...shadowOperations(shadow, "stage.shadows"),
       ...aerialOperations(clouds, "stage.clouds"),
     ];
+    let displayed: readonly Batch[] = [];
     let pending: Promise<unknown> = Promise.resolve();
     function render(frame: GPUFrame, shot: Observation) {
       const { camera, time, active, craft: pose, transit } = shot;
@@ -237,6 +238,7 @@ export function createBasin(
         ...wake.update(eye, time, shot.onboard ? undefined : pose, shot.resetHistory),
         ...(pose && !shot.onboard ? craft.batches : []),
       ];
+      displayed = batches;
       stage.render(frame, {
         time,
         camera,
@@ -258,6 +260,11 @@ export function createBasin(
     async function settle() {
       await pending;
       await Promise.all([relief.settle(), scans.settle()]);
+    }
+    async function stats() {
+      const { visibleByBatch, ...stats } = await renderer.readStats();
+      const geometry = await scans.measure(displayed, visibleByBatch);
+      return { ...inspect(), ...stats, geometry };
     }
     function inspect() {
       return {
@@ -283,6 +290,7 @@ export function createBasin(
       render,
       settle,
       inspect,
+      stats,
       partition: districts.partition,
       follow: districts.follow,
       boxes: [...districts.boxes, ...stationHulls(heightAt)],
