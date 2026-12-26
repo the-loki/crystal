@@ -85,11 +85,15 @@ function makeScene(
 透视相机近裁面贴近驾驶舱、远裁面仍需显示山城时，正向深度难以区分远处相邻的面。可以在创建视图和相机时同时指定 `invertedDepth: true`。直接使用 `Renderer` 时也通过构造参数开启。渲染器拒绝方向不匹配的相机。
 
 ```ts
-const view = new SceneView(device, format, { invertedDepth: true })
+const view = new SceneView(device, format, { invertedDepth: true });
 const eye = camera({
-  position: [0, 1.4, -3], target: [0, 1.3, 5],
-  aspect: width / height, near: 0.076, far: 3950, invertedDepth: true,
-})
+  position: [0, 1.4, -3],
+  target: [0, 1.3, 5],
+  aspect: width / height,
+  near: 0.076,
+  far: 3950,
+  invertedDepth: true,
+});
 ```
 
 相机直接构造近面为 1、远面为 0 的投影。主深度使用 `depth32float`，清除为 0，测试取较大值。天空落在 0，太阳阴影仍用各自的正向投影。自定义渲染通道通过 `screen.camera.invertedDepth` 或 `temporal.invertedDepth` 判断设备深度的方向，逆投影时直接使用原始深度。自定义矩阵也必须标记其实际方向。两个完全重合的面仍应在建模时处理。
@@ -144,7 +148,7 @@ function draw(frame, target, jitter, cameraCut) {
 
 | 输出          | 数据含义                                                                                    |
 | ------------- | ------------------------------------------------------------------------------------------- |
-| `depth`       | `depth32float`，保留设备深度。正向近面 0、天空 1，反向近面 1、天空 0。                          |
+| `depth`       | `depth32float`，保留设备深度。正向近面 0、天空 1，反向近面 1、天空 0。                      |
 | `motion`      | `rg16float`，当前可见表面投向前帧的位置减去当前位置，以渲染像素为单位，右和下为正，不扩张。 |
 | `jitter`      | 施加在当前投影上的渲染像素偏移，向右向下为正，每轴在 −0.5 至 0.5 内，默认零。               |
 | `preExposure` | 正值，取自 `environment.exposure`，默认 1。                                                 |

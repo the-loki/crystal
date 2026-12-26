@@ -13,12 +13,13 @@ import {
   type RaceStep,
   race,
   racer,
+  roadPose,
   type Session,
   sectors,
   session,
   spawn,
 } from "./field.ts";
-import { courseLength, distanceToRoad, road, station } from "./road.ts";
+import { courseLength, road } from "./road.ts";
 
 export * from "./field.ts";
 
@@ -127,10 +128,8 @@ function readDriver(step: RaceStep, id: number, s: Session) {
   const p = step.world.require(id, pose),
     r = step.world.require(id, racer);
   const telemetry = step.world.require(id, vehicleState);
-  const [x, y, z, w] = p.rotation;
   const previous = r.distance;
-  const distance = station(p.position, previous);
-  const lane = distanceToRoad(p.position, distance);
+  const { distance, lane, heading } = roadPose(p, previous);
   const center = road(distance);
   const height = p.position[1] - center.y - center.bank * lane;
   // Do not award a split for a discontinuous pose or progress outside the guard rails.
@@ -145,7 +144,7 @@ function readDriver(step: RaceStep, id: number, s: Session) {
   r.speed = telemetry.speed;
   r.peak = Math.max(r.speed, r.peak);
   r.lane = lane;
-  r.heading = Math.atan2(2 * (x * z + y * w), 1 - 2 * (x * x + y * y));
+  r.heading = heading;
   if (s.phase === "race" || s.phase === "finish") {
     if (r.index === 0 && !r.done) milestone(step, s, r, previous);
     if (r.distance >= courseLength && !r.done) {

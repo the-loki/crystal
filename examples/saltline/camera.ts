@@ -1,6 +1,7 @@
 import { camera, type Vec3 } from "@crystal/geometry";
+import type { Pose } from "@crystal/physics";
 import { clamp } from "./driving.ts";
-import { chassisHeight, type Driver, type Session } from "./field.ts";
+import { chassisHeight, type Driver, roadPose, type Session } from "./field.ts";
 import { smooth } from "./islands.ts";
 import { road } from "./road.ts";
 
@@ -130,4 +131,10 @@ export function raceCamera(s: Session, p: Driver, origin: Vec3, aspect: number) 
     near: 0.076,
     far: 3950,
   });
+}
+
+export function chaseView(s: Session, p: Driver, pose: Pose, aspect: number, lag: number) {
+  const driver = { ...p, ...roadPose(pose, p.distance) };
+  const now = { ...s, clock: Math.max(0, s.clock - lag), summary: Math.max(0, s.summary - lag) };
+  return { camera: raceCamera(now, driver, pose.position, aspect), distance: driver.distance };
 }
