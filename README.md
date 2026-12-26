@@ -4,7 +4,7 @@
 
 [![Crystal 示例集，夕阳下的千灯山与三个可玩场景](docs/images/gallery.webp)](examples/momiji/README.md)
 
-[实机截图](https://github.com/the-loki/crystal/issues/1#issuecomment-8085348739) · [从一个场景开始](docs/engine.md) · [智能体操作](docs/agent.md) · [验收清单](docs/acceptance.md) · [能力规划](docs/roadmap.md) · [调研地图](https://github.com/the-loki/crystal/issues/1)
+[2K 试玩录像](docs/recording.md#试玩录像) · [实机截图](https://github.com/the-loki/crystal/issues/1#issuecomment-8085348739) · [从一个场景开始](docs/engine.md) · [智能体操作](docs/agent.md) · [验收清单](docs/acceptance.md) · [能力规划](docs/roadmap.md) · [调研地图](https://github.com/the-loki/crystal/issues/1)
 
 ## 试玩
 
@@ -15,7 +15,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-打开 [127.0.0.1:4173](http://127.0.0.1:4173/) 即可切换示例。支持键盘、鼠标和触屏。按左右键在示例之间切换，打开「查看实机截图」可浏览日夜和[竖屏视图](docs/images/gallery-phone.webp)。服务仅绑定本机。远程托管需要 HTTPS，运行时没有 WebGL 回退。
+打开 [127.0.0.1:4173](http://127.0.0.1:4173/) 即可切换示例。支持键盘、鼠标和触屏。按 V 启用音效。按左右键在示例之间切换，打开「查看实机截图」可浏览日夜和[竖屏视图](docs/images/gallery-phone.webp)。服务仅绑定本机。远程托管需要 HTTPS，运行时没有 WebGL 回退。
 
 | [千灯山](examples/momiji/README.md)                                                                                | [宵祭](examples/pinball/README.md)                                                                         | [潮光](examples/tidelight/README.md)                                                                 |
 | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
