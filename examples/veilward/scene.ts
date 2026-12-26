@@ -104,7 +104,13 @@ function production(game: Game, stage: Stage, art: Library) {
       const alpha = game.inspect().paused ? 1 : frame.alpha;
       const time = Math.max(0, frame.time + (alpha - 1) / game.hz);
       const actors = cast(world, time, alpha);
-      const { camera, target } = frameCamera(s, actors.hero, frame.width / frame.height, alpha);
+      const { camera, target } = frameCamera(
+        s,
+        actors.hero,
+        frame.width / frame.height,
+        alpha,
+        actors.foes[5],
+      );
       const key = `${s.revision}.${finishing(s) ? "play" : s.phase}`;
       const resetHistory = key !== cut || Math.abs(time - previous) > 0.125;
       const batches = valleyScene.update(s, camera.position, time);
