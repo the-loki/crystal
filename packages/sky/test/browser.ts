@@ -343,4 +343,5 @@ export * from "./aerial.ts";
 export * from "./aerial-view.ts";
 export * from "./optics.ts";
 export * from "./shadows.ts";
+export * from "./thunderheads.ts";
 export * from "./weather.ts";
