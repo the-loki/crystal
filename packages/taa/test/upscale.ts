@@ -1,0 +1,463 @@
+import { Catalog } from "@crystal/agent";
+import { submitCommands } from "@crystal/gpu";
+import { tracePasses } from "@crystal/graph";
+import type { Frame } from "@crystal/renderer";
+import { BudgetError, Memory } from "@crystal/resources";
+import { TemporalUpscaler } from "@crystal/taa";
+import { taaOperations } from "@crystal/taa/agent";
+import { check, matrix, scene } from "./scene.ts";
+
+type Options = {
+  width?: number;
+  height?: number;
+  reactive?: GPUTexture;
+  motionReady?: boolean;
+};
+
+function setup(device: GPUDevice, memory = new Memory()) {
+  const test = scene(device);
+  const tsr = new TemporalUpscaler(device, { memory });
+  const { post, target } = test;
+  function record(encoder: GPUCommandEncoder, frame: Partial<Frame> = {}, options: Options = {}) {
+    const w = frame.width ?? 32,
+      h = frame.height ?? 32;
+    const { width = 64, height = 64, reactive } = options;
+    const view = tsr.source(w, h);
+    const color = tsr.sourceTexture();
+    const jitter = tsr.jitter(w, h, width, height);
+    const { inputs } = test.record(
+      encoder,
+      { width: w, height: h, jitter, ...frame },
+      { view, color },
+    );
+    post.source(width, height);
+    tsr.resolveTo(
+      encoder,
+      color,
+      options.motionReady ? { ...inputs, reset: false } : inputs,
+      post.sourceTexture(),
+      reactive ? { reactive } : {},
+    );
+    post.render(encoder, target.createView());
+  }
+  function draw(frame?: Partial<Frame>, options?: Options) {
+    submitCommands(device, (encoder) => record(encoder, frame, options));
+  }
+  async function destroy() {
+    tsr.destroy();
+    tsr.destroy();
+    await test.destroy();
+    check(memory.status().count === 0, "Temporal super resolution retained memory");
+  }
+  return { ...test, tsr, draw, record, memory, destroy };
+}
+
+function readDisplay(device: GPUDevice, target: GPUTexture) {
+  const buffer = device.createBuffer({
+    size: 64 * 64 * 4,
+    usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
+  });
+  return {
+    async read() {
+      submitCommands(device, (encoder) =>
+        encoder.copyTextureToBuffer({ texture: target }, { buffer, bytesPerRow: 256 }, [64, 64]),
+      );
+      await buffer.mapAsync(GPUMapMode.READ);
+      const data = new Uint8Array(buffer.getMappedRange()).filter((_, i) => i % 4 === 0);
+      buffer.unmap();
+      return data;
+    },
+    destroy: () => buffer.destroy(),
+  };
+}
+
+function reference() {
+  const result = new Uint8Array(4096);
+  for (let y = 10; y < 54; y++)
+    for (let x = 8; x < 56; x++) {
+      let hits = 0;
+      for (let i = 0; i < 16; i++)
+        for (let j = 0; j < 16; j++) {
+          if ((x - 8 + (i + 0.5) / 16) * 44 <= (y - 10 + (j + 0.5) / 16) * 48) hits++;
+        }
+      const c = (2 * hits) / 256;
+      const mapped = (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14);
+      result[64 * y + x] = Math.round(
+        255 * (mapped <= 0.0031308 ? 12.92 * mapped : 1.055 * mapped ** (1 / 2.4) - 0.055),
+      );
+    }
+  return result;
+}
+
+function difference(a: Uint8Array, b: Uint8Array) {
+  return a.reduce((sum, c, i) => sum + Math.abs(c - b[i]), 0);
+}
+
+export async function checkTSRReconstruction(device: GPUDevice) {
+  const { tsr, post, target, draw, destroy } = setup(device);
+  const baseline = scene(device);
+  const display = readDisplay(device, target);
+  const phases = new Set<string>();
+  try {
+    submitCommands(device, (encoder) => {
+      baseline.record(encoder, { width: 32, height: 32, jitter: [0, 0] });
+      baseline.post.render(encoder, target.createView(), { upscale: true });
+    });
+    const expected = reference();
+    const spatial = difference(expected, await display.read());
+    const first = tsr.jitter(32, 32, 64, 64).join();
+    for (let n = 0; n < 32; n++) {
+      const offset = tsr.jitter(32, 32, 64, 64).join();
+      check(
+        offset === tsr.jitter(32, 32, 64, 64).join(),
+        "Inspecting jitter advanced the sequence",
+      );
+      phases.add(offset);
+      draw();
+    }
+    check(
+      phases.size === 32 && first === tsr.jitter(32, 32, 64, 64).join(),
+      "Unexpected 2x jitter sequence",
+    );
+    let previous = await display.read(),
+      error = 0,
+      variation = 0;
+    for (let n = 0; n < 32; n++) {
+      draw();
+      const current = await display.read();
+      variation += difference(current, previous);
+      error += difference(expected, current);
+      previous = current;
+    }
+    error /= 32;
+    variation /= 32;
+    console.log("TSR 32 to 64", JSON.stringify({ spatial, error, variation }));
+    check(
+      error < spatial * 0.4 && variation < spatial * 0.05,
+      "Fine edges did not improve over spatial upscaling",
+    );
+    const pixel = await tsr.readPixel(18, 42);
+    check(pixel.color[0] > 1.99 && pixel.age > 1, "HDR radiance or history was lost");
+    check(
+      post.sourceTexture().width === 64 && tsr.sourceTexture().width === 32,
+      "Unexpected output size",
+    );
+  } finally {
+    display.destroy();
+    await baseline.destroy();
+    await destroy();
+  }
+}
+
+export async function checkTSRMotion(device: GPUDevice) {
+  const { tsr, square, draw, destroy } = setup(device);
+  const ground = matrix(0, 0, 0.75);
+  ground[0] = ground[5] = 5;
+  const back = {
+    mesh: square,
+    instances: [{ model: ground, motionId: "back", tint: [0, 0, 1] as const, emissive: 1 }],
+  };
+  function pose(x: number, y: number) {
+    return {
+      batches: [
+        back,
+        {
+          mesh: square,
+          instances: [{ model: matrix(x, y, 0.25), motionId: "front", emissive: 3 }],
+        },
+      ],
+    };
+  }
+  try {
+    for (let i = 0; i < 20; i++) draw(pose(-0.25, 0));
+    draw(pose(0.25, 0.125));
+    const revealed = await tsr.readPixel(24, 32);
+    check(
+      revealed.age === 1 && revealed.color[0] === 0 && revealed.color[2] === 1,
+      "A departing object left a trail",
+    );
+    const tracked = await tsr.readPixel(44, 24);
+    check(tracked.age > 1 && tracked.color[0] === 3, "Velocity was not scaled to the output grid");
+    const camera = { position: [-0.25, -0.25, -1], viewProjection: matrix(0.25, 0.25) } as const;
+    draw({ ...pose(0.25, 0.125), camera });
+    check((await tsr.readPixel(51, 16)).age > 1, "Camera movement lost object correspondence");
+    draw({ camera, batches: [back] });
+    const gone = await tsr.readPixel(51, 16);
+    check(gone.age === 1 && gone.color[0] === 0, "Removed geometry retained stale history");
+    draw({ ...pose(0.25, 0.125), resetHistory: true });
+    check(
+      tsr.inspect().lastReset === "renderer" && (await tsr.readPixel(42, 24)).age === 1,
+      "Cut did not reset history",
+    );
+    draw({ ...pose(0.25, 0.125), environment: { exposure: 4 } });
+    check((await tsr.readPixel(42, 24)).color[0] === 12, "History ignored pre-exposure");
+  } finally {
+    await destroy();
+  }
+}
+
+export async function checkTSRReactive(device: GPUDevice) {
+  const { tsr, draw, destroy } = setup(device);
+  const reactive = device.createTexture({
+    size: [32, 32],
+    format: "r8unorm",
+    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+  });
+  const catalog = new Catalog();
+  const remove = catalog.install(taaOperations(tsr, "view.tsr"));
+  try {
+    device.queue.writeTexture(
+      { texture: reactive },
+      new Uint8Array(32 * 32).fill(255, 32 * 16),
+      { bytesPerRow: 32 },
+      [32, 32],
+    );
+    for (let i = 0; i < 16; i++) draw();
+    draw({}, { reactive });
+    const lower = await tsr.readPixel(18, 42),
+      upper = await tsr.readPixel(16, 26);
+    check(
+      lower.age === 1 && upper.age > 1 && tsr.inspect().reactive,
+      "Reactive mask failed to isolate history rejection",
+    );
+    const read = catalog.connect(["read"]),
+      debug = catalog.connect(["debug"]),
+      edit = catalog.connect(["write"]);
+    check(
+      (await read.invoke("view.tsr.stats")).ok && !(await read.invoke("view.tsr.reset")).ok,
+      "TSR permissions do not match",
+    );
+    check(
+      (await debug.invoke("view.tsr.sample", { x: 62, y: 62 })).ok,
+      "Cannot inspect full-resolution history",
+    );
+    check(
+      (await edit.invoke("view.tsr.reset")).ok && !tsr.inspect().valid,
+      "Cannot reset temporal upscaling",
+    );
+    draw();
+    check(
+      !tsr.inspect().reactive && (await tsr.readPixel(18, 42)).age === 1,
+      "Reset or mask removal left stale data",
+    );
+  } finally {
+    remove();
+    reactive.destroy();
+    await destroy();
+  }
+}
+
+function expectFailure(run: () => unknown, kind: new (message?: string) => Error) {
+  try {
+    run();
+  } catch (error) {
+    if (error instanceof kind) return;
+    throw error;
+  }
+  throw Error("Invalid temporal frame was accepted");
+}
+
+export async function checkTSRResize(device: GPUDevice) {
+  const { tsr, draw, record, destroy } = setup(device);
+  const output = { width: 67, height: 45 };
+  const input = { width: 33, height: 23 };
+  try {
+    draw(input, output);
+    for (let n = 1; n < tsr.inspect().phaseCount; n++) draw(input, output);
+    const before = tsr.inspect();
+    check(
+      before.historyBytes === 67 * 45 * 24 &&
+        before.sourceBytes === 33 * 23 * 8 &&
+        before.renderHeight === 23,
+      "Odd-sized history mismatch",
+    );
+    check((await tsr.readPixel(66, 44)).age > 1, "Bottom-right history texel was lost");
+    draw({ width: 42, height: 28 }, output);
+    check(
+      tsr.inspect().inputChange === "reset" && tsr.inspect().sinceReset === 1,
+      "Renderer reset ignored while changing scale",
+    );
+    for (let i = 0; i < 6; i++) draw({ width: 42, height: 28 }, output);
+    draw(input, { ...output, motionReady: true });
+    check(
+      tsr.inspect().inputChange === "reproject" && (await tsr.readPixel(14, 30)).age > 1,
+      "Valid cross-scale motion discarded",
+    );
+    draw({ width: 1, height: 1 }, { width: 1, height: 1 });
+    check(
+      tsr.inspect().lastReset === "resize" && (await tsr.readPixel(0, 0)).age === 1,
+      "Output resize retained history",
+    );
+    const reason = Error("Post failed");
+    const frames = tsr.inspect().frames;
+    try {
+      submitCommands(device, (encoder) => {
+        record(encoder);
+        throw reason;
+      });
+    } catch (error) {
+      if (error !== reason) throw error;
+    }
+    check(
+      tsr.inspect().frames === frames &&
+        !tsr.inspect().valid &&
+        tsr.inspect().lastReset === "aborted",
+      "Unsubmitted history survived",
+    );
+    draw();
+    check((await tsr.readPixel(3, 4)).age === 1, "Cancelled view reused stale data");
+  } finally {
+    await destroy();
+  }
+}
+
+export async function checkTSRBudget(device: GPUDevice) {
+  const { tsr, draw, record, memory, destroy } = setup(device, new Memory({ vram: 110000 }));
+  try {
+    expectFailure(() => tsr.sourceTexture(), Error);
+    expectFailure(() => tsr.source(0, 5), RangeError);
+    expectFailure(() => tsr.jitter(32, 32, 63, 20), RangeError);
+    expectFailure(() => tsr.jitter(32, 32, 96, 56), RangeError);
+    const view = tsr.source(32, 32);
+    check(tsr.source(32, 32) === view, "Stable source views were recreated");
+    const color = tsr.sourceTexture();
+    const usage =
+      GPUTextureUsage.RENDER_ATTACHMENT |
+      GPUTextureUsage.TEXTURE_BINDING |
+      GPUTextureUsage.COPY_SRC |
+      GPUTextureUsage.COPY_DST;
+    check((color.usage & usage) === usage, "Low-resolution source cannot be shared");
+    draw();
+    const budget = memory.status().vram.used;
+    check(budget === 64 * 64 * 24 + 32 * 32 * 8 + 16, "Unexpected TSR resource count");
+    expectFailure(() => tsr.source(128, 128), BudgetError);
+    check(
+      tsr.sourceTexture() === color && memory.status().vram.used === budget,
+      "Failed allocation displaced the old source",
+    );
+    const encoder = device.createCommandEncoder();
+    expectFailure(() => record(encoder, {}, { width: 128, height: 128 }), BudgetError);
+    device.queue.submit([encoder.finish()]);
+    check(
+      !tsr.inspect().valid && memory.status().vram.used === budget,
+      "Oversized history was retained",
+    );
+    draw();
+    const pending = tsr.readPixel(6, 5);
+    tsr.destroy();
+    check(
+      memory.status().vram.pending >= budget,
+      "Released GPU resources before the queue drained",
+    );
+    check((await pending).age === 1, "Destroy interrupted an in-flight sample");
+    expectFailure(() => tsr.source(32, 32), Error);
+    check(tsr.inspect().sourceBytes === 0, "Source survived destroy");
+  } finally {
+    await destroy();
+  }
+}
+
+export async function checkTSRThinFeature(device: GPUDevice) {
+  const { tsr, square, draw, destroy } = setup(device);
+  const line = matrix((20.5 - 32) / 32, 0, 0.25);
+  line[0] = 1 / 16;
+  line[5] = 2;
+  const frame = {
+    batches: [{ mesh: square, instances: [{ motionId: "line", model: line, emissive: 2 }] }],
+  };
+  try {
+    for (let n = 0; n < 32; n++) draw(frame);
+    let hits = 0,
+      edge = 0;
+    for (let n = 0; n < 32; n++) {
+      draw(frame);
+      const sample = await tsr.readPixel(20, 30);
+      if (sample.color[0] > 1.5) {
+        hits++;
+        check(sample.depth === 0.25, "Thin-line tracking changed the public depth");
+      }
+      edge += (await tsr.readPixel(21, 30)).color[0];
+    }
+    console.log("TSR thin line", JSON.stringify({ hits, edge }));
+    check(
+      hits >= 28 && edge < 5,
+      "A static one-pixel line flickered or spread across output pixels",
+    );
+    draw({ batches: [] });
+    draw({ batches: [] });
+    check((await tsr.readPixel(20, 30)).color[0] === 0, "Subpixel retention left a trail");
+  } finally {
+    await destroy();
+  }
+}
+
+export async function checkTSRExternal(device: GPUDevice) {
+  const external = scene(device);
+  const memory = new Memory();
+  const tsr = new TemporalUpscaler(device, { memory });
+  const mask = device.createTexture({
+    size: [31, 31],
+    format: "r8unorm",
+    usage: GPUTextureUsage.TEXTURE_BINDING,
+  });
+  const output = device.createTexture({
+    size: [64, 64],
+    format: "rgba16float",
+    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+  });
+  const passNames: string[] = [];
+  try {
+    submitCommands(device, (encoder) => {
+      const { color, inputs } = external.record(encoder, {
+        width: 32,
+        height: 32,
+        jitter: tsr.jitter(32, 32, 64, 64),
+      });
+      expectFailure(() => tsr.resolveTo(encoder, color, inputs, color), RangeError);
+      expectFailure(() => tsr.resolveTo(encoder, color, inputs, external.target), RangeError);
+      for (const reactive of [mask, color]) {
+        expectFailure(
+          () => tsr.resolveTo(encoder, color, inputs, output, { reactive }),
+          RangeError,
+        );
+      }
+      check(
+        !tsr.inspect().valid && tsr.inspect().historyBytes === 0,
+        "Invalid inputs allocated history",
+      );
+      tracePasses(
+        () => {},
+        () => tsr.resolveTo(encoder, color, inputs, output),
+        {
+          encoder,
+          write(name) {
+            passNames.push(name);
+            return undefined;
+          },
+        },
+      );
+    });
+    check(passNames.join() === "TSR reconstruct", "Missing or repeated GPU timing marker");
+    check(
+      tsr.inspect().sourceBytes === 0 && tsr.inspect().width === 64,
+      "External input was allocated twice",
+    );
+    check((await tsr.readPixel(20, 42)).color[0] === 2, "Borrowed scene did not accumulate");
+    tsr.destroy();
+    submitCommands(device, (encoder) => {
+      for (const texture of [output, external.post.sourceTexture()]) {
+        encoder
+          .beginRenderPass({
+            colorAttachments: [{ view: texture.createView(), loadOp: "clear", storeOp: "store" }],
+          })
+          .end();
+      }
+    });
+  } finally {
+    tsr.destroy();
+    output.destroy();
+    mask.destroy();
+    await external.destroy();
+  }
+  check(memory.status().count === 0, "External-source upscaler leaked history");
+}

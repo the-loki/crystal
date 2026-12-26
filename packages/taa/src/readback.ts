@@ -8,6 +8,7 @@ export async function readPixel(
   slot: { color: GPUTexture; depth: GPUTexture },
   x: number,
   y: number,
+  label: "TAA" | "TSR",
 ) {
   const { color, depth } = slot;
   if (
@@ -19,7 +20,7 @@ export async function readPixel(
     y >= color.height
   )
     throw RangeError("Expected integer pixel coordinates within the history");
-  const reservation = memory?.reserve("TAA sample", { ram: 12, vram: 12 });
+  const reservation = memory?.reserve(`${label} sample`, { ram: 12, vram: 12 });
   let buffer: Optional<GPUBuffer>;
   try {
     buffer = device.createBuffer({
@@ -34,7 +35,13 @@ export async function readPixel(
     await buffer.mapAsync(GPUMapMode.READ);
     const bytes = buffer.getMappedRange();
     const [r, g, b, age] = new Float16Array(bytes, 0, 4);
-    return { x, y, color: [r, g, b] as const, age, depth: new Float32Array(bytes, 8, 1)[0] };
+    return {
+      x,
+      y,
+      color: [r, g, b] as const,
+      age,
+      depth: Math.abs(new Float32Array(bytes, 8, 1)[0]),
+    };
   } finally {
     buffer?.destroy();
     reservation?.release(buffer ? device.queue.onSubmittedWorkDone() : undefined);

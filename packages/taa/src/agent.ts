@@ -1,7 +1,7 @@
 import { operation, schema as s } from "@crystal/agent";
-import type { TemporalAA } from "./index.ts";
+import type { TemporalView } from "./view.ts";
 
-export function taaOperations(taa: TemporalAA, prefix = "taa") {
+export function taaOperations(taa: TemporalView, prefix = "taa") {
   const coordinate = s.integer({ minimum: 0 });
   return [
     operation({
@@ -14,7 +14,8 @@ export function taaOperations(taa: TemporalAA, prefix = "taa") {
     operation({
       id: `${prefix}.sample`,
       permission: "debug",
-      summary: "Sample linear HDR color, effective history age and nearest depth at a render pixel",
+      summary:
+        "Sample linear HDR color, effective history age and nearest depth at an output pixel",
       input: s.object({ x: coordinate, y: coordinate }),
       run: ({ x, y }) => taa.readPixel(x, y),
     }),
