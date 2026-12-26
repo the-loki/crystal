@@ -156,3 +156,31 @@ test("the objective, parry cue and boss label share the top edge without coverin
     }
   }
 });
+
+test("the restart control avoids the raised blade, chest, cloak and boots", () => {
+  for (const [w, h] of [
+    [390, 844],
+    [390, 600],
+    [400, 400],
+    [844, 390],
+    [640, 360],
+    [1024, 768],
+    [1440, 810],
+    [2560, 1440],
+    [3440, 1440],
+  ]) {
+    for (const touch of [true, false]) {
+      const v = viewport(w, h, touch);
+      const buttons = controls(v, { phase: "victory", hud: true, paused: false });
+      const [r] = buttons;
+      const x = r.x + r.width / 2;
+      assert.ok(
+        v.portrait ? r.y > v.h * 0.864 : r.x + r.width < v.w * 0.46,
+        JSON.stringify({ w, h, touch, r }),
+      );
+      assert.ok(v.portrait ? x === v.w / 2 : x > v.w * 0.22 && x < v.w * 0.31);
+      assert.equal(hit(buttons, x * v.scale, (r.y + r.height / 2) * v.scale, v.scale), "restart");
+      assert.equal(hit(buttons, (v.portrait ? 0.5 : 0.72) * w, 0.64 * h, v.scale), undefined);
+    }
+  }
+});

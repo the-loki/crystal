@@ -1,6 +1,6 @@
 import { actions as drawActions } from "./actions.ts";
 import { battle, clock, shrines } from "./battle.ts";
-import { type Button, type HudState, type View, wardRank } from "./layout.ts";
+import { type Button, type HudState, results, type View, wardRank } from "./layout.ts";
 import { bone, deep, gold, ink, jade, type Paint, rose, tint } from "./paint.ts";
 
 function gem(p: Paint, x: number, y: number, h: number) {
@@ -153,9 +153,7 @@ const gestures = [
 
 function veil(p: Paint, v: View, s: HudState) {
   const { w, h } = v;
-  if (s.phase === "victory" && !s.paused && !v.portrait) {
-    p.fade(0, 0, w, h, tint(ink, 0.72), tint(ink, 0.19), "horizontal");
-  } else p.rect(0, 0, w, h, tint(ink, s.paused ? 0.658 : 0.56));
+  p.rect(0, 0, w, h, tint(ink, s.paused ? 0.658 : 0.56));
   p.glow(w / 2, h / 2, w * 0.53, h * 0.91, tint(ink, 0.88));
   if (!s.paused && s.phase === "down")
     p.fade(0, 0, w, h, tint(rose, 0), tint(rose, 0.14), "radial");
@@ -226,32 +224,90 @@ function fallen(p: Paint, v: View, s: HudState, b: Button) {
   primary(p, b, s.touch, s.time);
 }
 
-function victory(p: Paint, v: View, s: HudState, b: Button) {
-  const { w, h, compact, portrait } = v;
-  const center = w / 2;
-  const k = portrait ? 0.735 : compact ? 0.61 : 1;
-  const seal = h * (portrait ? 0.334 : 0.375);
+function salute(p: Paint, v: View, s: HudState) {
+  const { w, h, portrait } = v;
+  const { x, y, width, k } = results(v);
+  if (portrait) {
+    p.fade(0, 0, w, h * 0.394, tint(ink, 0.99), tint(ink, 0), "vertical");
+    p.fade(0, h * 0.844, w, h * 0.156, tint(ink, 0), tint(ink, 0.89), "vertical");
+    p.glow(x, y, w * 0.74, h * 0.194, tint(ink, 0.952));
+  } else {
+    p.fade(0, 0, w * 0.623, h, tint(ink, 0.935), tint(ink, 0));
+    p.glow(x, y + h * 0.07, w * 0.347, h * 0.789, tint(ink, 0.94));
+    p.art(p.wheel, x, y, width * 1.27, width * 1.27, tint(gold, 0.063), -s.time * 0.022);
+  }
+  const size = (portrait ? 142 : 231) * k;
+  const heading = y - (portrait ? 113 : 167) * k;
+  p.text(
+    "Vigil complete",
+    x,
+    heading,
+    (portrait ? 42 : 53) * k,
+    bone,
+    "center",
+    2.76 * k,
+    width * 0.953,
+  );
   const rank = wardRank(s.elapsed, s.deaths, s.best);
-  p.text("Vigil complete", center, seal - 148 * k, 47 * k, bone, "center", 2.68 * k, w * 0.91);
-  p.glow(center, seal, 182 * k, 157 * k, tint(jade, 0.142));
-  p.art(p.wheel, center, seal, k * 213, k * 213, gold, s.time * 0.081);
-  p.text(rank, center, seal, 79 * k, bone);
-  p.icon("star", center, seal - 92 * k, 24 * k, jade);
-  const y = seal + 142 * k;
-  const width = portrait ? w * 0.86 : compact ? 496 : 734;
-  rule(p, center, y - 21 * k, width);
-  const values = [clock(s.elapsed), s.kills, s.best, s.deaths];
-  ["Time", "Defeated", "Best chain", "Falls"].forEach((name, i) => {
-    const x = center + (i - 1.5) * width * 0.25;
-    p.text(String(values[i]), x, y + 14 * k, 34 * k, bone, "center", 0.5 * k, width * 0.218);
-    p.text(name, x, y + 48 * k, 18 * k, gold, "center", 0.28 * k, width * 0.218);
+  const age = s.salute?.age ?? 2;
+  const progress = Math.min(1, age * 0.831);
+  const turn = (1 - progress) ** 3;
+  const stamp = Math.exp(-((age - 1.23) ** 2) * 37);
+  const rim = size * (1.01 - 0.139 * turn + 0.051 * stamp);
+  p.glow(x, y, rim * 0.83, rim * 0.772, tint(jade, 0.156 + 0.23 * stamp));
+  p.arc(x, y, size * 0.29, size * 0.288, tint(ink, 0.757));
+  p.art(p.wheel, x, y, rim, rim, gold, turn * 2.87 + s.time * 0.086);
+  p.arc(x, y, rim * 0.46, 1.64 * k, jade, progress, tint(gold, 0.62));
+  for (const side of [-1, 1]) {
+    const end = side * width * 0.413;
+    p.line(x + side * rim * 0.542, y, x + end, y, tint(gold, 0.696), 0.9);
+    p.diamond(x + end, y, 3.83 * k, gold);
+    p.diamond(x + end * 0.939, y, 2.4 * k, jade);
+  }
+  p.icon("star", x, y - rim * 0.46, rim * (0.126 + 0.067 * stamp), jade);
+  p.icon("jewel", x, y + rim * 0.46, rim * 0.116, jade);
+  p.text(rank, x, y - size * 0.009, size * (0.381 - 0.074 * turn + 0.043 * stamp), bone);
+}
+
+function victory(p: Paint, v: View, s: HudState, b: Button) {
+  salute(p, v, s);
+  const { x, y, width, k } = results(v);
+  const row = y + (v.portrait ? 101 : 164) * k;
+  const age = s.salute?.age ?? 2;
+  p.ink(x, row + 15 * k, width * 1.243, 87 * k, tint(ink, 0.61));
+  rule(p, x, row - (v.portrait ? 17 : 27) * k, width * 0.932);
+  const values = [clock(s.elapsed), s.kills, s.salute?.parries ?? 0, s.best, s.deaths];
+  ["Time", "Defeated", "Parries", "Best chain", "Falls"].forEach((name, i) => {
+    const cell = x + (i - 2) * width * 0.2;
+    const t = 1 - Math.min(1, Math.max(0, (age - 0.067 - i * 0.072) * 2.86));
+    const rise = (v.portrait ? 4 : 11) * k * t * t;
+    p.text(
+      String(values[i]),
+      cell,
+      row + 6 * k + rise,
+      35 * k,
+      tint(bone, 1 - t),
+      "center",
+      0.53 * k,
+      width * 0.176,
+    );
+    p.text(
+      name,
+      cell,
+      row + 39 * k + rise,
+      19.4 * k,
+      tint(gold, 1 - t),
+      "center",
+      0.26 * k,
+      width * 0.185,
+    );
   });
   primary(p, b, s.touch, s.time);
 }
 
 export function compose(p: Paint, v: View, s: HudState, buttons: Button[]) {
   if (!s.hud && !s.paused) return drawActions(p, v, s, buttons);
-  if (s.paused || s.phase === "down" || s.phase === "victory") veil(p, v, s);
+  if (s.paused || s.phase === "down") veil(p, v, s);
   if (s.paused) return pause(p, v, s, buttons);
   if (s.phase === "title") return title(p, v, s, buttons[0]);
   if (s.phase === "down") return fallen(p, v, s, buttons[0]);
