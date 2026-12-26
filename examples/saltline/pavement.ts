@@ -129,3 +129,12 @@ export const runoff = /* wgsl */ `
      s.coatRoughness=.147;
    }
 `;
+
+// At speed the distant aggregate shrinks beneath a pixel. Carry the lost
+// normal variance into the specular lobe, leaving wet shoulders intact.
+export const microfacetWidth = /* wgsl */ `
+   let grazing=1.-smoothstep(.105,.532,abs(dot(unit(frame.eye.xyz-f.world),f.normal)));
+   let lost=grazing*(.704+.296*smoothstep(.008,.091,footprint));
+   let variance=.239*lost*(1.-saturate(s.coat*3.));
+   s.roughness=min(.933,sqrt(s.roughness*s.roughness+variance));
+`;
