@@ -264,3 +264,26 @@ test("A failed frame upload never marks that camera sample as current", () => {
   assert.equal(rain.batches[0].instances.length, 1);
   rain.destroy();
 });
+
+test("footfalls throw spray from the planted sole and leave fading rings on wet stone", () => {
+  const { renderer } = stage(),
+    rain = createRain(renderer);
+  const draw = (time: number) => {
+    rain.update(eye, aim, time, 0.75);
+    return { ...rain.stats };
+  };
+  const at = 1.19;
+  const rest = draw(at);
+  rain.footprint([0.13, 0, -25], 1.1, 0.16, 1);
+  const wet = draw(at);
+  assert.ok(wet.ripples > rest.ripples);
+  assert.ok(wet.splashes > rest.splashes + 10);
+  assert.equal(wet.discarded, 0);
+  rain.reset();
+  assert.deepEqual(draw(at), rest);
+  rain.footprint([0.13, 0, -25], 1.1, 0.16, 1);
+  const gone = draw(1.9);
+  rain.reset();
+  assert.deepEqual(draw(1.9), gone);
+  rain.destroy();
+});
