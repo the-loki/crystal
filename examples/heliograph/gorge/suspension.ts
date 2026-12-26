@@ -109,3 +109,31 @@ export function suspension(yard: Yard) {
   yard.add(saddleBand(), bands, 1700, 4100);
   yard.add(socket(), links, 1700, 3600);
 }
+
+export function markers(yard: Yard) {
+  const f = new Frame();
+  for (const side of sides) {
+    for (let x = -704; x <= 704; x += 32) {
+      if (Math.abs(Math.abs(x) - halfSpan) < 28) continue;
+      const y = height(x);
+      f.block([x, y, side * 32.31], [1.53, 2.71, 0.59], ivory);
+      f.block([x, y, side * 27.69], [1.53, 2.71, 0.59], ivory);
+      f.block([x, 482.5, side * 31.95], [1.89, 0.71, 0.49], ivory);
+      f.block([x, 478.12, side * 28.24], [12.44, 0.57, 0.48], ivory);
+    }
+    for (let j = 0; j < 2; j++) {
+      const x = (j * 2 - 1) * halfSpan;
+      f.block([x, 648.62, side * 51.87], [17.4, 0.92, 0.53], ivory);
+      f.block([x, 653.66, side * 49.37], [17.4, 0.57, 0.74], ivory);
+      f.block([x, 689, side * 45.61], [7.71, 0.76, 0.72], ivory);
+    }
+  }
+  const row = yard.add(f.finish(), undefined, 1707, 6250);
+  row.castShadow = false;
+  return (progress: number) => {
+    const signal = row.instances[0];
+    if (signal.emissive === progress) return;
+    signal.emissive = progress;
+    row.revision++;
+  };
+}

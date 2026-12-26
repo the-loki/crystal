@@ -12,7 +12,7 @@ import { portals } from "./portals.ts";
 import { rail } from "./rail.ts";
 import { shelf } from "./shelf.ts";
 import { towers } from "./support.ts";
-import { suspension } from "./suspension.ts";
+import { markers, suspension } from "./suspension.ts";
 import { traffic } from "./traffic.ts";
 import { tram } from "./tram.ts";
 import { vanes } from "./vanes.ts";
@@ -65,6 +65,7 @@ export function createGorge(
     portals(yard);
     shelf(yard);
     const updatePad = weather(yard);
+    const guide = markers(yard);
     const wind = vanes(yard);
     const tracker = tracking(yard);
     const trains = rail(yard);
@@ -78,6 +79,7 @@ export function createGorge(
       visible.length = 0;
       lamps = illuminate(d, active);
       updatePad(active);
+      guide(active);
       wind(active);
       if (d < 5600) tracker(time, active, craft);
       if (d < 5100) trains(time);

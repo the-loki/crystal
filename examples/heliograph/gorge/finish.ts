@@ -1,4 +1,15 @@
 export const gorgeSurfaceWGSL = /* wgsl */ `
+if(materialVariant()==1707u){
+ let u=dot(f.world.xz-vec2f(-7768.,6392.),vec2f(.46947156,.88294759));
+ let progress=(u+720.)/1440.;
+ let state=smoothstep(-.013,.013,f.material.z-progress);
+ let wave=fract(progress-time*.32);
+ let strobe=1.-smoothstep(.03,.16,wave);
+ let guide=mix(vec3f(1.,.196,.023),vec3f(.026,.516,1.),state);
+ s.emission=guide*(1.26+strobe*5.93+.53*state);
+ s.albedo*=.12;
+ return s;
+}
 if(materialVariant()==1703u){
  let radius=uv.y*38.;
  let angle=uv.x*6.283185;

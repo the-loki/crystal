@@ -162,3 +162,26 @@ test("Canyon task lights fade outside the valley and take their state from the c
   assert.deepEqual(light(-7900, 1), high);
   span.destroy();
 });
+
+test("The amber obstruction chain turns cyan only behind the calibration sweep", () => {
+  const { build, paints, points } = inspect();
+  const span = build();
+  const marker = (active: number) => {
+    const row = span
+      .update(gorgeSite, 11, active, gorgeSite)
+      .find((row) => row.pbr && paints.get(row.pbr) === 1707);
+    assert.ok(row);
+    let left = -Infinity,
+      right = Infinity;
+    points([row], ([x, y, z]) => {
+      const u = 0.46947156 * (x + 7768) + 0.88294759 * (z - 6392);
+      left = Math.max(left, u);
+      right = Math.min(right, u);
+      assert.ok(y > 475);
+    });
+    assert.ok(left > 641 && right < -641);
+    return row.instances[0].emissive;
+  };
+  for (const progress of [0, 0.482, 1, 0]) assert.equal(marker(progress), progress);
+  span.destroy();
+});
