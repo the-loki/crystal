@@ -13,6 +13,8 @@ node --conditions=crystal scripts/verify-blocks.mjs examples/saltline/assets/cli
 
 使用空的输出目录。编译器读取受信任的本地 GLB，保留每个图元的原始属性和叶页三角形。打包器先合并相同顶点，按字段重排后无损压缩。根页单独成块，后续同层兄弟页一起存储。输出的 `bytes` 和 `sha256` 是目录的字节数和 Base64 摘要，需随应用固定，校验脚本也接受这两个值，顺序为摘要在前、字节数在后。将 `.cgb` 文件原样部署为二进制，避免使用 `Content-Encoding: gzip`。
 
+扫描文件有时会在相邻三角形上重复记录位置和 UV 完全相同、法线略有差异的顶点。对这类数据，可以给 `compileMesh` 传入 `weldNormalDegrees`，或在上述两个命令末尾加上允许的法线夹角，例如 `0.55`。默认值 0 保留原始数据。最大值为 5 度。只有位置、UV、颜色、透明度和切线一致的顶点才有机会共用第一条记录。法线必须非零，且与第一条记录的夹角在限值内。焊接后叶页保留原始三角形，法线允许在给定误差内变化。存在刻意设计的微小硬边或独立重叠表面时保留默认值。
+
 ```ts
 import { openBlocks, type BlockSource } from "@crystal/streaming";
 import { openVirtualMesh } from "@crystal/streaming/virtual";

@@ -101,26 +101,26 @@ function compress(data, max) {
   return { data: bytes, ref: { sha256, bytes: bounded(bytes.length, max) } };
 }
 
-export async function* compileSource(input, leafTriangles) {
+export async function* compileSource(input, leafTriangles, weldNormalDegrees) {
   bounded((await stat(input)).size, 64 * MiB);
   const glb = parseGLB(gunzipSync(await readFile(input), { maxOutputLength: 128 * MiB }));
   try {
     bounded(glb.primitives.length, limits.parts);
     for (const { mesh } of glb.primitives)
-      yield compileMesh(mesh, { leafTriangles, metric: "surface" });
+      yield compileMesh(mesh, { leafTriangles, metric: "surface", weldNormalDegrees });
   } finally {
     glb.destroy();
   }
 }
 
-async function pack(input, out, leafTriangles) {
+async function pack(input, out, leafTriangles, weldNormalDegrees) {
   const parts = [],
     written = new Set();
   let pages = 0,
     stored = 0,
     rootBytes = 0,
     decodedBytes = 0;
-  for await (const compiled of compileSource(input, leafTriangles)) {
+  for await (const compiled of compileSource(input, leafTriangles, weldNormalDegrees)) {
     const { manifest } = compiled,
       blocks = [];
     pages += manifest.pages.length;
@@ -157,9 +157,9 @@ async function pack(input, out, leafTriangles) {
 }
 
 if (import.meta.main) {
-  const [input, out, leaf, ...extra] = process.argv.slice(2);
+  const [input, out, leaf, weld = "0", ...extra] = process.argv.slice(2);
   if (!input || !out || !leaf || extra.length)
-    throw Error("Expected <source.glb.gz> <out-dir> <leafTriangles>");
+    throw Error("Expected <source.glb.gz> <out-dir> <leafTriangles> [weldNormalDegrees]");
   await mkdir(out, { recursive: true });
-  console.log(JSON.stringify(await pack(input, out, Number(leaf))));
+  console.log(JSON.stringify(await pack(input, out, Number(leaf), Number(weld))));
 }

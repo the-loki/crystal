@@ -2,9 +2,12 @@ import type { MeshData } from "@crystal/renderer";
 import { littleEndian, type MeshManifest, type MeshPage, validateMesh } from "./format.ts";
 import { type Cut, type Seams, seamsOf, simplify } from "./simplify.ts";
 import { deviation } from "./surface.ts";
+import { weld } from "./weld.ts";
 
 export interface CompileOptions {
   leafTriangles?: number;
+  /** Opt in to sharing vertices whose only difference is normal direction (0 to 5 degrees). */
+  weldNormalDegrees?: number;
   /** Default displacement bounds collapse chains. Surface samples original vertices against each cut. */
   metric?: "displacement" | "surface";
 }
@@ -142,15 +145,18 @@ function build(
 }
 
 export function compileMesh(
-  mesh: MeshData,
-  { leafTriangles = 2048, metric = "displacement" }: CompileOptions = {},
+  input: MeshData,
+  { leafTriangles = 2048, metric = "displacement", weldNormalDegrees = 0 }: CompileOptions = {},
 ) {
   littleEndian();
-  validateMesh(mesh);
+  validateMesh(input);
+  if (!Number.isFinite(weldNormalDegrees) || weldNormalDegrees < 0 || weldNormalDegrees > 5)
+    throw RangeError("Expected 0 to 5 degrees for normal welding");
   if (!Number.isSafeInteger(leafTriangles) || leafTriangles < 4 || leafTriangles > 65536)
     throw RangeError("Expected 4 to 65536 triangles per partition");
   if (metric !== "displacement" && metric !== "surface")
     throw RangeError("Expected a displacement or surface metric");
+  const mesh = weldNormalDegrees ? weld(input, weldNormalDegrees) : input;
   const order = new Uint32Array(mesh.indices.length / 3);
   for (let i = 0; i < order.length; i++) order[i] = i * 3;
   const seams =
