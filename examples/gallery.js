@@ -1,3 +1,5 @@
+import { watch } from "./watch.js";
+
 const scenes = [
   {
     subtitle: "MOUNTAIN OF LANTERNS",
@@ -40,7 +42,7 @@ const scenes = [
 
 const cards = [...document.querySelectorAll(".choices button")];
 const covers = document.querySelectorAll(".cover");
-const viewer = document.querySelector("dialog");
+const viewer = document.querySelector("#photos");
 const photo = viewer.querySelector("img");
 const title = document.querySelector("h1");
 const screens = document.querySelector(".screens");
@@ -94,8 +96,12 @@ screens.addEventListener("click", () => {
   showPhoto(0);
   viewer.showModal();
 });
+document.querySelector(".watch").addEventListener("click", () => {
+  watch(cards[current].dataset.id, title.textContent);
+});
 viewer.querySelector(".bar button").addEventListener("click", () => viewer.close());
 document.addEventListener("keydown", (event) => {
+  if (document.querySelector("#player").open) return;
   if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
   if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
   event.preventDefault();
