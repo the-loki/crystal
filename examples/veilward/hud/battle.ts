@@ -1,0 +1,143 @@
+import type { HudState, View } from "./layout.ts";
+import { bone, bronze, deep, gold, ink, jade, type Paint, rose, tint } from "./paint.ts";
+
+export const shrines = {
+  approach: "Rainfall Steps",
+  court: "Court of Echoes",
+  bridge: "The Hanging Span",
+  heart: "Clockheart",
+  warden: "Vesper’s Seal",
+};
+
+export function clock(elapsed: number) {
+  const seconds = Math.max(0, Math.floor(elapsed));
+  return [Math.floor(seconds / 60), seconds % 60].map((n) => String(n).padStart(2, "0")).join(":");
+}
+
+function vitals(p: Paint, v: View, s: HudState) {
+  const k = v.portrait ? 0.615 : v.compact ? 0.732 : 1;
+  const x = 77 * k,
+    y = 71 * k;
+  const ready = s.energy >= 0.999;
+  const span = v.portrait ? 211 : v.compact ? 246 : 279;
+  p.glow(x + 56 * k, y, 307 * k, 86 * k, tint(ink, 0.81));
+  p.meter(x + 20 * k, y - 9 * k, span * k, 16 * k, s.health, rose, 5);
+  p.meter(x + 21 * k, y + 8 * k, (span - 56) * k, 10 * k, s.stamina, jade, 4);
+  p.diamond(x + (span + 26) * k, y - 9 * k, 3.4 * k, gold);
+  p.arc(x, y, 43 * k, 43 * k, deep);
+  p.arc(x, y, 41 * k, 6 * k, ink);
+  p.arc(x, y, 39.8 * k, 3.8 * k, bronze, s.energy, ready ? bone : gold);
+  if (ready) p.glow(x, y, 43 * k, 43 * k, tint(jade, 0.28 + 0.12 * Math.sin(s.time * 5)));
+  p.art(p.wheel, x, y, 83 * k, 83 * k, tint(gold, 0.84), s.time * 0.032);
+  const angle = s.energy * 2 * Math.PI;
+  if (s.energy > 0)
+    p.diamond(x + 38 * k * Math.sin(angle), y - 38 * k * Math.cos(angle), 3.85 * k, bone);
+  p.icon("blade", x, y, 47 * k, ready ? bone : gold);
+  p.icon("jewel", x, y - 4 * k, 21 * k, jade);
+}
+
+function location(p: Paint, v: View, s: HudState) {
+  const { w, portrait, compact, touch } = v;
+  const k = portrait ? 0.71 : compact ? 0.78 : 1;
+  const x = w - (touch ? 73 : 46),
+    y = 51 * k;
+  p.glow(x - 64 * k, y + 17 * k, 210 * k, 91 * k, tint(ink, 0.91));
+  p.text(shrines[s.stage], x, y, 23 * k, bone, "right", 1.04 * k, (portrait ? 129 : 251) * k);
+  p.line(x - 152 * k, y + 17 * k, x, y + 17 * k, tint(gold, 0.8), 1);
+  p.diamond(x - 152 * k, y + 17 * k, 3.8 * k, gold);
+  p.text(clock(s.elapsed), x, y + 33 * k, 16.5 * k, gold, "right", 1.12 * k, 104 * k, true);
+  p.icon("attack", x - 129 * k, y + 33 * k, 17 * k, gold);
+  p.text(String(s.kills), x - 114 * k, y + 33 * k, 16 * k, bone, "left", 0, 39 * k, true);
+}
+
+function opponents(p: Paint, v: View, s: HudState) {
+  for (const t of s.targets) {
+    const x = t.x / v.scale,
+      y = t.y / v.scale;
+    if (t.health <= 0 || x < 0 || x > v.w || y < 0 || y > v.h) continue;
+    const width = v.compact ? 61 : 88;
+    if (!t.boss) p.meter(x - width / 2, y, width, v.compact ? 6.5 : 8, t.health, rose);
+    if (!t.lock) continue;
+    const top = v.portrait ? 154 : v.compact ? 98 : 0;
+    const alert = v.h * (v.portrait ? 0.241 : v.compact ? 0.305 : 0.132);
+    if (t.boss && (y < top || (s.message && s.flash > 0.08 && Math.abs(y - alert) < 42))) continue;
+    const r = v.compact ? 12 : 16,
+      mark = t.boss ? y : y - r - 6;
+    p.glow(x, mark, r * 1.55, r * 1.55, tint(ink, 0.91));
+    p.icon("target", x, mark, 2.1 * r, bone, s.time * 0.34);
+    p.diamond(x, mark, r * 0.246, jade);
+  }
+}
+
+function bossBar(p: Paint, v: View, s: HudState) {
+  if (!s.boss) return;
+  const { w, h, compact, portrait } = v;
+  const k = compact ? 0.735 : 1;
+  const x = w / 2,
+    y = portrait ? 131 : compact ? 73 : h - 55;
+  const width = portrait ? w * 0.817 : compact ? w * 0.353 : 573;
+  p.ink(x, y - 13 * k, width * 1.29, 78 * k, tint(ink, 0.76));
+  p.meter(x - width / 2, y, width, 15 * k, s.boss.health, rose, 8);
+  p.text("VESPER, THE HOUR WARDEN", x, y - 24 * k, 19 * k, bone, "center", 2.26 * k, width * 0.88);
+  if (s.targets.some((t) => t.lock && t.boss))
+    p.icon("target", x - width * 0.47, y - 24 * k, 21 * k, jade);
+  for (const side of [-1, 1]) {
+    const tip = x + side * (width * 0.5 + 7 * k);
+    p.diamond(tip, y, 6 * k, gold);
+    p.diamond(tip, y, 3 * k, ink);
+    p.diamond(x + side * 7 * k, y + 15 * k, 4 * k, side < 0 || s.boss.stage === 2 ? gold : bronze);
+  }
+}
+
+function chain(p: Paint, v: View, s: HudState) {
+  if (s.combo < 2) return;
+  const k = v.compact ? 0.69 : 1;
+  const x = v.w - (v.portrait ? 47 : 103) * k;
+  const y = v.portrait ? v.h * 0.306 : v.compact ? 104 : v.h * 0.334;
+  p.glow(x, y, 81 * k, 64 * k, tint(ink, 0.77));
+  p.text(String(s.combo), x, y, 54 * k, gold, "center", 0, 112 * k);
+  p.text("HITS", x, y + 32 * k, 12.8 * k, bone, "center", 3 * k);
+}
+function message(p: Paint, v: View, s: HudState) {
+  if (!s.message || s.flash <= 0) return;
+  const x = v.w / 2,
+    y = v.h * (v.portrait ? 0.241 : v.compact ? 0.305 : 0.132);
+  const size = v.compact ? 21 : 28;
+  const width = Math.min(v.w * 0.71, size * (1.4 + s.message.length * 0.697));
+  p.ink(x, y, width * 1.47, size * 2.32, tint(ink, 0.61 * s.flash));
+  p.text(
+    Array.from(s.message.slice(0, 76)).slice(0, 38).join(""),
+    x,
+    y,
+    size,
+    tint(bone, s.flash),
+    "center",
+    size * 0.062,
+    width,
+  );
+  p.diamond(x - width / 2, y, size * 0.151, tint(gold, s.flash));
+  p.diamond(x + width / 2, y, size * 0.151, tint(gold, s.flash));
+}
+
+function impact(p: Paint, v: View, s: HudState) {
+  const amount = Math.max(s.damage, s.parry);
+  if (amount < 0.002) return;
+  const color = s.damage > s.parry ? rose : jade;
+  const edge = tint(color, amount * 0.61),
+    clear = tint(color, 0);
+  const { w, h } = v;
+  p.fade(0, 0, w, h * 0.159, edge, clear, "vertical");
+  p.fade(0, h * 0.841, w, h * 0.159, clear, edge, "vertical");
+  p.fade(0, 0, w * 0.137, h, edge, clear);
+  p.fade(w * 0.863, 0, w * 0.137, h, clear, edge);
+}
+
+export function battle(p: Paint, v: View, s: HudState) {
+  impact(p, v, s);
+  opponents(p, v, s);
+  vitals(p, v, s);
+  location(p, v, s);
+  bossBar(p, v, s);
+  chain(p, v, s);
+  message(p, v, s);
+}
