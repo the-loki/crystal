@@ -1,0 +1,400 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { transformPoint, type Vec3 } from "@crystal/geometry";
+import type { Material, Mesh, MeshData, Renderer } from "@crystal/renderer";
+import { Memory } from "@crystal/resources";
+import type { Library } from "@crystal/scenery";
+import { createTemple, templeSurfaceWGSL } from "../index.ts";
+
+function stage(limit = Infinity) {
+  const data = new Map<Mesh, MeshData>(),
+    surfaces = new Map<Material, number>();
+  const renderer: Pick<Renderer, "createMesh" | "createMaterial"> = {
+    createMesh(d) {
+      if (data.size === limit) throw Error("mesh budget");
+      assert.ok(d.vertices.every(Number.isFinite));
+      const mesh = {
+        destroy() {
+          data.delete(mesh);
+        },
+      };
+      data.set(mesh, d);
+      return mesh;
+    },
+    createMaterial({ variant = 0 } = {}) {
+      assert.ok(variant >= 700 && variant < 750);
+      const pbr = {
+        masked: false,
+        maskRevision: 0,
+        invalidateMask() {},
+        destroy() {
+          surfaces.delete(pbr);
+        },
+      };
+      surfaces.set(pbr, variant);
+      return pbr;
+    },
+  };
+  const art: Pick<Library, "surface"> = {
+    surface(name, options) {
+      assert.ok(["floor", "blocks", "moss"].includes(name));
+      return { pbr: renderer.createMaterial(options), albedoMap: {} as GPUTextureView };
+    },
+  };
+  return { data, renderer, art, surfaces };
+}
+
+function covered(triangles: Vec3[][], x: number, z: number) {
+  function side(a: Vec3, b: Vec3) {
+    return (b[0] - a[0]) * (z - a[2]) - (x - a[0]) * (b[2] - a[2]);
+  }
+  return triangles.some(
+    ([a, b, c]) => side(a, b) < 0.0001 && side(b, c) < 0.0001 && side(c, a) < 0.0001,
+  );
+}
+
+test("The level walking surface covers the two courtyards and causeways without gaps", () => {
+  const { art, renderer, data, surfaces } = stage();
+  const memory = new Memory();
+  const scene = createTemple(renderer, art, { memory });
+  scene.update([0, 2, -30], 0);
+  assert.ok(templeSurfaceWGSL.includes("materialVariant"));
+  const ground: Vec3[][] = [];
+  for (const { mesh, pbr, instances } of scene.batches) {
+    assert.ok(pbr);
+    if (surfaces.get(pbr) !== 700) continue;
+    const part = data.get(mesh);
+    assert.ok(part);
+    for (const { model } of instances) {
+      for (let i = 0; i < part.indices.length; i += 3) {
+        const points = Array.from(part.indices.subarray(i, i + 3), (j) => {
+          const v = part.vertices;
+          return transformPoint(model, [v[j * 12], v[j * 12 + 1], v[j * 12 + 2]]);
+        });
+        if (points.every((p) => Math.abs(p[1]) < 0.0001)) ground.push(points);
+      }
+    }
+  }
+  for (let z = -31.98; z < 74; z += 0.39) {
+    const r = Math.max(
+      6,
+      Math.sqrt(Math.max(0, 256 - z * z)),
+      Math.sqrt(Math.max(0, 400 - (z - 54) ** 2)),
+    );
+    for (const x of [-0.996 * r, 0, 0.996 * r])
+      if (z < 72 || Math.hypot(x, z - 54) < 19.96)
+        assert.ok(covered(ground, x, z), JSON.stringify({ x, z }));
+  }
+  assert.ok(memory.usage().ram.used > 0);
+  scene.destroy();
+  scene.destroy();
+  assert.equal(memory.usage().ram.used, 0);
+  assert.equal(data.size, 0);
+  assert.equal(surfaces.size, 0);
+  assert.throws(() => scene.update([0, 0, 0], 1));
+});
+test("Broken balustrades frame the route without blocking fighters or low chase cameras", () => {
+  const { renderer, art, data } = stage();
+  const scene = createTemple(renderer, art);
+  scene.update([0, 3, 18], 0.25);
+  let left = 0,
+    right = 0,
+    deep = 0;
+  for (const { mesh, instances, transparent } of scene.batches) {
+    if (transparent) continue;
+    const v = data.get(mesh)?.vertices;
+    assert.ok(v);
+    for (const { model } of instances)
+      for (let i = 0; i < v.length; i += 12) {
+        const [x, y, z] = transformPoint(model, [v[i], v[i + 1], v[i + 2]]);
+        if (y < -20) deep++;
+        if (y <= 0.085 || y >= 6) continue;
+        const clear =
+          (z > -32 && z < 39 && Math.abs(x) < 5.88) ||
+          Math.hypot(x, z) < 15.88 ||
+          Math.hypot(x, z - 54) < 19.88;
+        if (clear) assert.fail(JSON.stringify({ x, y, z }));
+        if (z > 16 && z < 33 && Math.abs(x) < 7.47 && y > 0.37 && y < 1.24) {
+          if (x > 0) left++;
+          else right++;
+        }
+      }
+  }
+  assert.ok(left > 100 && right > 100 && deep > 100);
+  scene.destroy();
+});
+test("Inlaid navigation lines and court medallions sit below the combat warning plane", () => {
+  const { renderer, art, data, surfaces } = stage();
+  const scene = createTemple(renderer, art);
+  const seen = [false, false, false, false];
+  for (const { mesh, pbr, instances } of scene.batches) {
+    if (!pbr || surfaces.get(pbr) !== 703) continue;
+    const v = data.get(mesh)?.vertices;
+    assert.ok(v);
+    for (const { model } of instances)
+      for (let i = 0; i < v.length; i += 12) {
+        const [x, y, z] = transformPoint(model, [v[i], v[i + 1], v[i + 2]]);
+        if (y <= 0 || y >= 0.024 || Math.abs(x) > 4.8) continue;
+        if (Math.abs(z + 25) < 2) seen[0] = true;
+        if (Math.abs(z) < 2) seen[1] = true;
+        if (Math.abs(z - 25) < 2) seen[2] = true;
+        if (Math.abs(z - 54) < 2) seen[3] = true;
+      }
+  }
+  assert.deepEqual(seen, [true, true, true, true]);
+  scene.destroy();
+});
+test("Spired sanctuary and asymmetric side towers extend the skyline past the boss", () => {
+  const { renderer, art, data, surfaces } = stage();
+  const scene = createTemple(renderer, art);
+  let height = 0,
+    far = 0,
+    east = 0,
+    west = 0;
+  for (const { mesh, pbr, instances } of scene.batches) {
+    if (!pbr || surfaces.get(pbr) !== 704) continue;
+    const v = data.get(mesh)?.vertices;
+    assert.ok(v);
+    for (const { model } of instances)
+      for (let i = 0; i < v.length; i += 12) {
+        const [x, y, z] = transformPoint(model, [v[i], v[i + 1], v[i + 2]]);
+        if (z > 90 && Math.abs(x) < 15) height = Math.max(height, y);
+        far = Math.max(far, z);
+        if (y > 9 && z > 0 && z < 75) {
+          if (x > 18) east++;
+          if (x < -18) west++;
+        }
+      }
+  }
+  assert.ok(
+    height > 54 && far > 116 && east > 100 && west > 100,
+    JSON.stringify({ height, far, east, west }),
+  );
+  scene.destroy();
+});
+test("The great dial turns around a fixed rear axis and never advances in a paused frame", () => {
+  const { art, renderer } = stage();
+  const scene = createTemple(renderer, art);
+  const eye: Vec3 = [0.5, 2, 31];
+  function marks(time: number) {
+    scene.update(eye, time);
+    return scene.batches.flatMap(({ instances, revision }) =>
+      instances
+        .filter(
+          (i) =>
+            i.model[14] > 78 && i.model[14] < 93 && Math.abs(i.model[12]) < 0.1 && i.model[13] > 11,
+        )
+        .map((i) => ({ model: Array.from(i.model), revision })),
+    );
+  }
+  const a = marks(1.23);
+  assert.ok(a.length >= 2);
+  assert.deepEqual(a, marks(1.23));
+  const b = marks(2.6);
+  assert.equal(a.length, b.length);
+  assert.ok(b.some(({ model }, i) => Math.abs(model[0] - a[i].model[0]) > 0.002));
+  assert.deepEqual(
+    a.map((s) => s.model),
+    marks(1.23).map((s) => s.model),
+  );
+  scene.destroy();
+});
+test("Two elevated sentinels flank the rear wheel clear of the arena", () => {
+  const { art, renderer, data } = stage();
+  const scene = createTemple(renderer, art);
+  const sentinels = [0, 0];
+  for (const { mesh, instances } of scene.batches) {
+    const v = data.get(mesh)?.vertices;
+    assert.ok(v);
+    for (const { model } of instances)
+      if (
+        model[14] > 74 &&
+        model[14] < 84 &&
+        Math.abs(model[12]) > 15 &&
+        Math.abs(model[12]) < 24
+      ) {
+        for (let i = 0; i < v.length; i += 12) {
+          const [x, y] = transformPoint(model, [v[i], v[i + 1], v[i + 2]]);
+          if (y > 19 && Math.abs(x) > 14) sentinels[Number(x > 0)]++;
+        }
+      }
+  }
+  assert.ok(
+    sentinels.every((n) => n > 600),
+    JSON.stringify(sentinels),
+  );
+  scene.destroy();
+});
+test("Separate threshold pylons bracket the entry and both ends of the bridge", () => {
+  const { art, renderer, data } = stage();
+  const scene = createTemple(renderer, art);
+  const z0 = [-17.36, 16.4, 33.1],
+    seen = new Set<number>();
+  for (const { mesh, instances } of scene.batches) {
+    const v = data.get(mesh)?.vertices;
+    assert.ok(v);
+    for (const { model } of instances) {
+      for (let i = 0; i < v.length; i += 12) {
+        const [x, y, z] = transformPoint(model, [v[i], v[i + 1], v[i + 2]]);
+        const index = z0.findIndex((at) => Math.abs(z - at) < 1.1);
+        if (index >= 0 && Math.abs(x) > 6 && Math.abs(x) < 9.5 && y > 8.6)
+          seen.add(2 * index + Number(x > 0));
+      }
+    }
+  }
+  assert.equal(seen.size, 6);
+  scene.destroy();
+});
+test("Weathered prayer cloth moves with simulation time, preserving its anchor on pause and rewind", () => {
+  const { art, renderer, surfaces } = stage();
+  const scene = createTemple(renderer, art);
+  function sample(time: number) {
+    scene.update([0, 3, -30], time);
+    return scene.batches.flatMap(({ pbr, instances, revision }) =>
+      !pbr || surfaces.get(pbr) !== 705
+        ? []
+        : instances.map((i) => ({
+            revision,
+            anchored: Array.from(i.model.slice(12, 15)),
+            sway: [i.model[4], i.model[6]],
+          })),
+    );
+  }
+  const a = sample(0);
+  assert.ok(a.length >= 19);
+  assert.deepEqual(a, sample(0));
+  const b = sample(4);
+  assert.deepEqual(
+    a.map((i) => i.anchored),
+    b.map((i) => i.anchored),
+  );
+  assert.notDeepEqual(
+    a.map((i) => i.sway),
+    b.map((i) => i.sway),
+  );
+  assert.deepEqual(
+    a.map((i) => i.sway),
+    sample(0).map((i) => i.sway),
+  );
+  scene.destroy();
+});
+test("Water from the flank spillways falls beyond the river plane without washing over the arena", () => {
+  const { art, renderer, data, surfaces } = stage();
+  const scene = createTemple(renderer, art);
+  let lo = 0,
+    hi = 0,
+    left = 0,
+    right = 0;
+  for (const { mesh, pbr, instances, transparent, castShadow } of scene.batches) {
+    if (!pbr || surfaces.get(pbr) !== 706) continue;
+    assert.ok(transparent);
+    assert.equal(castShadow, false);
+    const v = data.get(mesh)?.vertices;
+    assert.ok(v);
+    for (const { model } of instances)
+      for (let i = 0; i < v.length; i += 12) {
+        const [x, y, z] = transformPoint(model, [v[i], v[i + 1], v[i + 2]]);
+        lo = Math.min(lo, y);
+        hi = Math.max(hi, y);
+        if (y < 0) continue;
+        assert.ok(Math.abs(x) > 6.1 && Math.hypot(x, z) > 16 && Math.hypot(x, z - 54) > 20);
+        if (x > 0) left++;
+        else right++;
+      }
+  }
+  assert.ok(left > 200 && right > 200 && lo <= -22 && hi > 8);
+  scene.destroy();
+});
+test("Fern and moss colonies fringe all three approaches with trees growing off the combat floor", () => {
+  const { art, renderer } = stage();
+  const scene = createTemple(renderer, art);
+  const near = scene.plants.filter(
+    (p) => p.position[1] < 0.3 && (p.kind === "fern" || p.kind === "moss"),
+  );
+  assert.equal(scene.stats.plants, scene.plants.length);
+  for (const z0 of [-26, 0, 24, 54]) {
+    assert.ok(near.filter(({ position: [, , z] }) => Math.abs(z - z0) < 6).length > 6);
+  }
+  const trees = scene.plants.filter((p) => p.height > 8);
+  assert.ok(trees.length > 5);
+  for (const {
+    position: [x, , z],
+  } of trees)
+    assert.ok(Math.abs(x) > 7.5 && Math.hypot(x, z) > 18 && Math.hypot(x, z - 54) > 22);
+  scene.destroy();
+});
+test("Lantern haze frames the route, follows the camera and never casts a rectangular shadow", () => {
+  const { art, renderer, surfaces } = stage();
+  const scene = createTemple(renderer, art);
+  scene.update([0, 3, -30], 0.2);
+  const glow = scene.batches.find(({ pbr }) => pbr && surfaces.get(pbr) === 707);
+  assert.ok(glow?.transparent && glow.castShadow === false && glow.instances.length > 12);
+  const lamp = glow.instances[0];
+  const m = lamp.model.slice();
+  scene.update([8, 4, -22], 0.2);
+  assert.deepEqual(lamp.model.slice(12), m.slice(12));
+  assert.notDeepEqual(lamp.model.slice(0, 12), m.slice(0, 12));
+  assert.ok(lamp.model.every(Number.isFinite));
+  scene.update([m[12], m[13], m[14]], 0.2);
+  assert.ok(lamp.model.every(Number.isFinite));
+  scene.destroy();
+});
+test("Broken paving uses staggered joints and remains under the telegraph layer", () => {
+  const { art, renderer, surfaces, data } = stage();
+  const scene = createTemple(renderer, art);
+  const joints = new Set<number>();
+  for (const { mesh, pbr, instances } of scene.batches) {
+    if (!pbr || surfaces.get(pbr) !== 708) continue;
+    const v = data.get(mesh)?.vertices;
+    assert.ok(v);
+    for (const { model } of instances)
+      for (let i = 0; i < v.length; i += 12) {
+        const [x, y, z] = transformPoint(model, [v[i], v[i + 1], v[i + 2]]);
+        assert.ok(y < 0.018);
+        if (z >= -30 && z <= -20 && y > 0.001 && Math.abs(x) < 3.82) joints.add(Math.round(x * 10));
+      }
+  }
+  assert.ok(joints.size >= 45, "too many paving joints line up through the approach");
+  scene.destroy();
+});
+test("All dynamic transforms retain their storage during camera movement and rewinds", () => {
+  const { art, renderer } = stage();
+  const scene = createTemple(renderer, art);
+  const models = scene.batches.flatMap((b) => b.instances.map((i) => i.model));
+  for (const t of [0, 0.123, 839.24, 0.123]) {
+    scene.update([t, 5, 1], t);
+    let index = 0;
+    for (const b of scene.batches)
+      for (const i of b.instances) {
+        assert.ok(i.model === models[index++], "animation reallocated matrix storage");
+      }
+  }
+  scene.destroy();
+});
+test("Failed mesh creation and CPU budget denial release all acquired resources, disposal clears retained lists", () => {
+  for (const threshold of [3, Infinity]) {
+    const { art, renderer, data, surfaces } = stage(threshold);
+    const memory = new Memory({ ram: 1 });
+    assert.throws(
+      () => createTemple(renderer, art, { memory }),
+      threshold === 3 ? /mesh budget/ : /Temple transforms/,
+    );
+    assert.equal(memory.status().count, 0);
+    assert.equal(data.size, 0);
+    assert.equal(surfaces.size, 0);
+  }
+  const { art, renderer } = stage();
+  const scene = createTemple(renderer, art);
+  assert.equal(scene.stats.batches, scene.batches.length);
+  scene.destroy();
+  assert.equal(scene.batches.length, 0);
+  assert.equal(scene.plants.length, 0);
+});
+test("Accounting reserves one matrix per unique retained transform, including shared stone and metal mounts", () => {
+  const { art, renderer } = stage();
+  const memory = new Memory();
+  const scene = createTemple(renderer, art, { memory });
+  const matrices = new Set(scene.batches.flatMap((b) => b.instances.map((i) => i.model)));
+  assert.equal(memory.usage().ram.used, matrices.size * 64);
+  scene.destroy();
+});

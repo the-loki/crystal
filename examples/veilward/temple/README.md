@@ -1,0 +1,46 @@
+# 雨幕遗庭 · 时轮神殿
+
+```ts
+import { createGrove, floraSurfaceWGSL } from "@crystal/flora";
+import { loadScenery } from "@crystal/scenery";
+import { SceneView } from "@crystal/view";
+import { templeAssets } from "./content.ts";
+import { createTemple, templeSurfaceWGSL } from "./temple/index.ts";
+
+const memory = engine.resources;
+const view = new SceneView(device, format, {
+  memory,
+  surfaceWGSL: [templeSurfaceWGSL, floraSurfaceWGSL].join("\n"),
+});
+const art = await loadScenery(device, view.renderer, memory, templeAssets);
+const temple = createTemple(view.renderer, art, { device, memory });
+const grove = createGrove(view.renderer, temple.plants, { device, memory, wind: 0.38, detail: 0.78 });
+
+// 每个视图绘制前，用同一帧的相机位置和游戏秒数采样。
+temple.update(eye, time);
+const batches = [...temple.batches, ...grove.update(eye, time)];
+view.render(encoder, target, { ...scene, time, batches });
+```
+
+宿主为英雄、敌人与其他表面追加各自的 WGSL 片段。建筑使用 700 至 708 号变体，依赖材质库中的 `blocks`、`floor`、`moss` 纹理。塔身、屋檐、托灯巨像、门阙和铜制时轮均用几何体生成。祈帆按顶端锚点摆动，瀑面使用两层透明流带。灯晕随视点转动，照亮其他物件需由宿主设置灯光。
+
+## 尺度与取景
+
+一单位为一米，+Y 朝上，前进方向为 +Z，角色左侧是 +X。以下区域的并集构成 y=0 的连续步行面。宿主负责碰撞边界、相机约束和游戏逻辑。
+
+| 区域 | 平面范围 |
+| --- | --- |
+| 引道 | z 从 −32 到 −10，半宽 6 |
+| 前殿 | 圆心 (0, 0)，半径 16 |
+| 大桥 | z 从 12 到 39，半宽 6 |
+| 终殿 | 圆心 (0, 54)，半径 20 |
+
+桥面与引道嵌入圆形场地的部分共用地面，中心通道的裂面、铜线和指针高度低于 0.02 米。推荐初始主角脚底 `[0, 0, -26]`，相机 `[-0.512, 2.491, -30.31]`，看向 `[0, 1.076, -20.87]`，垂直视角 0.878 弧度。远裁剪面需覆盖后方层塔。
+
+## 生命周期
+
+- `temple.plants` 包含建筑周边的种植点。外围森林可以与这些点合并，交给同一个 `createGrove` 管理细节层次。瀑布延伸到 y=−22 以下，水潭表面取 y=−21。
+- `temple.stats` 返回批次、实例、实例化三角形总数、原始顶点和索引字节数、种植点数。实际可见数量取决于取景与裁剪。渲染器负责网格显存，`memory` 另计去重的常驻实例矩阵。植被和共享纹理分别由树林和材质库计量。
+- 按 `grove.destroy()`、`temple.destroy()`、`art.destroy()`、`view.destroy()` 顺序释放。建筑销毁时会清空批次与种植点，重复释放安全。传入的设备、纹理库与树林归宿主管理。
+
+运行 `node --conditions=crystal --test 'examples/veilward/temple/test/*.test.ts'` 检查路面覆盖、镜头净空、时间采样、预算与清理。
