@@ -1,3 +1,5 @@
+import { breakers } from "./breakers.ts";
+
 /** Add after worldNoiseWGSL. Uses metres in the horizontal XZ plane, and seconds. */
 export const waterWGSL: string = /* wgsl */ `
 // Four deep-water gravity waves. Keep the normal's lost variance for GGX.
@@ -63,4 +65,4 @@ fn waterWaves(p:vec2f,dx:vec2f,dy:vec2f,t:f32,wind:vec2f)->vec4f{
  let roughness=sqrt(sqrt(base*base*base*base+.94*variance));
  return vec4f(basis*slope*strength,waves.z*strength,roughness);
 }
-`;
+${breakers}`;

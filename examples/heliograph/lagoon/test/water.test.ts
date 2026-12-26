@@ -58,3 +58,23 @@ test("steep canyon cells preserve the original eight metre soundings", () => {
     if (v[i] === -15416 && v[i + 2] === 11208) measured = v[i + 11] * 80 - 8;
   assert.ok(Math.abs(measured - 11.49) < 1e-4);
 });
+
+test("shoreward gradients cross the 8 m and 32 m join without extra terrain lookups", () => {
+  let reads = 0;
+  const { vertices: v } = bed((x, z) => {
+    reads++;
+    return 0.041 * (z - 4800) - 0.026 * (x - 1280) - 0.4;
+  });
+  assert.ok(reads <= 2_586_191);
+  let checked = 0;
+  for (let i = 0; i < v.length; i += 12) {
+    const x = v[i],
+      z = v[i + 2];
+    if (!Number.isFinite(v[i + 6] + v[i + 7])) assert.fail("Invalid bank inclination");
+    if (![1272, 1280, 1312].includes(x) || ![4768, 4800, 4832].includes(z)) continue;
+    assert.ok(Math.abs(v[i + 6] - 0.026) < 1e-6, "Incorrect depth change along X");
+    assert.ok(Math.abs(v[i + 7] + 0.041) < 1e-6, "Incorrect depth change along Z");
+    checked++;
+  }
+  assert.equal(checked, 9);
+});

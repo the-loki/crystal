@@ -127,3 +127,54 @@ export async function checkWaterSmallRipples(device: GPUDevice) {
   check(rms(sharp, 0) > 1.2 * rms(reduced, 0), "Sub-decimetre ripples survived minification");
   check(rms(sharp, 0) < 0.018, "Fine ripples became discontinuous at large coordinates");
 }
+
+export async function checkWaterBreakers(device: GPUDevice) {
+  const pack = (depth: number, slope: number, width = "x,y", wind = "wind") =>
+    `waterBreakers(p,${width},t,${wind},${depth},vec2f(${slope},0.),vec4f(0.))`;
+  const [shoal, deep, plain, wide, cliff, dry] = await sample(device, [
+    pack(0.34, -0.038),
+    pack(6, -0.038),
+    pack(0.34, 0),
+    pack(0.34, -0.038, "x*800.,y*800."),
+    pack(0.34, -0.75),
+    pack(-6, 0, "x,y", "vec2f(0.)"),
+  ]);
+  check(rms(shoal, 0) > 0.016 && rms(shoal, 1) === 0, "The wave front missed the shore normal");
+  check(rms(shoal, 3) > 0.09 && rms(shoal, 3) < 0.73, "Missing or saturated shoal foam");
+  check(
+    rms(deep, 3) === 0 && rms(plain, 3) === 0 && rms(dry, 3) === 0,
+    "Foam escaped the surf zone",
+  );
+  check(rms(shoal, 3) > 1.4 * rms(cliff, 3), "An abrupt wall produced a sandy beach");
+  check(rms(wide, 0) < 0.01 * rms(shoal, 0), "Unresolved breakers alias at altitude");
+  for (let i = 3; i < shoal.length; i += 4)
+    check(shoal[i] >= 0 && shoal[i] <= 1, "Foam coverage is out of range");
+}
+
+export async function checkWaterShoalTravel(device: GPUDevice) {
+  const height = (depth: number, seconds: number) =>
+    `waterBreakers(p,x,y,t+${seconds},wind,${depth},vec2f(-.038,0.),vec4f(0.)).z`;
+  const [samples] = await sample(device, [
+    `vec4f(${height(0.34, 0)},${height(0.322, 0.25)},${height(0.358, 0.25)},${height(0.34, 0)})`,
+  ]);
+  let inshore = 0,
+    offshore = 0;
+  for (let i = 0; i < samples.length; i += 4) {
+    check(samples[i] === samples[i + 3], "Shore phase changed at fixed time");
+    inshore += (samples[i] - samples[i + 1]) ** 2;
+    offshore += (samples[i] - samples[i + 2]) ** 2;
+  }
+  check(offshore > 0 && inshore < 0.13 * offshore, "Runup did not travel towards shallower water");
+}
+
+export async function checkWaterWhitecaps(device: GPUDevice) {
+  const caps = (power: string, width = "x,y") =>
+    `waterBreakers(p,${width},t,${power},25.,vec2f(0.),waterWaves(p,${width},t,${power}))`;
+  const [light, gale, wide] = await sample(device, [
+    caps("wind*.55"),
+    caps("vec2f(.94,0.)"),
+    caps("vec2f(.94,0.)", "x*800.,y*800."),
+  ]);
+  check(rms(light, 3) === 0 && rms(wide, 3) < 0.01, "Whitecaps appeared in calm or distant water");
+  check(rms(gale, 3) > 0.02 && rms(gale, 3) < 0.3, "Wind gusts did not produce isolated whitecaps");
+}
