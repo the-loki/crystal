@@ -79,7 +79,25 @@ async function menus(device: GPUDevice, hud: Hud, state: HudState) {
     for (const phase of ["showcase", "race", "countdown", "finish"] as const) {
       state.session.phase = phase;
       state.session.clock = 1.38;
+      state.session.summary = phase === "finish" ? 2 : 0;
       const result = await frame(device, hud, state, width, height);
+      if (phase === "countdown" && width === 2560) {
+        const gantry = density(result, 1220, 260, 120, 117);
+        const countdown = density(result, 1411, 89, 106, 127);
+        if (gantry.solid > 10 || countdown.solid < 300)
+          throw Error(
+            `Countdown overlaps gantry: ${gantry.solid} bright pixels below, ${countdown.solid} beside lamps`,
+          );
+      }
+      if (phase === "finish" && width === 390) {
+        for (let y = 475; y < 638; y += 7) {
+          for (let x = 31; x < 360; x += 9) {
+            if (result.data[(x + y * width) * 4 + 3] > 8)
+              throw Error("Portrait timesheet hides the car");
+          }
+        }
+        if (hud.hit(166, 783) !== "restart") throw Error("Misaligned portrait restart");
+      }
       if (!result.data.some(Boolean)) throw Error(`Missing ${phase} overlay`);
     }
     state.paused = true;

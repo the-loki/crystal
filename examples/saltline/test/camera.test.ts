@@ -195,3 +195,68 @@ test("Cutting boost on the brakes keeps the chase shot continuous at the same sp
     assert.ok(Math.hypot((x - u) * 2560, (y - v) * 1440) < 5, `view ${camera} snaps`);
   }
 });
+
+test("The finish pan starts in the exact racing lens in each view and clears the roof", () => {
+  const s = session([1], 2),
+    p = driver(0);
+  p.distance = 1840;
+  p.heading = road(p.distance).yaw;
+  p.speed = 63;
+  const at = spawn(1840, 0).position;
+  for (const aspect of [16 / 9, 9 / 19.5]) {
+    for (const camera of [0, 1, 2, 3]) {
+      s.camera = camera;
+      s.phase = "race";
+      s.summary = 0;
+      const before = raceCamera(s, p, at, aspect);
+      s.phase = "finish";
+      assert.deepEqual(raceCamera(s, p, at, aspect), before);
+      for (let i = 1; i <= 96; i++) {
+        s.summary = i / 48;
+        const { position, viewProjection } = raceCamera(s, p, at, aspect);
+        const radius = Math.hypot(position[0] - at[0], position[2] - at[2]);
+        assert.ok(radius > 2.4 || position[1] - at[1] + chassisHeight > 1.18);
+        assert.ok(viewProjection.every(Number.isFinite));
+      }
+    }
+  }
+});
+test("The portrait result pan leaves the upper half for the timesheet and keeps the sills above the restart control", () => {
+  const s = session([1], 2),
+    p = driver(0);
+  s.phase = "finish";
+  p.distance = 2000;
+  p.heading = road(2000).yaw;
+  const at = spawn(2000, 0).position;
+  for (const aspect of [9 / 19.5, 9 / 16, 0.76, 1]) {
+    for (let i = 2; i <= 15; i++) {
+      s.summary = i;
+      const m = raceCamera(s, p, at, aspect).viewProjection;
+      for (const d of [-2.27, -0.4, 1.4, 2.25])
+        for (const x of [-0.887, 0.887])
+          for (const h of [0.155, 1.15]) {
+            const [u, v] = screen(m, trackPosition(2000 + d, x, h));
+            assert.ok(
+              u > 0.024 && u < 0.976 && v > 0.523 && v < 0.826,
+              `car ${u},${v} summary ${i} at ${aspect}`,
+            );
+          }
+    }
+  }
+});
+
+test("The car stays centered through the middle of the portrait victory orbit", () => {
+  const s = session([1], 2),
+    p = driver(0);
+  s.phase = "finish";
+  p.distance = 1880;
+  p.speed = 53;
+  p.heading = road(1880).yaw;
+  const at = spawn(1880, 0).position;
+  for (let i = 0; i < 120; i++) {
+    s.summary = i / 60;
+    const shot = raceCamera(s, p, at, 9 / 16);
+    const [x] = screen(shot.viewProjection, at);
+    assert.ok(Math.abs(x - 0.5) < 0.018, `orbit drift ${x} at ${s.summary}`);
+  }
+});

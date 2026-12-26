@@ -1,5 +1,5 @@
 import { gates, liveries } from "../field.ts";
-import type { HudState, Target, Viewport } from "./layout.ts";
+import { type HudState, resultLayout, type Target, type Viewport } from "./layout.ts";
 import { type Color, clear, cloud, ink, ivory, lime, navy, type Pen, tint } from "./pen.ts";
 import { clock } from "./telemetry.ts";
 
@@ -195,25 +195,25 @@ function resultsHeading(p: Pen, s: HudState, x: number, y: number, k: number) {
     0.977,
   );
 }
-function rankings(p: Pen, s: HudState, x: number, y: number, k: number) {
+function rankings(p: Pen, s: HudState, x: number, y: number, k: number, opacity: number) {
   const width = 505 * k;
   const drivers = s.drivers.slice().sort((a, b) => a.place - b.place);
   for (const [i, d] of drivers.entries()) {
     const mid = y + i * 48 * k;
     const me = d.index === 0;
-    const color = me ? navy : ivory;
-    if (me) p.slash(x, mid - 21 * k, width, 42 * k, lime);
-    else p.rect(x, mid + 22 * k, width, 1.1 * k, tint(cloud, 0.219));
+    const color = tint(me ? navy : ivory, opacity);
+    if (me) p.slash(x, mid - 21 * k, width, 42 * k, tint(lime, opacity));
+    else p.rect(x, mid + 22 * k, width, 1.1 * k, tint(cloud, 0.219 * opacity));
     p.digits(d.place, x + 15 * k, mid, 23 * k, color);
-    p.slash(x + 56 * k, mid - 12 * k, 8 * k, 24 * k, [...liveries[d.index].paint, 1]);
+    p.slash(x + 56 * k, mid - 12 * k, 8 * k, 24 * k, [...liveries[d.index].paint, opacity]);
     p.text(liveries[d.index].name, x + 84 * k, mid, 21 * k, color, "left", 1, 0.154);
-    if (me) p.text("YOU", x + 211 * k, mid, 15 * k, navy, "left", 1.6);
+    if (me) p.text("YOU", x + 211 * k, mid, 15 * k, tint(navy, opacity), "left", 1.6);
     if (d.done) p.digits(clock(d.done), x + 484 * k, mid, 23 * k, color, "right", 0.969);
-    else p.text("RACING", x + 484 * k, mid, 15 * k, cloud, "right", 2);
+    else p.text("RACING", x + 484 * k, mid, 15 * k, tint(cloud, opacity), "right", 2);
   }
 }
 
-function stats(p: Pen, s: HudState, x: number, y: number, k: number) {
+function stats(p: Pen, s: HudState, x: number, y: number, k: number, opacity: number) {
   const player = s.drivers[0];
   const values = [
     ["TOP  KM/H", Math.round(player.peak * 3.6)],
@@ -222,17 +222,41 @@ function stats(p: Pen, s: HudState, x: number, y: number, k: number) {
   ] as const;
   for (const [i, [label, value]] of values.entries()) {
     const left = x + i * 183 * k;
-    p.text(label, left, y, 16 * k, cloud, "left", 1.4);
-    p.digits(value, left, y + 34 * k, 27 * k, ivory);
+    p.text(label, left, y, 16 * k, tint(cloud, opacity), "left", 1.4);
+    p.digits(value, left, y + 34 * k, 27 * k, tint(ivory, opacity));
   }
 }
 export function finish(p: Pen, v: Viewport, state: HudState, cta: Target) {
-  shade(p, v, state.touch, true);
-  const { w, x, portrait } = v;
-  const k = Math.min(1.34, (cta.y - 32) / 523, (portrait ? w - 2 * x : w * 0.435) / 512);
-  const top = Math.max(25, (cta.y - 469 * k) * 0.489);
-  resultsHeading(p, state, x, top, k);
-  rankings(p, state, x, top + 171 * k, k);
-  stats(p, state, x, top + 418 * k, k);
+  const {
+    left,
+    top,
+    scale: k,
+    sheet,
+    reveal,
+    opacity,
+  } = resultLayout(v, cta, state.session.summary);
+  if (v.portrait) {
+    const base = top + (102 + 324 * Math.min(1, reveal * 2.73)) * k;
+    p.rect(0, 0, v.w, base, tint(ink, 0.891));
+    p.fade(0, base, v.w, 103 * k, tint(ink, 0.891), clear, "vertical");
+    p.fade(0, v.h - 131, v.w, 131, clear, tint(ink, 0.961), "vertical");
+  } else {
+    p.fade(0, 0, v.w * (0.681 + 0.114 * reveal), v.h, tint(ink, 0.941 + 0.053 * reveal));
+    p.fade(0, 0, v.w * (0.534 + 0.091 * reveal), v.h, tint(navy, 0.533 + 0.191 * reveal));
+    p.fade(
+      0,
+      v.h * 0.74,
+      v.w,
+      v.h * 0.26,
+      clear,
+      tint(ink, state.touch ? 0.469 : 0.921),
+      "vertical",
+    );
+  }
+  resultsHeading(p, state, left, top, k);
+  if (opacity > 0) {
+    rankings(p, state, sheet, top + 171 * k, k, opacity);
+    stats(p, state, sheet, top + 418 * k, k, opacity);
+  }
   callToAction(p, cta, "RACE AGAIN", "X", state.touch, state.time);
 }
