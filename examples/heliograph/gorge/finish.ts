@@ -1,5 +1,5 @@
 export const gorgeSurfaceWGSL = /* wgsl */ `
-if(materialVariant()==1701u){
+if(materialVariant()==1701u||materialVariant()==1702u){
  let code=round(f.color.a*10.);
  s.occlusion=.96;
  s.coat=.47;

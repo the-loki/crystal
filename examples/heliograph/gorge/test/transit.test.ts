@@ -49,3 +49,44 @@ test("Two opposing electric trains clear their lower tunnel and keep a constant 
   );
   gorge.destroy();
 });
+
+test("Service convoys use separate opposing lanes and never wrap over exposed track", () => {
+  const { paints, build } = inspect();
+  const gorge = build();
+  function sample(time: number) {
+    const cars = gorge
+      .update(eye, time, 1, eye)
+      .filter((row) => row.pbr && paints.get(row.pbr) === 1702);
+    return cars.flatMap((row) =>
+      row.instances.map(({ model: m }) => {
+        const x = m[12] + 7768,
+          z = m[14] - 6392;
+        assert.equal(m[13], 482);
+        return { u: 0.46947156 * x + 0.88294759 * z, v: 0.46947156 * z - 0.88294759 * x };
+      }),
+    );
+  }
+  const first = sample(9),
+    next = sample(10);
+  assert.ok(first.length >= 18 && first.length < 68);
+  for (const [i, { u, v }] of first.entries()) {
+    assert.ok(Math.abs(v) > 4 && Math.abs(v) < 19);
+    if (Math.abs(u) < 768) {
+      const speed = (next[i].u - u) * Math.sign(v);
+      assert.ok(speed > 17 && speed < 39);
+    }
+  }
+  for (let i = 0; i < 240; i++) {
+    const vehicles = sample(i * 0.5);
+    const lanes = new Map<number, number[]>();
+    for (const { u, v } of vehicles) {
+      const lane = Math.round(v);
+      const positions = lanes.get(lane) ?? [];
+      for (const other of positions) assert.ok(Math.abs(u - other) > 19);
+      positions.push(u);
+      lanes.set(lane, positions);
+    }
+  }
+  assert.deepEqual(sample(9), first);
+  gorge.destroy();
+});
