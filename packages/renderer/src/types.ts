@@ -150,6 +150,7 @@ export interface ShadowFrame {
 }
 
 export interface ShadowPass {
+  readonly resolution?: number;
   readonly screen?: ScreenBinding;
   readonly layout: GPUBindGroupLayout;
   readonly group: GPUBindGroup;

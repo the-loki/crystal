@@ -19,6 +19,11 @@
       "crystal": "./src/agent.ts",
       "types": "./dist/agent.d.ts",
       "default": "./dist/agent.js"
+    },
+    "./virtual": {
+      "crystal": "./src/virtual.ts",
+      "types": "./dist/virtual.d.ts",
+      "default": "./dist/virtual.js"
     }
   },
   "files": [
@@ -27,12 +32,12 @@
   "dependencies": {
     "@crystal/resources": "workspace:*",
     "@crystal/renderer": "workspace:*",
-    "@crystal/core": "workspace:*"
+    "@crystal/core": "workspace:*",
+    "@crystal/gpu": "workspace:*"
   },
   "devDependencies": {
     "@crystal/agent": "workspace:*",
-    "@crystal/geometry": "workspace:*",
-    "@crystal/gpu": "workspace:*"
+    "@crystal/geometry": "workspace:*"
   },
   "peerDependencies": {
     "@crystal/agent": "workspace:*"

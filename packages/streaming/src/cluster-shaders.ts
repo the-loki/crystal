@@ -1,0 +1,103 @@
+import { instanceWGSL } from "@crystal/renderer";
+import { counters, groupTriangles } from "./cluster-table.ts";
+
+export function selectSource() {
+  return (
+    instanceWGSL() +
+    /* wgsl */ `
+struct Page {
+  lo:vec3f, error:f32,
+  hi:vec3f, parent:u32,
+  child:u32, vertices:u32, triangles:u32, capacity:u32,
+}
+@group(0) @binding(2) var<storage,read> visible:array<u32>;
+@group(0) @binding(3) var<storage,read> pages:array<Page>;
+@group(0) @binding(4) var<storage,read> address:array<i32>;
+@group(0) @binding(5) var<storage,read_write> records:array<vec4u>;
+@group(0) @binding(6) var<storage,read_write> output:array<atomic<u32>>;
+@group(0) @binding(7) var<uniform> limits:vec4f;
+const NONE=0xffffffffu;
+const GROUP=${groupTriangles}u;
+const COUNTERS=${counters}u;
+
+fn above(p:Page, plane:vec4f)->bool{
+  let corner=select(p.lo,p.hi,plane.xyz>=vec3f(0));
+  return dot(plane,vec4f(corner,1))>=-0.00001;
+}
+fn inside(p:Page, m:mat4x4f)->bool{
+  return above(p,m[3]+m[0])&&above(p,m[3]-m[0])&&above(p,m[3]+m[1])
+    &&above(p,m[3]-m[1])&&above(p,m[2])&&above(p,m[3]-m[2]);
+}
+fn priority(p:Page,w:vec4f,scale:f32)->f32 {
+  let corner=select(p.hi,p.lo,w.xyz>=vec3f(0));
+  let near=max(dot(w,vec4f(corner,1)),0.00001);
+  return p.error*scale/near;
+}
+fn emit(p:Page,id:u32,instance:u32,side:u32,base:u32,missing:bool){
+  let groups=(p.triangles+GROUP-1u)/GROUP;
+  let first=atomicAdd(&output[side*4u+1u],groups);
+  for(var i=0u;i<groups;i++){
+    let n=min(GROUP,p.triangles-i*GROUP);
+    records[(first+i)*2u+side]=vec4u(instance,base,p.vertices,(i<<8u)|n);
+  }
+  atomicAdd(&output[8u+side],1u);
+  atomicAdd(&output[10u+side],p.triangles);
+  if(missing){atomicAdd(&output[12u+side],1u);}
+  atomicAdd(&output[COUNTERS+(side+1u)*arrayLength(&pages)+id],1u);
+}
+
+fn cut(id:vec3u,side:u32,projection:mat4x4f,pixels:vec2f){
+  if(id.x>=arrayLength(&pages)){return;}
+  let item=visible[id.y*2u+side];
+  let m=transpose(projection*instances[item].model);
+  let p=pages[id.x];
+  if(!inside(p,m)){return;}
+  let scale=max(length(m[0].xyz)*pixels.x,length(m[1].xyz)*pixels.y);
+  let refine=p.child!=NONE&&priority(p,m[3],scale)>1.;
+  if(refine){
+    let value=clamp(priority(p,m[3],scale)*1024.,1.,4294967040.);
+    atomicMax(&output[COUNTERS+id.x],u32(value));
+    if(address[p.child]>=0){return;}
+  }
+  if(address[id.x]<0){return;}
+  // Error never increases down a path. Resident siblings always have a resident parent.
+  if(p.parent!=NONE&&priority(pages[p.parent],m[3],scale)<=1.){return;}
+  emit(p,id.x,item,side,u32(address[id.x])>>2u,refine);
+}
+@compute @workgroup_size(64)
+fn cameraCut(@builtin(global_invocation_id) id:vec3u){cut(id,0u,frame.camera,limits.xy);}
+@compute @workgroup_size(64)
+fn shadowCut(@builtin(global_invocation_id) id:vec3u){cut(id,1u,frame.light,limits.zz);}
+`
+  );
+}
+
+function source(tangents: boolean, alpha: boolean) {
+  const stride = tangents ? 16 : 12;
+  return (extra: boolean) => /* wgsl */ `
+@group(0) @binding(4) var<storage,read> heap:array<u32>;
+fn pullInstance(slot:u32)->u32{return visible[slot*4u];}
+fn heap4(i:u32)->vec4f {
+  return bitcast<vec4f>(vec4u(heap[i],heap[i+1u],heap[i+2u],heap[i+3u]));
+}
+fn pullVertex(slot:u32,index:u32)->Vertex{
+  let r=slot*4u;
+  let range=visible[r+3u];
+  if(index>=(range&255u)*3u){return Vertex();}
+  let base=visible[r+1u];
+  let count=visible[r+2u];
+  let first=base+count*${stride + (alpha ? 1 : 0)}u+(range>>8u)*${groupTriangles * 3}u;
+  let id=heap[first+index];
+  let at=base+id*12u;
+  let a=heap4(at);
+  let b=heap4(at+4u);
+  return Vertex(a.xyz,vec3f(a.w,b.xy),b.zw,heap4(at+8u)
+  ${extra ? `,${tangents ? "heap4(base+count*12u+id*4u)" : "vec4f(0,0,0,1)"},${alpha ? `bitcast<f32>(heap[base+count*${stride}u+id])` : "1.0"}` : ""});
+}`;
+}
+export const pullSources = [
+  source(false, false),
+  source(true, false),
+  source(false, true),
+  source(true, true),
+];

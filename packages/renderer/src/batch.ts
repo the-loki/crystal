@@ -108,6 +108,7 @@ export class DrawBatch {
           device,
           ...(memory ? { memory } : {}),
           capacity: this.capacity,
+          shadowSize: pipelines.shadowSize,
           frame,
           instances: this.data,
           visible: this.visible,

@@ -7,6 +7,7 @@ export interface IndirectBindings {
   device: GPUDevice;
   memory?: Memory;
   capacity: number;
+  shadowSize: number;
   frame: GPUBuffer;
   instances: GPUBuffer;
   visible: GPUBuffer;

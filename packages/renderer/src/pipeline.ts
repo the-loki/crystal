@@ -303,6 +303,7 @@ export function pipelines(
     motion,
     cull,
     surfaces,
+    shadowSize: shadow.resolution ?? (shadowSize || 2048),
     shaders,
     shadow,
     maps,

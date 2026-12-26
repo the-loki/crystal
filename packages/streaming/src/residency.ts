@@ -148,6 +148,10 @@ export class ClusterCache {
     }
   }
 
+  get directory(): readonly MeshPage[] {
+    return this.pages;
+  }
+
   get version() {
     return this.revision;
   }
