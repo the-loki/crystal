@@ -5,10 +5,11 @@ export const sun = [0.12, 0.24, -1] as const;
 export const clear = {
   ...daylight,
   sunDirection: sun,
+  sunTint: [1, 0.925, 0.825],
   sunRadius: 0.038,
   moonRadius: 0.04,
-  sunIntensity: 8.2,
-  mie: 0.84,
+  sunIntensity: 9.3,
+  mie: 0.72,
   ozone: 1.3,
   horizon: "planet",
   clouds: {
@@ -31,8 +32,8 @@ export const haze = {
   slices: 48,
   shadows: true,
   layers: [{ density: 0.000045, height: 150, falloff: 0.0009 }],
-  color: [0.79, 0.68, 0.62],
-  sun: 0.34,
+  color: [0.59, 0.64, 0.78],
+  sun: 0.245,
   anisotropy: 0.55,
   sky: false,
 } satisfies ViewFrame["fog"];

@@ -4,6 +4,7 @@ import { createWorld } from "./world.ts";
 export type { CharacterOptions, CharacterState, WalkCommand } from "./character.ts";
 export { createPhysicsWorker } from "./client.ts";
 export {
+  bodyVelocity,
   characterState,
   collision,
   force,

@@ -54,26 +54,37 @@ export function allocate(device: GPUDevice, memory: Optional<Memory>, size: Dime
   }
 }
 
-type Illumination = Pick<ScreenInputs, "lights" | "shadow">;
+type Illumination = Pick<ScreenInputs, "lights" | "shadow" | "sunFilter">;
 export function kernel(device: GPUDevice, params: GPUBuffer, sources: Illumination) {
-  const key = [sources.lights?.wgsl, sources.shadow?.wgsl];
+  const key = [sources.lights?.wgsl, sources.shadow?.wgsl, sources.sunFilter?.wgsl];
   const label = "Volumetric scattering";
   const module = device.createShaderModule({ label, code: integrate(sources) });
   const pipeline = device.createComputePipeline({ label, layout: "auto", compute: { module } });
   const matches = (other: Illumination) =>
-    key[0] === other.lights?.wgsl && key[1] === other.shadow?.wgsl;
+    key[0] === other.lights?.wgsl &&
+    key[1] === other.shadow?.wgsl &&
+    key[2] === other.sunFilter?.wgsl;
   type Entries = readonly GPUBindGroupEntry[];
-  let binding: Optional<{ grid: Grid; lights: Optional<Entries>; group: GPUBindGroup }>;
+  let binding: Optional<{
+    grid: Grid;
+    lights: Optional<Entries>;
+    filter: Optional<Entries>;
+    group: GPUBindGroup;
+  }>;
   let sun: Optional<{ entries: Entries; group: GPUBindGroup }>;
   function record(
     encoder: GPUCommandEncoder,
     grid: Grid,
     length: number,
-    { lights, shadow }: Illumination,
+    { lights, shadow, sunFilter }: Illumination,
   ) {
     const { width, height } = grid.size;
     if (length > 0) device.queue.writeBuffer(grid.regions, 0, grid.data, 0, length);
-    if (binding?.grid !== grid || binding.lights !== lights?.entries) {
+    if (
+      binding?.grid !== grid ||
+      binding.lights !== lights?.entries ||
+      binding.filter !== sunFilter?.entries
+    ) {
       const group = device.createBindGroup({
         layout: pipeline.getBindGroupLayout(0),
         entries: [
@@ -81,9 +92,10 @@ export function kernel(device: GPUDevice, params: GPUBuffer, sources: Illuminati
           { binding: 1, resource: grid.view },
           { binding: 2, resource: { buffer: grid.regions } },
           ...(lights?.entries ?? []),
+          ...(sunFilter?.entries ?? []),
         ],
       });
-      binding = { grid, lights: lights?.entries, group };
+      binding = { grid, lights: lights?.entries, filter: sunFilter?.entries, group };
     }
     if (shadow && sun?.entries !== shadow.entries)
       sun = {

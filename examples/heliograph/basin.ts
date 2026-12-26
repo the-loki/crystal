@@ -7,7 +7,8 @@ import { VirtualShadows } from "@crystal/shadows";
 import { shadowOperations } from "@crystal/shadows/agent";
 import type { SkyOptions } from "@crystal/sky";
 import { AerialClouds } from "@crystal/sky/aerial";
-import { aerialOperations } from "@crystal/sky/agent";
+import { aerialOperations, cloudShadowOperations } from "@crystal/sky/agent";
+import { CloudShadows } from "@crystal/sky/shadows";
 import { virtualTextureOperations } from "@crystal/virtual-texture/agent";
 import { clear, haze, post } from "./atmosphere.ts";
 import { type Controls, craftSurfaceWGSL, createCraft } from "./craft/index.ts";
@@ -49,9 +50,16 @@ const materials: SurfaceProgram = (variant) => {
   };
 };
 
-function forecast({ sky, transit }: Observation): SkyOptions {
+function forecast({ sky, transit }: Observation, eclipse: number): SkyOptions {
+  const clouds = clear.clouds;
+  const opening = eclipse * eclipse * (3 - 2 * eclipse);
   return {
     ...clear,
+    clouds: {
+      ...clouds,
+      coverage: clouds.coverage - 0.192 * opening,
+      cirrus: clouds.cirrus * (1 - opening),
+    },
     ...sky,
     ...(transit !== undefined && { eclipse: { progress: transit, inclination: 0.16 } }),
   };
@@ -75,6 +83,25 @@ export function createBasin(
     const stage = scope.own(
       createStage(surface, memory, {
         sky: clear,
+        grade: {
+          kelvin: 6660,
+          shadows: [-0.045, 0.065, 0.139],
+          highlights: [0.023, 0.008, -0.026],
+          saturation: 0.978,
+          toe: 0.484,
+          shoulder: 0.613,
+          bleach: 0.491,
+          vignette: 0.122,
+          grain: 0.007,
+        },
+        cloudShadows: (sky) =>
+          new CloudShadows(device, sky, {
+            memory,
+            span: 61440,
+            size: 768,
+            strength: 0.82,
+            steps: 32,
+          }),
         fog: "volume",
         shadow,
         material: relief.binding,
@@ -103,6 +130,9 @@ export function createBasin(
     options.progress?.(1);
     const operations = [
       ...stage.operations(),
+      ...(stage.cloudShadows
+        ? cloudShadowOperations(stage.cloudShadows, "stage.clouds.shadow")
+        : []),
       ...scans.operations,
       ...ground.operations,
       ...virtualTextureOperations(relief, "terrain.relief"),
@@ -127,8 +157,9 @@ export function createBasin(
         time,
         camera,
         batches,
-        sky: forecast(shot),
-        post,
+        lights: [...solar.lights(), ...quarry.lights()],
+        sky: forecast(shot, eclipse),
+        post: { ...post, exposure: post.exposure * (1 + 1.95 * eclipse ** 6) },
         fog: haze,
         resetHistory: !!shot.resetHistory,
         environment: { shadowCenter: [eye[0], 0, eye[2]], shadowRadius: 16384 },
@@ -149,6 +180,8 @@ export function createBasin(
         shadows: shadow.stats(),
         relief: relief.stats(),
         clouds: clouds.inspect(),
+        skyShadow: stage.cloudShadows?.inspect(),
+        lights: stage.lights.count,
       };
     }
     return { operations, stage, heightAt, render, settle, inspect };

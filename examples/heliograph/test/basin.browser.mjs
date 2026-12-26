@@ -35,6 +35,7 @@ async function checkFlight(page) {
   const photos = [
     { eye: [2048, 570, 8516], look: [2048, 430, 7516] },
     { eye: [-8420, 611, -3540], look: [-8720, 105, -5350] },
+    { eye: [-8386, 302, -4997], look: [-8683, 150, -5527], hide: true, fov: 0.579 },
     { eye: [1104, 356, -7950], look: [1200, 548, -8750], transit: 0.5, active: 1 },
     { eye: [15360, 2970, -15500], look: [0, 800, -10500], sky: { clouds: false }, hide: true },
     { eye: [15360, 2970, -15500], look: [0, 800, -10500], hide: true },
@@ -52,10 +53,13 @@ async function checkFlight(page) {
     assert.ok(s.map.levels >= 8);
     assert.ok(s.shadows.feedback > 0, JSON.stringify(s.shadows));
     assert.equal(s.shadows.feedbackErrors, 0);
+    if (shot.eye[0] === -8386) assert.ok(s.lights > 0, "Unlit mine");
+    if (shot.transit === 0.5) assert.ok(s.lights >= 20, "Unlit sun crown");
     assert.ok(s.relief.wanted > 0, JSON.stringify(s.relief));
     assert.equal(s.ram.denied, 0);
     assert.equal(s.clouds.attached, true);
     assert.equal(s.clouds.valid, shot.sky?.clouds !== false);
+    assert.equal(s.skyShadow.enabled, shot.sky?.clouds !== false);
     assert.equal(s.relief.failed, 0);
     assert.equal(s.relief.missing, 0);
     hashes.add(s.digest);

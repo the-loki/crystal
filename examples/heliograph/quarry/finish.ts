@@ -1,6 +1,46 @@
 export const quarrySurfaceWGSL = /* wgsl */ `
 {
  let id=materialVariant();
+ if(id==1305u){
+   let veins=noise(p*.073);
+   let grit=noise(p*.837);
+   let cobble=noise(p*2.411);
+   let run=noise(uv*vec2f(67.1,4.2)+.46*veins);
+   let face=smoothstep(.14,.61,1.-s.normal.y);
+   let erosion=.58*veins+.28*run+.14*grit;
+   let course=.53+.63*erosion+.22*cobble;
+   s.albedo*=course*(1.-.35*face);
+   s.albedo+=vec3f(.089,.046,.017)*smoothstep(.59,.82,erosion);
+   s.normal=unit(s.normal+vec3f(grit-.5,cobble-.5,veins-.5)*.385);
+   let earth=mix(vec3f(.294,.124,.079),vec3f(.54,.367,.205),smoothstep(78.,352.,f.world.y));
+   s.albedo=mix(earth,s.albedo,smoothstep(0.,.97,f.color.a+.073*grit));
+   s.occlusion=.81+.19*grit;
+   s.roughness=.923;
+   return s;
+ }
+ if(id==1304u){
+   let q=f.world.xz;
+   let ripple=cos(dot(q,vec2f(.93,.68))+time*.58)+.45*sin(dot(q,vec2f(1.314,1.062))-time*.98);
+   let salt=noise(q*.054);
+   let ripple2=sin(dot(q,vec2f(.37,-.43))-time*.48+salt*2.67);
+   let brine=noise(q*.0127);
+   let basin=abs(uv-.5);
+   let scale=max(basin.x,basin.y);
+   let fan=noise(vec2f(uv.x*5.41,uv.y*1.81)+brine*.67);
+   let margin=scale+.046*(salt-.5)+.07*(fan-.5);
+   let mineral=smoothstep(.34,.5,margin);
+   let lime=smoothstep(.466,.53,margin);
+   let streak=.5+.5*cos(margin*138.91+brine*4.);
+   s.albedo*=.52+.337*brine+.269*fan;
+   s.albedo=mix(s.albedo,vec3f(.172,.491,.421),mineral*(.613+.379*streak));
+   s.albedo=mix(s.albedo,vec3f(.682,.598,.43),lime*(.62+.37*salt));
+   s.normal=unit(s.normal+vec3f(ripple,.0,ripple2)*.019);
+   s.roughness=.142+.082*salt+.171*lime;
+   s.metallic=.093;
+   s.coat=.325;
+   s.coatRoughness=.133;
+   return s;
+ }
  if(id==1303u){
    let boulder=noise(p*.46);
    let grit=noise(p*1.417);
@@ -76,6 +116,68 @@ export const quarrySurfaceWGSL = /* wgsl */ `
    let stripe=abs(fract(4.*uv.x+uv.y)-.5);
    let footprint=4.*uvWidth.x+uvWidth.y;
    s.albedo*=mix(.059,1.,mix(smoothstep(.209-footprint*.42,.232+footprint*.42,stripe),.56,smoothstep(.19,.93,footprint)));
+  }
+  if(finish==15u){
+    let radial=length(uv-.5);
+    let wake=sin(276.*radial-time*2.8);
+    let film=noise(p*.13+time*.021);
+    s.albedo*=.738+.464*film;
+    s.roughness=.164;
+    s.normal=unit(s.normal+vec3f(wake,.0,film-.5)*.037);
+    s.metallic=.127;
+  }
+  if(finish==13u||finish==14u){
+   let concrete=finish==13u;
+   let panel=f.world.xz/vec2f(14.2,10.4);
+   let slab=abs(fract(panel)-.5);
+   let joint=smoothstep(.489,.499,max(slab.x,slab.y));
+   let grime=noise(p*.165);
+   let ochre=noise(p*.029);
+   let grit=noise(p*2.56);
+   let tone=.57+.31*grime+.26*ochre+.14*grit;
+   let joints=(.82+.36*hash(floor(panel)))*(1.-.41*joint);
+   s.albedo*=tone*select(1.,joints,concrete);
+   s.albedo+=vec3f(.043,.021,.007)*grime;
+   s.roughness=.673+.13*grime;
+   if(!concrete){
+     let lane=f.world.xz+vec2f(9684.,3006.);
+     let row=round(lane.x/63.18);
+     let falloff=vec2f(lane.x-row*63.18,abs(lane.y)-13.84);
+     let pool=exp(-dot(falloff,falloff)*.00221)*(1.-smoothstep(31.,32.,row));
+     s.emission+=s.albedo*vec3f(.068,.117,.192)*night*pool;
+   }
+  }
+  if(finish==11u||finish==12u){
+    let panes=select(vec2f(19.,2.),vec2f(12.,8.),finish==12u);
+    let pane=uv*panes;
+    let edge=abs(fract(pane)-.5);
+    let footprint=uvWidth*panes;
+    let seam=smoothstep(vec2f(.426)-.35*footprint,vec2f(.476)+.35*footprint,edge);
+    let bars=max(seam.x,seam.y)*(1.-smoothstep(.27,.89,max(footprint.x,footprint.y)));
+    let variation=hash(floor(pane)+floor(f.world.xz/73.));
+    s.albedo=mix(s.albedo*(.61+.55*variation),vec3f(.084,.094,.104),bars);
+    s.metallic=.743;
+    s.roughness=.161+.182*bars;
+    s.coat=.297;
+    if(finish==11u){
+      let lit=smoothstep(.242,.29,variation);
+      let tint=mix(vec3f(.597,.78,1.),vec3f(1.,.586,.239),smoothstep(.286,.64,variation));
+      s.emission+=tint*night*lit*(1.-bars)*(.35+.74*variation);
+    }
+  }
+  if(finish==9u||finish==10u){
+    let pitch=select(84.,48.,uv.x<1.5);
+    let ribs=cos(pitch*6.2831853*uv.x)*(1.-smoothstep(.19,.632,uvWidth.x*pitch));
+    let drip=noise(vec2f(uv.x*173.4,uv.y*7.27));
+    let stone=noise(p*.34);
+    let wash=noise(p*.07);
+    let raw=finish==9u;
+    let film=select(.056,.027,raw)*ribs;
+    s.albedo*=.677+film+.111*drip+.142*stone+.19*wash;
+    s.albedo+=vec3f(.021,.007,.003)*drip;
+    s.roughness=select(.471,.782,raw)+.07*stone;
+    s.metallic=select(.398,.023,raw);
+    s.normal=unit(s.normal+vec3f(film,film*.54,-film));
   }
   if(finish==8u){
     let moving=vec2f(uv.x*4.,32.*uv.y+time*.95);

@@ -2,6 +2,7 @@ import { operation, schema as s } from "@crystal/agent";
 import type { AerialClouds } from "./aerial.ts";
 import type { Atmosphere, SkyOptions } from "./index.ts";
 import { pack, parameterBytes } from "./settings.ts";
+import type { CloudShadows } from "./shadows.ts";
 
 const direction = s.vector(3, { minimum: -1, maximum: 1 });
 const intensity = s.number({ minimum: 0, maximum: 256 });
@@ -102,6 +103,28 @@ export function aerialOperations(clouds: AerialClouds, prefix = "sky.aerial") {
       run(options) {
         clouds.configure(options);
         return clouds.inspect().settings;
+      },
+    }),
+  ];
+}
+
+export function cloudShadowOperations(filter: CloudShadows, prefix = "sky.shadows") {
+  return [
+    operation({
+      id: `${prefix}.stats`,
+      permission: "read",
+      summary: "Inspect the cloud projection, steps and memory used for sunlight transmission",
+      input: s.object({}),
+      run: () => filter.inspect(),
+    }),
+    operation({
+      id: `${prefix}.set`,
+      permission: "write",
+      summary: "Set the amount of direct sunlight filtered by clouds. Zero disables projection.",
+      input: s.object({ strength: fraction }),
+      run(options) {
+        filter.configure(options);
+        return { strength: options.strength };
       },
     }),
   ];

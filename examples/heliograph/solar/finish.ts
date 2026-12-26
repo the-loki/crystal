@@ -1,7 +1,7 @@
 import { solarSite } from "./frame.ts";
 import { steamSurfaceWGSL } from "./steam.ts";
 export const solarSurfaceWGSL = /* wgsl */ `
-if(materialVariant()==1400u || materialVariant()==1404u || materialVariant()==1407u){
+if(materialVariant()==1400u || materialVariant()==1404u || materialVariant()==1407u || materialVariant()==1409u){
  let code=round(f.color.a*10.);
  let grain=noise(p*1.31);
  let wear=noise(p*.079+.28*grain);
@@ -65,6 +65,9 @@ if(materialVariant()==1400u || materialVariant()==1404u || materialVariant()==14
    s.metallic=.03;
  }else if(code==5.){
    s.emission=f.color.rgb*(3.2+f.material.z);
+   if(materialVariant()==1409u){
+     s.emission=f.color.rgb*(.15+f.material.z*7.11);
+   }
  }
 }else if(materialVariant()==1401u){
  let rows=vec2f(10.,6.);

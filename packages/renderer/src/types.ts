@@ -118,6 +118,7 @@ export interface ScreenInputs {
   readonly lightProjection: Float32Array;
   readonly shadowBias: number;
   readonly shadow?: ScreenBinding;
+  readonly sunFilter?: ScreenBinding;
   readonly lights?: ScreenBinding;
 }
 
@@ -192,6 +193,13 @@ export interface LocalLights {
   create(device: GPUDevice, memory?: Memory): LightPass;
 }
 
+/** Evaluate sunTransmission(world) at receivers, optionally also within the mist. */
+export interface SunFilter extends ScreenBinding {
+  readonly layout: readonly GPUBindGroupLayoutEntry[];
+  readonly screen?: ScreenBinding;
+  check?(): void;
+}
+
 export interface Sky extends ScreenBinding {
   check?(): void;
 }
@@ -220,6 +228,7 @@ export interface RendererOptions {
   motion?: boolean;
   lights?: LocalLights;
   shadow?: ShadowMap;
+  sunFilter?: SunFilter;
   material?: MaterialBinding;
   memory?: Memory;
   shadowSize?: number;

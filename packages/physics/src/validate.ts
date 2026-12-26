@@ -58,6 +58,11 @@ export function validateBody(body: BodyOptions) {
     throw new TypeError("Invalid motion");
   if (body.shape.type === "mesh" && (body.motion !== "static" || body.mass !== undefined))
     throw Error("A triangle mesh must be static with no mass");
+  if (
+    body.reportVelocity !== undefined &&
+    (typeof body.reportVelocity !== "boolean" || (body.reportVelocity && body.motion === "static"))
+  )
+    throw RangeError("Velocity reporting requires a non-static body");
   validateShape(body.shape);
   vector(body.position, "position");
   if (body.velocity !== undefined) vector(body.velocity, "velocity");
