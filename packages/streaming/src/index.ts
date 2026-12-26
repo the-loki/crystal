@@ -12,6 +12,7 @@ export {
   type PackedBytes,
   withPackedBytes,
 } from "./blocks.ts";
+export { type CutOptions, openMeshCut } from "./cut.ts";
 export type { MeshManifest, MeshPage, MeshRange } from "./format.ts";
 export type {
   Cluster,

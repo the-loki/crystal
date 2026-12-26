@@ -2,9 +2,52 @@
 
 在同一张地图上飞越 32 × 32 公里的内陆盐盆。研究机 HR-07 从南岸起飞，沿低空航标穿过[盐湖](lagoon/README.md)，从[西侧露天矿](quarry/README.md)到北方太阳观测阵列。以米为单位，海拔零点为盐湖水面，北方为 −Z。外圈山体只延伸天际线，计入可探索面积的区域是 X 和 Z 各 −16000 至 +16000 米。
 
+## 起飞
+
+运行 `pnpm dev` 后打开[日冕荒原](http://127.0.0.1:4173/heliograph/)。第一次玩建议在[机坪](../../docs/images/heliograph-apron.webp)按 Enter 起飞。领航会用推力和姿态控制飞行，带你接近六个接收区。看到锁定提示再按住空格，完成一次连接后松开。最后到达日冕观测站时可以看完整的日食。
+
+| 想做什么   | 操作                                                                            |
+| ---------- | ------------------------------------------------------------------------------- |
+| 手动驾驶   | W 推进，S 减速悬停，A、D 转向，Q 降低，E 上升，方向键上、下控制俯仰，Shift 加速 |
+| 交还领航   | F，手动输入会再次接管。G 单独切换飞行辅助                                       |
+| 看路和取景 | C 切换机位，拖动环视，H 隐藏仪表，V 开关声音                                    |
+| 标记地点   | M 展开实测地形航图，点选位置，滚轮或加减键缩放，Home 清除标记                   |
+| 重新尝试   | R 恢复到安全位置，X 返回起点，Esc 暂停，Enter 跳过过场                          |
+| 自由飞行   | 起飞前或结算时按 T。打开航图选择委托，或按 1 到 4 直接出发                      |
+
+触屏可用左右两组飞控和中间的领航、恢复、扫描。按钮和手柄通过[同一张动作表](controls.ts)驱动游戏。[四项委托](survey/trials.ts)可连续飞行，无需返回起点。
+
+- **F01 利维坦巡检**。抵达艇侧后按住扫描，随领航绕行半圈。转回原方向会抵消已经积累的角度。
+- **F02 风门竞速**。到达南侧入口后按住加速，保持海拔 360 至 402 米、速度至少每秒 160 米，连续穿越 230 米赛段。
+- **F03 东港精降**。到圆形甲板上空后按住下降，接地并停稳两秒。
+- **F04 气象中继**。抵达气象球附近，在接收区内连续采集三秒。
+
+[看六站回放](http://127.0.0.1:4173/#heliograph) · [飞行输入](../replays/heliograph.json) · [实机起飞](../previews/heliograph.webp) · [盐湖](../previews/heliograph-lake.webp) · [风门峡](../previews/heliograph-ravine.webp) · [全食](../previews/heliograph-corona.webp)
+
+| [航图](../../docs/images/heliograph-chart.webp)        | [气象中继](../../docs/images/heliograph-beacon.webp)    |
+| ------------------------------------------------------ | ------------------------------------------------------- |
+| ![六站航线](../../docs/images/heliograph-chart.webp)   | ![气象球视角](../../docs/images/heliograph-beacon.webp) |
+| ![东港降落](../../docs/images/heliograph-deck.webp)    | ![环绕利维坦](../../docs/images/heliograph-orbit.webp)  |
+| ![四项委托](../../docs/images/heliograph-journal.webp) | ![观测完成](../../docs/images/heliograph-report.webp)   |
+
+## 让智能体操作
+
+用 `node --conditions=crystal scripts/agent.mjs heliograph --write --debug` 建立暂停会话。查看 [MCP 连接方法](../../docs/agent.md#从-stdio-连接一个运行中的示例)。按需搜索 `survey.`，拿到操作说明和版本再调用。仅查询时去掉两项授权。
+
+| 操作                            | 用途                                                                                                  |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `survey.chart`、`survey.trials` | 读取六段航程和四项委托                                                                                |
+| `survey.input`                  | 传入 `{"action":{"type":"launch"}}` 起飞。委托可用 `{"action":{"type":"track","site":"beacon"}}`      |
+| `game.step`、`survey.state`     | 每次推进 1 至 600 步。锁定后发送 `{"action":{"type":"scan","down":true}}`，连接后再发送 `down: false` |
+| `survey.ui`                     | 检查目标按钮、屏幕位置、图集占用及绘制批次                                                            |
+| `survey.ground`、`survey.jump`  | 按 X 和 Z 查地形，调试时可以指定有净空的坐标与弧度航向。调试跳转会进入练习状态，无法写入玩家回放      |
+| `survey.stats`、`gpu.preview`   | 检查当前视图的显存、可见实例、选簇量和小尺寸截图。使用 `resources.status` 核对整体预算                |
+
+主线和委托都以 60 Hz 固定步推进。一次连接需按站点持续采样。不要在锁定前持续按住扫描。游戏暂停时可通过 `game.step` 推进，`gpu.preview` 只重绘。
+
 ## 实景检查
 
-已合并[七号航站](port/README.md)、[鸣沙海](erg/README.md)、[空运线](traffic/README.md)、[风门峡](gorge/README.md)、地形、水体、矿区、镜阵、[风暴脊](ridge/README.md)和研究机。[六站任务](survey/README.md)已接入[飞行物理](flight/README.md)，界面正在整合。用 `node examples/heliograph/test/basin.browser.mjs` 在本地临时目录构建画面测试。也会随 `pnpm test:browser` 执行。测试统一用 2560 × 1440 的原生画幅，比较从南岸到矿坑和太阳冠的切镜，再在东北山地同一位置比较云内和晴空。每次重置相机历史都会更新环境探针，避免暂停时保留前一地带的天空光。
+已合并[七号航站](port/README.md)、[鸣沙海](erg/README.md)、[空运线](traffic/README.md)、[风门峡](gorge/README.md)、地形、水体、矿区、镜阵、[风暴脊](ridge/README.md)和研究机。[六站任务](survey/README.md)已接入[飞行物理](flight/README.md)，仪表、任务卡、地图和扫描界面由 WebGPU 绘制。用 `node examples/heliograph/test/basin.browser.mjs` 在本地临时目录构建画面测试。也会随 `pnpm test:browser` 执行。测试统一用 2560 × 1440 的原生画幅，比较从南岸到矿坑和太阳冠的切镜，再在东北山地同一位置比较云内和晴空。每次重置相机历史都会更新环境探针，避免暂停时保留前一地带的天空光。
 
 | 系统                                            | 运行方式                                                                                          | 复核位置                                            |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
@@ -21,6 +64,14 @@
 | [间接光](../../docs/irradiance-volume.md)       | 两个 Worker 用投影立体角积分烘焙九块 12 × 9 × 12 探针体积，每个探针保留六个方向。                 | `stage.irradiance.stats`、`stage.irradiance.sample` |
 | [局部反射](../../docs/environment.md)           | 以飞机为中心，在附近收集场站建筑的辐射亮度，六面各 128 × 128。水上只为反射绘制局部平面。          | `stage.local.stats`                                 |
 | [高空云层](../../docs/aerial-clouds.md)         | 全分辨率在场景深度前积分，允许穿云。日食同时改变直射光、雾和天空反射。                            | `stage.sky.stats`、`stage.clouds.stats`             |
+
+### 画质、资源与声音
+
+默认使用原生分辨率和反向 Z。浏览器地址末尾可加 `?resolution=quality`，以三分之二边长渲染再用 TSR 重建。可组合 `motion=off`、`bounce=off`、`reflections=sky`，分别移除运动模糊、分区间接光和局部反射。渲染中可使用 `stage.graph.preview`、`stage.graph.select` 调整图。具体可用组合取决于已安装的模块和输入。浏览器不调用厂商原生超分库。
+
+岩石默认走 GPU 选簇。`?geometry=classic` 取深度 4 的[固定网格](../../docs/streaming.md)，`?geometry=full` 取所有叶子，三种方式共用同一份校验目录。执行 `pnpm bench:examples heliograph --profile native --geometry compare`，用同一条飞行输入在第三段的山坡前比较 120 帧。固定精度模式不注册动态页操作。
+
+飞机的涡轮、悬停风扇、风声与贴水音量随飞行状态变化。场站有空间声源，扫描、脱锁、起降与碰撞读取 ECS 事件。[原声](audio/score.ts)用六组音型和合成音色，日食中心压低机体与环境声。执行 `node examples/heliograph/audio/test/mix.browser.mjs` 在浏览器中独立合成并检查整段双声道 PCM。
 
 参数和材料通过[场景入口](basin.ts)组装。各区的 WGSL 片段只参与这个示例的编译。游戏不需要在线地图服务或外部材质服务器。
 
@@ -53,6 +104,11 @@
 23. 加入[系留飞艇](../../docs/images/heliograph-leviathan.webp)、[货梯](../../docs/images/heliograph-hoist.webp)、[南北风门](../../docs/images/heliograph-windgate.webp)和[东岸枢纽](../../docs/images/heliograph-harbor.webp)，实地复查 15 处机位。起飞区的货运物件由 162,320 个三角形降至 31,768 个，日冕站由 107,108 降至 6,336 个。物理 Worker 用 20,552 步走完原航线，无复位。
 24. 加入[采风站](../../docs/images/heliograph-aeolian.webp)、[步行船](../../docs/images/heliograph-walker.webp)和[滑沙船](../../docs/images/heliograph-skiffs.webp)，复核 16 个机位，含[石门净空](../../docs/images/heliograph-passage.webp)和 E17 近景。现在第二站在实体甲板上接收信号，实测 20,553 步完成六站，累计 82,178 米。主航线共 45 个中途航标，本次命中 44 个。
 25. 接入[尾流](wake/README.md)。固定机位在 2K 下轮换有机体和无机体的画面，检查停止发射后无残留，所有样本中溢出均为零。飞行物理测试与画面测试分别执行，`node examples/heliograph/flight/test/flight.browser.mjs` 可复跑六站轨迹。
+
+26. 在实际游戏中复核六段航线的 2K 仪表、转场、锁定和日食。给地图添加可缩放地形与固定标记，区分镜头环视和地图点击。再沿原路回放输入并复核结算。
+27. 增加四项空域委托，检查悬停、环绕、加速穿门和精降。接近飞艇、气象球和东港时镜头自动转向待观察目标，手动机位可独立调整。
+28. 调整竖屏任务选择与飞行提示。复查手柄断开、扫描提前释放、视角切换、动态声场与隐藏仪表。用键盘完成 21,342 步主线，45 个航标中命中 44 个，零恢复，8,653 分。
+29. 对照虚拟岩层与同一分块包的两种固定细节。在 16 个 2560 × 1440 机位上，关闭运动模糊，稳态后对全部 RGB 通道求绝对差，按 0 到 255 计。以全部叶子为参照，深度 4 固定网格平均差 0.0305，默认虚拟几何 0.0159。数值含场景背景，不代表岩体局部误差。
 
 | 第二轮                                                               | 第三轮                                                       |
 | -------------------------------------------------------------------- | ------------------------------------------------------------ |

@@ -45,12 +45,12 @@ test("A missing timestamp feature leaves GPU times unavailable and a damaged tra
 });
 
 test("The default examples keep their viewport and both gameplay profiles target 1440p", () => {
-  const all = ["momiji", "pinball", "saltline", "tidelight", "veilward"];
+  const all = ["heliograph", "momiji", "pinball", "saltline", "tidelight", "veilward"];
   const parse = (...args) => options(args, all);
   assert.deepEqual(parse(), { names: all });
   assert.deepEqual(parse("momiji"), { names: ["momiji"] });
   assert.deepEqual(parse("--profile", "native"), {
-    names: ["saltline", "veilward"],
+    names: ["saltline", "veilward", "heliograph"],
     resolution: "native",
     viewport: { width: 2560, height: 1440 },
   });
@@ -64,6 +64,26 @@ test("The default examples keep their viewport and both gameplay profiles target
   assert.throws(() => parse("--profile", "native", "../saltline"));
 });
 
+test("Flight measurements exclude warp, survey holds and grounded frames", () => {
+  const start = {
+    phase: "flight",
+    leg: 3,
+    distance: 42000,
+    practice: false,
+    flight: { grounded: false, crashed: false },
+  };
+  const end = { ...start, distance: 42588 };
+  const sample = (to) => workload("heliograph", start, { ...end, ...to });
+  assert.deepEqual(sample({}), { workload: "flight", leg: [3, 3], distance: [42000, 42588] });
+  for (const changed of [
+    { phase: "link" },
+    { practice: true },
+    { distance: 42000 },
+    { flight: { grounded: true } },
+    { flight: { crashed: true } },
+  ])
+    assert.throws(() => sample(changed));
+});
 test("Sampled simulation steps must each present a real frame", () => {
   const first = frame(1, "ready", 4);
   assert.throws(() => summarize([{ ...first, frame: null }]));
@@ -111,10 +131,10 @@ test("The replay window follows tape length and excludes startup and settlement"
 });
 
 test("Geometry comparisons run only replayable games with the selected profile", () => {
-  const scenes = ["momiji", "saltline", "veilward"];
+  const scenes = ["heliograph", "momiji", "saltline", "veilward"];
   const parse = (...args) => options(args, scenes);
   assert.deepEqual(parse("--geometry", "compare"), {
-    names: ["saltline", "veilward"],
+    names: ["saltline", "veilward", "heliograph"],
     geometry: "compare",
   });
   for (const geometry of ["classic", "default", "full", "compare"]) {

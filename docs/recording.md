@@ -16,6 +16,8 @@ node scripts/record.mjs tidelight ./tidelight.mp4
 node scripts/record.mjs momiji ./festival.mp4 --audio
 ```
 
+[日冕荒原](../examples/heliograph/README.md)的[六站回放](../examples/replays/heliograph.json)有 21,342 步。可用 `node scripts/record.mjs heliograph crossing.mp4 --audio` 导出 355.7 秒的飞行。若只想检查声音，运行 `node examples/heliograph/audio/test/mix.browser.mjs`。
+
 ## 指定输入和画质
 
 | 参数                   | 用法                                                                                                                                                         |
@@ -37,7 +39,7 @@ node scripts/record.mjs pinball ./challenge.mp4 --tape ./my-run.json --fps 30 --
 
 ## 从游戏事件复现声音
 
-三个示例使用[同一套声音接入方式](../examples/sound/README.md)。录制进程在独立页面创建 `OfflineAudioContext`，游戏把原有音效送入该上下文。普通页面的本地手势限制保持不变，URL 与 Agent 均没有解锁操作。录制服务也禁止麦克风、摄像头和屏幕捕获。音量按钮属于浏览器辅助控件，不会被录进画面。
+六个示例使用[同一套声音接入方式](../examples/sound/README.md)。录制进程在独立页面创建 `OfflineAudioContext`，游戏把原有音效送入该上下文。普通页面的本地手势限制保持不变，URL 与 Agent 均没有解锁操作。录制服务也禁止麦克风、摄像头和屏幕捕获。音量按钮属于浏览器辅助控件，不会被录进画面。
 
 第 `tick` 步的音效从 `(tick - 1) / hz` 秒开始。每声道样本数固定为 `frames × 48000 / fps`，与浏览器实际渲染耗时无关。尾部最多用 12 毫秒淡出，在视频终点截断余音。如果整段峰值超过 0.86，会等比例降低两声道的音量。自录输入不触发音效时，静段会保留。
 

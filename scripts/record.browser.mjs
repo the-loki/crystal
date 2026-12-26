@@ -288,6 +288,7 @@ test("An offline game mix is stereo, synchronized and independent of the frame r
   }
   await clip("momiji", 30);
   await clip("pinball", 60);
+  await clip("heliograph", 60);
   const first = await clip("tidelight", 30);
   const second = await clip("tidelight", 60);
   assert.ok(first.equals(second));

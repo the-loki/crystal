@@ -98,7 +98,7 @@ export async function tour() {
   game
     .use(physicsSystem(solver))
     .use(plugin)
-    .use(startSurvey(world, id, { heightAt, canWarp }));
+    .use(startSurvey(world, id, { heightAt, canWarp, colliders }));
   const state = world.singleton(mission);
   const vehicle = world.require(id, flight);
   async function run() {

@@ -1,8 +1,9 @@
 import type { Vec3 } from "@crystal/geometry";
-import type { Flight } from "./flight/state.ts";
+import { type Flight, wrap } from "./flight/state.ts";
 import type { Landscape } from "./flight/terrain.ts";
-import { itinerary } from "./survey/route.ts";
+import { bearing, itinerary } from "./survey/route.ts";
 import type { Mission } from "./survey/state.ts";
+import { contracts } from "./survey/trials.ts";
 
 interface Shot {
   position: Vec3;
@@ -79,6 +80,39 @@ function eclipse(s: Mission, aspect: number): Shot {
     transit: 0.5 + 0.5 * a ** 3,
   };
 }
+function frameSite(s: Mission, f: Flight, at: Vec3) {
+  if (s.phase !== "roam" || s.camera !== 0) return;
+  for (const t of contracts) {
+    if (t.id === "windgate") continue;
+    const view = frameTarget(t, f, at);
+    if (view) return view;
+  }
+}
+function frameTarget(t: (typeof contracts)[number], f: Flight, at: Vec3) {
+  const ship = t.id === "leviathan",
+    port = t.id === "eastport";
+  const d = Math.hypot(t.position[0] - at[0], t.position[2] - at[2]);
+  const radius = ship ? 500 : port ? 0 : 250;
+  const error = Math.abs(d - radius);
+  const reach = port ? 97 : 180;
+  const height = Math.max(at[1] - t.approach[1], 0);
+  let weight =
+    ease((reach - error) / (0.87 * reach)) *
+    ease((112 - height) / 102) *
+    ease((at[1] - t.approach[1] + 111) / 58) *
+    ease(((ship ? 234 : 109) - f.speed) / (ship ? 87 : 91));
+  if (!weight) return;
+  const yaw = port ? -0.63 : ship ? -Math.PI * 0.5 : wrap(bearing(at, t.position) - f.heading);
+  weight *= ease((Math.PI - Math.abs(yaw)) / 0.8);
+  return {
+    weight,
+    yaw,
+    tilt: port ? -1.064 : ship ? -0.401 : -0.364,
+    lift: port ? 0.038 : ship ? 0.215 : 0.206,
+    radius: port ? 32.4 : ship ? 27.4 : 23.8,
+    fov: port ? 1.142 : ship ? 1.032 : 1.125,
+  };
+}
 function follow(
   s: Mission,
   f: Flight,
@@ -99,14 +133,22 @@ function follow(
   const pan = Math.sin(tick / 290) * 0.053;
   const motion = ease(speed / 310),
     fast = onboard ? 0.28 : close ? 0.188 : 0.113;
-  const yaw = heading + s.look.yaw + blend(-0.648 + pan, -bank * fast, launch);
+  const site = frameSite(s, f, at);
+  const strength = (site?.weight ?? 0) * (1 - ease(Math.hypot(s.look.pitch, s.look.yaw) / 1.96));
+  const yaw =
+    heading +
+    s.look.yaw +
+    blend(blend(-0.648 + pan, -bank * fast, launch), site?.yaw ?? 0, strength);
   const pitch =
     blend(
       -0.182,
       (onboard ? 1 : 0.86) * f.pitch - (onboard ? 0.04 : close ? 0.245 : 0.284),
       launch,
     ) + s.look.pitch;
-  const elevation = Math.max(-1.402, Math.min(1.402, pitch));
+  const elevation = Math.max(
+    -1.402,
+    Math.min(1.402, blend(pitch, (site?.tilt ?? 0) + s.look.pitch, strength)),
+  );
   const narrow = clamp((1.68 - aspect) * 0.81);
   const cockpitFov = 1.178 + motion * 0.08;
   const fov = blend(
@@ -114,21 +156,27 @@ function follow(
     onboard ? cockpitFov : close ? 0.884 + motion * 0.085 : 0.877 + motion * 0.165,
     launch,
   );
-  const fovY = fov + 0.32 * narrow;
+  const fovY = blend(fov, site?.fov ?? 1, strength) + 0.32 * narrow;
   const k = Math.max(1, ((1.38 / aspect) * Math.tan(fov * 0.5)) / Math.tan(fovY * 0.5));
   const orbit = ease(Math.hypot(s.look.yaw, s.look.pitch) * 1.66);
   const radius =
     blend(17.85, close ? 15.12 + motion * 0.82 : 17.2 + motion * 4.64, launch) *
     k *
     (1 + orbit * 0.122);
-  const desired = move(at, yaw, elevation, -radius);
-  const span = onboard ? 0 : sight(at, desired) * radius;
+  const arm = blend(radius, (site?.radius ?? 20) * k, strength);
+  const desired = move(at, yaw, elevation, -arm);
+  const span = onboard ? 0 : sight(at, desired) * arm;
   const hide = span < 8.2;
   const position = move(at, yaw, elevation, hide ? 0 : -span);
   const offset = blend(-0.165 * clamp((aspect - 1.18) / 0.6), 0, launch);
   const lift = blend(0.032, hide ? 0 : close ? 0.069 : 0.113, launch) * (1 - 0.62 * orbit);
-  const target = move(position, yaw + offset, elevation + lift, 50);
-  const roll = bank * (hide ? 0.595 : 0.207) * launch;
+  const target = move(
+    position,
+    yaw + offset,
+    elevation + blend(lift, site?.lift ?? 0, strength),
+    50,
+  );
+  const roll = bank * (hide ? 0.595 : 0.207) * launch * (1 - 0.92 * strength);
   return {
     position,
     target,

@@ -1,6 +1,7 @@
 import type { Engine, Optional } from "@crystal/engine";
 import { type Binding, type Control, InputMap } from "@crystal/input";
 import { type Menu, surfaceControls } from "@crystal/scenery/controls";
+import type { createHud } from "./hud/index.ts";
 import type { SurveyInput } from "./survey/index.ts";
 
 const flightKeys = {
@@ -23,7 +24,15 @@ const flightKeys = {
   assist: ["key:KeyG", "button:13"],
   hud: ["key:KeyH", "button:11"],
   map: ["key:KeyM", "button:8"],
-  roam: ["key:KeyV", "button:15"],
+  roam: ["key:KeyT", "button:15"],
+  skip: [],
+  zoomIn: ["key:Equal", "key:NumpadAdd"],
+  zoomOut: ["key:Minus", "key:NumpadSubtract"],
+  leviathan: ["key:Digit1"],
+  windgate: ["key:Digit2"],
+  eastport: ["key:Digit3"],
+  beacon: ["key:Digit4"],
+  home: ["key:Home", "key:Backspace"],
   panLeft: ["axis:2-"],
   panRight: ["axis:2+"],
   panUp: ["axis:3-"],
@@ -82,6 +91,12 @@ export function flightBindings(send: (input: SurveyInput) => void, pause: () => 
       case "pause":
         if (down) pause();
         break;
+      case "leviathan":
+      case "windgate":
+      case "eastport":
+      case "beacon":
+        if (down) send({ type: "track", site: action });
+        break;
       case "scan":
         send({ type: "scan", down });
         break;
@@ -100,13 +115,20 @@ export function flightBindings(send: (input: SurveyInput) => void, pause: () => 
 export function controls(
   engine: Engine<SurveyInput>,
   canvas: HTMLCanvasElement,
-  hit: (x: number, y: number) => Optional<FlightAction>,
+  hud: Pick<ReturnType<typeof createHud>, "pick" | "hit" | "chartOpen">,
   menu: Menu,
 ) {
   return surfaceControls(engine, canvas, {
     name: "heliograph.input",
     menu,
-    hit,
+    hit: hud.hit,
+    pick(x, y): Optional<SurveyInput> {
+      const mark = hud.pick(x, y);
+      if (mark) return { type: "pin", ...mark };
+    },
+    wheel(delta): Optional<SurveyInput> {
+      if (hud.chartOpen()) return { type: delta > 0 ? "zoomOut" : "zoomIn" };
+    },
     bind: flightBindings,
     wake: (i) => i.type !== "look" && i.type !== "axes" && i.type !== "scan",
     look: lookAt,

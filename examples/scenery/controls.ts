@@ -55,6 +55,8 @@ export function surfaceControls<Input, A extends string>(
     bind: (send: (input: Input) => void, pause: () => void) => InputMap<A>;
     wake: (input: Input) => boolean;
     look: (dx: number, dy: number) => Input;
+    pick?: (x: number, y: number) => Optional<Input>;
+    wheel?: (delta: number) => Optional<Input>;
   },
 ): Plugin<Input> {
   const { hit, menu } = options;
@@ -87,13 +89,27 @@ export function surfaceControls<Input, A extends string>(
     if (event.button !== 0) return;
     if (event.pointerType === "touch") menu.touch = true;
     const box = canvas.getBoundingClientRect();
-    const action = hit(
-      ((event.clientX - box.x) * canvas.width) / box.width,
-      ((event.clientY - box.y) * canvas.height) / box.height,
-    );
+    const x = ((event.clientX - box.x) * canvas.width) / box.width;
+    const y = ((event.clientY - box.y) * canvas.height) / box.height;
+    const action = hit(x, y);
     if (action) return `zone:${action}`;
-    if (!menu.paused) drag(event);
+    if (menu.paused) return;
+    const picked = options.pick?.(x, y);
+    if (picked !== undefined) send(picked);
+    else drag(event);
   }
+  if (options.wheel)
+    canvas.addEventListener(
+      "wheel",
+      (e) => {
+        if (menu.paused || !e.deltaY || e.ctrlKey) return;
+        const input = options.wheel?.(e.deltaY);
+        if (input === undefined) return;
+        e.preventDefault();
+        send(input);
+      },
+      { signal: abort.signal, passive: false },
+    );
   const devices = bindInput(canvas, map, { pointer });
   return {
     name: options.name,

@@ -1,4 +1,4 @@
-# 用真实回放测量竞速和战斗
+# 用真实回放测量竞速、战斗与飞行
 
 在同一台机器上关闭其他重负载任务。按[浏览器验证说明](testing.md)设置 `CHROMIUM_PATH` 后，从仓库根目录运行。标准输出为 JSON。
 
@@ -7,9 +7,10 @@ pnpm bench:examples --profile native
 pnpm bench:examples --profile quality
 pnpm bench:examples saltline --profile native
 pnpm bench:examples veilward --profile quality
+pnpm bench:examples heliograph --profile native
 ```
 
-两个配置都用 2560×1440 画布。原生档按画布尺寸渲染，质量档先渲染 1707×960 再通过[时域超分](tsr.md)重建。指定配置但省略名称会依次测《风切海岸》和《雨幕遗庭》。不传 `--profile` 时，原有单场景和全套命令继续使用 1440×900，这两款游戏也会进入实际比赛和战斗。
+两个配置都用 2560×1440 画布。原生档按画布尺寸渲染，质量档先渲染 1707×960 再通过[时域超分](tsr.md)重建。指定配置但省略名称会依次测《风切海岸》《雨幕遗庭》和《日冕荒原》。不传 `--profile` 时，原有单场景和全套命令继续使用 1440×900，这三款游戏也会进入实际比赛、战斗和飞行。
 
 ## 怎样确认测到了实战
 
@@ -17,6 +18,7 @@ pnpm bench:examples veilward --profile quality
 
 - `workload: "race"` 要求前后均在竞速阶段，`distance` 是起止点的赛道里程，单位米，必须增长。
 - `workload: "combat"` 要求前后均在游玩阶段，且主角或同一敌人生命下降，或爆发、招架、击杀次数增加。可核对 `stage`、`bursts`、`parries` 和 `kills` 的起止值。
+- `workload: "flight"` 要求两端都在空中飞行，排除落地、坠毁和调试跳转，`distance` 必须增长，`leg` 给出航段索引。
 - 若更换回放导致窗口未覆盖实际交战、回放提前结束、渲染帧中断、画布尺寸或渲染档位不符、发生资源拒绝，命令会失败。比较两轮数据前请确认回放、起止步数和机位一致。
 
 ## 怎样读结果
@@ -33,9 +35,9 @@ pnpm bench:examples saltline --profile quality --geometry compare
 pnpm bench:examples veilward --profile native --geometry default
 ```
 
-`--geometry compare` 对每款游戏依次新开页面运行 `classic`、`default` 和 `full`，也可以单独指定任一模式。经典模式按距离切换已有模型，默认模式使用按需分块，全高模模式把相同实例都换成原始高模。每组共用一份回放，逐项核对两端的游戏状态和渲染分辨率。省略场景名时测两款游戏，省略 `--profile` 时仍用 1440×900。
+`--geometry compare` 对每款游戏依次新开页面运行 `classic`、`default` 和 `full`，也可以单独指定任一模式。经典模式按距离切换已有模型，默认模式使用按需分块，全高模模式把相同实例都换成原始高模。每组共用一份回放，逐项核对两端的游戏状态和渲染分辨率。飞行游戏的固定网格直接取自分块模型的深度 4 和所有叶子。省略场景名时测三款游戏，省略 `--profile` 时仍用 1440×900。
 
-仅 `--geometry` 系列改用近景窗口。竞速从全程 63% 开始，当前回放对应第 1799 至 1919 步，车辆驶过约 1205 至 1305 米处的岩壁。战斗从 32% 开始，对应第 1052 至 1172 步，主角在桥头击杀守卫并进入石庭。更换录像后需复核分段和机位。
+仅 `--geometry` 系列改用近景窗口。竞速从全程 63% 开始，当前回放对应第 1799 至 1919 步，车辆驶过约 1205 至 1305 米处的岩壁。战斗从 32% 开始，对应第 1052 至 1172 步，主角在桥头击杀守卫并进入石庭。飞行取 30.6% 处的风暴脊山坡，当前回放从第 6531 步到 6651 步，约 619 米。更换录像后需复核分段和机位。
 
 预热前半段每隔四帧等待一次当前请求完成，使层级有机会逐层细化。采样窗口两端通过 `stage.geometry.settle`、`stage.geometry.stats` 或游戏自身的 `race.stats`、`ward.stats` 取数。中间连续 120 帧正常推进，不插入诊断读回。新页在下一帧可见，端点的绘制统计对应已提交的上一帧，驻留统计包含后续刚完成的请求。
 

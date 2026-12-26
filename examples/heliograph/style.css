@@ -1,0 +1,113 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #090e13;
+  color: #fff3dc;
+  overflow: hidden;
+  font-family: Arial, "Noto Sans CJK SC", sans-serif;
+}
+canvas {
+  display: block;
+  width: 100vw;
+  height: 100dvh;
+  outline: none;
+  touch-action: none;
+}
+a {
+  position: fixed;
+  left: max(env(safe-area-inset-left), 2.65vw);
+  top: max(env(safe-area-inset-top), 3vh);
+  color: #fff;
+  text-decoration: none;
+  font:
+    700 11px / 1.6 ui-monospace,
+    monospace;
+  letter-spacing: 0.2em;
+  padding: 8px 5px;
+  text-shadow: 0 1px 4px #000;
+}
+a span {
+  font:
+    18px / 1 Arial,
+    sans-serif;
+  vertical-align: -1px;
+}
+a:hover,
+a:focus-visible {
+  color: #ffb358;
+}
+section {
+  display: flex;
+  flex-direction: column;
+  gap: 2vh;
+  position: fixed;
+  inset: 0;
+  justify-content: center;
+  align-items: center;
+  background: radial-gradient(ellipse at 50% 38%, #2c2e30, #0a121a 46%, #070b10);
+}
+.umbra {
+  width: min(19vh, 32vw);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow:
+    inset -1px 1px 1px #ffebc1,
+    3px -3px 6px #ffbb6a99,
+    6px -5px 42px #ff982557,
+    0 0 2px #fff;
+  background: #0a1219;
+  position: relative;
+  margin-bottom: 3vh;
+}
+.umbra::after {
+  content: "";
+  position: absolute;
+  inset: -9%;
+  border: 1px dashed #f9ae6857;
+  border-radius: 50%;
+}
+section p {
+  margin: 0;
+  color: #edb171;
+  font:
+    600 clamp(10px, 1vw, 15px) / 1.2 ui-monospace,
+    monospace;
+  letter-spacing: 0.32em;
+}
+strong {
+  font:
+    800 min(9.6vw, 8.3vh) / 1 Arial,
+    sans-serif;
+  letter-spacing: 0.04em;
+}
+.readout,
+progress {
+  width: min(72vw, 48vh);
+}
+.readout {
+  display: flex;
+  justify-content: space-between;
+  font:
+    500 clamp(10px, 1.6vh, 14px) / 1.4 ui-monospace,
+    monospace;
+}
+output {
+  color: #aec0c7;
+}
+progress {
+  appearance: none;
+  border: 0;
+  height: 2px;
+  background: #5b6469;
+}
+progress::-webkit-progress-bar {
+  background: #5b6469;
+}
+progress::-webkit-progress-value {
+  background: #ffbb6a;
+}
+html[data-ready="true"] section {
+  display: none;
+}

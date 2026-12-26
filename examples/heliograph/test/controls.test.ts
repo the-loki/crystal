@@ -55,7 +55,7 @@ test("Keyboard, touch and gamepad share axes and the scan needs a release", () =
     KeyR: "recover",
     KeyX: "restart",
     KeyG: "assist",
-    KeyV: "roam",
+    KeyT: "roam",
   })) {
     map.press(`key:${key}`);
     map.release(`key:${key}`);
@@ -79,4 +79,22 @@ test("The terminal spur and its cargo berth keep a clear margin for scenery cell
   assert.equal(allowsRock(8304, -1642, 14), false);
   assert.equal(allowsRock(8338, -1642, 16), false);
   assert.equal(allowsRock(8352, -1642, 16), true);
+});
+test("The map, a digit and the agent select the same four survey approaches and reject unknown ones", () => {
+  const sent: SurveyInput[] = [];
+  const map = flightBindings(
+    (i) => sent.push(i),
+    () => {},
+  );
+  for (const [i, id] of ["leviathan", "windgate", "eastport", "beacon"].entries()) {
+    const key = `key:Digit${i + 1}` as const;
+    map.press(key);
+    map.release(key);
+    map.press(`zone:${id}`);
+    map.release(`zone:${id}`);
+    const item = { type: "track", site: id };
+    assert.equal(validate(surveyCommand, item), undefined);
+    assert.deepEqual(sent.slice(-2), [item, item]);
+  }
+  assert.ok(validate(surveyCommand, { type: "track", site: "north" }));
 });

@@ -5,9 +5,86 @@ import { Catalog } from "@crystal/agent";
 import { surface } from "@crystal/geometry";
 import type { MeshData } from "@crystal/renderer";
 import { BudgetError, Memory } from "@crystal/resources";
-import { type MeshRange, openMesh } from "@crystal/streaming";
+import { type MeshRange, openMesh, openMeshCut } from "@crystal/streaming";
 import { geometryOperations } from "@crystal/streaming/agent";
 import { compileMesh } from "@crystal/streaming/compiler";
+
+test("An explicit mesh cut decodes every leaf once, rebases indices and uploads a single mesh", async () => {
+  for (const depth of [0, 2, undefined]) {
+    const { manifest, mesh, memory, reads, installed, factory, read } = setup();
+    const result = await openMeshCut(factory, manifest, read, {
+      memory,
+      ...(depth !== undefined && { depth }),
+    });
+    const [data] = installed;
+    const expected = manifest.pages.filter((p) => !p.children.length);
+    assert.equal(installed.size, 1);
+    assert.equal(result.triangles, data.indices.length / 3);
+    assert.equal(memory.status().ram.used, 0);
+    if (depth === undefined) {
+      assert.deepEqual(
+        reads,
+        expected.map((p) => p.id),
+      );
+      assert.equal(data.indices.length, mesh.indices.length);
+      assert.equal(
+        data.vertices.length / 12,
+        expected.reduce((n, v) => n + v.vertices, 0),
+      );
+    } else if (!depth) {
+      assert.deepEqual(reads, [0]);
+      assert.equal(result.triangles, manifest.pages[0].triangles);
+    } else assert.ok(reads.length > 1 && data.indices.length < mesh.indices.length);
+    let first = 0,
+      offset = 0;
+    for (const id of reads) {
+      const n = manifest.pages[id];
+      assert.ok(
+        data.indices
+          .slice(first, first + n.triangles * 3)
+          .every((i) => i >= offset && i < offset + n.vertices),
+      );
+      first += n.triangles * 3;
+      offset += n.vertices;
+    }
+    assert.ok(data.vertexAlpha?.every((x) => x === 0.5));
+    result.mesh.destroy();
+    assert.equal(installed.size, 0);
+  }
+});
+test("Mesh cuts reserve before reading, release after corruption and never upload partial results", async () => {
+  const { manifest, factory, memory, read, installed, reads } = setup();
+  for (const depth of [-1, 0.1, Infinity])
+    await assert.rejects(openMeshCut(factory, manifest, read, { memory, depth }), RangeError);
+  await assert.rejects(
+    openMeshCut(factory, manifest, read, { memory: new Memory({ ram: 2 }) }),
+    BudgetError,
+  );
+  assert.equal(reads.length, 0);
+  const controller = new AbortController();
+  await assert.rejects(
+    openMeshCut(
+      factory,
+      manifest,
+      async (range, signal) => {
+        const data = await read(range, signal);
+        controller.abort();
+        return data;
+      },
+      { memory, signal: controller.signal },
+    ),
+    { name: "AbortError" },
+  );
+  assert.equal(memory.status().ram.used, 0);
+  await assert.rejects(
+    openMeshCut(factory, manifest, async (range, signal) => (await read(range, signal)).slice(4), {
+      memory,
+    }),
+    RangeError,
+  );
+  assert.equal(installed.size, 0);
+  assert.equal(memory.status().ram.used, 0);
+});
 
 const near = { position: [0.15, 0.1, -0.14], height: 720, fovY: 1, errorPixels: 0.01 } as const;
 const far = { ...near, position: [20, 1e8, 2] } as const;

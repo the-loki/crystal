@@ -1,7 +1,9 @@
-import { component, type Entity, event, type World } from "@crystal/core";
+import { component, type Entity, event, type Optional, type World } from "@crystal/core";
 import { pose, type Vec3 } from "@crystal/physics";
 import { flight, type Warp } from "../flight/index.ts";
 import { aim, bearing, distance, gates, itinerary, routeLength } from "./route.ts";
+
+import { type Journal, logbook, type Site } from "./trials.ts";
 
 export interface Axes {
   thrust: number;
@@ -23,11 +25,16 @@ export type SurveyInput =
         | "map"
         | "camera"
         | "skip"
+        | "zoomIn"
+        | "zoomOut"
+        | "home"
         | "roam";
     }
   | ({ type: "axes" } & Axes)
   | { type: "scan"; down: boolean }
   | { type: "look"; yaw: number; pitch: number }
+  | { type: "track"; site: Site }
+  | { type: "pin"; x: number; z: number }
   | { type: "jump"; warp: Warp };
 
 type Phase = "dock" | "flight" | "link" | "totality" | "report" | "roam";
@@ -46,8 +53,11 @@ export interface Mission {
   locked: boolean;
   hud: boolean;
   map: boolean;
+  zoom: number;
+  marker: Optional<{ x: number; z: number }>;
   camera: number;
   look: { yaw: number; pitch: number };
+  journal: Journal;
   leg: number;
   node: number;
   recoveries: number;
@@ -81,7 +91,9 @@ export const surveyEvent = event<{
     | "totality"
     | "report"
     | "recover"
-    | "roam";
+    | "roam"
+    | "trial"
+    | "ready";
   leg: number;
   point: Vec3;
 }>("survey.signal");
@@ -94,6 +106,7 @@ export function start(pilot: Entity, stations: Entity[], position: Vec3): Missio
     pilot,
     stations,
     phase: "dock",
+    journal: logbook(),
     elapsed: 0,
     age: 0,
     director: false,
@@ -104,6 +117,8 @@ export function start(pilot: Entity, stations: Entity[], position: Vec3): Missio
     locked: false,
     hud: true,
     map: false,
+    zoom: 0,
+    marker: undefined,
     camera: 0,
     look: { yaw: 0, pitch: 0 },
     leg: 0,
@@ -149,9 +164,10 @@ export function progress(world: World) {
   const node = aim(s.leg, s.node);
   const remaining = distance(at, node) + routeLength(s.leg, s.node + 1);
   const stationData = s.stations.map((id) => ({ ...world.require(id, station) }));
-  const { last: _, stations: __, ...session } = s;
+  const { last: _, stations: __, marker, ...session } = s;
   return {
     ...session,
+    ...(marker && { marker }),
     stationData,
     position: at,
     flight: world.require(s.pilot, flight),
