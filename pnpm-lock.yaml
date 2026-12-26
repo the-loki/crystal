@@ -251,6 +251,19 @@ importers:
         specifier: 1.1.2
         version: 1.1.2
 
+  packages/post:
+    dependencies:
+      '@crystal/core':
+        specifier: workspace:*
+        version: link:../core
+      '@crystal/graph':
+        specifier: workspace:*
+        version: link:../graph
+    devDependencies:
+      '@crystal/renderer':
+        specifier: workspace:*
+        version: link:../renderer
+
   packages/renderer:
     dependencies:
       '@crystal/core':
