@@ -3,7 +3,14 @@ import { terrainPages, terrainSource } from "./terrain.ts";
 import type { MeshFactory, StreamOptions, Terrain } from "./types.ts";
 
 export { type MeshReader, openMesh } from "./archive.ts";
-export { type BlockOptions, type BlockPart, type BlockSource, openBlocks } from "./blocks.ts";
+export {
+  type BlockOptions,
+  type BlockPart,
+  type BlockSource,
+  openBlocks,
+  type PackedBytes,
+  withPackedBytes,
+} from "./blocks.ts";
 export type { MeshManifest, MeshPage, MeshRange } from "./format.ts";
 export type {
   Cluster,
