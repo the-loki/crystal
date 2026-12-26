@@ -62,7 +62,7 @@ export class Game<Input = never> {
   #events: Optional<TapeEvent<Input>[]>;
   #tick = 0;
   #lastEvents: { name: string; count: number }[] = [];
-  #stepping = false;
+  #running: "idle" | "step" | "replay" = "idle";
   #disposed = false;
   #plugins = new Map<string, Plugin<Input>>();
   #fraction = 0;
@@ -82,7 +82,8 @@ export class Game<Input = never> {
 
   #ready() {
     if (this.#disposed) throw Error("Game is disposed");
-    if (this.#stepping) throw Error("Cannot change schedule or enter another step during a step");
+    if (this.#running !== "idle")
+      throw Error("Cannot change schedule or enter another step during a step");
   }
 
   #schedule() {
@@ -150,6 +151,7 @@ export class Game<Input = never> {
 
   send(input: Input) {
     if (this.#disposed) throw Error("Game is disposed");
+    if (this.#running === "replay") throw Error("Cannot send live input during replay");
     this.#pending.push(structuredClone(input));
   }
 
@@ -171,24 +173,24 @@ export class Game<Input = never> {
     };
   }
 
-  async replay(tape: Tape<Input>) {
+  async replay(tape: Tape<Input>, trace?: Trace) {
     this.#fresh();
     validateTape(tape, this.hz, this.seed, [...this.#plugins.keys()]);
-    for (const { tick, inputs } of tape.events) {
-      const wait = tick - this.#tick - 1;
-      if (wait > 0) await this.step(wait);
-      this.#pending = structuredClone(inputs);
-      await this.step();
-    }
-    if (tape.endTick > this.#tick) await this.step(tape.endTick - this.#tick);
+    return this.#simulate(tape.endTick, trace, structuredClone(tape.events));
   }
 
   async step(times = 1, trace?: Trace) {
     this.#ready();
     count(times, "steps");
-    this.#stepping = true;
+    return this.#simulate(times, trace);
+  }
+
+  async #simulate(times: number, trace?: Trace, replay?: TapeEvent<Input>[]) {
+    this.#running = replay ? "replay" : "step";
+    let next = 0;
     try {
       for (let i = 0; i < times; i++) {
+        if (replay?.[next]?.tick === this.#tick + 1) this.#pending = replay[next++].inputs;
         const recorded =
           this.#events && this.#pending.length ? structuredClone(this.#pending) : undefined;
         const events = new EventBatch(this.#tick + 1);
@@ -246,7 +248,7 @@ export class Game<Input = never> {
       this.paused = true;
       throw error;
     } finally {
-      this.#stepping = false;
+      this.#running = "idle";
     }
   }
 

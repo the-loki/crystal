@@ -269,3 +269,60 @@ test("A rejected tick cannot publish events or make a recorded prefix unplayable
   await copy.replay(tape);
   assert.equal(copy.tick, 1);
 });
+
+test("Replay freezes its tape and excludes live input even while a physics worker yields", async () => {
+  const received: string[] = [];
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const game = new Game<string>().use({
+    name: "physics",
+    systems: [
+      {
+        phase: "physics",
+        async run({ tick, inputs }) {
+          if (tick === 1) await gate;
+          received.push(...inputs);
+        },
+      },
+    ],
+  });
+  const tape = {
+    hz: 60,
+    seed: 1,
+    plugins: ["physics"],
+    events: [{ tick: 3, inputs: ["original"] }],
+    endTick: 3,
+  };
+  const playing = game.replay(tape);
+  tape.events[0].inputs[0] = "mutated";
+  assert.throws(() => game.send("keyboard"), /replay/);
+  await assert.rejects(game.step(), /step/);
+  release();
+  await playing;
+  assert.deepEqual(received, ["original"]);
+  game.send("unlocked");
+  await game.step();
+  assert.deepEqual(received, ["original", "unlocked"]);
+});
+
+test("An interrupted replay releases the input lock", async () => {
+  const game = new Game<string>().use({
+    name: "physics",
+    systems: [
+      {
+        phase: "physics",
+        run() {
+          throw Error("Simulation interrupted");
+        },
+      },
+    ],
+  });
+  await assert.rejects(
+    game.replay({ hz: 60, seed: 1, plugins: ["physics"], events: [], endTick: 2 }),
+    /interrupted/,
+  );
+  game.send("retry");
+  assert.equal(game.inspect().pending, 1);
+});
