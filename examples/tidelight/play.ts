@@ -34,13 +34,13 @@ interface Jelly extends Point {
   slot: number;
 }
 const jelly = component<Jelly>("jellyfish");
-const hit = event<Point>("otter.stung");
+export const hit = event<Point>("otter.stung");
 const player = component<Diver>("otter");
 const diveState = component<Progress>("dive");
 const shell = component<Point>("starShell");
 const burst = component<Burst>("sparkles");
-const collected = event<Point>("shell.collected");
-const dashed = event<Point>("otter.dashed");
+export const collected = event<Point>("shell.collected");
+export const dashed = event<Point>("otter.dashed");
 
 function spawn(): Diver {
   return {

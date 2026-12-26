@@ -12,6 +12,7 @@ import { controls } from "./controls.ts";
 import { gameRules, type Input, keys, status } from "./game.ts";
 import { display } from "./hud.ts";
 import { scene } from "./scene.ts";
+import { sounds } from "./sounds.ts";
 import { buildTable, hz } from "./table.ts";
 
 function operations(engine: Engine<Input>) {
@@ -45,17 +46,21 @@ function presentation(engine: Engine<Input>) {
     const sparks = art.own(new ParticleRenderer(device, format, 512, engine.resources));
     const table = scene(art, engine.world);
     const hud = display(art, engine.world);
+    const audio = sounds(engine);
     engine.use({
       name: "matsuri",
-      systems: [],
-      operations: operations(engine),
+      systems: [audio.system],
+      operations: [...operations(engine), ...audio.operations],
       draw(frame) {
         const matrix = table.draw(frame);
         const { encoder, view, width, height } = frame;
         sparks.render(encoder, view, fx.pool, matrix, width, height);
         hud.draw(frame, matrix);
       },
-      dispose: art.destroy,
+      dispose() {
+        art.destroy();
+        return audio.dispose();
+      },
     });
     return hud;
   } catch (error) {

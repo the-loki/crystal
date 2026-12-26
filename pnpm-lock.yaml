@@ -205,6 +205,9 @@ importers:
       '@crystal/engine':
         specifier: workspace:*
         version: link:../../packages/engine
+      '@crystal/example-sound':
+        specifier: workspace:*
+        version: link:../sound
       '@crystal/fog':
         specifier: workspace:*
         version: link:../../packages/fog
@@ -256,6 +259,9 @@ importers:
       '@crystal/engine':
         specifier: workspace:*
         version: link:../../packages/engine
+      '@crystal/example-sound':
+        specifier: workspace:*
+        version: link:../sound
       '@crystal/geometry':
         specifier: workspace:*
         version: link:../../packages/geometry
@@ -272,6 +278,15 @@ importers:
         specifier: workspace:*
         version: link:../../packages/ui
 
+  examples/sound:
+    dependencies:
+      '@crystal/audio':
+        specifier: workspace:*
+        version: link:../../packages/audio
+      '@crystal/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
+
   examples/tidelight:
     dependencies:
       '@crystal/2d':
@@ -280,6 +295,9 @@ importers:
       '@crystal/engine':
         specifier: workspace:*
         version: link:../../packages/engine
+      '@crystal/example-sound':
+        specifier: workspace:*
+        version: link:../sound
       '@crystal/ui':
         specifier: workspace:*
         version: link:../../packages/ui

@@ -80,6 +80,20 @@ export function bind(
   }
   function key(e: KeyboardEvent) {
     if (e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.code === "Tab") {
+      if (e.target !== canvas) return;
+      const last = ui.bounds("hold")
+        ? "hold"
+        : ui.bounds("reset")
+          ? "reset"
+          : ui.bounds("site2")
+            ? "site2"
+            : "photo";
+      if (e.shiftKey ? !ui.focused || ui.focused === "photo" : ui.focused === last) {
+        ui.focus();
+        return;
+      }
+    }
     if (e.key === "Tab" || e.key === " " || e.key.startsWith("Arrow")) e.preventDefault();
     if (e.repeat) return;
     if (e.code === "Tab") {

@@ -1,5 +1,6 @@
 import type { Color, Sprite, SpriteTextures } from "@crystal/2d";
 import type { Memory } from "@crystal/engine";
+import { showControls } from "@crystal/example-sound";
 import { TextAtlas, type TextStyle, type UI, type UINode } from "@crystal/ui";
 import { sticker } from "./actors.ts";
 import type { Art } from "./fauna.ts";
@@ -21,6 +22,20 @@ function metrics(view: View) {
   const right = width - inset;
   const size = 88 * u;
   return { u, compact, side, inset, y, right, size };
+}
+
+function belowHome(view: View) {
+  return view.width < 700 || (view.portrait && view.width < 780);
+}
+
+export function soundButton(view: View) {
+  const { side, inset, y, right, u } = metrics(view);
+  const below = belowHome(view);
+  return {
+    size: side,
+    x: below ? inset : right - 3 * side - 20 * u,
+    y: y - side / 2 + (below ? 65 * u : 0),
+  };
 }
 
 export function layout(ui: UI, view: View, mode: Snapshot["mode"]) {
@@ -136,7 +151,8 @@ function info(sprites: Sprite[], art: Art, icon: Icons, label: Label, view: View
     weight: 900,
     letterSpacing: 3 * u,
   });
-  const counterX = mobile ? width * 0.715 : right - side * 2 - 89 * u;
+  const shift = showControls() && !belowHome(view) ? side + 10 * u : 0;
+  const counterX = mobile ? width * 0.715 : right - side * 2 - 89 * u - shift;
   const counterY = mobile ? stage : y;
   const pulse = state.bursts.reduce(
     (n, b) => (b.kind === "shell" ? Math.max(n, 1 - b.age * 2) : n),

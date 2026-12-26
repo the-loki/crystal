@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { verifySound } from "../../sound/test/controls.mjs";
 
 async function hierarchy(call, after = 0) {
   const { items, more } = await call("resources.list", { after, limit: 128 });
@@ -21,6 +22,7 @@ async function preview(page, call) {
 }
 
 export async function verify(page) {
+  await verifySound(page);
   const call = (id, args = {}) =>
     page.evaluate(
       async ({ id, args }) => {
@@ -101,6 +103,7 @@ export async function verify(page) {
   await step(120);
   const end = await status();
   assert.ok(end.won && end.night && end.photo && end.festival > 3);
+  assert.equal(await page.getByRole("switch", { name: "音效" }).isVisible(), false);
   const show = await call("garden.stats");
   assert.ok(show.fireworks.active >= 2 && show.fireworks.bytes > 0 && show.particles.dropped === 0);
   const festival = await preview(page, call);

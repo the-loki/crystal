@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@crystal/example-sound": "workspace:*",
     "@crystal/engine": "workspace:*",
     "@crystal/renderer": "workspace:*",
     "@crystal/geometry": "workspace:*",
