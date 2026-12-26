@@ -203,9 +203,9 @@ export async function checkVirtualTextureAgent(device: GPUDevice) {
   const texture = new VirtualTexture(device, {
     source: {
       ...source,
-      load: (tile) => {
+      load: (tile, signal) => {
         if (fail) throw Error("Tile unavailable");
-        return source.load(tile);
+        return source.load(tile, signal);
       },
     },
     maxLevel: 3,
