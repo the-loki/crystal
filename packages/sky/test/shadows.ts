@@ -21,7 +21,7 @@ function failure(act: () => void, tag: new (message?: string) => Error) {
   throw Error("Expected a cloud shadow error");
 }
 
-const state: SkyOptions = {
+const state = {
   sunDirection: [0.16, 0.78, -0.54],
   position: [200, 300, 40],
   clouds: {
@@ -33,7 +33,7 @@ const state: SkyOptions = {
     wind: [68, 18],
     convection: 0.51,
   },
-};
+} as const satisfies SkyOptions;
 function measure(a: Uint8Array, b: Uint8Array) {
   let total = 0,
     increase = 0,
@@ -148,6 +148,8 @@ export async function checkCloudShadowProjection(device: GPUDevice) {
       "Ground shadow reached above the cloud top",
     );
     mask.configure({ strength: 0.84 });
+    const storm = await frame({ ...state, clouds: { ...state.clouds, storm: 0.95 } });
+    check(measure(storm, under).total > 9000, "The storm did not reshape ground shadows");
     const wind = await frame({ ...state, time: 30 });
     check(measure(under, wind).total > 9000, "Clouds and ground did not move together");
     const empty = await frame({ ...state, clouds: false });
