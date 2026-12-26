@@ -59,6 +59,7 @@ export type {
   ShadowFrame,
   ShadowMap,
   ShadowPass,
+  ShadowReceivers,
   Sky,
   SunFilter,
   SurfaceKind,
@@ -76,6 +77,7 @@ interface Context {
   batches: readonly DrawBatch[];
   uniforms: Float32Array;
   programs: Pipelines;
+  targets: Targets;
 }
 
 function cull(
@@ -244,12 +246,28 @@ function compile(
   shadow: boolean,
   local: boolean,
   outputs: readonly string[],
+  receive?: ShadowPass["receivers"],
   occlusion?: Occlusion,
 ) {
   const reads = ["draws"];
   // Reserve the light lists before committing shadow cache changes.
   if (local) reads.push("tiles");
   if (shadow) reads.push("sunDepth");
+  const feedback: Pass<Context>[] = receive
+    ? [
+        {
+          name: "Shadow receivers",
+          reads: ["depth"],
+          writes: ["shadowDemand"],
+          run: ({ encoder, targets, frame, uniforms }) =>
+            receive(encoder, {
+              depth: targets.depth(),
+              camera: frame.camera,
+              light: uniforms.subarray(44, 60),
+            }),
+        },
+      ]
+    : [];
   return compileGraph<Context>(
     [
       ...culling(occlusion),
@@ -270,20 +288,21 @@ function compile(
         writes: outputs,
         run: forward,
       },
+      ...feedback,
     ],
-    { outputs },
+    { outputs: receive ? [...outputs, "shadowDemand"] : outputs },
   );
 }
 
-function plans(options: RendererOptions, occlusion?: Occlusion) {
+function plans(options: RendererOptions, shadow: ShadowPass, occlusion?: Occlusion) {
   const outputs = ["color"];
   if (options.sampleDepth || options.motion || options.surfaceData) outputs.push("depth");
   if (options.surfaceData) outputs.push("indirect", "normalRoughness");
   if (options.motion) outputs.push("motion");
   const local = Boolean(options.lights);
   return {
-    lit: compile(true, local, outputs, occlusion),
-    unshadowed: compile(false, local, outputs, occlusion),
+    lit: compile(true, local, outputs, shadow.receivers?.bind(shadow), occlusion),
+    unshadowed: compile(false, local, outputs, undefined, occlusion),
   };
 }
 
@@ -315,7 +334,6 @@ export class Renderer {
     if (options.surfaceData && format !== "rgba16float")
       throw RangeError("Surface data requires a linear RGBA16F render target");
     this.shadowSize = options.shadow ? 0 : size;
-    this.plans = plans(options);
     this.device = device;
     this.memory = options.memory;
     const depth = options.shadow
@@ -342,7 +360,8 @@ export class Renderer {
         size: this.uniforms.byteLength,
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
       });
-      this.targets = new Targets(device, format, options);
+      const output = custom?.receivers ? { ...options, sampleDepth: true } : options;
+      this.targets = new Targets(device, format, output);
       this.programs = pipelines(
         this.allocation,
         device,
@@ -353,7 +372,9 @@ export class Renderer {
         custom,
         lights,
       );
-      if (this.programs.occlusion) this.occluded = plans(options, this.programs.occlusion);
+      this.plans = plans(output, this.programs.shadow);
+      if (this.programs.occlusion)
+        this.occluded = plans(output, this.programs.shadow, this.programs.occlusion);
     } catch (error) {
       lights?.destroy();
       custom?.destroy?.();
@@ -544,6 +565,7 @@ export class Renderer {
       batches: this.batches,
       uniforms: this.uniforms,
       programs: this.programs,
+      targets: this.targets,
     };
     plan.run(context);
     if (frame.shadows !== false) this.programs.shadow.capture?.(encoder);

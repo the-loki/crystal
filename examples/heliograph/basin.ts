@@ -88,6 +88,7 @@ async function setup(
     capacity: 96,
     maxWrites: 12,
     snapLevel: 4,
+    feedback: "depth",
   });
   const relief = scope.own(await createRelief(device, memory, scope));
   const light =

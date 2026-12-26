@@ -12,6 +12,7 @@ export interface ShadowOptions {
   pageSize?: number;
   capacity?: number;
   maxWrites?: number;
+  feedback?: "fragment" | "depth";
   /** Align a moving sun volume to a page grid and reuse overlapping world cells. */
   snapLevel?: number;
 }
@@ -26,8 +27,11 @@ function options({
   pageSize = 128,
   capacity = Math.min(64, pageCount(maxLevel)),
   maxWrites = 8,
+  feedback = "fragment",
   snapLevel,
 }: ShadowOptions) {
+  if (feedback !== "depth" && feedback !== "fragment")
+    throw RangeError("Invalid shadow feedback source");
   const total = pageCount(maxLevel);
   if (!Number.isSafeInteger(pageSize) || pageSize < 4) throw RangeError("Invalid shadow page size");
   if (!Number.isSafeInteger(capacity) || capacity < 1 || capacity > total)
@@ -42,6 +46,7 @@ function options({
     pageSize,
     capacity,
     maxWrites: writeBudget(maxWrites),
+    feedback,
     snapLevel: snapLevel ?? 0,
   };
 }
@@ -57,7 +62,11 @@ export class VirtualShadows implements ShadowMap {
 
   constructor(settings: ShadowOptions = {}) {
     this.#options = options(settings);
-    this.wgsl = shader(this.#options.pageSize, this.#options.maxLevel);
+    this.wgsl = shader(
+      this.#options.pageSize,
+      this.#options.maxLevel,
+      this.#options.feedback === "fragment",
+    );
   }
 
   create(device: GPUDevice, memory?: Memory): ShadowPass {
@@ -157,6 +166,7 @@ export class VirtualShadows implements ShadowMap {
       writes: this.#writes,
       fallback,
       feedback: this.#feedback.ids.length,
+      feedbackSource: this.#options.feedback,
       feedbackErrors: this.#feedback.errors,
     };
   }
