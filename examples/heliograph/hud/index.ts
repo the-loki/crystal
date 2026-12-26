@@ -1,0 +1,96 @@
+import { SpriteBatch, SpriteTextures } from "@crystal/2d";
+import type { Optional } from "@crystal/core";
+import { type Frame, type Memory, operation, ResourceScope, schema } from "@crystal/engine";
+import { TextAtlas } from "@crystal/ui";
+import type { HeightAt } from "../flight/terrain.ts";
+import { type Chart, unproject } from "./chart.ts";
+import { Pen } from "./ink.ts";
+import { type Button, buttons, hit, type Screen, type View, viewport } from "./layout.ts";
+import { atlas } from "./map.ts";
+import { pause, report, title } from "./menus.ts";
+import { createRelief, type Relief } from "./relief.ts";
+
+function compose(
+  p: Pen,
+  v: View,
+  state: Screen,
+  targets: Button[],
+  relief: Relief,
+): Optional<Chart> {
+  const s = state.session;
+  if (state.paused) pause(p, v, state, targets);
+  else if (s.map) return atlas(p, v, state, targets, relief);
+  else if (!s.hud) return;
+  else if (s.phase === "dock") title(p, v, state, targets);
+  else if (s.phase === "report") report(p, v, state, targets);
+}
+
+export function createHud(
+  device: GPUDevice,
+  format: GPUTextureFormat,
+  memory: Memory,
+  at: HeightAt,
+) {
+  return ResourceScope.build((scope) => {
+    const batch = scope.own(new SpriteBatch(device, format, "linear", memory));
+    const relief = scope.own(createRelief(device, memory, batch, at));
+    let chart: Optional<Chart>;
+    const images = scope.own(new SpriteTextures(device, memory));
+    const text = scope.own(new TextAtlas(device, 1536, 2, memory));
+    const p = new Pen(batch, images, text);
+    let targets: Button[] = [],
+      scale = 1,
+      stats = { drawCalls: 0, sprites: 0 };
+    function draw({ encoder, view, width, height }: Frame, state: Screen) {
+      const v = viewport(width, height, state.touch);
+      scale = v.scale;
+      targets = buttons(v, state.session, state.paused);
+      p.list.length = 0;
+      chart = compose(p, v, state, targets, relief);
+      stats = p.list.length
+        ? batch.render(encoder, view, v.w, v.h, p.list)
+        : { drawCalls: 0, sprites: 0 };
+    }
+    const inspect = () => ({
+      ...stats,
+      ...(chart && {
+        chart: {
+          x: chart.box.x * scale,
+          y: chart.box.y * scale,
+          width: chart.box.width * scale,
+          height: chart.box.height * scale,
+          startX: chart.startX,
+          startZ: chart.startZ,
+          range: chart.range,
+        },
+      }),
+      entries: text.entries,
+      scale,
+      targets: targets.map((t) => ({
+        action: t.action,
+        x: t.x * scale,
+        y: t.y * scale,
+        width: t.width * scale,
+        height: t.height * scale,
+      })),
+    });
+    const operations = [
+      operation({
+        id: "survey.ui",
+        summary:
+          "Read on-canvas controls and their hit areas in drawing buffer pixels, glyph count and draw budget.",
+        permission: "read",
+        input: schema.object({}),
+        run: inspect,
+      }),
+    ];
+    const pick = (x: number, y: number) => chart && unproject(chart, x / scale, y / scale);
+    return {
+      draw,
+      pick,
+      chartOpen: () => !!chart,
+      hit: (x: number, y: number) => hit(targets, x, y, scale),
+      operations,
+    };
+  });
+}

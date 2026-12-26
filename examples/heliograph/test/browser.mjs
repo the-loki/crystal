@@ -109,4 +109,36 @@ export async function verify(page) {
   await page.keyboard.press("m");
   await step(4);
   assert.equal((await state()).map, true);
+  await verifyChart(page, call);
+}
+async function verifyChart(page, call) {
+  const step = () => call("game.step", { count: 2 });
+  const read = () => call("survey.ui");
+  const state = () => call("survey.state");
+  const { chart, targets, sprites } = await read();
+  assert.ok(chart?.range === 32000 && sprites >= 100, "Missing terrain flight chart");
+  assert.ok(chart.width > 1000 && chart.x > 0 && chart.y > 0);
+  const click = async (t, x = 0.5, y = 0.5) => {
+    await page.mouse.click(t.x + x * t.width, t.y + y * t.height);
+    await step();
+  };
+  const button = (action) => click(targets.find((t) => t.action === action));
+  await click(chart, 0.375, 0.25);
+  const s = await state();
+  assert.ok(
+    s.marker && Math.hypot(s.marker.x + 4000, s.marker.z + 8000) < 32,
+    JSON.stringify(s.marker),
+  );
+  await button("zoomIn");
+  const middle = (await read()).chart;
+  assert.equal(middle.range, 16000);
+  assert.ok(Math.abs(middle.startX + 12000) < 32);
+  await page.mouse.wheel(0, -80);
+  await step();
+  assert.equal((await read()).chart.range, 8000);
+  await button("home");
+  assert.equal((await state()).marker, undefined);
+  await button("map");
+  assert.equal((await state()).map, false);
+  assert.equal((await read()).chart, undefined);
 }

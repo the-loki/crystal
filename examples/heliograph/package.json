@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@crystal/2d": "workspace:*",
     "@crystal/agent": "workspace:*",
     "@crystal/core": "workspace:*",
     "@crystal/engine": "workspace:*",
@@ -20,6 +21,7 @@
     "@crystal/shadows": "workspace:*",
     "@crystal/sky": "workspace:*",
     "@crystal/streaming": "workspace:*",
+    "@crystal/ui": "workspace:*",
     "@crystal/view": "workspace:*",
     "@crystal/virtual-texture": "workspace:*"
   }

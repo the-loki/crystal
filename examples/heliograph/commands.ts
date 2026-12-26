@@ -16,12 +16,16 @@ const actions = [
   "camera",
   "skip",
   "roam",
+  "zoomIn",
+  "zoomOut",
+  "home",
 ] as const;
 const axis = s.number({ minimum: -1, maximum: 1 });
 const coordinate = s.number({ minimum: -limit, maximum: limit });
 const angle = s.number({ minimum: -Math.PI, maximum: Math.PI });
 export const surveyCommand = s.anyOf([
   s.object({ type: s.enum(actions) }),
+  s.object({ type: s.enum(["pin"]), x: coordinate, z: coordinate }),
   s.object({
     type: s.enum(["axes"]),
     thrust: s.number({ minimum: 0, maximum: 1 }),

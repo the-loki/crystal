@@ -215,6 +215,9 @@ importers:
 
   examples/heliograph:
     dependencies:
+      '@crystal/2d':
+        specifier: workspace:*
+        version: link:../../packages/2d
       '@crystal/agent':
         specifier: workspace:*
         version: link:../../packages/agent
@@ -266,6 +269,9 @@ importers:
       '@crystal/streaming':
         specifier: workspace:*
         version: link:../../packages/streaming
+      '@crystal/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       '@crystal/view':
         specifier: workspace:*
         version: link:../../packages/view

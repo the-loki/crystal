@@ -44,6 +44,19 @@ function animate(s: Mission, input: SurveyInput) {
     case "map":
       s.map = !s.map;
       break;
+    case "zoomIn":
+    case "zoomOut":
+      if (s.map) s.zoom = Math.max(0, Math.min(4, s.zoom + (input.type === "zoomIn" ? 1 : -1)));
+      break;
+    case "home":
+      if (s.map) {
+        s.zoom = 0;
+        s.marker = undefined;
+      }
+      break;
+    case "pin":
+      s.marker = { x: input.x, z: input.z };
+      break;
     case "camera":
       s.camera = (s.camera + 1) % 3;
       s.cut++;
