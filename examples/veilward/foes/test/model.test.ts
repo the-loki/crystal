@@ -120,7 +120,7 @@ test("Grounded armor clears the floor, and opening the warden increases its silh
   assert.ok(awakened.width > warden.width + 1.2, JSON.stringify({ warden, awakened }));
   assert.ok(warden.triangles > 145000 && warden.triangles < 520000, JSON.stringify(warden));
   assert.ok(guard.triangles < 150000 && wing.triangles < 80000);
-  for (const slot of [0, 3, 5]) {
+  for (const slot of [0, 1, 2, 3, 5]) {
     for (const phase of [0.35, 0.53, 0.66, 0.81, 1]) {
       const { low } = extent(slot, 2, { dead: true, phase });
       assert.ok(low > -0.04, JSON.stringify({ slot, phase, low }));
@@ -189,5 +189,41 @@ test("contact light stays concentrated on the struck parts of each rig", () => {
     foes.update(states);
     assert.ok(foes.batches.every((b) => b.instances.every((i) => !i.emissive)));
   }
+  foes.destroy();
+});
+
+test("the three sentinels keep their own crown, shield and patina when a neighbor is hidden", () => {
+  const { renderer } = scene(),
+    foes = createFoes(renderer);
+  const states = input();
+  const sample = (slot: number) =>
+    foes.batches.flatMap((row) =>
+      row.instances
+        .filter((i) => Math.floor(Number(i.motionId) / 32) === slot)
+        .map((i) => ({ tint: i.tint, model: Array.from(i.model) })),
+    );
+  const [a, b, c] = foes.update(states);
+  assert.deepEqual(a, b);
+  assert.deepEqual(a, c);
+  const [first, second, third] = [0, 1, 2].map(sample);
+  assert.ok(first.length > 16);
+  for (const [l, r] of [
+    [first, second],
+    [second, third],
+    [third, first],
+  ]) {
+    assert.equal(l.length, r.length);
+    const unique = l.filter((i, j) => i.model.some((x, k) => Math.abs(x - r[j].model[k]) > 0.01));
+    assert.ok(unique.some((i) => i.model[13] > 1.6));
+    assert.ok(unique.some((i) => i.model[13] < 1.5));
+    assert.notDeepEqual(
+      l.map((i) => i.tint),
+      r.map((i) => i.tint),
+    );
+  }
+  states[0].visible = false;
+  foes.update(states);
+  assert.deepEqual(sample(1), second);
+  assert.deepEqual(sample(2), third);
   foes.destroy();
 });
