@@ -3,6 +3,7 @@ import type { Material, Renderer } from "@crystal/renderer";
 import { ResourceScope } from "@crystal/resources";
 import type { HeightAt } from "../flight/terrain.ts";
 import type { Row } from "../solar/frame.ts";
+import { engines } from "./engines.ts";
 import { aerostat } from "./lift.ts";
 import { type Allows, type Landing, moored } from "./routes.ts";
 import { fins } from "./tail.ts";
@@ -48,15 +49,17 @@ export function createTraffic(
     };
     aerostat(yard);
     fins(yard);
+    const rotate = engines(yard);
     function update(
       eye: Vec3,
-      _time: number,
-      _active: number,
+      time: number,
+      active: number,
       _craft: Vec3,
       _eclipse: number,
     ): readonly Row[] {
       if (closed) throw Error("Air traffic released");
       layers.length = 0;
+      rotate(time, active);
       for (const { row, range } of groups) {
         for (const { model: m } of row.instances) {
           const dx = m[12] - eye[0],

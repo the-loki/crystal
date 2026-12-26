@@ -48,7 +48,7 @@ if(materialVariant()==2002u){
  s.coat=.37;
  return s;
 }
-if(materialVariant()==2001u){
+if(materialVariant()==2001u||materialVariant()==2003u){
  let code=round(f.color.a*10.);
  let fleck=noise(p*2.37);
  let fade=noise(p*.211);

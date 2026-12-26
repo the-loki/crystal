@@ -81,3 +81,49 @@ test("The diverging rudders leave a symmetric stabilizer span and aircraft clear
   assert.ok(highest < 497 && outer < 340);
   ship.destroy();
 });
+
+test("Six mirrored ducted engines keep counter-rotating rotors inside their nacelles", () => {
+  const { build, meshes, paints } = inspect();
+  const ship = build();
+  const at = (time: number) => {
+    const row = ship
+      .update(eye, time, 1, eye, 0)
+      .find((row) => row.pbr && paints.get(row.pbr) === 2003);
+    assert.ok(row);
+    const v = meshes.get(row.mesh)?.vertices;
+    assert.ok(v);
+    for (let i = 0; i < v.length; i += 12) assert.ok(Math.hypot(v[i], v[i + 1]) < 22);
+    return row.instances.map((item) => item.model.slice());
+  };
+  const rest = at(2.5),
+    running = at(2.6);
+  assert.equal(rest.length, 6);
+  for (const [i, m] of rest.entries()) {
+    assert.notDeepEqual(m, running[i]);
+    assert.deepEqual(m.slice(8), running[i].slice(8));
+  }
+  assert.deepEqual(at(2.5), rest);
+  ship.destroy();
+});
+
+test("Each moving fan has a free sweep in front of the stationary shaft and behind the intake lip", () => {
+  const { build, points } = inspect();
+  const ship = build();
+  const rows = ship.update(eye, 0, 1, eye, 0);
+  let gap = Infinity;
+  points(rows, ([x, y, z], id) => {
+    if (id !== 2001) return;
+    const u = 0.94275466 * (x + 1024) - 0.33348709 * (z - 2680);
+    const v = 0.33348709 * (x + 1024) + 0.94275466 * (z - 2680);
+    for (const [a, b, c] of [
+      [-147, 337, 107],
+      [-20, 319, 125],
+      [129, 333, 117],
+    ]) {
+      const radius = Math.hypot(y - b, Math.abs(v) - c);
+      if (u > a + 1 && u < a + 15 && radius > 7) gap = Math.min(gap, radius);
+    }
+  });
+  assert.ok(gap > 21.79, `Rotor obstructed at ${gap}m`);
+  ship.destroy();
+});
