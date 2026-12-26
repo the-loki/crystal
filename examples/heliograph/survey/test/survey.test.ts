@@ -209,12 +209,12 @@ for (const c of contracts)
     assert.equal(s.phase, "roam");
     assert.ok(s.director);
     assert.equal(contracts[s.journal.selected].id, c.id);
-    let settle=0;
-    for (let step = 0; step < 7600 && s.journal.stage !== "hold" && !aircraft.crashed; step += 10){
-      if(s.journal.stage==="align")settle+=10;
+    let settle = 0;
+    for (let step = 0; step < 7600 && s.journal.stage !== "hold" && !aircraft.crashed; step += 10) {
+      if (s.journal.stage === "align") settle += 10;
       await game.step(10);
     }
-    assert.ok(settle<=340,`${c.id} spent ${settle} ticks hovering before handoff`);
+    assert.ok(settle <= 340, `${c.id} spent ${settle} ticks hovering before handoff`);
     const debug = () =>
       JSON.stringify({
         id: c.id,

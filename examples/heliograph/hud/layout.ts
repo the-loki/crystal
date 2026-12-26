@@ -4,6 +4,8 @@ import type { FlightAction } from "../controls.ts";
 import type { Display } from "../scene.ts";
 import type { Mission } from "../survey/index.ts";
 
+import { contracts } from "../survey/trials.ts";
+import { mapBox } from "./chart.ts";
 export type Screen = Display & { paused: boolean; touch: boolean };
 export type Key = FlightAction;
 export interface Button extends Rect {
@@ -82,6 +84,29 @@ function touchPanel({ w, h, portrait }: View) {
     box("recover", w * 0.5 + 3, h - 133, 46, 48),
   ];
 }
+function assignments(v: View, s: Mission): Button[] {
+  const { x, y, width: w } = mapBox(v);
+  const { portrait, compact } = v;
+  const small = compact || w < 564;
+  const left = x + w + (small ? 36 : 65);
+  const room = small ? 296 : 359;
+  if (s.phase === "dock" || s.phase === "report") {
+    if (portrait) return [box("roam", v.w * 0.5 - 162, y + w + 128, 324, 47)];
+    return [box("roam", left, y + w - (small ? 39 : 69), room, 49)];
+  }
+  if (s.phase !== "roam") return [];
+  if (portrait) {
+    const left = v.w * 0.5 - 194;
+    const y0 = y + w + 41;
+    return contracts.map(({ id }, i) =>
+      box(id, left + (i % 2) * 198, y0 + Math.floor(i / 2) * 64, 190, 56),
+    );
+  }
+  const step = small ? 49 : 83;
+  const at = y + (small ? 33 : 55);
+  return contracts.map(({ id }, i) => box(id, left, at + i * step, room, step - 7));
+}
+
 export function buttons(v: View, s: Mission, paused: boolean): Button[] {
   const { w, h, touch, portrait, compact } = v;
   const pause = box("pause", w - (compact || portrait ? 61 : 87), 16, 46, 46);
@@ -93,6 +118,7 @@ export function buttons(v: View, s: Mission, paused: boolean): Button[] {
       box("zoomIn", end - 111, 12, 45, 46),
       box("zoomOut", end - 162, 12, 45, 46),
       box("home", end - 213, 12, 45, 46),
+      ...assignments(v, s),
     ];
   }
   if (!s.hud) return touch ? [pause] : [];

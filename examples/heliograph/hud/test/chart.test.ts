@@ -61,3 +61,38 @@ test("The flight chart follows the height grid orientation and retains below-wat
   assert.equal(data[15], 360);
   assert.equal(data[8], -200);
 });
+
+test("All free-flight approaches can be chosen from the chart on a narrow phone or a cinema display", () => {
+  for (const [w, h] of [
+    [320, 540],
+    [820, 394],
+    [2560, 1440],
+    [770, 741],
+    [1400, 910],
+    [3440, 1440],
+    [1080, 1920],
+  ]) {
+    const v = viewport(w, h, true);
+    const box = mapBox(v);
+    const s = start(new Game().world.create(), [], stand);
+    s.map = true;
+    assert.ok(buttons(v, s, false).some((t) => t.action === "roam"));
+    s.phase = "roam";
+    const ids = ["leviathan", "windgate", "eastport", "beacon"];
+    const cards = buttons(v, s, false).filter((t) => ids.includes(t.action));
+    assert.deepEqual(
+      cards.map((t) => t.action),
+      ids,
+    );
+    for (const a of cards) {
+      assert.ok(
+        a.width > 120 &&
+          a.height > 35 &&
+          a.x >= 0 &&
+          a.x + a.width <= v.w &&
+          a.y + a.height <= v.h - 7,
+      );
+      assert.ok(a.y >= box.y + box.height + 5 || a.x >= box.x + box.width + 10);
+    }
+  }
+});

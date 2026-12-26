@@ -1,3 +1,4 @@
+import type { Optional } from "@crystal/core";
 import type { Vec3 } from "@crystal/geometry";
 import { type Flight, wrap } from "../flight/state.ts";
 import { trafficSites } from "../traffic/routes.ts";
@@ -51,7 +52,7 @@ export interface Journal {
   selected: number;
   release: number;
   cruise: number;
-  intercept:number;
+  intercept: number;
   seals: boolean[];
   stage: "departure" | "cruise" | "align" | "hold";
   start: Vec3;
@@ -64,7 +65,7 @@ export function logbook(): Journal {
     selected: -1,
     release: 0,
     cruise: 0,
-    intercept:0,
+    intercept: 0,
     stage: "cruise",
     start: [0, 0, 0],
     progress: 0,
@@ -72,6 +73,9 @@ export function logbook(): Journal {
     arc: 0,
     entry: 0,
   };
+}
+export function selectedTrial({ selected }: Journal): Optional<(typeof contracts)[number]> {
+  return contracts[selected];
 }
 export function resetPass(j: Journal) {
   j.progress = j.seals[j.selected] ? 1 : 0;

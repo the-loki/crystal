@@ -150,3 +150,54 @@ test("The totality shot tracks the sun, then holds its position behind the repor
   s.age = 0;
   assert.deepEqual(viewpoint(s, f, stand, 16 / 9), end);
 });
+
+test("The inspection camera keeps the moored hull in frame while the pilot steers tangentially", () => {
+  const s = create();
+  s.phase = "roam";
+  s.age = 800;
+  s.director = true;
+  s.journal.selected = 0;
+  s.journal.stage = "hold";
+  s.scanning = true;
+  for (const aspect of aspects) {
+    for (let i = 0; i < 38; i++) {
+      const a = (Math.PI * i) / 37;
+      const p: Vec3 = [-1024 + 500 * Math.sin(a), 405, 2680 + 500 * Math.cos(a)];
+      const h = Math.PI / 2 - a;
+      const v = { ...f, heading: h, bank: -0.27, speed: 136 };
+      const shot = viewpoint(s, v, p, aspect);
+      const m = camera(shot).viewProjection;
+      const center = (r: number) => m[r] * -1024 + m[r + 4] * 376 + m[r + 8] * 2680 + m[r + 12];
+      const scale = center(3);
+      assert.ok(scale > 436 && Math.abs(center(0) / scale) < 0.45);
+      const y = center(1) / scale;
+      assert.ok(y > 0.04 && y < 0.62);
+      const clip = multiply(m, transform(p, airframe(h, 0, v.bank)));
+      for (const [x, y] of craftEdges(clip)) assert.ok(Math.abs(x) < 0.965 && Math.abs(y) < 0.91);
+    }
+  }
+  s.camera = 2;
+  const onboard = viewpoint(s, { ...f, heading: Math.PI / 2 }, [-1024, 405, 3180], 16 / 9);
+  assert.ok(onboard.hide && onboard.target[0] > -990);
+});
+test("The east landing view shows the deck below the vehicle and releases it after takeoff", () => {
+  const s = create();
+  s.phase = "roam";
+  s.journal.selected = 2;
+  s.journal.stage = "hold";
+  const view = (y: number) => viewpoint(s, f, [8224, y, -2016], 16 / 9);
+  assert.ok(view(148).position[1] - 148 > 16);
+  assert.ok(view(262).position[1] - 262 < 9);
+});
+test("A new job on the east deck does not change the view until the aircraft actually lifts", () => {
+  const s = create();
+  s.phase = "roam";
+  s.journal.selected = 2;
+  s.journal.stage = "hold";
+  const at: Vec3 = [8224, 104, -2016];
+  const first = viewpoint(s, f, at, 16 / 9);
+  s.journal.selected = 1;
+  s.journal.stage = "departure";
+  const next = viewpoint(s, f, at, 16 / 9);
+  assert.deepEqual(first, next);
+});

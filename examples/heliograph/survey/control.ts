@@ -57,6 +57,11 @@ function animate(s: Mission, input: SurveyInput) {
       }
       break;
     case "pin":
+      if (s.phase === "roam") {
+        s.director = false;
+        s.journal.selected = -1;
+        resetPass(s.journal);
+      }
       s.marker = { x: input.x, z: input.z };
       break;
     case "camera":
@@ -150,7 +155,6 @@ function command(
         s.director = false;
         s.age = 0;
         s.cut++;
-        s.map = false;
         step.events.emit(surveyEvent, { type: "roam", leg: s.leg, point: at });
       }
       break;

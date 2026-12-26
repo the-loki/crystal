@@ -70,7 +70,7 @@ export function cruiseLevels({ heightAt, colliders }: Safety, [x, y, z]: Vec3, [
   const length = Math.hypot(u, v);
   const along = 1 / Math.max(1, length ** 2);
   let launch = y + 68;
-  let intercept=b;
+  let intercept = b;
   let level = Math.max(660, y, b + 375);
   // Include a turning margin for cross-track error and braking from a running start.
   for (const {
@@ -83,9 +83,9 @@ export function cruiseLevels({ heightAt, colliders }: Safety, [x, y, z]: Vec3, [
     const r = Math.hypot(w, d) / 2;
     const top = cy + h / 2;
     if (Math.hypot(dx, dz) < r + 570) launch = Math.max(launch, top + 39);
-    if (Math.hypot(dx - u * t, dz - v * t) < r + 150){
-       level = Math.max(level, top + 105);
-       intercept=Math.max(intercept,top+26-Math.max(0,(1-t)*length-r-120)*.215);
+    if (Math.hypot(dx - u * t, dz - v * t) < r + 150) {
+      level = Math.max(level, top + 105);
+      intercept = Math.max(intercept, top + 26 - Math.max(0, (1 - t) * length - r - 120) * 0.215);
     }
   }
   const count = Math.ceil(length / 24);
@@ -94,9 +94,13 @@ export function cruiseLevels({ heightAt, colliders }: Safety, [x, y, z]: Vec3, [
     const top = heightAt(x + t * u, z + t * v);
     if (i < 20) launch = Math.max(launch, top + 34);
     level = Math.max(level, top + 132);
- intercept=Math.max(intercept,top+44-(1-t)*length*.215);
+    intercept = Math.max(intercept, top + 44 - (1 - t) * length * 0.215);
   }
-  return {intercept, release: Math.min(5500, launch), cruise: Math.min(5610, Math.max(level, launch)) };
+  return {
+    intercept,
+    release: Math.min(5500, launch),
+    cruise: Math.min(5610, Math.max(level, launch)),
+  };
 }
 function circle(f: Flight, p: Pilot, [x, y, z]: Vec3) {
   const {
@@ -141,11 +145,19 @@ export function approach(s: Mission, f: Flight, p: Pilot, at: Vec3) {
   }
   if (j.stage === "cruise" && d < 6 && f.speed < 1.8) j.stage = "align";
   if (j.stage === "cruise") {
-    const glide=(cruise-j.intercept)/.22;
-    if(d>glide||d<1e-3&&glide<=0)direct(f,p,at,j.start,[x,cruise,z],true,310);
-    else{
-     const scale=glide/Math.max(.01,d);
-     direct(f,p,at,[x+(at[0]-x)*scale,cruise,z+(at[2]-z)*scale],[x,j.intercept,z],true,310);
+    const glide = (cruise - j.intercept) / 0.22;
+    if (d > glide || (d < 1e-3 && glide <= 0)) direct(f, p, at, j.start, [x, cruise, z], true, 310);
+    else {
+      const scale = glide / Math.max(0.01, d);
+      direct(
+        f,
+        p,
+        at,
+        [x + (at[0] - x) * scale, cruise, z + (at[2] - z) * scale],
+        [x, j.intercept, z],
+        true,
+        310,
+      );
     }
     return;
   }

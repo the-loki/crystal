@@ -1,27 +1,37 @@
 import type { Vec3 } from "@crystal/geometry";
 import { aim, bearing, distance, itinerary, routeLength } from "../survey/route.ts";
+import { contracts, type Journal, selectedTrial } from "../survey/trials.ts";
 import { accent, aqua, black, full, honey, muted, night, type Pen, tint, white } from "./ink.ts";
 import type { Screen, View } from "./layout.ts";
 import { azimuth, locator, rangeText, two } from "./navigation.ts";
 import type { Relief } from "./relief.ts";
 
+export function goal(j: Journal): Vec3 {
+  const c = contracts[j.selected];
+  if (j.stage !== "hold") return c.approach;
+  if (c.id === "eastport") return [8224, 104, -2016];
+  return c.position;
+}
 export function target(v: View, screen: Screen, relief: Relief) {
   const { session: s, view, position: pos } = screen;
   const t = itinerary[s.leg];
   const custom = s.phase === "roam" && s.marker;
-  if (s.phase === "roam" && !custom) return;
-  const point: Vec3 = custom
-    ? [custom.x, Math.max(0, relief.at(custom.x, custom.z)) + 32, custom.z]
-    : aim(s.leg, s.node);
+  const task = selectedTrial(s.journal);
+  if (s.phase === "roam" && !custom && !task) return;
+  const point: Vec3 = task
+    ? goal(s.journal)
+    : custom
+      ? [custom.x, Math.max(0, relief.at(custom.x, custom.z)) + 32, custom.z]
+      : aim(s.leg, s.node);
   const rest = distance(pos, point);
-  const total = rest + (custom ? 0 : routeLength(s.leg, s.node + 1));
+  const total = rest + (custom || task ? 0 : routeLength(s.leg, s.node + 1));
   return {
     ...locator(v, view.viewProjection, point),
-    code: custom ? "PIN" : t.code,
+    code: task?.code ?? (custom ? "PIN" : t.code),
     range: rest,
     total,
     course: bearing(pos, point),
-    destination: !!custom || s.node === t.path.length,
+    destination: !!task || !!custom || s.node === t.path.length,
   };
 }
 export type Fix = ReturnType<typeof target>;
@@ -32,8 +42,18 @@ export function location(p: Pen, v: View, { session: s }: Screen, fix: Fix) {
   const y = v.portrait || v.compact ? 27 : 39;
   const free = s.phase === "roam";
   const small = v.portrait || v.compact;
+  const j = s.journal;
+  const trial = selectedTrial(j);
   const ink = free ? aqua : accent;
-  p.code(free ? "HR-07" : (fix?.code ?? t.code), x, y, small ? 13 : 16, ink, "left", 0.12);
+  p.code(
+    free ? (trial?.code ?? "HR-07") : (fix?.code ?? t.code),
+    x,
+    y,
+    small ? 13 : 16,
+    ink,
+    "left",
+    0.12,
+  );
   if (!free) {
     const a = x + (small ? 53 : 67);
     for (let i = 0; i < itinerary.length; i++) {
@@ -42,7 +62,18 @@ export function location(p: Pen, v: View, { session: s }: Screen, fix: Fix) {
     }
     p.code(`${two(s.leg + 1)}/06`, a + 103, y, 12, muted);
   }
-  const title = free ? (s.marker ? "自定义航标" : "自由飞行") : t.title;
+  if (free) {
+    p.code(`${j.seals.filter(Boolean).length} / 4`, x + 74, y, 13, white);
+    if (trial) {
+      const done = j.seals[j.selected];
+      if (done) p.mark("check", x + 141, y, 17, aqua);
+      else {
+        p.rect(x + 138, y - 2, 70, 4, tint(white, 0.28), 1.5);
+        p.rect(x + 138, y - 2, 70 * j.progress, 4, aqua, 1.5);
+      }
+    }
+  }
+  const title = free ? (trial?.title ?? (s.marker ? "自定义航标" : "自由飞行")) : t.title;
   const yy = y + (small ? 27 : 37);
   const len = p.label(title, x, yy, small ? 18 : 26, white, "left", small ? 1 : 2);
   if (fix)
@@ -53,11 +84,20 @@ export function location(p: Pen, v: View, { session: s }: Screen, fix: Fix) {
       small ? 14 : 18,
       free ? aqua : honey,
     );
+  if (free && (!v.portrait || !trial)) {
+    const text = trial
+      ? j.seals[j.selected]
+        ? "委托完成"
+        : trial.prompt
+      : "打开航图，选择委托或标记位置";
+    if (!v.portrait)
+      p.label(text, x, yy + (small ? 27 : 36), small ? 13 : 14.5, white, "left", 1, 500);
+  }
   if (!small && !free) p.label(t.action, x, yy + 36, 14.5, white, "left", 1.06, 500);
 }
 export function guidance(p: Pen, v: View, screen: Screen, fix: Fix) {
   const { session: s } = screen;
-  if (!fix || s.locked || screen.vehicle.crashed) return;
+  if (!fix || s.locked || screen.vehicle.crashed || s.journal.seals[s.journal.selected]) return;
   const { x, y, visible, rotation, destination, range, code } = fix;
   const tiny = v.compact || v.portrait;
   const color = code === "PIN" ? aqua : honey;

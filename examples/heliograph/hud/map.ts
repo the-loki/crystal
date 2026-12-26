@@ -1,5 +1,6 @@
 import type { Point, Rect } from "@crystal/2d";
 import { bearing, itinerary, routeLength, stand } from "../survey/route.ts";
+import { contracts } from "../survey/trials.ts";
 import { type Chart, clip, mapBox, project, windowOn } from "./chart.ts";
 import { accent, aqua, black, full, honey, muted, night, type Pen, tint, white } from "./ink.ts";
 import type { Button, Screen, View } from "./layout.ts";
@@ -59,11 +60,32 @@ function trace(p: Pen, c: Chart, screen: Screen) {
 }
 export function plot(p: Pen, c: Chart, screen: Screen, mini = false) {
   const { session: s, links, position: pos, vehicle } = screen;
-  trace(p, c, screen);
+  const explore = s.phase === "roam";
+  if (!explore) trace(p, c, screen);
   const plane = project(c, pos[0], pos[2]);
+  if (explore)
+    for (const [i, t] of contracts.entries()) {
+      const to = project(c, t.position[0], t.position[2]);
+      const color = s.journal.seals[i] ? aqua : i === s.journal.selected ? accent : honey;
+      if (s.journal.selected === i) {
+        const path = clip(c.box, plane, to);
+        if (path) p.line(...path, color, 1.5);
+      }
+      if (!inset(c.box, to)) continue;
+      const r = mini ? 5 : 12;
+      p.disk(to.x, to.y, r + 2, night);
+      p.disk(to.x, to.y, r, color);
+      if (s.journal.seals[i]) p.mark("check", to.x, to.y, r * 1.38, night);
+      else if (!mini) p.code(String(i + 1), to.x, to.y, 14, black, "center");
+      if (!mini && i === s.journal.selected) p.arc(to.x, to.y, r + 6, 1, color, 0, full, 12, 0.47);
+    }
   for (const [i, t] of itinerary.entries()) {
     const a = project(c, t.target[0], t.target[2]);
     if (!inset(c.box, a, 2)) continue;
+    if (explore) {
+      if (!mini) p.mark("pin", a.x, a.y, 14, tint(white, 0.58));
+      continue;
+    }
     const done = links[i].signal === 1,
       active = i === s.leg && s.phase !== "roam";
     const color = done ? aqua : active ? accent : white;
@@ -128,6 +150,7 @@ function itineraryList(p: Pen, { box }: Chart, v: View, screen: Screen, relief: 
   if (v.portrait) {
     const x = (v.w - 383) * 0.5;
     details(p, x, y + w + 34, 383, screen, relief);
+    if (screen.session.phase === "dock" || screen.session.phase === "report") return;
     const yy = y + w + 137;
     p.code("HR-07", x, yy, 13, honey);
     p.label("飞行中保持航向，点击上方的准星复位航图", x + 64, yy, 13, muted);
@@ -161,9 +184,10 @@ function itineraryList(p: Pen, { box }: Chart, v: View, screen: Screen, relief: 
     const km = routeLength(i) * 0.001;
     p.code(`${km.toFixed(1)} KM`, a + d, line, slim ? 13 : 15, white, "right");
   }
-  const yy = y + (slim ? 239 : 411);
+  const yy = y + (slim ? 224 : 411);
   p.line(a, yy, a + d, yy, tint(white, 0.22));
   details(p, a, yy + (slim ? 26 : 41), d, screen, relief);
+  if (screen.session.phase === "dock" || screen.session.phase === "report") return;
   if (w > (slim ? 380 : 612)) {
     p.mark("map", a + 10, y + w - 28, 16, muted);
     p.label(
@@ -179,6 +203,14 @@ function actions(p: Pen, targets: Button[]) {
   for (const { action, x, y, width: w, height: h } of targets) {
     const a = x + w * 0.5,
       b = y + h * 0.5;
+    if (action === "roam") {
+      p.rect(x, y, w, h, tint(aqua, 0.11), 3);
+      p.mark("wing", x + 25, b, 18, aqua);
+      p.label("自由飞行委托", x + 47, b, 16, aqua, "left", 1.82);
+      p.mark("forward", x + w - 24, b, 18, aqua);
+      continue;
+    }
+    if (y > 58) continue;
     p.rect(x, y, w, h, action === "map" ? tint(white, 0.13) : tint(white, 0.065), 3);
     if (action === "map") p.mark("close", a, b, 18);
     else if (action === "home") p.mark("lock", a, b, 18, aqua);
@@ -187,6 +219,50 @@ function actions(p: Pen, targets: Button[]) {
       if (action === "zoomIn") p.line(a, b - 7, a, b + 7, white, 1.7);
     }
   }
+}
+function jobs(p: Pen, v: View, screen: Screen, targets: Button[], relief: Relief) {
+  const { journal: j } = screen.session;
+  const first = targets.find((t) => t.action === contracts[0].id);
+  if (!first) return;
+  const { x, y, width: w } = first;
+  const slim = first.height < 58;
+  const titleY = y - (slim ? 21 : 32);
+  p.label("飞行委托", x, titleY, slim ? 16 : 23, white, "left", 1);
+  p.code(
+    `${j.seals.filter(Boolean).length} / 4`,
+    x + (v.portrait ? 386 : w),
+    titleY,
+    15,
+    aqua,
+    "right",
+  );
+  for (const [i, c] of contracts.entries()) {
+    const row = targets.find((t) => t.action === c.id);
+    if (!row) continue;
+    const { x, y, width: w, height: h } = row;
+    const active = i === j.selected,
+      done = j.seals[i];
+    const ink = done ? aqua : active ? accent : honey;
+    p.rect(x, y, w, h, tint(active ? accent : white, active ? 0.144 : 0.052), 3);
+    const a = x + 22,
+      b = y + h / 2;
+    p.disk(a, b, 11, ink);
+    if (done) p.mark("check", a, b, 15, night);
+    else p.code(String(i + 1), a, b, 13, black, "center");
+    p.label(c.title, x + 46, b - (slim ? 0 : 13), slim ? 15 : 18, white, "left", 1.25);
+    p.mark("forward", x + w - 21, b, 15, ink);
+    if (!v.portrait) {
+      const km =
+        Math.hypot(screen.position[0] - c.approach[0], screen.position[2] - c.approach[2]) / 1000;
+      p.code(`${km.toFixed(1)} KM`, x + w - 38, b - (slim ? 0 : 13), 14, ink, "right");
+    }
+    if (!slim) p.label(c.prompt, x + 46, b + 14, 14, muted);
+  }
+  const end = targets[targets.length - 1];
+  const below = end.y + end.height;
+  const room = v.h - below;
+  p.label("选择委托后，领航会带你飞到起点。", x, below + 24, 14, muted);
+  if (room > 140) details(p, x, below + 66, v.portrait ? 383 : w, screen, relief);
 }
 export function atlas(p: Pen, v: View, state: Screen, targets: Button[], relief: Relief) {
   const { marker, zoom } = state.session;
@@ -203,7 +279,8 @@ export function atlas(p: Pen, v: View, state: Screen, targets: Button[], relief:
   p.label("荒原航图", left + 36, 34, 18, white, "left", 2);
   p.code(`×${2 ** zoom}`, left + 132, 35, 15, aqua);
   if (!v.portrait) p.code("MERIDIAN    /    HR-07", left + 195, 35, 13, muted, "left", 0.14);
-  itineraryList(p, c, v, state, relief);
+  if (state.session.phase === "roam") jobs(p, v, state, targets, relief);
+  else itineraryList(p, c, v, state, relief);
   actions(p, targets);
   return c;
 }

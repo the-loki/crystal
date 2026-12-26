@@ -31,7 +31,7 @@ function observation(engine: Engine<SurveyInput>, basin: Basin, sight: Landscape
       seconds * engine.hz,
     );
     const view = camera(shot);
-    const active = links[s.leg].signal;
+    const active = s.phase === "roam" ? (s.scanning ? s.journal.progress : 0) : links[s.leg].signal;
     const readings = Object.fromEntries(itinerary.map(({ key }, leg) => [key, links[leg].signal]));
     const { gear, bank, pitch, throttle, boost, hover } = aircraft;
     const craft = {

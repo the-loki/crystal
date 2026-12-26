@@ -140,9 +140,9 @@ function pills(p: Pen, state: Screen, buttons: Button[]) {
 }
 function scan(p: Pen, v: View, screen: Screen) {
   const { session: s } = screen;
-  const level = screen.links[s.leg].signal;
+  const level = s.phase === "roam" ? s.journal.progress : screen.links[s.leg].signal;
   const x = v.w / 2,
-    y = v.h - (v.touch ? 204 : 101);
+    y = v.touch ? (v.portrait ? v.h - 226 : 93) : v.h - 101;
   const width = v.touch ? 175 : 250;
   const height = v.touch ? 44 : 52;
   p.rect(
@@ -165,6 +165,51 @@ function scan(p: Pen, v: View, screen: Screen) {
     if (!v.touch) keycap(p, "SPACE", x + 73, y, true);
   }
 }
+function prompt(p: Pen, v: View, screen: Screen) {
+  const s = screen.session,
+    j = s.journal;
+  const i = j.selected;
+  const manual = !s.director;
+  const finished = j.seals[i];
+  const help = v.touch ? "航图" : "M  航图";
+  const order = [
+    "按住扫描开始绕飞",
+    v.touch ? "按住加力穿过门架" : "按住 Shift 加力穿门",
+    v.touch ? "按住降键，停稳两秒" : "按住 Q 降落并停稳",
+    "按住扫描采样",
+  ];
+  const stages = { departure: "垂直起飞", cruise: "航线引导", align: "进近对准", hold: order[i] };
+  const mode =
+    i < 0
+      ? "自由飞行"
+      : finished
+        ? "委托完成"
+        : s.director
+          ? stages[j.stage]
+          : j.stage === "hold" && (i === 1 || i === 2)
+            ? order[i]
+            : "手动飞行";
+  const x = v.w * 0.5,
+    y = v.touch ? (v.portrait ? v.h - 225 : 93) : v.h - (v.portrait ? 115 : v.compact ? 36 : 46);
+  const w = v.touch ? 222 : v.portrait ? 282 : 369;
+  if (v.touch && s.locked) return;
+  if (s.locked && v.portrait) return;
+  if (v.touch && s.director && j.stage !== "hold") return;
+  p.rect(x - w / 2, y - 19, w, 38, tint(black, 0.7), 3);
+  const ink = finished ? aqua : s.director ? honey : white;
+  if (v.touch) p.label(finished ? "委托完成　查看航图" : mode, x, y, 14, ink, "center", 0.66);
+  else {
+    const a = x - w / 2 + 20;
+    p.disk(a, y, 3, ink);
+    const hint = s.locked ? "传感器就绪" : mode;
+    p.label(hint, a + 13, y, 14, white, "left", 0.66);
+    if (!v.portrait && !finished && i >= 0) {
+      keycap(p, "F", x + 4, y);
+      p.label(manual ? "领航" : "接管", x + 25, y, 13, white);
+    }
+    p.label(help, x + w / 2 - 19, y, 14, aqua, "right", 0.5);
+  }
+}
 function legend(p: Pen, v: View, screen: Screen) {
   const { session: s, vehicle: f } = screen;
   const y = v.h - (v.touch ? 174 : v.portrait ? 90 : v.compact ? 36 : 46);
@@ -183,6 +228,7 @@ function legend(p: Pen, v: View, screen: Screen) {
     return;
   }
   if (s.locked) scan(p, v, screen);
+  if (free) return prompt(p, v, screen);
   const blocked = s.elapsed < s.blockedUntil && !s.locked && !free;
   if (v.touch) {
     if (blocked) p.label("尚未锁定", x, y, 14, honey, "center");
@@ -190,15 +236,13 @@ function legend(p: Pen, v: View, screen: Screen) {
   }
   if (v.portrait && s.locked) return;
   const stop = itinerary[s.leg];
-  const manual = free || !s.director;
+  const manual = !s.director;
   const missed = !s.locked && !free && s.node >= stop.path.length;
   const limit = missed && f.speed > stop.speed;
   const arrival = limit ? "减速接近" : missed ? "靠近站台" : "";
-  const mode = blocked
-    ? "尚未锁定"
-    : arrival || (free ? "自由飞行" : manual ? "手动飞行" : "航线引导");
-  const key = free ? "M" : limit && manual ? "S" : "F";
-  const action = free ? "航图" : limit && manual ? "悬停" : manual ? "引导航线" : "接管";
+  const mode = blocked ? "尚未锁定" : arrival || (manual ? "手动飞行" : "航线引导");
+  const key = limit && manual ? "S" : "F";
+  const action = limit && manual ? "悬停" : manual ? "引导航线" : "接管";
   const side = v.compact || v.portrait ? 147 : 190;
   const yy = v.portrait ? y - 12 : y;
   p.rect(x - side, yy - 19, side * 2, 38, tint(black, 0.58), 3);
@@ -206,8 +250,8 @@ function legend(p: Pen, v: View, screen: Screen) {
   p.label(mode, x - side + 32, yy, 14, white, "left", 1);
   keycap(p, key, x - side + 126, yy);
   p.label(action, x - side + 147, yy, 13, white);
-  const right = free ? "离开" : s.assist ? "避障开" : "避障关";
-  keycap(p, free ? "X" : "G", x + side - 79, yy);
+  const right = s.assist ? "避障开" : "避障关";
+  keycap(p, "G", x + side - 79, yy);
   p.label(right, x + side - 59, yy, 13, white);
 }
 export function instruments(p: Pen, v: View, state: Screen, buttons: Button[], relief: Relief) {
