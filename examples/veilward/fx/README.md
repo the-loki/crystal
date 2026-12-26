@@ -14,7 +14,7 @@ const batches = [...scene.batches, ...hero.batches, ...foes.batches, ...fx.batch
 fx.step({ time, hero: heroInput, foes: foeInputs, hits, warnings, projectiles });
 
 // 每个绘制帧一次，传入相同时间基准的游戏秒数与相机世界坐标。
-fx.update(camera.position, time);
+const strikeLights = fx.update(camera.position, time);
 view.render(encoder, target, { ...scene, camera, time, batches });
 ```
 
@@ -26,6 +26,8 @@ view.render(encoder, target, { ...scene, camera, time, batches });
 - 药瓶回复传 `{ kind: "heal", position: [x, 1.1, z] }`，金绿色光点聚向使用瞬间的胸口坐标。成功弹刀传 `{ kind: "parry", position, direction }`，在武器交点以 `direction` 为法线亮起青金交叉光，火花沿该方向溅出。两者都是单步事件。
 - `warnings` 每步传当前仍有效的 `CombatWarning[]`。圆形预警使用 `slam`、`lightning`，扇形使用 `sweep`、`strike`。传入地面中心 `position`、半径 `radius` 和从开始到命中归一化的 `phase`，扇形另传弧度制 `yaw`、`halfAngle`。零偏航朝 +Z。宿主取消技能时停止传入预警即可。
 - `projectiles` 每步传当前 `CombatProjectile[]`，每项包含 `position` 和每秒的世界速度 `velocity`，可传 `radius`、`stage`。轨迹不参与物理碰撞。
+
+`update` 返回本帧的落雷点光源。将它们和其他动态光源一并交给渲染器的 Forward+ 灯光网格。闪电形状以落点和命中时间为种子，在电弧消散的 0.44 秒内保持同一路径。冲击波的两圈波纹共享一个地面四边形，片元着色器计算扩散和衰减。
 
 `update` 用相机方向构建发光边缘、碎片和火花。特效以 650 号透明材质提交，保留 650–699 的自定义表面区间。渲染器处理遮挡与预曝光，透明层不写深度、运动向量和 AO 法线，参与主视图的雾、时间抗锯齿与泛光。后处理雾和时间重建会沿用后方不透明表面的深度，强反差边缘可能有短暂残留。冲刺剪影基于关节近似，地裂与火花以 `groundY` 为水平地板，适用于平坦交战区。
 

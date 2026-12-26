@@ -501,3 +501,71 @@ test("aether crosses the shrine from the broken dial only while the warden unfol
   assert.ok(depth(0.91).every((z) => z < 65));
   fx.destroy();
 });
+
+test("a second five-bolt storm fits over cooling fractures, a slam and a fading burst", () => {
+  const rig = stage(),
+    fx = createCombatFX(rig.renderer);
+  const bolts = Array.from({ length: 5 }, (_, i) => ({
+    kind: "lightning" as const,
+    stage: 2 as const,
+    position: [Math.sin(i) * 4.5, 0, Math.cos(i) * 4.5] as Vec3,
+    radius: 2.65,
+  }));
+  fx.step({ ...scene(0), hits: bolts });
+  fx.step({ ...scene(1.85), hits: [{ kind: "slam", position: zero, radius: 4.22 }] });
+  fx.step({ ...scene(3.05), hits: [{ kind: "burst", position: zero, radius: 7.4 }] });
+  const sample = scene(3.8);
+  Object.assign(sample.foes[5], { visible: true, action: "storm", phase: 0.65, stage: 2 });
+  for (let j = 12; j > 0; j--) {
+    const roll = scene(3.8 - j / 60);
+    roll.hero.action = "dodge";
+    roll.hero.phase = (13 - j) / 30;
+    roll.hero.position = [0, 0, -j * 0.13];
+    fx.step(roll);
+  }
+  fx.step({ ...sample, hits: bolts, warnings: bolts.map((b) => ({ ...b, phase: 1 })) });
+  for (let i = 0; i < 25; i++) {
+    fx.update(eye, 3.8 + i / 60);
+    assert.equal(fx.stats.discarded + fx.stats.omitted, 0);
+  }
+  fx.destroy();
+});
+
+test("the electrical flash lights the impact site, fades and is released on rewind", () => {
+  const rig = stage(),
+    fx = createCombatFX(rig.renderer, { groundY: 3 });
+  fx.step({ ...scene(4), hits: [{ kind: "lightning", position: [2, 3, 4], stage: 2 }] });
+  const [strike] = fx.update(eye, 4);
+  assert.ok(strike && strike.position[0] === 2 && strike.position[2] === 4);
+  assert.ok(strike.position[1] > 3 && strike.position[1] < 5);
+  const [tail] = fx.update(eye, 4.21);
+  assert.ok(tail.intensity > 0 && tail.intensity < strike.intensity);
+  assert.equal(fx.update(eye, 4.8).length, 0);
+  fx.step(scene(1));
+  assert.equal(fx.update(eye, 1).length, 0);
+  fx.destroy();
+});
+
+test("a lightning channel cools without jumping sideways between adjacent frames", () => {
+  const rig = stage(),
+    fx = createCombatFX(rig.renderer);
+  fx.step({ ...scene(), hits: [{ kind: "lightning", position: zero, stage: 2 }] });
+  function path(t: number) {
+    fx.update(eye, t);
+    const v = vertices(fx, rig),
+      points: Vec3[] = [];
+    for (let i = 0; i < v.length; i += 12)
+      if (v[i + 1] > 5) points.push([v[i], v[i + 1], v[i + 2]]);
+    return points;
+  }
+  const before = path(0.062),
+    after = path(0.063);
+  assert.ok(before.length > 20);
+  assert.equal(before.length, after.length);
+  for (let i = 0; i < before.length; i++) {
+    const [x, y, z] = before[i],
+      v = after[i];
+    assert.ok(Math.hypot(x - v[0], y - v[1], z - v[2]) < 0.1);
+  }
+  fx.destroy();
+});

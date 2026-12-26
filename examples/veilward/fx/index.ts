@@ -1,5 +1,6 @@
 import type { Optional } from "@crystal/core";
 import type { Vec3 } from "@crystal/geometry";
+import type { Light } from "@crystal/lights";
 import type { Memory } from "@crystal/resources";
 import { foeSpecs } from "../foes/pose.ts";
 import { heroSockets } from "../hero/pose.ts";
@@ -77,6 +78,7 @@ export function createCombatFX(
   }
   function update(cameraPosition: Vec3, time: number) {
     if (closed) throw Error("Combat effects have been disposed");
+    const lights: Light[] = [];
     mesh.begin(cameraPosition);
     for (const w of warnings) warning(mesh, w);
     for (const shot of shots) comet(mesh, shot, time);
@@ -89,9 +91,22 @@ export function createCombatFX(
         stats.omitted = i + 1;
         break;
       }
-      impact(mesh, hits[i], time, groundY);
+      const hit = hits[i];
+      impact(mesh, hit, time, groundY);
+      const age = time - hit.started;
+      if (hit.kind === "lightning" && age < 0.44) {
+        const [x, , z] = hit.position;
+        lights.push({
+          type: "point",
+          position: [x, groundY + 0.67, z],
+          color: hit.stage === 2 ? [0.51, 0.31, 1] : [1, 0.51, 0.16],
+          radius: 5.36,
+          intensity: 32.2 * hit.power * clamp(1 - age / 0.44) ** 1.48,
+        });
+      }
     }
     mesh.finish();
+    return lights;
   }
   function reset() {
     shots.length = 0;

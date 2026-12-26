@@ -1,6 +1,6 @@
 import type { Vec3 } from "@crystal/geometry";
 import type { Impact } from "./impact.ts";
-import { blend, clamp, cross, hash, ice, lateral, plus, sun, tau, unit, up } from "./light.ts";
+import { blend, clamp, cross, hash, ice, lateral, plus, tau, unit, up } from "./light.ts";
 import type { GlowMesh } from "./mesh.ts";
 
 // Forks are anchored to a noisy 3D polyline. Only the width faces the camera.
@@ -13,6 +13,7 @@ export function arc(
   seed: number,
   power: number,
   n = 12,
+  style = 0,
 ) {
   const axis = unit(plus(end, start, -1)),
     side = lateral(axis),
@@ -29,10 +30,10 @@ export function arc(
       (hash(k + 1) - 0.5) * wobble * 1.8,
     );
     const w = width * (1 - 0.48 * t);
-    mesh.stroke(p, b, w, color, power, power * 0.86, w * 0.91);
+    mesh.stroke(p, b, w, color, power, power * 0.86, w * 0.91, style);
     if (n > 10 && hash(k + 2) < 0.27 && i < n - 1) {
       const edge = plus(plus(p, side, (hash(k + 128) - 0.5) * amp * 7.5), axis, amp * 2.23);
-      arc(mesh, p, edge, color, w * 0.38, k + 1000, power * 0.67, 5);
+      arc(mesh, p, edge, color, w * (style === 13 ? 0.11 : 0.38), k + 1000, power * 0.67, 5);
     }
     p = b;
   }
@@ -83,20 +84,21 @@ function fracture(
 }
 
 function lightning(mesh: GlowMesh, hit: Impact, t: number, center: Vec3, color: Vec3) {
-  const seed = hit.seed + Math.floor(t * 16) * 97;
+  const seed = hit.seed;
   const energy = clamp(1 - t / 0.436) ** 1.3;
-  const peak = energy * (0.83 + 0.27 * Math.sin(t * 72));
-  const source = plus(center, [0.61, 12, 0.201]);
+  const peak = energy * (0.83 + 0.17 * Math.cos(t * 49));
+  const dx = hash(seed + 174) * 4.6 - 2.3;
+  const dz = hash(seed + 209) * 3.1 - 1.55;
+  const source = plus(center, [dx, 12, dz]);
   const end = plus(center, up, 0.27);
-  const split = plus(center, [0.72 + hash(seed) * 0.61, 3.41, -0.47]);
-  const elbow = plus(center, [-0.57, 6.15, -0.15 + hash(seed + 1)]);
-  const width = 0.164 * hit.power;
-  arc(mesh, end, split, color, width, seed, 3.1 * peak, 12);
-  arc(mesh, split, elbow, color, width * 0.88, seed + 93, 2.75 * peak, 11);
-  arc(mesh, elbow, source, color, width * 0.77, seed + 193, 2.4 * peak, 16);
+  const split = plus(center, [dx * 0.33 + 0.55, 3.41, dz * 0.46 - 0.31]);
+  const elbow = plus(center, [dx * 0.47 - 0.71, 6.15, dz * 0.55 + hash(seed + 1) * 0.96]);
+  const width = (0.283 + 0.128 * peak) * hit.power;
+  arc(mesh, end, split, color, width, seed, 3.1 * peak, 12, 13);
+  arc(mesh, split, elbow, color, width * 0.88, seed + 93, 2.75 * peak, 11, 13);
+  arc(mesh, elbow, source, color, width * 0.77, seed + 193, 2.4 * peak, 16, 13);
   arc(mesh, split, plus(center, [2.57, 4.78, 0.59]), color, 0.067, seed + 44, 1.2 * peak, 12);
   arc(mesh, elbow, plus(center, [-2.57, 3.516, -0.47]), color, 0.052, seed + 82, 1.17 * peak, 12);
-  mesh.stroke(center, source, 0.473, color, 0.427 * energy, 0.103 * energy, 0.25);
   mesh.sprite(end, 0.67 * hit.power, ice, 2.7 * energy);
 }
 
@@ -107,13 +109,18 @@ export function rupture(mesh: GlowMesh, hit: Impact, t: number, ground: number, 
   const radius = hit.radius ?? (slam ? 2.42 : 1.38) * hit.power;
   fracture(mesh, hit, t, p, color, radius);
   if (!slam && t < 0.44) lightning(mesh, hit, t, p, color);
-  if (t > 0.71) return;
+  if (t > (slam ? 0.719 : 0.46)) return;
   const age = clamp(t / (slam ? 0.719 : 0.46));
   const gain = (1 - age) ** 1.37;
   const rr = (0.082 + 0.918 * (1 - (1 - age) ** 2)) * radius;
   const main = plus(p, up, 0.013);
-  mesh.ring(main, up, rr, radius * 0.043, color, gain * 1.34, 58);
-  mesh.ring(main, up, rr * 0.895, radius * 0.019, slam ? sun : ice, gain * 0.75, 54);
+  // Both fronts share one planar decal. The shader reconstructs their radii from age.
+  const corner = (u: number, v: number): Vec3 => [
+    x + 1.09 * radius * u,
+    main[1],
+    z + 1.09 * radius * v,
+  ];
+  mesh.quad(12, corner(-1, -1), corner(-1, 1), corner(1, -1), corner(1, 1), color, 1 + age);
   for (let i = 0; i < 26; i++) {
     const a = (i * tau) / 26;
     const edge: Vec3 = plus(p, [Math.sin(a), 0, Math.cos(a)], rr);
