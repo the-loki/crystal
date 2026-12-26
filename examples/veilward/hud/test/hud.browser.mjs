@@ -35,6 +35,10 @@ export {openGPU,readPixels} from "../../packages/gpu/src/index.ts";
     assert.equal(result.radius, 54);
     assert.ok(result.bright > 13000 && result.soft > 2600, JSON.stringify(result));
     assert.ok(result.title.drawCalls < 35 && result.play.drawCalls < 45, JSON.stringify(result));
+    assert.ok(
+      result.warning.sprites > result.play.sprites &&
+        result.warning.drawCalls <= result.play.drawCalls + 3,
+    );
     assert.ok(result.jade > 600 && result.vermilion > 1200, JSON.stringify(result));
     assert.ok(result.screens.every((count) => count > 3000));
     assert.equal(result.untouched, true, "the results veil covers the knight");
@@ -109,12 +113,14 @@ async function inspectHud(base) {
     if (pixels.data[i] > 195) bright++;
     if (pixels.data[i] > 70 && pixels.data[i] < 130) soft++;
   }
-  const play = draw({
+  const duel = {
     phase: "play",
     stage: "warden",
     boss: { health: 0.61, stage: 2 },
     targets: [{ x: 1280, y: 400, health: 0.45, lock: true, boss: true }],
-  });
+  };
+  const play = draw(duel);
+  const warning = draw({ ...duel, danger: { angle: Math.PI, phase: 0.81 } });
   const corner = await readPixels(device, target, { x: 32, y: 32, width: 720, height: 210 });
   let jade = 0,
     vermilion = 0;
@@ -198,6 +204,7 @@ async function inspectHud(base) {
     vermilion,
     title,
     play,
+    warning,
     clear,
     cta,
     stick,

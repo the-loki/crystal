@@ -27,6 +27,7 @@ export interface CombatHit {
   stage?: 1 | 2;
 }
 export interface CombatWarning {
+  source?: Vec3;
   kind: "slam" | "lightning" | "sweep" | "strike";
   position: Vec3;
   radius: number;
