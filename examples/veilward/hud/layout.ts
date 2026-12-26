@@ -37,7 +37,15 @@ export interface HudState {
   flash: number;
   message: string;
   boss?: Optional<{ health: number; stage: 1 | 2 }>;
-  targets: readonly { x: number; y: number; health: number; lock: boolean; boss: boolean }[];
+  targets: readonly {
+    x: number;
+    y: number;
+    health: number;
+    lock: boolean;
+    boss: boolean;
+    range?: number;
+    hit?: number;
+  }[];
   stick?: Optional<{ x: number; y: number; dx: number; dy: number }>;
 }
 
@@ -62,6 +70,33 @@ export function viewport(width: number, height: number, touch: boolean) {
     h = height / scale;
   const center = portrait ? w * 0.5 : Math.max(w * 0.242, w * 0.5 - (compact ? 216 : 403));
   return { w, h, scale, touch, compact, portrait, center };
+}
+
+// Work in logical pixels and keep the selected opponent at its own projected
+// height. A lower priority bar fades out before touching its neighbor.
+export function enemyMeters(v: View, targets: HudState["targets"]) {
+  const ordered = targets
+    .filter((t) => !t.boss && t.health > 0)
+    .sort((a, b) => Number(b.lock) - Number(a.lock) || (a.range ?? 0) - (b.range ?? 0));
+  const meters = [];
+  const k = v.compact ? 0.744 : 1;
+  for (const t of ordered) {
+    const width = (t.lock ? 99 : 73) * k;
+    const edge = width * 0.5 + 12 * k;
+    const x = Math.max(edge, Math.min(v.w - edge, t.x / v.scale));
+    const y = Math.max(13 * k, t.y / v.scale);
+    let alpha = t.lock ? 1 : 0.77;
+    for (const front of meters) {
+      const gap = Math.max(
+        Math.abs(x - front.x) - (width + front.width) * 0.5 - 13 * k,
+        Math.abs(y - front.y) - (front.lock ? 22 : 12) * k,
+      );
+      alpha = Math.min(alpha, gap / (9 * k));
+    }
+    if (alpha <= 0) continue;
+    meters.push({ x, y, width, alpha, lock: t.lock, health: t.health, hit: t.hit ?? 0 });
+  }
+  return meters;
 }
 
 export function stickRadius(width: number, height: number) {
