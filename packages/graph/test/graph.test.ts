@@ -107,3 +107,37 @@ test("A synchronous trace sees only active passes and restores its parent after 
   );
   for (const t of [...main, ...inner]) assert.ok(t.cpuEncodeMs >= 0);
 });
+
+test("Nested render plans link repeated passes to their caller and separate exclusive encoding time", () => {
+  const child = compileGraph([pass("Forward", [], ["color"])], { outputs: ["color"] });
+  const outer = compileGraph<string[]>(
+    [
+      { name: "Reflection", writes: ["mirror"], run: child.run },
+      { name: "Garden", reads: ["mirror"], writes: ["screen"], run: child.run },
+    ],
+    { outputs: ["screen"] },
+  );
+  const timings: PassTiming[] = [];
+  tracePasses(
+    (t) => timings.push(t),
+    () => outer.run([]),
+  );
+  const [mirror, reflection, screen, garden] = timings;
+  assert.deepEqual(
+    timings.map((t) => [t.name, t.id, t.parent]),
+    [
+      ["Forward", 2, 1],
+      ["Reflection", 1, 0],
+      ["Forward", 4, 3],
+      ["Garden", 3, 0],
+    ],
+  );
+  for (const [nested, parent] of [
+    [mirror, reflection],
+    [screen, garden],
+  ]) {
+    assert.equal(nested.cpuEncodeMs, nested.cpuSelfMs);
+    assert.ok(parent.cpuSelfMs >= 0);
+    assert.ok(Math.abs(parent.cpuSelfMs + nested.cpuEncodeMs - parent.cpuEncodeMs) < 1e-8);
+  }
+});

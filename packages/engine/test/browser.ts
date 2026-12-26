@@ -324,6 +324,10 @@ export async function checkFrameTrace() {
     );
     const pass = detail.passes[0];
     expect(
+      pass.id === 1 && pass.parent === 0 && pass.cpuSelfMs === pass.cpuEncodeMs,
+      "Missing pass attribution",
+    );
+    expect(
       pass.name === "Lighting" && pass.plugin === "board" && pass.cpuEncodeMs >= 0,
       "Wrong pass",
     );

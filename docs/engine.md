@@ -134,6 +134,8 @@ try {
 | `passes`                    | 实际执行的渲染图通道数。明细的 CPU 编码耗时已包含在所属绘制模块内。直接编码的模块只计入 `draws`                         |
 | `ram` 与 `vram`             | 此次采样结束时的登记字节数 `used` 和[资源预算](resources.md)自创建以来的峰值 `peak`。显存按登记成本估算                 |
 
+在同一帧的一个绘制插件内，渲染图通道按开始顺序分配 `id`，按结束顺序写入明细。`parent` 为上层通道 ID，0 代表顶层。可以按 `plugin`、`parent` 区分水面倒影和主场景各自的同名通道。`cpuEncodeMs` 包含子通道，`cpuSelfMs` 扣除了直接子通道的时长。统计多层合计时请将自身耗时相加，避免重复计算。
+
 这些计时无法推断 GPU 执行时间或 Worker 的纯计算时间。物理系统的 `wallMs` 包含线程通信、任务排队和等待结果的时间。采样本身也有开销，短通道可能因浏览器时钟精度而显示为零。
 
 独立使用 `Game` 时可向 `step(times, observe)` 或 `advance(seconds, observe)` 传入同步回调，逐条接收 `SystemTiming`。`@crystal/graph` 的 `tracePasses(observe, encode)` 只观察同步执行 `encode()` 期间运行的图。嵌套调用优先通知最内层，返回或抛错即恢复原观察者。观察者应避免抛错或修改玩法状态。

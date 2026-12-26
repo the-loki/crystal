@@ -13,17 +13,20 @@ export interface GraphOptions {
 }
 
 export interface PassTiming {
+  id: number;
+  parent: number;
   name: string;
   cpuEncodeMs: number;
+  cpuSelfMs: number;
   failed: boolean;
 }
 
 type Observer = (timing: PassTiming) => void;
-const observers: Observer[] = [];
+const observers: { observe: Observer; next: number; parent: number; childrenMs: number }[] = [];
 
 // Encoding is synchronous. Never carry an observer across a promise or another frame.
 export function tracePasses(observe: Observer, encode: () => void) {
-  observers.push(observe);
+  observers.push({ observe, next: 0, parent: 0, childrenMs: 0 });
   try {
     encode();
   } finally {
@@ -80,19 +83,27 @@ export function compileGraph<T>(passes: readonly Pass<T>[], options: GraphOption
   return {
     slots: (formats: Readonly<Record<string, string>>) => allocate(ranges, formats),
     run(context: T) {
-      const observe = observers.at(-1);
-      if (!observe) {
+      const scope = observers.at(-1);
+      if (!scope) {
         for (const pass of ordered) pass.run(context);
         return;
       }
       for (const pass of ordered) {
+        const { parent, childrenMs } = scope;
+        const id = ++scope.next;
+        scope.parent = id;
+        scope.childrenMs = 0;
         const start = performance.now();
         let failed = true;
         try {
           pass.run(context);
           failed = false;
         } finally {
-          observe({ cpuEncodeMs: performance.now() - start, name: pass.name, failed });
+          const cpuEncodeMs = performance.now() - start;
+          const cpuSelfMs = Math.max(0, cpuEncodeMs - scope.childrenMs);
+          scope.parent = parent;
+          scope.childrenMs = childrenMs + cpuEncodeMs;
+          scope.observe({ id, parent, cpuEncodeMs, cpuSelfMs, name: pass.name, failed });
         }
       }
     },
