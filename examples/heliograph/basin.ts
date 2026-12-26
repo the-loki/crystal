@@ -22,13 +22,14 @@ import { AerialClouds } from "@crystal/sky/aerial";
 import { aerialOperations, cloudShadowOperations } from "@crystal/sky/agent";
 import { CloudShadows } from "@crystal/sky/shadows";
 import { virtualTextureOperations } from "@crystal/virtual-texture/agent";
+import { waterWGSL } from "@crystal/water";
 import { clear } from "./atmosphere.ts";
 import { type Controls, craftSurfaceWGSL, createCraft } from "./craft/index.ts";
 import { createFlora, floraSurfaceWGSL } from "./flora/index.ts";
 import { grid, indirect } from "./lighting.ts";
 import { createStations, type Readings, stationHulls, stationMaterials } from "./stations.ts";
 import { desertMaterials, rockDirectory } from "./terrain/content.ts";
-import { stoneSurfaceWGSL, terrainBody, terrainFunctions } from "./terrain/earth.ts";
+import { stoneSurfaceWGSL } from "./terrain/earth.ts";
 import { createGround } from "./terrain/ground.ts";
 import { allowsRock, createScree, rockBatches } from "./terrain/rocks.ts";
 import { createRelief } from "./terrain/surface-cache.ts";
@@ -60,12 +61,10 @@ interface Options {
   progress?: (fraction: number) => void;
 }
 
-const materials: SurfaceProgram = (variant) => {
-  const maps = variant !== "plain";
+const materials: SurfaceProgram = () => {
   return {
-    functions: worldNoiseWGSL + (maps ? terrainFunctions : ""),
+    functions: worldNoiseWGSL + waterWGSL,
     body: [
-      maps ? terrainBody : "",
       stoneSurfaceWGSL,
       craftSurfaceWGSL,
       floraSurfaceWGSL,

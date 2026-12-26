@@ -190,7 +190,11 @@ function forwardMeshes(
       continue;
     }
     const { lightmap, albedoMap, materialGroup, pbr } = source;
-    const variant = batch.surfaces.variant(!!pbr, Boolean(batch.mesh.extra));
+    const program =
+      pbr instanceof MappedMaterial && source.surface === "custom"
+        ? pbr.bindings.surfaceWGSL
+        : undefined;
+    const variant = batch.surfaces.variant(!!pbr, Boolean(batch.mesh.extra), program);
     const pipeline = variant.forward(count, Boolean(layer));
     if (previous !== pipeline) pass.setPipeline(pipeline);
     previous = pipeline;

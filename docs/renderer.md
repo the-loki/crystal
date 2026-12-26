@@ -384,6 +384,18 @@ const paint: SurfaceProgram = (variant) => ({
 
 `worldNoise` 用带符号的整数网格定位四角，再将网格值平滑插值。适合世界坐标与高频材质组合。它仍受单精度坐标本身的分辨率限制。多尺度纹理可用 `worldDx`、`worldDy` 读取表面分支之前计算的世界坐标导数，将其与同样的投影和比例一起传给 `textureSampleGrad`。
 
+### 让一组材质独立编译
+
+将 `surfaceWGSL` 传给 `renderer.createMaterial`，可以为指定材质替换视图级的自定义表面程序。材质仍可使用布局中的纹理、光照、阴影与运动向量。首次绘制按程序函数与顶点布局编译，相同函数和相同布局共享管线。若共享程序需要区分多种饰面，用 `materialVariant()` 读取材质的 `variant`。请保留程序函数的引用，避免在每帧的循环中重新创建。
+
+```ts
+const copper = renderer.createMaterial({ surfaceWGSL: paint, variant: 11 });
+const zinc = renderer.createMaterial({ surfaceWGSL: paint, variant: 12 });
+const hull = { surface: "custom", pbr: copper, mesh, instances } satisfies Batch;
+```
+
+[日冕荒原的地形](../examples/heliograph/terrain/ground.ts)单独编译了读取虚拟纹理并写反馈的程序。站房和研究机使用视图的普通程序，无需为地表写请求。更换程序只影响前向表面。阴影与遮挡仍使用同一网格，透明裁切须经 `alphaCutoff` 或 `maskMap` 传入。着色程序来自项目本身，调试协议不接受任意 WGSL 代码。
+
 ### 主光透射率
 
 当需要在物体阴影之外衰减主方向光，可提供 `RendererOptions.sunFilter`。[云影](sky.md#云影)是一个可选实现。渲染器调用 `check()` 后读取 `layout` 和 `entries`，把 `wgsl` 中的 `fn sunTransmission(world: vec3f) -> f32` 应用到直射光和清漆反射。返回值钳制到 [0,1]。组 2 的绑定 24 至 26 用于透射率纹理、参数及采样器。若同时提供 `screen`，体积雾可用组 0 的对应绑定求同一函数。自定义过滤器及 WGSL 由项目代码持有，调试客户端不能上传代码。
