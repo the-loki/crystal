@@ -7,6 +7,7 @@ import { tracking } from "./array.ts";
 import { crossing } from "./deck.ts";
 import { gantry } from "./gantry.ts";
 import { lanes } from "./lanes.ts";
+import { lanterns } from "./lights.ts";
 import { portals } from "./portals.ts";
 import { rail } from "./rail.ts";
 import { shelf } from "./shelf.ts";
@@ -69,10 +70,13 @@ export function createGorge(
     const trains = rail(yard);
     const vehicles = traffic(yard);
     const inspectors = tram(yard);
+    const illuminate = lanterns();
+    let lamps: ReturnType<typeof illuminate> = [];
     function update(eye: Vec3, time: number, active: number, craft: Vec3): readonly Row[] {
       if (closed) throw Error("Gorge released");
       const d = Math.hypot(eye[0] + 7768, eye[1] - 465, eye[2] - 6392);
       visible.length = 0;
+      lamps = illuminate(d, active);
       updatePad(active);
       wind(active);
       if (d < 5600) tracker(time, active, craft);
@@ -82,6 +86,6 @@ export function createGorge(
       for (const { row, range } of groups) if (d < range) visible.push(row);
       return visible;
     }
-    return { update };
+    return { update, lights: () => (closed ? [] : lamps) };
   });
 }

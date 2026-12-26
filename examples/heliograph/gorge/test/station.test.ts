@@ -135,3 +135,30 @@ test("Service machinery sits on the terrace with all reservoirs and top vents cl
   assert.ok(count > 160);
   span.destroy();
 });
+
+test("Canyon task lights fade outside the valley and take their state from the current scan", () => {
+  const span = inspect().build();
+  function light(x: number, active: number) {
+    span.update([x, 550, 6010], 14, active, gorgeSite);
+    return structuredClone(span.lights());
+  }
+  const low = light(-7900, 0),
+    high = light(-7900, 1);
+  assert.ok(high.length >= 16 && high.length <= 24);
+  for (const p of high)
+    assert.ok(
+      [...p.position, ...p.color, p.radius, p.intensity].every(Number.isFinite) &&
+        p.intensity > 0 &&
+        p.radius > 0,
+    );
+  assert.ok(
+    high.some(
+      ({ position: [x, y, z] }) => Math.hypot(x - gorgeSite[0], y - 502, z - gorgeSite[2]) < 40,
+    ),
+  );
+  const power = (lit: typeof low) => lit.reduce((v, p) => v + p.intensity, 0);
+  assert.ok(power(high) > power(low) * 2);
+  assert.equal(light(1800, 1).length, 0);
+  assert.deepEqual(light(-7900, 1), high);
+  span.destroy();
+});
