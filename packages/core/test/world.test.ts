@@ -108,3 +108,24 @@ test("Game-wide state is a component with one owner, never an implicit second st
   world.destroy(round);
   assert.equal(world.singleton(score).points, 1);
 });
+
+test("clearing a world invalidates cached joins and never recycles an old entity ID", () => {
+  const world = new World();
+  const position = component<number>("position"),
+    direction = component<number>("direction");
+  const rows = world.query(position, direction);
+  const old = world.create();
+  world.set(old, position, 1).set(old, direction, 2);
+  assert.equal(rows.size, 1);
+  assert.throws(() => rows.each(() => world.clear()), /defer/);
+  world.clear();
+  assert.equal(rows.size, 0);
+  const id = world.create();
+  assert.ok(id > old);
+  world.set(id, direction, -1).set(id, position, 3);
+  const values: number[] = [];
+  rows.each((entity, pos, dir) => {
+    values.push(entity, pos, dir);
+  });
+  assert.deepEqual(values, [id, 3, -1]);
+});
