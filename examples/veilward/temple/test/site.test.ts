@@ -633,3 +633,34 @@ test("the rear mechanism follows wing extension even when the time sample is unc
   assert.deepEqual(face(0), dawn);
   scene.destroy();
 });
+
+test("the lip splits into narrow streams which fan out under gravity within the water mesh budget", () => {
+  const { art, renderer, data, surfaces } = stage();
+  const scene = createTemple(renderer, art);
+  const water = scene.batches.filter(({ pbr }) => pbr && surfaces.get(pbr) === 706);
+  assert.equal(water.length, 1);
+  const flows = water[0].instances;
+  assert.equal(new Set(flows.map((m) => m.metallic)).size, flows.length);
+  for (const jet of flows) {
+    const acceleration = (jet.roughness ?? 0) ** 2 * jet.model[5] * 2;
+    assert.ok(Math.abs(acceleration - 9.81) < 1e-5);
+  }
+  const sheet = data.get(water[0].mesh);
+  assert.ok(sheet);
+  assert.ok(sheet.indices.length / 3 <= 4760);
+  const starters = new Set<number>();
+  let top = 0,
+    base = 0;
+  const v = sheet.vertices;
+  for (let i = 0; i < v.length; i += 12) {
+    if (v[i + 7] === 0) {
+      top = Math.max(top, Math.abs(v[i]));
+      if (v[i + 6] === 0) starters.add(v[i]);
+    }
+    if (v[i + 7] === 1) base = Math.max(base, Math.abs(v[i]));
+    assert.ok(Math.abs(v[i + 1] + v[i + 7] ** 2) < 1e-6);
+  }
+  assert.ok(starters.size > 10);
+  assert.ok(top < 0.5 && base > top + 0.11);
+  scene.destroy();
+});
