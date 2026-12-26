@@ -36,6 +36,8 @@ view.render(encoder, target, { ...scene, batches });
 | 5    | `storm`  | 0.55 张爪举臂，0.65 从 `origin` 放电                                 |
 | 5    | `awaken` | 0.14–0.81 展开八枚翼片，余下动作保留 `stage: 2`                      |
 
+当镜头紧贴守时者时，变体 552 在距镜头 1.67 至 3.14 米间按像素逐渐显示盔甲和武器。屏幕坐标固定采样，阴影与命中范围保持不变。运行 `node --test examples/veilward/foes/test/foes.browser.mjs` 可以在横、竖屏下检查长斧遮挡范围。
+
 挥击时每步连接前后 `tip`，避免快速扫过的刀刃漏判。单次放电或发射应检测进度跨过目标值。近战、倒地与展翼均按游戏状态取样。模型采用关节动画，地面按局部平面处理，斜坡与交叉动作可能局部穿插。
 
 六个槽共享三种材质、30 组网格，变体为 550–552，表面代码保留 550–599 区间。网格使用 `../hero/forge.ts` 的几何工具生成。`foes.stats` 报告单体三角形数、共享网格字节和批次数，显存由渲染器计入资源预算。卸载时先调用 `foes.destroy()`，再释放视图。独立检查命令为 `node --conditions=crystal --test 'examples/veilward/foes/test/*.test.ts'`。

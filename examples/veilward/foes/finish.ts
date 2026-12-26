@@ -5,7 +5,14 @@ if(materialVariant()>=550u && materialVariant()<600u){
  let power=max(-f.material.x,0.);
  let stage=saturate(f.material.y);
  let hit=saturate(f.material.z);
- let close=1.-smoothstep(3.,12.,length(frame.eye.xyz-f.world));
+ let gap=length(frame.eye.xyz-f.world);
+ if(materialVariant()==552u && gap<3.14){
+  // An axe can travel through the lens in a single swing. Keep its shadow and
+  // fade only the part between the camera and the knight, with stable coverage.
+  let threshold=fract(52.982*fract(dot(floor(f.position.xy),vec2f(.06711056,.00583715))));
+  if(smoothstep(1.67,3.14,gap)<=threshold){discard;}
+ }
+ let close=1.-smoothstep(3.,12.,gap);
  let edge=pow(1.-abs(dot(unit(frame.eye.xyz-f.world),s.normal)),3.);
  let grain=noise(uv*vec2f(132.,88.));
  let seam=noise(uv*vec2f(19.,23.)+.72*grain);
