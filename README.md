@@ -25,6 +25,14 @@ pnpm dev
 
 从五车队尾出发，穿过山城、跨海桥和海崖拱廊。W 给油，A、D 转向，穿过增压门后按空格加速。C 切换机位。
 
+### [雨幕遗庭 · VEILWARD](examples/veilward/README.md)
+
+[![雨中的守时者与古庭院](examples/previews/veilward-cover.webp)](examples/veilward/)
+
+[进入遗庭](http://127.0.0.1:4173/veilward/) · [看通关回放](http://127.0.0.1:4173/#veilward) · [查看雷暴战斗](examples/previews/veilward-storm.webp)
+
+穿过前庭与吊桥，挑战守时者。WASD 移动，鼠标控制朝向。J 攻击，K 格挡和弹反，Shift 翻滚，E 爆发。
+
 ### 更多示例
 
 | [千灯山](examples/momiji/README.md)                                                                                | [宵祭](examples/pinball/README.md)                                                                         | [潮光](examples/tidelight/README.md)                                                                 |
@@ -76,7 +84,7 @@ node --conditions=crystal scripts/agent.mjs tidelight --write --debug
 | 播放动画与声音 | [动画混合与 GPU 蒙皮](docs/animation.md) · [程序音效和空间混音](docs/audio.md) · [原生画布录像](docs/recording.md)                                                      |
 | 规划原生扩展   | [FSR、DLSS、XeSS 的宿主契约](docs/temporal.md) · [图形路线](docs/graphics-roadmap.md)                                                                                   |
 
-浏览器使用原生 WebGPU。当前全局光照支持静态漫反射的一次反弹，虚拟几何支持层级页与地形。厂商超分需要另行提供原生宿主和运行时。涉及 Three.js 的迁移需要改写对象和材质接口。
+浏览器使用原生 WebGPU。静态表面和动态物体可分别使用[光照贴图](docs/lightmap.md)和[体积探针](docs/irradiance-volume.md)接收一次漫反射。高密度模型可用[GPU 虚拟几何](docs/virtual-geometry.md)，广域地形可用[随相机移动的网格](docs/clipmap.md)。厂商超分需要另行提供原生宿主和运行时。涉及 Three.js 的迁移需要改写对象和材质接口。
 
 ## 验证
 

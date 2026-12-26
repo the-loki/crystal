@@ -10,6 +10,11 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./clipmap": {
+      "crystal": "./src/clipmap.ts",
+      "types": "./dist/clipmap.d.ts",
+      "default": "./dist/clipmap.js"
+    },
     "./compiler": {
       "crystal": "./src/compiler.ts",
       "types": "./dist/compiler.d.ts",
