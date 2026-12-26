@@ -461,7 +461,7 @@ test("Corrupt geometry references and gzip expansion overruns are rejected even 
   assert.equal(memory.status().ram.used, 0);
 });
 
-import { withPackedBytes } from "@crystal/streaming";
+import { createPackedCache, withPackedBytes } from "@crystal/streaming";
 
 test("A single packed terrain tile verifies integrity and reserves compressed and expanded bytes before transfer", async (t) => {
   const data = Buffer.from([11, 3, 47, 199, 21, 217, 9]);
@@ -511,5 +511,89 @@ test("A single packed terrain tile verifies integrity and reserves compressed an
     }),
     /Consumer failure/,
   );
+  assert.equal(memory.status().count, 0);
+});
+
+test("Verified tile gzip survives GPU churn and leaves under local or global memory pressure", async (t) => {
+  const data = Buffer.from([17, 28, 32, 4, 9, 7, 11]);
+  const gzip = gzipSync(data);
+  const local = await site((_, res) => {
+    res.end(gzip);
+    return true;
+  });
+  t.after(local.close);
+  const entry = {
+    url: local.entry.url,
+    bytes: gzip.length,
+    unpacked: data.length,
+    sha256: hash(gzip),
+  };
+  const memory = new Memory({ ram: 80 });
+  const cache = createPackedCache(memory, 32);
+  const read = (bytes: Uint8Array) => {
+    const v = bytes[0];
+    bytes[0] = 0;
+    return v;
+  };
+  for (let i = 0; i < 3; i++) assert.equal(await cache.read(entry, read), 17);
+  assert.equal(local.requests.length, 1);
+  assert.equal(cache.stats().hits, 2);
+  assert.equal(memory.status().ram.idle, gzip.length);
+  const stop = new AbortController();
+  stop.abort();
+  await assert.rejects(cache.read(entry, read, stop.signal), { name: "AbortError" });
+  for (const invalid of [
+    { url: new URL("file:///wrong") },
+    { bytes: entry.bytes + 1 },
+    { unpacked: 99 },
+    { sha256: hash(data) },
+  ])
+    await assert.rejects(cache.read({ ...entry, ...invalid }, read));
+  assert.equal(cache.stats().bytes, gzip.length);
+  const pressure = memory.reserve("Higher priority", { ram: 80 });
+  assert.equal(cache.stats().bytes, 0);
+  pressure.release();
+  assert.equal(await cache.read(entry, read), 17);
+  assert.equal(cache.stats().evictions, 1);
+  cache.trim();
+  assert.equal(memory.status().count, 0);
+  await cache.read(entry, async (samples) => {
+    cache.destroy();
+    await Promise.resolve();
+    assert.equal(samples.length, 7);
+  });
+  assert.equal(memory.status().count, 0);
+  await assert.rejects(cache.read(entry, read), /closed/);
+});
+
+test("Cached packed reads are billed while held, even when trimmed during consumption", async (t) => {
+  const a = Buffer.from([22, 3, 1]),
+    b = Buffer.from([113, 3, 9]);
+  let buf = gzipSync(a);
+  const local = await site((_, res) => {
+    res.end(buf);
+    return true;
+  });
+  t.after(local.close);
+  const ref = () => ({
+    url: local.entry.url,
+    bytes: buf.length,
+    unpacked: a.length,
+    sha256: hash(buf),
+  });
+  const memory = new Memory();
+  const cache = createPackedCache(memory, buf.length);
+  await cache.read(ref(), (bytes) => bytes[0]);
+  await cache.read(ref(), (bytes) => {
+    cache.trim();
+    assert.equal(memory.status().ram.used, buf.length + bytes.length);
+  });
+  assert.equal(memory.status().count, 0);
+  await cache.read(ref(), (bytes) => bytes[0]);
+  buf = gzipSync(b);
+  assert.equal(await cache.read(ref(), (bytes) => bytes[0]), 113);
+  assert.equal(cache.stats().bytes, buf.length);
+  assert.equal(cache.stats().evictions, 2);
+  cache.destroy();
   assert.equal(memory.status().count, 0);
 });

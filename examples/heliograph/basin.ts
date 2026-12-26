@@ -8,6 +8,7 @@ import { shadowOperations } from "@crystal/shadows/agent";
 import type { SkyOptions } from "@crystal/sky";
 import { AerialClouds } from "@crystal/sky/aerial";
 import { aerialOperations } from "@crystal/sky/agent";
+import { virtualTextureOperations } from "@crystal/virtual-texture/agent";
 import { clear, haze, post } from "./atmosphere.ts";
 import { type Controls, craftSurfaceWGSL, createCraft } from "./craft/index.ts";
 import { createLagoon, lagoonSurfaceWGSL } from "./lagoon/index.ts";
@@ -70,7 +71,7 @@ export function createBasin(
       maxWrites: 12,
       snapLevel: 4,
     });
-    const relief = scope.own(await createRelief(device, memory));
+    const relief = scope.own(await createRelief(device, memory, scope));
     const stage = scope.own(
       createStage(surface, memory, {
         sky: clear,
@@ -104,6 +105,7 @@ export function createBasin(
       ...stage.operations(),
       ...scans.operations,
       ...ground.operations,
+      ...virtualTextureOperations(relief, "terrain.relief"),
       ...shadowOperations(shadow, "stage.shadows"),
       ...aerialOperations(clouds, "stage.clouds"),
     ];

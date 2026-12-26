@@ -49,3 +49,12 @@ engine.use({
 - `request(ids)` 可手工预取。反馈按较高细节优先，在同层按逆序编号处理。过量请求截断到可用槽数，其余采样继续回退。`update()` 仅传输已完成页，`settle()` 适合截图或离线测试。实时帧避免等待传输。
 - `invalidate()` 取消请求、清空细节页和对应映射，保留根页。变更根图时重新创建纹理。`stats()` 提供容量、命中、缺页、失败与预算拒绝。通过 `retry()` 重试失败页。
 - 通过 GPU 测试检查同一画面从根页细化为四页、交界处双线性连续、失效后恢复根页与卸载归零。另有竞争测试覆盖取消后重发和双读回缓冲繁忙时保留需求。
+
+## 在运行中检查页表
+
+通过 `@crystal/virtual-texture/agent` 的 `virtualTextureOperations(texture, "terrain.relief")` 给宿主注册操作。未启用调试的应用无需引入 Agent 子入口。
+
+- `terrain.relief.stats` 只读，返回物理池、页表、传输、失败、淘汰和预算拒绝次数。
+- `terrain.relief.probe` 需要调试权限。例如 `{"uv":[1,0.56],"level":3}` 会检查最右列，返回请求页编号 `requested` 以及实际页的 `id`、`level`、`x`、`y` 和 `slot`。没有对应细页时会逐级回退。坐标必须在闭区间 [0,1] 内。探测不会排队加载。
+- 写操作 `terrain.relief.request` 用 `{"ids":[84,34]}` 这样的优先序列替换需求。编号必须在实际页表范围内，最多传入 128 个。编号由 `pageId(level,x,y)` 计算。传入空数组可取消需求。新一帧 GPU 反馈可以取代手工请求。
+- `terrain.relief.settle` 等待已排队的传输并上传结果。预算不足或读取失败时查询返回的 `missing`、`denied` 和 `failed`。用 `retry` 重新请求失败页，或用 `invalidate` 只保留根页。以上三项需要写权限。

@@ -273,24 +273,88 @@ export interface PackedBytes extends BlockSource {
   readonly unpacked: number;
 }
 
-/** Reserve staging through the callback. Copy or transform data before retaining it. */
-export async function withPackedBytes<T>(
+type Consume<T> = (data: Uint8Array<ArrayBuffer>) => T | Promise<T>;
+
+interface PackedStore {
+  cache: BlockCache;
+  generation: number;
+  closed: boolean;
+}
+async function packed<T>(
   entry: PackedBytes,
   memory: Memory,
-  consume: (data: Uint8Array<ArrayBuffer>) => T | Promise<T>,
-  signal: AbortSignal = new AbortController().signal,
+  consume: Consume<T>,
+  signal: AbortSignal,
+  store?: PackedStore,
 ): Promise<T> {
+  if (store?.closed) throw Error("Packed cache is closed");
   const source = verifiedSource(entry, 32 * MiB);
   const size = bounded(entry.unpacked, 64 * MiB);
   signal.throwIfAborted();
-  const ticket = memory.reserve("Compressed asset staging", { ram: source.bytes + size });
+  const key = `${source.sha256}:${source.bytes}:${size}`;
+  const held = store?.cache.get(key);
+  const generation = store?.generation;
   try {
-    const bytes = await download(source.url, source, signal);
-    if (expandedSize(bytes, size) !== size) throw RangeError("Unexpected asset size");
-    const decoded = await inflate(bytes, size, signal);
-    signal.throwIfAborted();
-    return await consume(decoded);
+    const ticket = memory.reserve("Compressed asset staging", {
+      ram: size + (held ? 0 : source.bytes),
+    });
+    let reusable: Optional<Uint8Array<ArrayBuffer>>;
+    try {
+      const bytes = held?.value ?? (await download(source.url, source, signal));
+      if (expandedSize(bytes, size) !== size) throw RangeError("Unexpected asset size");
+      const decoded = await inflate(bytes, size, signal);
+      signal.throwIfAborted();
+      const result = await consume(decoded);
+      if (!held && !signal.aborted) reusable = bytes;
+      return result;
+    } finally {
+      ticket.release();
+      if (reusable && store && generation === store.generation) store.cache.put(key, reusable);
+    }
   } finally {
-    ticket.release();
+    held?.release();
+    if (held && store && generation !== store.generation) store.cache.entries.get(key)?.evict();
   }
+}
+
+/** Reserve staging through the callback. Copy or transform data before retaining it. */
+export function withPackedBytes<T>(
+  entry: PackedBytes,
+  memory: Memory,
+  consume: Consume<T>,
+  signal: AbortSignal = new AbortController().signal,
+): Promise<T> {
+  return packed(entry, memory, consume, signal);
+}
+
+/** Reuse verified compressed data between transfers without retaining the consumer's output. */
+export function createPackedCache(memory: Memory, limit: number) {
+  const cache = new BlockCache(memory, "Cached compressed asset", limit);
+  const store: PackedStore = { cache, generation: 0, closed: false };
+  function trim() {
+    store.generation++;
+    cache.trim();
+  }
+  function read<T>(
+    entry: PackedBytes,
+    consume: Consume<T>,
+    signal: AbortSignal = new AbortController().signal,
+  ) {
+    return packed(entry, memory, consume, signal, store);
+  }
+  return {
+    read,
+    trim,
+    stats: () => ({
+      bytes: cache.bytes,
+      hits: cache.hits,
+      evictions: cache.evictions,
+      entries: cache.entries.size,
+      closed: store.closed,
+    }),
+    destroy() {
+      store.closed = true;
+      trim();
+    },
+  };
 }

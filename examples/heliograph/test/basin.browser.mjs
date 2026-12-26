@@ -27,6 +27,11 @@ async function inspectNormals() {
 }
 
 async function checkFlight(page) {
+  const requests = [];
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path.startsWith("/assets/relief/")) requests.push(path);
+  });
   const photos = [
     { eye: [2048, 570, 8516], look: [2048, 430, 7516] },
     { eye: [-8420, 611, -3540], look: [-8720, 105, -5350] },
@@ -56,6 +61,8 @@ async function checkFlight(page) {
     hashes.add(s.digest);
   }
   assert.equal(hashes.size, photos.length);
+  assert.ok(requests.length > 40, "Route never left the tile pool");
+  assert.equal(new Set(requests).size, requests.length, "Fetched a verified tile twice");
   console.log("PASS heliograph · 2K basin, moving clipmap, terrain feedback and sun transit");
 }
 
