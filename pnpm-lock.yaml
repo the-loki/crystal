@@ -1063,6 +1063,12 @@ importers:
       '@crystal/core':
         specifier: workspace:*
         version: link:../core
+      '@crystal/geometry':
+        specifier: workspace:*
+        version: link:../geometry
+      '@crystal/graph':
+        specifier: workspace:*
+        version: link:../graph
       '@crystal/pages':
         specifier: workspace:*
         version: link:../pages

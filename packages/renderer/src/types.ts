@@ -158,6 +158,12 @@ export interface ShadowFrame {
   ): void;
 }
 
+export interface ShadowReceivers {
+  readonly depth: GPUTexture;
+  readonly camera: Frame["camera"];
+  readonly light: Float32Array;
+}
+
 export interface ShadowPass {
   /** Align the light projection before any caster, receiver or screen pass consumes it. */
   alignProjection?(light: Float32Array): void;
@@ -168,6 +174,8 @@ export interface ShadowPass {
   readonly group: GPUBindGroup;
   readonly casterLayout?: GPUBindGroupLayout;
   record(frame: ShadowFrame): void;
+  /** Gather page demand from the completed opaque depth buffer, before the feedback copy. */
+  receivers?(encoder: GPUCommandEncoder, frame: ShadowReceivers): void;
   capture?(encoder: GPUCommandEncoder): void;
   abort?(): void;
   destroy?(): void;

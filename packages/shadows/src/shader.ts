@@ -1,30 +1,31 @@
 export const guard = 2;
 
-function request(maxLevel: number) {
-  if (maxLevel <= 4) return "atomicOr(&pageRequests[id>>5u],1u<<(id&31u));";
+export function request(maxLevel: number, eye: string) {
+  if (maxLevel <= 4) return "let demand=id;";
   return /* wgsl */ `
-  let eye=frame.light*vec4f(frame.eye.xyz,1.);
+  let eye=${eye};
   let delta=abs(uv-(eye.xy*vec2f(.5,-.5)+.5));
   let extent=max(max(delta.x,delta.y),max(abs(z-eye.z)*2.,1./f32(side)));
   let level=u32(clamp(floor(log2(4./extent)),4.,${maxLevel}.));
   let demand=pageIndex(1u<<level,uv);
-  atomicOr(&pageRequests[demand>>5u],1u<<(demand&31u));
 `;
 }
 
-function pageLookup(pageSize: number, maxLevel: number, feedback: boolean) {
-  return /* wgsl */ `
-@group(1) @binding(0) var shadowPages:texture_depth_2d_array;
-@group(1) @binding(2) var<storage,read> pageTable:array<u32>;
+export const indexing = /*wgsl*/ `
 fn pageIndex(side:u32,uv:vec2f)->u32 {
   let cell=min(vec2u(uv*f32(side)),vec2u(side-1u));
   return (side*side-1u)/3u+cell.y*side+cell.x;
 }
-
+`;
+function pageLookup(pageSize: number, maxLevel: number, feedback: boolean) {
+  return /* wgsl */ `
+@group(1) @binding(0) var shadowPages:texture_depth_2d_array;
+@group(1) @binding(2) var<storage,read> pageTable:array<u32>;
+${indexing}
 fn lookupPage(uv:vec2f,z:f32)->vec4f {
   var side=${2 ** maxLevel}u;
   var id=pageIndex(side,uv);
-  ${feedback ? request(maxLevel) : ""}
+  ${feedback ? `${request(maxLevel, "frame.light*vec4f(frame.eye.xyz,1.)")}atomicOr(&pageRequests[demand>>5u],1u<<(demand&31u));` : ""}
   loop {
     if(pageTable[id]!=0u || side==1u){break;}
     side=side>>1u;
@@ -50,11 +51,11 @@ fn sunVisibility(uv:vec2f,z:f32)->f32 {
   );
 }
 
-export function shader(pageSize: number, maxLevel: number) {
+export function shader(pageSize: number, maxLevel: number, feedback: boolean) {
   return (
-    pageLookup(pageSize, maxLevel, true) +
+    pageLookup(pageSize, maxLevel, feedback) +
     /* wgsl */ `
-@group(1) @binding(3) var<storage,read_write> pageRequests:array<atomic<u32>>;
+${feedback ? "@group(1) @binding(3) var<storage,read_write> pageRequests:array<atomic<u32>>;" : ""}
 @group(1) @binding(4) var<uniform> pageProjection:vec4f;
 
 fn shadowPosition(pos:vec4f)->vec4f {

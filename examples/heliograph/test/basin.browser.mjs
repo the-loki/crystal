@@ -100,6 +100,7 @@ async function checkFlight(page) {
         assert.equal(part.feedback.errors, 0);
       }
     }
+    assert.equal(s.shadows.feedbackSource, "depth");
     assert.ok(s.shadows.feedback > 0, JSON.stringify(s.shadows));
     assert.equal(s.shadows.feedbackErrors, 0);
     if (shot.fov === 0.767) assert.ok(s.lights > 0, "Unlit suspension bridge");

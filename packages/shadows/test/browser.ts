@@ -326,6 +326,48 @@ export async function checkShadowFeedback(device: GPUDevice) {
   }
 }
 
+export async function checkReceiverFeedback(device: GPUDevice) {
+  for (const msaa of [false, true]) {
+    const settings = {
+      pageSize: 32,
+      maxLevel: 4,
+      capacity: 64,
+      maxWrites: 64,
+      feedback: "depth",
+    } as const;
+    const world = scene(device, settings);
+    const { ground, paint, shadow } = world;
+    const flat = { sunDirection: [1, 0, 0.05] as const, shadowRadius: 1.25 };
+    const face: Batch = {
+      mesh: ground.mesh,
+      instances: [{ model: matrix(0, 0, 0.14, 0.56, 0.6) }],
+    };
+    try {
+      const visible = await paint(true, [ground], flat, true, msaa);
+      const requested = shadow.stats().feedback;
+      check(requested > 0, "Opaque depth requested no pages");
+      const both = await paint(true, [face, ground], flat, true, msaa);
+      check(shadow.stats().feedback === requested, "Hidden geometry consumed shadow demand");
+      check(
+        both.every((v, i) => v === visible[i]),
+        "Covered geometry changed receiver shading",
+      );
+      await paint(true, [face], flat, true, msaa);
+      check(shadow.stats().feedback > 0, "Uncovering the far receiver lost its demand");
+      await paint(true, [], flat, true, msaa);
+      check(shadow.stats().feedback === 0, "Clear depth requested shadow pages");
+      await paint(true, [{ ...face, transparent: true }], flat, true, msaa);
+      check(shadow.stats().feedback === 0, "Translucent geometry modified opaque feedback");
+      check(shadow.stats().feedbackSource === "depth", "Depth route was not observable");
+      const dark = await paint(true);
+      const bright = await paint(false);
+      check(dark[center] + 65 < bright[center], "Depth route lost the root shadow");
+    } finally {
+      await world.destroy();
+    }
+  }
+}
+
 export async function checkShadowBudget(device: GPUDevice) {
   const shadow = new VirtualShadows({ pageSize: 32, maxLevel: 3, capacity: 4 });
   const memory = new Memory({ vram: 1024 });
@@ -670,18 +712,20 @@ export async function checkSkinShadowBounds(device: GPUDevice) {
 }
 
 export async function checkWorldShadowDemand(device: GPUDevice) {
-  const world = scene(device, { pageSize: 32, maxLevel: 8, capacity: 64 }, 0.84);
-  const env = { sunDirection: [0, 0, -1] } as const;
-  try {
-    await world.paint(true, [world.ground], env);
-    const { feedback } = world.shadow.stats();
-    check(feedback > 64 && feedback < 512, "Distant receivers flooded fine-page feedback");
-    for (let i = 0; i < 10; i++) await world.paint(true, [world.ground], env);
-    const ready = world.shadow.stats();
-    check(ready.maxResidentLevel === 8, "High-resolution near pages lost to distant demand");
-    check(ready.writes === 0 && ready.resident === 64, "Large shadow working set did not settle");
-  } finally {
-    await world.destroy();
+  for (const feedback of ["depth", "fragment"] as const) {
+    const world = scene(device, { pageSize: 32, maxLevel: 8, capacity: 64, feedback }, 0.84);
+    const env = { sunDirection: [0, 0, -1] } as const;
+    try {
+      await world.paint(true, [world.ground], env);
+      const { feedback } = world.shadow.stats();
+      check(feedback > 64 && feedback < 512, "Distant receivers flooded fine-page feedback");
+      for (let i = 0; i < 10; i++) await world.paint(true, [world.ground], env);
+      const ready = world.shadow.stats();
+      check(ready.maxResidentLevel === 8, "High-resolution near pages lost to distant demand");
+      check(ready.writes === 0 && ready.resident === 64, "Large shadow working set did not settle");
+    } finally {
+      await world.destroy();
+    }
   }
 }
 
@@ -975,6 +1019,30 @@ export async function checkVirtualShadowSamplerBudget(device: GPUDevice) {
         visibility: GPUShaderStage.FRAGMENT,
         sampler: {},
       })),
+    });
+    device.createPipelineLayout({ bindGroupLayouts: [pass.layout, material] });
+  } finally {
+    pass.destroy?.();
+  }
+}
+
+export async function checkShadowDepthStorage(device: GPUDevice) {
+  const shadow = new VirtualShadows({ pageSize: 32, maxLevel: 4, feedback: "depth" });
+  const pass = shadow.create(device);
+  try {
+    check(
+      !shadow.wgsl.includes("pageRequests"),
+      "Unused fragment storage retained for depth demand",
+    );
+    const material = device.createBindGroupLayout({
+      entries: Array.from(
+        { length: device.limits.maxStorageBuffersPerShaderStage - 1 },
+        (_, binding) => ({
+          binding,
+          visibility: GPUShaderStage.FRAGMENT,
+          buffer: { type: "read-only-storage" },
+        }),
+      ),
     });
     device.createPipelineLayout({ bindGroupLayouts: [pass.layout, material] });
   } finally {
