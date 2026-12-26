@@ -343,3 +343,47 @@ test("A service bridge connects the dome gallery and lab above the open loading 
   assert.ok(span.size >= 6 && apron > 70);
   station.destroy();
 });
+
+test("The station name and paired bearing numbers are suspended over the approach without intruding on the tunnel", () => {
+  const { renderer, inspect, types } = lab();
+  const station = createSolar(renderer, () => 180);
+  let west = 0,
+    east = 0;
+  const letters = new Set<number>();
+  for (const row of station.update(approach, 20, 1, 0)) {
+    if (!row.pbr || types.get(row.pbr) !== 1406) continue;
+    inspect(row, ([x, y, z]) => {
+      assert.ok(y < 345);
+      if (Math.abs(x - 1200) < 85 && Math.abs(z + 8750) < 22 && y > 305)
+        letters.add(Math.floor(x / 13));
+      if (y < 266 || y > 306) return;
+      if (x > 1390) east++;
+      if (x < 1010) west++;
+    });
+  }
+  assert.ok(west > 32 && east > 32 && letters.size >= 8);
+  station.destroy();
+});
+
+test("Shared tugs sit on the hangar apron inside their service bays", () => {
+  const { renderer, inspect } = lab();
+  const station = createSolar(renderer, () => 180);
+  const apron = station
+    .update(approach, 0, 0, 0)
+    .find(
+      ({ instances }) =>
+        instances.length >= 3 &&
+        instances.every(
+          ({ model: m }) => m[14] > -8412 && m[14] < -8373 && m[12] > 900 && m[12] < 1100,
+        ),
+    );
+  assert.ok(apron);
+  let low = Infinity,
+    high = -Infinity;
+  inspect(apron, ([, y]) => {
+    low = Math.min(low, y);
+    high = Math.max(high, y);
+  });
+  assert.ok(Math.abs(low - 183.565) < 0.04 && high > 187 && high < 190);
+  station.destroy();
+});

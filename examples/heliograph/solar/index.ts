@@ -1,5 +1,6 @@
 import { transform, type Vec3 } from "@crystal/geometry";
 import type { Material, Renderer } from "@crystal/renderer";
+import { apron } from "./apron.ts";
 import { campus } from "./campus.ts";
 import { control } from "./control.ts";
 import { domes } from "./domes.ts";
@@ -9,6 +10,7 @@ import { instrument } from "./instrument.ts";
 import { pavement } from "./pavement.ts";
 import { plant } from "./plant.ts";
 import { collector } from "./receiver.ts";
+import { signs } from "./signs.ts";
 
 export { solarSurfaceWGSL } from "./finish.ts";
 export { solarSite } from "./frame.ts";
@@ -51,6 +53,8 @@ export function createSolar(
     pavement(site);
     plant(site);
     campus(site);
+    apron(site);
+    signs(site);
     const systems = [control(site), instrument(site), collector(site), domes(site), field(site)];
     function update(eye: Vec3, time: number, active: number, eclipse: number): readonly Row[] {
       if (destroyed) throw Error("Solar station destroyed");

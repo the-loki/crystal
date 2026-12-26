@@ -157,5 +157,12 @@ if(materialVariant()==1400u || materialVariant()==1404u){
  let wave=(1.-smoothstep(.17,.61+mm,abs(r-echoRadius)))*(1.-scan);
  let lamp=mix(vec3f(1.604,.274,.024),vec3f(.06,1.531,2.34),step(t,scan));
  s.emission=lamp*(pulses+edge*.67)+vec3f(.076,.703,1.)*(wave+paint*.119*scan);
+}else if(materialVariant()==1406u){
+ s.roughness=.341;
+ s.metallic=.46;
+ s.occlusion=.93;
+ if(f.color.a<.3){
+   s.emission=vec3f(1.,.883,.608)*1.79;
+ }
 }
 `;
