@@ -1,0 +1,112 @@
+import assert from "node:assert/strict";
+import { verifyLighting } from "../../scenery/test/lighting.mjs";
+
+async function complete(page, call) {
+  const step = (count) => call("game.step", { count });
+  const read = () => call("survey.state");
+  await page.keyboard.press("Enter");
+  await step(180);
+  let s = await read();
+  assert.ok(s.director && s.flight.speed > 160 && s.position[2] < 8300);
+  assert.equal(s.target.code, "L03");
+  for (let i = 0; i < 6; i++) {
+    for (let j = 0; j < 28 && !s.locked; j++) {
+      await step(Math.min(600, Math.max(92, Math.floor(s.target.remaining / 5.2))));
+      s = await read();
+      assert.equal(s.flight.crashed, false, JSON.stringify({ leg: i, at: s.position }));
+    }
+    assert.equal(s.leg, i);
+    assert.ok(
+      s.locked,
+      JSON.stringify({
+        target: s.target,
+        node: s.node,
+        at: s.position,
+        speed: s.flight.speed,
+        heading: s.flight.heading,
+      }),
+    );
+    await page.keyboard.down("Space");
+    await step(68);
+    s = await read();
+    assert.ok(s.stationData[i].signal > 0.25 && s.stationData[i].signal < 1);
+    await step(107);
+    await page.keyboard.up("Space");
+    assert.equal((await read()).phase, "link");
+    await step(157);
+    s = await read();
+    assert.equal(s.stationData[i].signal, 1);
+  }
+  assert.equal(s.phase, "totality");
+  await step(325);
+  const sky = await call("stage.sky.stats");
+  assert.ok(sky.obscuration > 0.87, JSON.stringify(sky));
+  await step(600);
+  s = await read();
+  assert.equal(s.phase, "report");
+  assert.ok(s.distance > 80_000 && s.contacts >= 42 && s.recoveries === 0);
+  return s;
+}
+
+export async function verify(page) {
+  const call = async (id, args = {}) => {
+    const reply = await page.evaluate(([id, args]) => window.crystal.invoke(id, args), [id, args]);
+    assert.ok(reply.ok, JSON.stringify(reply));
+    return reply.value;
+  };
+  await page.setViewportSize({ width: 2560, height: 1440 });
+  await call("gpu.sample", { x: 16, y: 16 });
+  const step = (count) => call("game.step", { count });
+  const state = () => call("survey.state");
+  assert.equal((await state()).phase, "dock");
+  const chart = await call("survey.chart");
+  assert.equal(chart.length, 6);
+  await verifyLighting(call, 9);
+  const status = await call("survey.stats");
+  assert.ok(status.local.valid && status.shadows.feedbackErrors === 0);
+  assert.equal((await call("stage.graph.stats")).selection.resolution, "native");
+  const recorder = await call("replay.start");
+  assert.equal(recorder.maxTicks, 36000);
+  const final = await complete(page, call);
+  const tape = await call("replay.finish");
+  assert.ok(tape.endTick > 18_000 && !tape.truncated);
+  console.log("PASS HELIOGRAPH · six stations", {
+    elapsed: final.elapsed,
+    score: final.score,
+    end: tape.endTick,
+  });
+  await page.keyboard.press("v");
+  await step(1);
+  assert.equal((await state()).phase, "roam");
+  const jump = { x: 2048, y: 630, z: 8470, heading: 0.72 };
+  const denied = await page.evaluate(
+    async (warp) =>
+      Promise.all([
+        window.crystal.invoke("survey.input", { action: { type: "jump", warp } }),
+        window.crystal.invoke("survey.jump", { ...warp, y: 19 }),
+        window.crystal.invoke("survey.jump", { ...warp, x: 16500 }),
+      ]),
+    jump,
+  );
+  assert.ok(denied.every((r) => !r.ok));
+  await call("survey.jump", jump);
+  await step(7);
+  const placed = await state();
+  assert.ok(placed.practice && Math.abs(placed.position[0] - jump.x) < 0.01);
+  await page.keyboard.down("w");
+  await page.keyboard.down("a");
+  await step(71);
+  await page.keyboard.up("a");
+  await page.keyboard.up("w");
+  const flown = await state();
+  assert.ok(!flown.director && flown.flight.heading < 0.4 && flown.flight.speed > 20);
+  await call("survey.input", { action: { type: "camera" } });
+  await step(1);
+  assert.equal((await state()).camera, 1);
+  await page.keyboard.press("x");
+  await step(3);
+  assert.equal((await state()).phase, "dock");
+  await page.keyboard.press("m");
+  await step(4);
+  assert.equal((await state()).map, true);
+}

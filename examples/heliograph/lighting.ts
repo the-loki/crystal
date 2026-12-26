@@ -127,5 +127,5 @@ function river() {
   );
 }
 export function indirect() {
-  return [...terminal(), ...itinerary.map(instrument), river()];
+  return [...terminal().reverse(), ...itinerary.map(instrument), river()];
 }

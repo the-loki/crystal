@@ -1,0 +1,113 @@
+import type { Engine, Frame } from "@crystal/engine";
+import { camera, transform } from "@crystal/geometry";
+import { createPhysicsWorker, interpolatePose, physicsSystem, pose } from "@crystal/physics";
+import type { Screen } from "@crystal/scenery/mount";
+import { type Basin, createBasin } from "./basin.ts";
+import { viewpoint } from "./camera.ts";
+import { surveyOperations } from "./commands.ts";
+import { createFlight, flight } from "./flight/index.ts";
+import type { Landscape } from "./flight/terrain.ts";
+import { type SurveyInput, startSurvey, station, survey } from "./survey/index.ts";
+import { itinerary } from "./survey/route.ts";
+
+function observation(engine: Engine<SurveyInput>, basin: Basin, sight: Landscape["sight"]) {
+  const { world } = engine;
+  const s = world.singleton(survey);
+  const aircraft = world.require(s.pilot, flight);
+  const links = s.stations.map((id) => world.require(id, station));
+  let history = -1,
+    time = -1,
+    hidden = false;
+  return (frame: Frame) => {
+    const alpha = engine.inspect().paused || s.cut !== history ? 1 : frame.alpha;
+    const point = interpolatePose(world, s.pilot, alpha);
+    const seconds = Math.max(0, frame.time - (1 - alpha) / engine.hz);
+    const shot = viewpoint(
+      s,
+      aircraft,
+      point.position,
+      frame.width / frame.height,
+      sight,
+      seconds * engine.hz,
+    );
+    const view = camera(shot);
+    const active = links[s.leg].signal;
+    const readings = Object.fromEntries(itinerary.map(({ key }, leg) => [key, links[leg].signal]));
+    const { gear, bank, pitch, throttle, boost, hover } = aircraft;
+    const craft = {
+      position: point.position,
+      model: transform(point.position, point.rotation),
+      gear,
+      bank,
+      pitch,
+      throttle,
+      boost,
+      hover,
+      scan: active,
+    };
+    const resetHistory =
+      history !== s.cut || hidden !== shot.hide || Math.abs(seconds - time) > 0.125;
+    basin.render(frame, {
+      camera: view,
+      craft,
+      active,
+      readings,
+      resetHistory,
+      onboard: shot.hide,
+      time: seconds,
+      ...(shot.transit !== undefined && { transit: shot.transit }),
+    });
+    history = s.cut;
+    hidden = shot.hide;
+    time = seconds;
+    return { view, session: s, vehicle: aircraft, links, time: seconds, position: point.position };
+  };
+}
+export type Display = ReturnType<ReturnType<typeof observation>>;
+
+export async function installScene(engine: Engine<SurveyInput>, screen: Screen) {
+  const { world, resources: memory } = engine;
+  const { blur, resolution, geometry, progress } = screen;
+  const query = new URLSearchParams(location.search);
+  const basin = await createBasin(engine.surface, memory, {
+    world,
+    resolution,
+    blur,
+    geometry,
+    bounce: query.get("bounce") !== "off",
+    local: query.get("reflections") !== "sky",
+    progress: (n) => progress(n * 0.81),
+  });
+  engine.use({
+    name: "heliograph.basin",
+    systems: [],
+    dispose: basin.destroy,
+    operations: basin.operations,
+  });
+  const { heightAt } = basin;
+  const { id, plugin, physics, canWarp, sight } = createFlight<SurveyInput>(world, {
+    memory,
+    heightAt,
+    colliders: basin.boxes,
+  });
+  const worker = await createPhysicsWorker(new URL("./physics-worker.js", import.meta.url), {
+    ...physics,
+    memory,
+  }).catch((error) => {
+    plugin.dispose?.();
+    throw error;
+  });
+  engine.use(physicsSystem(worker)).use(plugin);
+  engine.use(startSurvey(world, id, { heightAt, canWarp }));
+  const follow = () => basin.follow(world.require(id, pose).position);
+  follow();
+  engine.use({
+    name: "heliograph.route",
+    requires: ["heliograph.survey", "heliograph.basin"],
+    systems: [{ phase: "late", run: follow }],
+    operations: surveyOperations(engine, basin, canWarp),
+  });
+  engine.use(basin.partition);
+  progress(0.94);
+  return { draw: observation(engine, basin, sight), heightAt };
+}

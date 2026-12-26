@@ -44,6 +44,7 @@ export interface Observation extends Pick<Frame, "camera" | "resetHistory"> {
   transit?: number;
   sky?: SkyOptions;
   craft?: Surveyor;
+  onboard?: boolean;
 }
 interface Options {
   world: World;
@@ -228,7 +229,7 @@ export function createBasin(
         ...rocks.update(eye),
         ...flora.update(eye, time),
         ...structures,
-        ...(pose ? craft.batches : []),
+        ...(pose && !shot.onboard ? craft.batches : []),
       ];
       stage.render(frame, {
         time,
