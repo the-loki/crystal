@@ -1,10 +1,11 @@
 import type { Optional } from "@crystal/core";
+import { onFrameAbort } from "@crystal/gpu";
 import type { TemporalInputs } from "@crystal/renderer";
 import type { Memory, Reservation } from "@crystal/resources";
 import { history, programs } from "./history.ts";
 import { readPixel } from "./readback.ts";
 
-type Reason = "initial" | "resize" | "renderer" | "manual" | "error";
+type Reason = "initial" | "resize" | "renderer" | "manual" | "error" | "aborted";
 const phases = [
   [4, 3],
   [2, 6],
@@ -88,6 +89,12 @@ export class TemporalAA {
     this.phase = 0;
   }
 
+  private readonly abortFrame = () => {
+    if (this.destroyed) return;
+    this.frames--;
+    this.phase = (this.phase + phases.length - 1) % phases.length;
+    this.invalidate("aborted");
+  };
   private invalidate(reason: Reason) {
     this.sinceReset = 0;
     this.valid = false;
@@ -121,6 +128,7 @@ export class TemporalAA {
       this.frames++;
       this.sinceReset++;
       this.valid = true;
+      onFrameAbort(encoder, this.abortFrame);
     } catch (error) {
       this.invalidate("error");
       throw error;

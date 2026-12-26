@@ -6,7 +6,9 @@ import type { Frame } from "./types.ts";
 export class Targets {
   private current: Optional<{
     depth: GPUTexture;
-    color: Optional<GPUTexture>;
+    depthView: GPUTextureView;
+    color: Optional<GPUTextureView>;
+    velocityView: Optional<GPUTextureView>;
     velocity: Optional<GPUTexture>;
     allocation: Allocation;
   }>;
@@ -55,9 +57,11 @@ export class Targets {
     try {
       const depth = make(depthFormat, this.sampled);
       const velocity = this.motion ? make("rg16float") : undefined;
-      const color = msaa ? make(this.format) : undefined;
+      const color = msaa ? make(this.format).createView() : undefined;
+      const depthView = depth.createView();
+      const velocityView = velocity?.createView();
       this.destroy();
-      return { depth, color, velocity, allocation };
+      return { depth, depthView, color, velocity, velocityView, allocation };
     } catch (error) {
       allocation.destroy();
       throw error;
@@ -75,26 +79,26 @@ export class Targets {
       this.current.depth.sampleCount !== sampleCount
     )
       this.current = this.resize(width, height, sampleCount);
-    const { depth, color, velocity } = this.current;
+    const { depthView, color, velocityView } = this.current;
     const attachment: GPURenderPassColorAttachment = color
       ? {
-          view: color.createView(),
+          view: color,
           resolveTarget: target,
           loadOp: "clear",
           storeOp: "discard",
         }
       : { view: target, loadOp: "clear", storeOp: "store" };
     const colorAttachments = [attachment];
-    if (velocity)
-      colorAttachments.push({ view: velocity.createView(), loadOp: "clear", storeOp: "store" });
+    if (velocityView)
+      colorAttachments.push({ view: velocityView, loadOp: "clear", storeOp: "store" });
     return {
       label: "Forward",
       colorAttachments,
       depthStencilAttachment: {
-        view: depth.createView(),
+        view: depthView,
         depthLoadOp: "clear",
         depthClearValue: 1,
-        depthStoreOp: velocity ? "store" : "discard",
+        depthStoreOp: velocityView ? "store" : "discard",
       },
     };
   }

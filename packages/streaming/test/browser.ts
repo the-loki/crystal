@@ -97,6 +97,12 @@ export async function checkTerrainBudget(device: GPUDevice) {
     stream.update({ ...view, position: [0, 1000, 0] });
     if (memory.status().vram.pending !== 4416)
       throw Error("Child meshes retired before completion");
+    await stream.settle(view);
+    await device.queue.onSubmittedWorkDone();
+    if ((await stream.settle(view)).length !== 4 || Object.keys(stream.stats().failed).length)
+      throw Error("Transient VRAM retirement permanently failed a terrain page");
+    if (memory.status().vram.used !== 9880 || memory.status().ram.used !== 256)
+      throw Error("Retried terrain upload retained CPU payloads");
   } finally {
     held.release();
     stream.destroy();

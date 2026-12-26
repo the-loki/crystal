@@ -72,6 +72,11 @@ export class VirtualShadows implements ShadowMap {
           throw error;
         }
       },
+      abort: () => {
+        cache.invalidate();
+        feedback.clear();
+        this.#writes = 0;
+      },
       capture: (encoder) => {
         feedback.capture(resources.table, encoder);
       },

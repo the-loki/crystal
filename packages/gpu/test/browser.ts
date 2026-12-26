@@ -1,4 +1,4 @@
-import { type GPUFrame, openGPU } from "@crystal/gpu";
+import { type GPUFrame, onFrameAbort, openGPU, submitCommands } from "@crystal/gpu";
 
 function paint({ view, encoder }: GPUFrame) {
   encoder
@@ -109,5 +109,50 @@ export async function checkOptionalTimestamps() {
     timed.frame(paint);
   } finally {
     timed.destroy();
+  }
+}
+
+export async function checkFrameAbort() {
+  const surface = await openGPU(new OffscreenCanvas(7, 5));
+  const calls: string[] = [];
+  const reason = Error("Draw canceled");
+  try {
+    try {
+      surface.frame((frame) => {
+        onFrameAbort(frame.encoder, () => calls.push("cancel"));
+        frame.afterSubmit(() => calls.push("unexpected"));
+        paint(frame);
+        throw reason;
+      });
+    } catch (error) {
+      if (error !== reason) throw error;
+    }
+    try {
+      surface.frame((frame) => {
+        onFrameAbort(frame.encoder, () => calls.push("unexpected"));
+        frame.afterSubmit(() => {
+          calls.push("first");
+          throw reason;
+        });
+        frame.afterSubmit(() => calls.push("second"));
+        paint(frame);
+      });
+    } catch (error) {
+      if (error !== reason) throw error;
+    }
+    try {
+      submitCommands(surface.device, (encoder) => {
+        onFrameAbort(encoder, () => calls.push("raw"));
+        throw reason;
+      });
+    } catch (error) {
+      if (error !== reason) throw error;
+    }
+    if (calls.join() !== "cancel,first,second,raw")
+      throw Error(`Incorrect callback order ${calls}`);
+    const pixels = await surface.capture(paint);
+    if (pixels.data[0] !== 191) throw Error("Surface did not recover from an interrupted frame");
+  } finally {
+    surface.destroy();
   }
 }

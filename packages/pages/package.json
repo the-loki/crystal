@@ -16,6 +16,7 @@
   ],
   "dependencies": {
     "@crystal/core": "workspace:*",
-    "@crystal/resources": "workspace:*"
+    "@crystal/resources": "workspace:*",
+    "@crystal/gpu": "workspace:*"
   }
 }

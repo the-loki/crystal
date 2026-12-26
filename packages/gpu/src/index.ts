@@ -1,3 +1,7 @@
+import { notify, submitCommands } from "./submit.ts";
+
+export { onFrameAbort, submitCommands } from "./submit.ts";
+
 import { diagnostics } from "./diagnostics.ts";
 
 export type { GPUIssue } from "./diagnostics.ts";
@@ -77,20 +81,24 @@ function surface(
     if (lost) throw Error("GPU device lost, recreate the surface");
     if (destroyed) throw Error("GPU surface is destroyed");
     const texture = context.getCurrentTexture();
-    const encoder = device.createCommandEncoder({ label: `Frame ${++frame}` });
+    frame++;
     const after: (() => void)[] = [];
-    draw({
-      encoder,
-      view: texture.createView(),
-      width: texture.width,
-      height: texture.height,
-      frame,
-      afterSubmit(callback) {
-        after.push(callback);
-      },
-    });
-    device.queue.submit([encoder.finish()]);
-    for (const callback of after) callback();
+    submitCommands(
+      device,
+      (encoder) =>
+        draw({
+          encoder,
+          view: texture.createView(),
+          width: texture.width,
+          height: texture.height,
+          frame,
+          afterSubmit(callback) {
+            after.push(callback);
+          },
+        }),
+      `Frame ${frame}`,
+    );
+    notify(after);
     return texture;
   }
 

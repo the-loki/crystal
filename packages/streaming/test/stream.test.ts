@@ -215,3 +215,39 @@ test("Terrain reserves the root payload before generating the first vertex", () 
   assert.equal(vertices, 0);
   assert.equal(memory.status().count, 0);
 });
+
+test("Canceled requests occupy their loading slot until the loader really stops", async () => {
+  const source = flat();
+  const memory = new Memory();
+  const finish: (() => void)[] = [];
+  let started = 0;
+  const stream = new GeometryStream(
+    factory(),
+    {
+      ...source,
+      async load(page, signal) {
+        started++;
+        if (started === 1) await new Promise<void>((resolve) => finish.push(resolve));
+        return source.load(page, signal);
+      },
+    },
+    { memory, maxLoads: 1 },
+  );
+  try {
+    for (let i = 0; i < 64; i++) {
+      stream.update(near);
+      stream.update(far);
+    }
+    assert.equal(started, 1);
+    assert.equal(memory.status().ram.pending, source.root.bytes);
+    assert.equal((await stream.settle(far)).length, 1);
+    const latest = stream.settle(near);
+    finish[0]();
+    assert.equal((await latest).length, 4);
+    assert.equal(started, 5);
+    assert.equal(memory.status().count, 0);
+  } finally {
+    for (const resolve of finish) resolve();
+    stream.destroy();
+  }
+});

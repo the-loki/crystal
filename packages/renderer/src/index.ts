@@ -1,4 +1,5 @@
 import type { Optional } from "@crystal/core";
+import { onFrameAbort } from "@crystal/gpu";
 import { compileGraph, type Pass, timedPass } from "@crystal/graph";
 import { BudgetError, type Memory, textureBytes } from "@crystal/resources";
 import { Allocation } from "./allocation.ts";
@@ -333,6 +334,7 @@ export class Renderer {
           this.history,
         );
       this.device.queue.writeBuffer(this.frame, 0, this.uniforms);
+      if (next || this.programs.shadow.abort) onFrameAbort(encoder, this.abortFrame);
       this.encode(encoder, attachments, projected, selected);
       next?.commit(frame);
       if (next !== this.history) this.history?.destroy();
@@ -343,6 +345,13 @@ export class Renderer {
       throw error;
     }
   }
+  private readonly abortFrame = () => {
+    if (this.destroyed) return;
+    this.recorded = false;
+    this.history?.destroy();
+    this.history = undefined;
+    this.programs.shadow.abort?.();
+  };
   private selectPlans(frame: Frame) {
     const occlusion = this.programs.occlusion;
     if (!occlusion || !this.occluded) return this.plans;

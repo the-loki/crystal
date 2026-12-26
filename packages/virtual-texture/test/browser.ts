@@ -1,4 +1,4 @@
-import { readPixels } from "@crystal/gpu";
+import { type GPUFrame, openGPU, readPixels } from "@crystal/gpu";
 import { Renderer } from "@crystal/renderer";
 import { Memory } from "@crystal/resources";
 import { proceduralTiles, VirtualTexture } from "../src/index.ts";
@@ -102,5 +102,86 @@ export async function checkTileReadbackPressure(device: GPUDevice) {
     expect(vt.stats().wanted === 0, "Empty feedback did not release the page");
   } finally {
     vt.destroy();
+  }
+}
+
+export async function checkTileAbort() {
+  const surface = await openGPU(new OffscreenCanvas(67, 45));
+  const { device } = surface;
+  const memory = new Memory();
+  const vt = new VirtualTexture(device, {
+    memory,
+    maxLevel: 1,
+    capacity: 2,
+    source: proceduralTiles(7, () => [0, 0, 0, 255]),
+  });
+  const reason = Error("later draw failed");
+  let read = Promise.resolve();
+  let callbacks = 0;
+  function record({ encoder, afterSubmit }: GPUFrame) {
+    const capture = vt.capture(encoder);
+    afterSubmit(() => {
+      callbacks++;
+      read = capture();
+    });
+  }
+  try {
+    for (let i = 0; i < 6; i++) {
+      try {
+        surface.frame((frame) => {
+          record(frame);
+          throw reason;
+        });
+      } catch (error) {
+        if (error !== reason) throw error;
+      }
+    }
+    expect(!callbacks, "Aborted frames ran post-submit callbacks");
+    vt.request([1]);
+    surface.frame(record);
+    await read;
+    expect(
+      vt.stats().skippedReadbacks === 0 && vt.stats().wanted === 0,
+      "Aborted frames exhausted the feedback pool",
+    );
+    surface.frame(record);
+    vt.destroy();
+    await read;
+    await device.queue.onSubmittedWorkDone();
+    expect(memory.status().count === 0, "Interrupted feedback retained allocations");
+  } finally {
+    vt.destroy();
+    surface.destroy();
+  }
+}
+
+export async function checkTileDeviceLoss() {
+  const surface = await openGPU(new OffscreenCanvas(3, 5));
+  const { device } = surface;
+  const memory = new Memory();
+  const vt = new VirtualTexture(device, {
+    memory,
+    maxLevel: 1,
+    capacity: 1,
+    source: proceduralTiles(1, () => [0, 0, 0, 255]),
+  });
+  let read = Promise.resolve();
+  try {
+    surface.frame(({ encoder, afterSubmit }) => {
+      const capture = vt.capture(encoder);
+      afterSubmit(() => {
+        read = capture().catch(() => {});
+      });
+    });
+    device.destroy();
+    await device.lost;
+    vt.destroy();
+    await read;
+    await device.queue.onSubmittedWorkDone().catch(() => {});
+    expect(surface.inspect().lost, "Surface did not observe the lost device");
+    expect(memory.status().count === 0, "Lost feedback or texture pool retained memory");
+  } finally {
+    vt.destroy();
+    surface.destroy();
   }
 }
