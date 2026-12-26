@@ -44,3 +44,32 @@ test("Shore cargo and dispatch sit on opposite sides of the lift and clear its p
   assert.ok(closest > 2);
   terminal.destroy();
 });
+
+test("Windgate keeps a two-way approach clear while its overhead transfer crosses the span", () => {
+  const { build, points, paints } = inspect();
+  const terminal = build();
+  const gate = [-2456, 378, -4416] as const;
+  let lo = Infinity,
+    hi = -Infinity,
+    top = 0;
+  const towers = new Set<number>();
+  for (const time of [0, 12, 27, 42, 59]) {
+    const rows = terminal.update(gate, time, 1, gate, 0);
+    const shuttle = rows.find((r) => r.pbr && paints.get(r.pbr) === 2007);
+    assert.ok(shuttle);
+    const cx = shuttle.instances[0].model[12];
+    lo = Math.min(lo, cx);
+    hi = Math.max(hi, cx);
+    points(rows, ([x, y, z], id) => {
+      const u = x + 2456,
+        v = z + 4416;
+      if (Math.abs(u) > 237 || Math.abs(v) > 228 || id > 2007) return;
+      if (y > 444) towers.add(Math.sign(u));
+      if (Math.abs(u) < 54) assert.ok(y < 344 || y > 416);
+      top = Math.max(y, top);
+    });
+  }
+  assert.ok(lo < -2480 && hi > -2432);
+  assert.ok(top > 472 && top < 536 && towers.size >= 2);
+  terminal.destroy();
+});

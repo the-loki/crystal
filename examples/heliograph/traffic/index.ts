@@ -7,6 +7,7 @@ import { freight } from "./cargo.ts";
 import { marina } from "./depot.ts";
 import { dock } from "./dock.ts";
 import { engines } from "./engines.ts";
+import { windgate } from "./gate.ts";
 import { gondola } from "./keel.ts";
 import { aerostat } from "./lift.ts";
 import { type Allows, type Landing, moored } from "./routes.ts";
@@ -58,6 +59,7 @@ export function createTraffic(
     const rotate = engines(yard);
     const unload = dock(yard);
     marina(yard);
+    const cross = windgate(yard);
     function update(
       eye: Vec3,
       time: number,
@@ -69,6 +71,7 @@ export function createTraffic(
       layers.length = 0;
       rotate(time, active);
       unload(time, active);
+      cross(time, active);
       for (const { row, range } of groups) {
         for (const { model: m } of row.instances) {
           const dx = m[12] - eye[0],
