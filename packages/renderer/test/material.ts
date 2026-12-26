@@ -23,11 +23,12 @@ const quad = {
   ),
   indices: new Uint32Array([0, 1, 2, 0, 2, 3]),
 };
-function setup(device: GPUDevice, surfaceWGSL = "") {
+function setup(device: GPUDevice, surfaceWGSL = "", motion = false) {
   const memory = new Memory();
   const renderer = new Renderer(device, "rgba16float", {
     memory,
     shadowSize: 128,
+    motion,
     surfaceWGSL,
     occlusion: true,
   });
@@ -99,6 +100,36 @@ function setup(device: GPUDevice, surfaceWGSL = "") {
     check(memory.status().count === 0, "Retained material allocations");
   }
   return { renderer, memory, mesh, batch, draw, texture, dispose };
+}
+
+export async function checkFrameSurfaceParams(device: GPUDevice) {
+  for (const motion of [false, true]) {
+    const { renderer, draw, batch, dispose } = setup(
+      device,
+      "s.emission=frame.surfaceParams.xyz*frame.surfaceParams.w;",
+      motion,
+    );
+    try {
+      const row = batch({});
+      row.surface = "custom";
+      close((await draw([row], { surfaceParams: [0.25, 0.75, 0.5, 2] }))[0], 0.5);
+      close((await draw([row], { surfaceParams: [0.625, 0.75, 0.5, 1] }))[0], 0.625);
+      check(
+        (await renderer.readStats()).uploadedBytes === 0,
+        "Uniform update invalidated static instances",
+      );
+      close((await draw([row]))[0], 0);
+      let rejected = false;
+      try {
+        await draw([row], { surfaceParams: [1, NaN, 0, 0] });
+      } catch (error) {
+        rejected = error instanceof RangeError;
+      }
+      check(rejected, "Invalid surface parameter reached the GPU");
+    } finally {
+      await dispose();
+    }
+  }
 }
 
 export async function checkMaterialPrograms(device: GPUDevice) {

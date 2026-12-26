@@ -131,6 +131,8 @@ export interface Frame {
   resetHistory?: boolean;
   time?: number;
   clipPlane?: readonly [number, number, number, number];
+  /** Linear per-view inputs for custom material programs, zero if omitted. */
+  surfaceParams?: readonly [number, number, number, number];
   environment?: Partial<Environment>;
   width: number;
   height: number;

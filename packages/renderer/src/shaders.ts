@@ -16,6 +16,7 @@ struct Frame {
   light: mat4x4f,
   clipPlane:vec4f,
   ${motion ? "previousCamera:mat4x4f, pixels:vec4f," : ""}
+  surfaceParams:vec4f,
 }
 struct Instance {
   model: mat4x4f,
