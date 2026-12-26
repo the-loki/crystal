@@ -15,11 +15,13 @@ export type Input =
   | { type: "hold"; active: boolean }
   | { type: "orbit"; yaw: number; pitch: number; zoom: number }
   | { type: "lanterns"; strength: number }
+  | { type: "occlusion"; enabled: boolean }
   | { type: "overview" | "reset" | "toggle" | "cancel" | "photo" };
 
 const home = { eye: [9.47, 6.6, 25.82], look: [0.16, 5.28, -1.1] } as const;
-function initial() {
+function initial(occlusion: boolean) {
   return {
+    occlusion,
     selected: -1,
     lit: [false, false, false],
     won: false,
@@ -79,7 +81,7 @@ function release(s: Progress, events: StepEvents) {
 function action(s: Progress, input: Input, events: StepEvents) {
   switch (input.type) {
     case "reset":
-      Object.assign(s, initial());
+      Object.assign(s, initial(s.occlusion));
       break;
     case "overview":
       mark(s, -1);
@@ -96,6 +98,9 @@ function action(s: Progress, input: Input, events: StepEvents) {
       break;
     case "photo":
       s.photo = !s.photo;
+      break;
+    case "occlusion":
+      s.occlusion = input.enabled;
       break;
     case "lanterns":
       s.strength = clamp(input.strength, 0, 3);
@@ -187,9 +192,12 @@ function fireworks(s: Progress, { dt, events, random }: Step<Input>) {
   });
 }
 
-export function pilgrimage(world: World): Plugin<Input> & { status: () => Progress } {
+export function pilgrimage(
+  world: World,
+  occlusion = false,
+): Plugin<Input> & { status: () => Progress } {
   const owner = world.create();
-  world.set(owner, journey, initial());
+  world.set(owner, journey, initial(occlusion));
   const status = () => world.singleton(journey);
   return {
     name: "pilgrimage",

@@ -1,19 +1,25 @@
 import { randomStream } from "@crystal/engine";
 import { surface } from "@crystal/geometry";
-import { type Model, tau, type Vec3, white } from "./model.ts";
+import { type Model, occluder, tau, type Vec3, white } from "./model.ts";
 import { height, noise } from "./mountains.ts";
 import { cedar, mapleColors, redMaple, shrubs } from "./trees.ts";
 
 type Random = () => number;
-const shore = surface(
-  68,
-  8,
-  (u, v) => {
-    const a = u * tau;
-    const r = v * (0.994 + 0.047 * Math.sin(7 * a) + 0.031 * Math.sin(13 * a));
-    return [Math.cos(a) * r, 0.936 + 0.045 * Math.sin(8 * a) * v - 1.46 * v ** 11, Math.sin(a) * r];
-  },
-  (_, v) => [0.246 - 0.16 * v, 0.283 - 0.178 * v, 0.112 - 0.06 * v],
+const shore = occluder(
+  surface(
+    68,
+    8,
+    (u, v) => {
+      const a = u * tau;
+      const r = v * (0.994 + 0.047 * Math.sin(7 * a) + 0.031 * Math.sin(13 * a));
+      return [
+        Math.cos(a) * r,
+        0.936 + 0.045 * Math.sin(8 * a) * v - 1.46 * v ** 11,
+        Math.sin(a) * r,
+      ];
+    },
+    (_, v) => [0.246 - 0.16 * v, 0.283 - 0.178 * v, 0.112 - 0.06 * v],
+  ),
 );
 const boulder = surface(
   11,

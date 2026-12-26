@@ -28,6 +28,13 @@ export function operations(
       run: scene.stats,
     }),
     operation({
+      id: "garden.occlusion",
+      summary: "Enable or disable current-frame hierarchical occlusion on the next simulation step",
+      permission: "write",
+      input: s.object({ enabled: s.boolean() }),
+      run: ({ enabled }) => engine.send({ type: "occlusion", enabled }),
+    }),
+    operation({
       id: "garden.pages",
       summary: "Inspect shadow, virtual texture and streamed geometry residency",
       permission: "debug",

@@ -57,7 +57,8 @@ function upload(renderer: Renderer, memory: Memory) {
     0,
   );
   const batches = scene.upload(renderer);
-  return { batches, count, triangles, ticket };
+  const perInstance = groups.map((g) => g.mesh.indices.length / 3);
+  return { batches, count, triangles, ticket, perInstance };
 }
 interface RenderFrame {
   frame: Frame;
@@ -106,6 +107,7 @@ function passes(
           lake.albedoMap = mirror.view;
           renderer.render(frame.encoder, post.source(frame.width, frame.height), {
             ...view,
+            occlusion: state().occlusion,
             batches: [...view.batches, lake],
           });
           const read = tiles.capture(frame.encoder);
@@ -157,6 +159,7 @@ export function scenery(engine: Engine<Input>, state: () => Progress, particles:
   const shadow = new VirtualShadows({ pageSize: 192, maxLevel: 4, capacity: 96, maxWrites: 5 });
   const renderer = new Renderer(device, post.sceneFormat, {
     memory,
+    occlusion: true,
     shadow,
     material: tiles.binding,
     lights: lamps.lights,
@@ -205,13 +208,29 @@ export function scenery(engine: Engine<Input>, state: () => Progress, particles:
     return { eye, stream: { position: eye.position, height, fovY, errorPixels: 9 } };
   };
   const stats = async () => {
-    const { instances, batches, visible, uploadedBytes } = await renderer.readStats();
+    const {
+      instances,
+      batches,
+      visible,
+      uploadedBytes,
+      occluded,
+      occludedByBatch,
+      occlusionLevels,
+    } = await renderer.readStats();
+    const occludedTriangles = world.perInstance.reduce(
+      (sum, n, i) => sum + n * occludedByBatch[i],
+      0,
+    );
     return {
       count: world.count,
       triangles: world.triangles,
       instances,
       batches,
       visible,
+      frustumCulled: instances - visible - occluded,
+      occluded,
+      occludedTriangles,
+      occlusionLevels,
       uploadedBytes,
       graph: graph.inspect(),
       post: post.inspect(),

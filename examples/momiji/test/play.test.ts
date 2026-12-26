@@ -51,3 +51,18 @@ test("Free orbit is bounded and changing focus cancels a partially charged flame
   assert.deepEqual(get().lit, [false, false, false]);
   assert.equal(get().held, false);
 });
+
+test("Occlusion is an opt-in queued preference retained across a new round", async () => {
+  const { game: run, get } = game();
+  assert.equal(get().occlusion, false);
+  run.send({ type: "occlusion", enabled: true });
+  assert.equal(get().occlusion, false);
+  await run.step();
+  assert.equal(get().occlusion, true);
+  run.send({ type: "reset" });
+  await run.step();
+  assert.equal(get().occlusion, true);
+  run.send({ type: "occlusion", enabled: false });
+  await run.step();
+  assert.equal(get().occlusion, false);
+});
