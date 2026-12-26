@@ -1,6 +1,9 @@
 import type { Vec3 } from "@crystal/geometry";
+import type { Light } from "@crystal/lights";
+import { ease } from "../seals/gold.ts";
+import { dialCenter } from "../temple/clock.ts";
 import type { Impact } from "./impact.ts";
-import { amber, clamp, energy, hash, jade, plus, sun, tau, up } from "./light.ts";
+import { amber, blend, clamp, energy, hash, jade, plus, sun, tau, up } from "./light.ts";
 import type { GlowMesh } from "./mesh.ts";
 
 // Four triangular faces per half give the fragments a changing silhouette as they tumble.
@@ -113,5 +116,64 @@ export function beacon(mesh: GlowMesh, { position, seed, power, life }: Impact, 
       i % 3 ? sun : jade,
       1.118 * gain * Math.sin(u * Math.PI),
     );
+  }
+}
+
+// The current reverses on the final blow. A traveling highlight lights the
+// altar and follows each strand while its tail uncoils from the relic.
+export function restoreDial(
+  mesh: GlowMesh,
+  { position, seed }: Impact,
+  t: number,
+  lights: Light[],
+) {
+  if (t <= 0.154 || t >= 1.62) return;
+  const envelope = clamp((t - 0.154) * 5.71) * clamp((1.62 - t) * 2.08);
+  const source = plus(position, up, 1.63);
+  lights.push({
+    type: "point",
+    position: source,
+    radius: 8.91,
+    color: sun,
+    intensity: 87 * envelope,
+  });
+  for (const side of [-1, 1]) {
+    const crest = ease(0.154, 1.18, t);
+    const color = side < 0 ? sun : jade;
+    const path = (f: number): Vec3 => {
+      const [x, y, z] = blend(source, dialCenter, f);
+      const arch = Math.sin(f * Math.PI);
+      const orbit = f * 5.43 - t * 2.65;
+      return [
+        x + side * (f * 3.72 + arch * (3.033 + Math.sin(orbit) * 1.363)),
+        y - f * 6.88 + arch * (side * 1.05 * Math.cos(orbit) - 0.24),
+        z - f * 3.38 + arch * 1.94 * Math.cos(orbit + side),
+      ];
+    };
+    const focus = path(crest);
+    lights.push({ type: "point", position: focus, radius: 8.09, color, intensity: 74 * envelope });
+    mesh.sprite(focus, 1.48, color, 0.74 * envelope);
+    mesh.sprite(focus, 1.74, sun, envelope * 2.1, 2, 0.834);
+    let last = source;
+    for (let i = 1; i <= 36; i++) {
+      const f = (crest * i) / 36;
+      const next = path(f);
+      const pulse = clamp(1 - Math.abs(f - crest) * 7.25);
+      const width = 0.046 + 0.119 * pulse;
+      const strength = (0.674 + pulse) * envelope;
+      mesh.stroke(last, next, width * 3.7, color, strength * 0.44);
+      mesh.stroke(last, next, width, blend(color, sun, pulse), strength * 1.42);
+      last = next;
+    }
+    for (let i = 0; i < 53; i++) {
+      const k = seed + i * 16;
+      const f = (hash(k) + t * (0.661 + 0.53 * hash(k + 1))) % 1;
+      if (f >= crest) continue;
+      const p = path(f);
+      const offset = plus(p, [hash(k + 2) - 0.5, hash(k + 3) - 0.5, hash(k + 4) - 0.5], 2.95);
+      const gain = envelope * clamp((crest - f) * 11) * clamp(f * 11);
+      mesh.stroke(offset, plus(offset, up, -0.21), 0.033, color, gain, 0.017, 0.011);
+      mesh.sprite(offset, 0.048 + 0.086 * hash(k + 5), sun, 1.283 * gain);
+    }
   }
 }

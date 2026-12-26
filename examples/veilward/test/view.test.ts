@@ -143,3 +143,63 @@ test("a locked overhead strike keeps both the raised axe and the knight in frame
     }
   }
 });
+
+test("the last strike pushes toward the relic continuously until the portrait cut", async () => {
+  const { s } = await trial();
+  s.phase = "victory";
+  s.stage = "warden";
+  s.ended = 300;
+  s.entered = 10;
+  s.yaw = s.previousYaw = 0.19;
+  for (const aspect of [16 / 9, 9 / 19.5]) {
+    const sample = (age: number) => {
+      s.tick = s.ended + age;
+      return frameCamera(s, { position: [0, 0, 59], time: s.tick / 60, yaw: 0 }, aspect, 1).camera;
+    };
+    const start = sample(0),
+      end = sample(75);
+    assert.ok(end.position[1] < start.position[1] - 1.28);
+    assert.ok(end.position[2] > start.position[2] + 1);
+    let last = start;
+    for (let i = 1; i < 76; i++) {
+      const cam = sample(i);
+      const speed = Math.hypot(...cam.position.map((x, j) => x - last.position[j]));
+      assert.ok(speed < 0.105, String(speed));
+      for (const p of [
+        [0, 0, 59],
+        [0, 2.12, 59],
+        [0.38, 3.27, 61],
+      ] as const) {
+        const at = project(cam.viewProjection, p);
+        assert.ok(
+          at && at.x > 0.04 && at.x < 0.96 && at.y > 0.033 && at.y < 0.978,
+          JSON.stringify({ i, at, aspect }),
+        );
+      }
+      last = cam;
+    }
+  }
+});
+
+test("the finishing shot keeps both meridian anchors on screen from a diagonal parry", async () => {
+  const { s } = await trial();
+  s.phase = "victory";
+  s.stage = "warden";
+  s.ended = 300;
+  s.entered = 10;
+  s.tick = 374;
+  s.yaw = s.previousYaw = 0.392;
+  const { camera } = frameCamera(
+    s,
+    { position: [0.39, 0, 68.1], time: s.tick / 60, yaw: 0.4 },
+    16 / 9,
+    1,
+  );
+  for (const side of [-1, 1]) {
+    const at = project(camera.viewProjection, [side * 3.72, 10.82, 82.62]);
+    assert.ok(
+      at && at.x > 0.035 && at.x < 0.965 && at.y > 0.048 && at.y < 0.35,
+      JSON.stringify(at),
+    );
+  }
+});
