@@ -2,6 +2,11 @@ import type { SkyOptions } from "@crystal/sky";
 import { clear, haze, post } from "../atmosphere.ts";
 import type { Region } from "./climate.ts";
 
+export function waveWind({ rain, sand }: Pick<Region, "rain" | "sand">, time = 0) {
+  const gust = 0.5 + 0.3 * Math.sin(0.215 * time) + 0.2 * Math.sin(0.513 * time);
+  return 0.18 + gust * 0.32 + rain * 0.34 + sand * 0.16;
+}
+
 export function forecast(region: Region, eclipse: number, transit?: number) {
   const { rain, sand, salt, mist, mineral, banks } = region;
   const opening = eclipse * eclipse * (3 - 2 * eclipse);
