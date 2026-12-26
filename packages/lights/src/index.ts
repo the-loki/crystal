@@ -16,8 +16,12 @@ export class ForwardPlus implements LocalLights {
   }
 
   setLights(lights: readonly Light[]) {
+    this.#lights = this.validate(lights);
+  }
+
+  validate(lights: readonly Light[]) {
     if (lights.length > this.#settings.maxLights) throw RangeError("Light list exceeds maxLights");
-    this.#lights = Array.from(lights, copy);
+    return Array.from(lights, copy);
   }
 
   create(device: GPUDevice, memory?: Memory) {
@@ -39,7 +43,12 @@ export class ForwardPlus implements LocalLights {
     return this.#grid.stats();
   }
 
-  list() {
-    return this.#lights.map(copy);
+  get count() {
+    return this.#lights.length;
+  }
+  list(offset = 0, limit = this.count) {
+    if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isSafeInteger(limit) || limit < 0)
+      throw RangeError("Invalid light range");
+    return this.#lights.slice(offset, offset + limit).map(copy);
   }
 }

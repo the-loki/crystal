@@ -769,6 +769,9 @@ importers:
         specifier: workspace:*
         version: link:../resources
     devDependencies:
+      '@crystal/agent':
+        specifier: workspace:*
+        version: link:../agent
       '@crystal/shadows':
         specifier: workspace:*
         version: link:../shadows

@@ -57,3 +57,9 @@ const renderer = new Renderer(device, format, { lights, memory: engine.resources
 网格不能超过设备调度或存储绑定限制，瓦片数乘输入灯数必须在 32 位无符号整数范围内。预算不足会抛出 `BudgetError`。未向渲染器传入 `lights` 时不会创建这些缓冲、计算管线和着色器绑定。
 
 `pnpm test:gpu` 验证真实像素、相机移动、透视近远裁剪、聚光灯半影、边缘瓦片、空列表和 1,025 盏候选灯同时命中。测试还覆盖 4 倍 MSAA、虚拟阴影与材质扩展共用、预算不足后的重试和卸载回收。这些测试验证行为，不代表目标设备的千灯帧率。
+
+## 智能体调光
+
+按需导入 `@crystal/lights/agent` 的 `lightOperations(lights, prefix, apply)`。默认前缀为 `lights`。`lights.list` 只读，默认列出 16 盏，单页上限 64，支持 `offset` 和 `limit`。`lights.grid` 要求调试权限，读取已绘制画面的分块统计。只取第一个批次时也可直接用 `lights.list(0,16)`，仅复制选中的描述符。
+
+只有提供 `apply` 回调时才注册 `lights.set`。持有写权限的智能体用 `{lights:[...]}` 替换后续帧的灯组。最多 64 盏，同时遵守场景的 `maxLights`。空数组关闭局部光，`{}` 传入 `undefined` 取消覆盖。整组校验通过后才调用回调，宿主在下一帧用 `lights.setLights(override ?? sceneLights)` 合并选择。无任何智能体依赖的场景仍可单独导入 `ForwardPlus`。
