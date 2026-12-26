@@ -171,7 +171,13 @@ test("touch can move, look and attack simultaneously at a scaled canvas offset",
     const stick = await page.evaluate(() => window.menu.stick);
     assert.equal(stick.x, 200);
     assert.equal(stick.dy, -54);
+    // CDP can return before the renderer dispatches all three pointer cancellations.
+    await page.evaluate(() => {
+      window.cancelled = 0;
+      window.addEventListener("pointercancel", () => window.cancelled++);
+    });
     await touch("touchCancel");
+    await page.waitForFunction(() => window.cancelled === 3);
     const final = await take(page);
     assert.ok(final.some((i) => i.type === "attack" && !i.down));
     assert.ok(final.some((i) => i.type === "move" && i.left === 0 && i.forward === 0));
