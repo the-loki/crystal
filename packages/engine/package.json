@@ -1,0 +1,22 @@
+{
+  "name": "@crystal/engine",
+  "version": "0.1.0",
+  "private": true,
+  "sideEffects": false,
+  "type": "module",
+  "exports": {
+    ".": {
+      "crystal": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@crystal/agent": "workspace:*",
+    "@crystal/core": "workspace:*",
+    "@crystal/gpu": "workspace:*"
+  }
+}

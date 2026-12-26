@@ -1,0 +1,115 @@
+import { component, createEngine, operation, schema as s } from "@crystal/engine";
+
+function expect(test: unknown, reason: string): asserts test {
+  if (!test) throw Error(reason);
+}
+
+export async function checkEngine() {
+  const engine = await createEngine<number>(new OffscreenCanvas(16, 8));
+  const points = component<{ score: number }>("points");
+  const player = engine.world.create();
+  engine.world.set(player, points, { score: 0 });
+  const state = () => engine.world.singleton(points);
+  const agent = engine.connect(["read", "write", "debug"]);
+  const log: number[] = [];
+  engine.use({
+    name: "counter",
+    systems: [
+      {
+        phase: "update",
+        run: ({ inputs }) => {
+          for (const input of inputs) state().score += input;
+        },
+      },
+    ],
+    draw: ({ tick, encoder, view }) => {
+      log.push(tick);
+      encoder
+        .beginRenderPass({
+          colorAttachments: [
+            { view, loadOp: "clear", storeOp: "store", clearValue: [state().score / 255, 0, 0, 1] },
+          ],
+        })
+        .end();
+    },
+    operations: [
+      operation({
+        id: "play.add",
+        summary: "Add points",
+        permission: "write",
+        input: s.object({ amount: s.integer({ minimum: 1, maximum: 50 }) }),
+        run: ({ amount }) => engine.send(amount),
+      }),
+    ],
+  });
+  try {
+    engine.send(12);
+    await engine.step();
+    expect(state().score === 12, "Developer input missed the tick");
+    expect((await agent.invoke("play.add", { amount: 12 })).ok, "Agent send failed");
+    expect(state().score === 12, "State changed before the tick");
+    const result = await agent.invoke("game.step", { count: 1 });
+    expect(result.ok && state().score === 24, "Agent tick missed the input");
+    expect(log.join(",") === "1,2", "Render must follow complete ticks");
+    expect(!engine.connect(["read"]).describe("play.add").ok, "Write permission leaked");
+    const pixels = await engine.capture();
+    expect(pixels.data[0] === 24, "Readback does not reflect the score");
+    await engine.unuse("counter");
+    expect(!agent.describe("play.add").ok, "Uninstalled operation stayed visible");
+  } finally {
+    await engine.dispose();
+  }
+  expect(!agent.describe("game.step").ok, "Disposed engine stayed callable");
+}
+
+export async function checkClock() {
+  const canvas = document.createElement("canvas");
+  const engine = await createEngine(canvas, { hz: 120 });
+  const agent = engine.connect(["debug", "write", "read"]);
+  const names = [
+    "game.status",
+    "game.pause",
+    "game.resume",
+    "game.step",
+    "world.entities",
+    "gpu.inspect",
+    "gpu.sample",
+    "debug.history",
+  ];
+  try {
+    for (const name of names) expect(agent.describe(name).ok, `Undiscoverable operation ${name}`);
+    engine.resize(50, 40, 2);
+    engine.use({
+      name: "clear",
+      systems: [],
+      draw: ({ encoder, view }) => {
+        encoder
+          .beginRenderPass({
+            colorAttachments: [
+              { view, loadOp: "clear", storeOp: "store", clearValue: [1, 0, 0, 1] },
+            ],
+          })
+          .end();
+      },
+    });
+    engine.start();
+    const later = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    for (let i = 0; i < 20 && engine.tick === 0; i++) await later();
+    expect(engine.tick > 0, "Frame clock did not advance");
+    await agent.invoke("game.pause");
+    const current = engine.tick;
+    await later();
+    await later();
+    expect(current === engine.tick, "Paused clock advanced");
+    const result = await agent.invoke("gpu.sample", { x: 99, y: 79 });
+    expect(
+      result.ok && JSON.stringify(result.value).includes("[255,0,0,255]"),
+      "Wrong sampled pixel",
+    );
+    expect(current === engine.tick, "Diagnostic advanced simulation");
+    await Promise.all([engine.step(2), engine.step(3)]);
+    expect(engine.tick === current + 5, "Manual ticks overlapped");
+  } finally {
+    await engine.dispose();
+  }
+}
