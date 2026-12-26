@@ -70,3 +70,7 @@ function draw(encoder, target, frame) {
 `Sky scattering` 仅在大气、日月光源或量化高度改变时重算。`Cloud noise` 在首次启用或失效后计算一次。平移和风只更新带云的全景。仅改天体半径或星光强度只需上传参数。静止画面不录制上述通道。可用 `pnpm test:gpu` 核对光谱趋势、世界坐标平流、位置变化、多视图、取消重试、权限和资源回收。
 
 大气球壳、光学厚度和消光常数参考 [Bruneton 的公式](https://ebruneton.github.io/precomputed_atmospheric_scattering/atmosphere/functions.glsl.html)和 [Hillaire 的地球参数](https://github.com/sebh/UnrealEngineSkyAtmosphere/blob/183ead5bdacc701b3b626347a680a2f3cd3d4fbd/Application/SkyAtmosphereCommon.cpp#L11-L44)。[透射率](https://www.pbr-book.org/4ed/Volume_Scattering/Transmittance)与[相函数](https://www.pbr-book.org/4ed/Volume_Scattering/Phase_Functions)决定沿途衰减和入射方向的权重。实时预算取舍参考 Epic 的[天空大气](https://dev.epicgames.com/documentation/en-us/unreal-engine/sky-atmosphere-component-in-unreal-engine)与[体积云](https://dev.epicgames.com/documentation/en-us/unreal-engine/volumetric-cloud-component-in-unreal-engine)。这里使用自研 WGSL 和单次散射积分，未求解完整多次散射。
+
+## 从同一片天空照亮物体
+
+将 [EnvironmentProbe](environment.md) 传给视图的 `indirect`，并将 `Atmosphere` 传给同一视图的 `sky`。每帧先运行 `sky.update(encoder, weather)`，再执行 `probe.update(encoder, sky.texture(), sky.inspect().updates)`，最后按 `sky.environment()` 绘制。静止天空会复用各级环境反射。风吹云层时全景可能每帧更新，若不需要逐帧更新反射，可将探针的版本号改用游戏维护的低频版本。

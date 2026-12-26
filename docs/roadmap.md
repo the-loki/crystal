@@ -4,6 +4,10 @@
 
 图形扩展见[渲染依赖与按通道显存估算](graphics-roadmap.md)。各方向的来源和技术限制见[UE5 调研](https://github.com/the-loki/crystal/blob/b320c528e81b6d0e051fe2f36080242f1e0585b8/docs/research/ue5.md)。
 
+## 已接入主线
+
+[资源预算与淘汰](resources.md)、[虚拟纹理](virtual-texture.md)、[虚拟阴影](shadows.md)、[层级几何](streaming.md)、[资产缓存](assets.md)、[世界分区](partition.md)、[输入映射](input.md)、[动画](animation.md)、[程序音效](audio.md)与[帧追踪](engine.md#按帧检查性能)均有独立入口。当前可组合的[图形模块](graphics-roadmap.md#已接入的模块)包括时域超分辨率、物理天空、体积云、环境光、局部介质和自动曝光。具体边界随模块记录。后续优先验证需要同一帧共享表面数据的遮蔽和反射，以及同一 Jolt 世界中的地形、角色和车辆控制。
+
 ## 选择依据
 
 选择能让 2D、3D 或智能体复用的能力。玩法保持[一个 ECS 世界](adr/0002-ecs-gameplay.md)，外部输入经同一入口推进。呈现模块读取同一步的状态，渲染质量与缓存命中情况不得改变模拟结果。所有扩展沿用三个发现与调用入口。大型内容管线独立打包，基础场景无需承担额外着色器、Worker 或 WASM 成本。
@@ -36,7 +40,7 @@
 ### 有前提的长期项
 
 - [虚拟几何](https://dev.epicgames.com/documentation/en-us/unreal-engine/nanite-virtualized-geometry-in-unreal-engine)已有层级页和地形。离线将任意网格划分为簇、自动简化、保证簇间无裂缝需要独立内容编译器，先建立缝合和误差验证集。
-- [天空与大气](https://dev.epicgames.com/documentation/en-us/unreal-engine/sky-atmosphere-component-in-unreal-engine)从可替换天空和雾扩展到预计算散射查找表，先测量昼夜变化、地平线连续性和显存成本。
-- [时域重建](https://dev.epicgames.com/documentation/en-us/unreal-engine/temporal-super-resolution-in-unreal-engine)需要线性 HDR、深度、逐物体运动向量、抖动和遮挡变化的历史失效。先验证运动和切镜，再接入[原生宿主](temporal.md)或浏览器着色器。
+- [天空与大气](https://dev.epicgames.com/documentation/en-us/unreal-engine/sky-atmosphere-component-in-unreal-engine)已实现单次散射查找表和体积云。多次散射、地面云影和跨相机分区需要单独评估。
+- [时域重建](https://dev.epicgames.com/documentation/en-us/unreal-engine/temporal-super-resolution-in-unreal-engine)已有[浏览器实现](tsr.md)。仍需在[原生宿主](temporal.md)验证设备互操作、驱动支持、延迟与运动中的稳定性。
 - [动态全局光照](https://dev.epicgames.com/documentation/en-us/unreal-engine/lumen-technical-details-in-unreal-engine)需要场景表示、遮挡查询与光照缓存。当前采用可验证的烘焙间接光。后续先评估稀疏辐照度探针和屏幕外泄光，再决定动态路径的成本。
 - 保留 Jolt 物理、TypeScript 模块和 ECS，避免引入并行的对象生命周期、另一套物理求解器和单独的玩法脚本虚拟机。完整编辑器、电影制作管线和厂商 SDK 分发不进默认运行时。
