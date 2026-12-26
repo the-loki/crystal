@@ -93,6 +93,8 @@ const batches = cliff.update({
 });
 ```
 
+在不需要逐帧选择的机位，可以用 `await openMeshCut(renderer, manifest, read, { depth: 4, memory, signal })` 直接生成固定精度的网格。`depth` 从根页 0 起算，提前到达叶子的分支自动停止。不传深度就使用所有叶子。加载先为完整网格和最大单页申请暂存 RAM，逐页验证后重排索引，最后只上传一次。取消或损坏会释放暂存区。调用方负责销毁结果中的 `mesh`，可从 `triangles` 读取三角形数。[日冕荒原](../examples/heliograph/README.md) 的固定精度对照直接复用分块包。
+
 `openMesh` 校验目录、申请根页 RAM、异步读取根页并返回普通 `GeometryStream`。传入的 `signal` 用于取消打开过程。后续子请求有独立信号，销毁时用 `cliff.destroy()` 取消。可把 `read` 换成文件或工作线程读取，每次返回字节数严格匹配且起始偏移四字节对齐的 `Uint8Array`。运行时还会检查索引、属性数值和顶点包围盒。文件来源、版本及内容完整性由资产管线负责。
 
 - `instance.model` 为根实例的静态列主序仿射矩阵，省略 `instance` 使用单位矩阵。构造时复制矩阵，按世界包围盒选页，用线性部分最大伸长的上界放大误差。不同摆放各自开流，每条流独立驻留网格。可经 `batch` 传入贴图、PBR 参数或 `castShadow` 等共用选项，调用者负责贴图寿命。
