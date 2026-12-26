@@ -251,3 +251,17 @@ test("victory portraits keep the raised sword in frame and the lens inside the a
     }
   }
 });
+
+test("an airborne defeat falls back to the stone even when combat has stopped", async () => {
+  const { hero, game, s } = await trial();
+  s.phase = "down";
+  s.ended = s.tick;
+  hero.body.y = 1.64;
+  const sample = (age: number) => {
+    s.tick = s.ended + age;
+    return cast(game.world, s.tick / 60, 1).hero.position[1];
+  };
+  assert.equal(sample(0), 1.64);
+  assert.ok(sample(19) < 1 && sample(19) > 0);
+  assert.equal(sample(63), 0);
+});

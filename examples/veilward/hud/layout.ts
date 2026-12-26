@@ -28,6 +28,13 @@ export interface HudState {
   stamina: number;
   energy: number;
   combo: number;
+  comboRemaining?: number;
+  action?: Optional<{
+    button: "attack" | "parry" | "dodge" | "heal" | "burst" | "jump";
+    progress: number;
+    stroke?: number;
+    window: boolean;
+  }>;
   best: number;
   kills: number;
   deaths: number;

@@ -1,11 +1,27 @@
+import { hasTag } from "@crystal/abilities";
 import type { World } from "@crystal/core";
 import type { Vec3 } from "@crystal/geometry";
 import { project } from "./camera.ts";
 import { finale } from "./cast.ts";
+import { comboSteps } from "./combat/damage.ts";
 import { clamp, distance } from "./combat/path.ts";
-import { combatant, unit, ward } from "./combat/world.ts";
+import { active, type Combatant, combatant, stageAge, unit, ward } from "./combat/world.ts";
 import type { Menu } from "./controls/bindings.ts";
 import type { HudState } from "./hud/layout.ts";
+
+function action(hero: Combatant, stroke: number): HudState["action"] {
+  const button = active(hero)?.skill;
+  const progress = stageAge(hero);
+  if (button?.startsWith("attack")) return { button: "attack", stroke, progress, window: false };
+  if (button === "parry" || (!button && hasTag(hero.kit, "guarding")))
+    return {
+      button: "parry",
+      progress: button ? progress : 1,
+      window: hasTag(hero.kit, "perfect"),
+    };
+  if (button === "dodge" || button === "burst" || button === "heal" || button === "jump")
+    return { button, progress, window: hasTag(hero.kit, "evading") };
+}
 
 export function display(
   world: World,
@@ -49,6 +65,8 @@ export function display(
     time,
     elapsed,
     combo,
+    comboRemaining: combo ? clamp(1 - (s.tick - s.lastHit) / comboSteps) : 0,
+    action: phase === "play" ? action(hero, s.chain) : undefined,
     best,
     kills,
     deaths,
