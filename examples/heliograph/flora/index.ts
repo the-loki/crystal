@@ -1,9 +1,10 @@
 import { plane } from "@crystal/geometry";
 import type { Batch, Instance, Renderer, Vec3 } from "@crystal/renderer";
 import { type Memory, ResourceScope } from "@crystal/resources";
+import type { ShadowBatch } from "../casters.ts";
 import type { AllowsPlant, HeightAt } from "./habitat.ts";
 import { model } from "./model.ts";
-import { type ShadowBatch, shadowWindow } from "./shadow.ts";
+import { shadowWindow } from "./shadow.ts";
 import { bend, classify, type Root, shade, species, stream, varied } from "./stream.ts";
 
 export { floraSurfaceWGSL } from "./finish.ts";

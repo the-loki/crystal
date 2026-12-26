@@ -1,26 +1,6 @@
-import type { Batch, Instance, Vec3 } from "@crystal/renderer";
+import type { Instance, Vec3 } from "@crystal/renderer";
+import { reconcile, type ShadowBatch } from "../casters.ts";
 import type { Cell } from "./stream.ts";
-
-export type ShadowBatch = Batch & { instances: Instance[]; revision: number };
-
-function reconcile(batch: ShadowBatch, desired: Map<number, Instance>) {
-  const row = batch.instances;
-  const keep = desired.size;
-  let changed = keep !== row.length;
-  const holes: number[] = [];
-  for (let i = 0; i < keep; i++) {
-    const id = row[i]?.motionId;
-    if (typeof id !== "number" || !desired.delete(id)) holes.push(i);
-  }
-  let cursor = 0;
-  for (const entry of desired.values()) {
-    row[holes[cursor++]] = entry;
-    changed = true;
-  }
-  row.length = keep;
-  desired.clear();
-  if (changed) batch.revision++;
-}
 
 // Casters do not follow camera LOD or wind. Keep surviving indices, since
 // a moved transform dirties both the old and the new virtual shadow pages.
