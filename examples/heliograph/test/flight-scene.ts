@@ -14,6 +14,7 @@ interface Shot {
   warmup?: number;
   hide?: boolean;
   vehicle?: Vec3;
+  velocity?: Vec3;
   rotation?: Vec3 | Quat;
   up?: Vec3;
   gear?: number;
@@ -78,6 +79,7 @@ export async function start() {
     const position = shot.vehicle ?? [eye[0], eye[1] - 5, eye[2] - 17];
     const craft = {
       model: transform(position, rotation),
+      velocity: shot.velocity ?? ([0, 0, 0] as Vec3),
       position,
       throttle: shot.throttle ?? 0.65,
       hover: gear,
