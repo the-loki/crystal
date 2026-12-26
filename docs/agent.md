@@ -220,6 +220,22 @@ engine.use({
 
 `replay.play` 只接受当前场景契约允许的值，逐条校验输入，并检查场景标识、种子、模拟频率、插件顺序和步序。场景标识由宿主维护，变更初始内容或规则时请更新版本。录像可以编辑，无法证明来源。不要据此认定成绩可信。它不加载插件代码、写入组件快照或恢复外部资源。跨硬件物理结果及异步加载时序仍受[回放限制](gameplay.md#回放)约束。
 
+### 实时观看与逐步检查
+
+在新的暂停页面里给 `replay.play` 传 `{ tape, mode: "load" }`。两种模式使用相同的场景白名单和上限。装载模式先绘制第 0 步，之后沿用引擎时钟，无需客户端另设计时器。
+
+| 调用                                      | 可以观察到的结果                                                   |
+| ----------------------------------------- | ------------------------------------------------------------------ |
+| `replay.play` 传 `{ tape, mode: "load" }` | 有内容时 `tick === 0`、`paused === true`、`replay.active === true` |
+| `game.step` 传 `{ count: 1 }`             | 停在接下来的一步并呈现画面。请求超过剩余步数时停在终点             |
+| `game.resume`                             | 按 `hz` 实时播放，`paused === false`                               |
+| `game.pause`                              | 等待执行中的物理任务和这一帧完成，返回暂停后的状态                 |
+| `game.status`                             | 读当前 `tick`、`paused` 和 `replay.endTick`，不读取整份输入        |
+
+到达终点自动停表，`tick === replay.endTick`、`paused === true`、`replay.active === false`。空录像装载后直接处于终点。播放期间包括中途暂停时不能更换插件、再装载或另开录制。现场输入不排队，使用 `engine.send` 和 `inputCommand` 的操作会返回 `{ queued: false }`。终点之后恢复接收输入，显式推进新的一步后状态不再含 `replay`。要重播，使用相同初始配置的全新实例。
+
+宿主的可信代码可以直接调用 `await engine.loadReplay(tape)`，再用 `engine.start()`、`await engine.pause()`、`await engine.step(n)` 和 `engine.inspect()`。纯模拟层使用 `game.loadReplay(tape)`、`game.step(n)` 和 `game.advance(seconds)`。这两个直接装载方法和原有快速回放一样，只校验模拟配置与步序。对外部 JSON 应通过已注册的 `replay.play` 校验场景、输入和预算。中途退出使用 `await engine.dispose()` 释放资源。
+
 ### 在两个 MCP 会话间复现《潮光》
 
 三个示例都已经注册录像操作。以 `node --conditions=crystal scripts/agent.mjs tidelight --write` 启动第一个会话，通过 `crystal.invoke` 顺序调用下表操作。
@@ -234,4 +250,4 @@ engine.use({
 
 以相同参数启动第二个进程。用 `crystal.invoke` 调用 `replay.play`，参数 `args` 为含有 `tape` 字段的对象。再次查询 `tide.status`，检查步内输入产生的相同进度。录像由客户端保管，桥接进程不自动写入文件。
 
-`pnpm test:agent` 为《潮光》、弹珠台和《千灯山》各启动两个独立进程，验证命令白名单、拒绝无效录像后仍在第 0 步、有效回放最终状态和进程退出清理。
+`pnpm test:agent` 为《潮光》、弹珠台和《千灯山》分别在独立进程录制、快速回放和实时播放，检查输入白名单、拒绝无效录像后仍在第 0 步、现场输入屏蔽、两种模式的最终状态与退出清理。

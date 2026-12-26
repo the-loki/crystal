@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { call, session } from "./agent-session.mjs";
 import { scenes } from "./examples.mjs";
@@ -142,6 +143,35 @@ async function replay({ tape, state, value }, { write, read }, ask) {
   assert.deepEqual(await read(state), value);
 }
 
+async function follow(name, { tape, state, value }, tools) {
+  return session(name, ["--write"], async (rpc) => {
+    assert.deepEqual(rpc.tools, tools);
+    const ask = client(rpc);
+    const { revision } = await ask("describe", { id: "replay.play" });
+    const invoke = (id, args = {}) => ask("invoke", { id, args, revision });
+    const start = await invoke("replay.play", { tape, mode: "load" });
+    assert.ok(start.paused && start.tick === 0);
+    assert.deepEqual(start.replay, { active: true, endTick: tape.endTick });
+    const live =
+      name === "pinball"
+        ? await invoke("pinball.input", { key: "left", down: true })
+        : await invoke(name === "momiji" ? "garden.reset" : "tide.dash");
+    assert.equal(live.queued, false);
+    const step = await invoke("game.step", { count: 2 });
+    assert.ok(step.paused && step.tick === 2 && step.replay.active);
+    let clock = await invoke("game.resume");
+    assert.equal(clock.paused, false);
+    for (let i = 0; i < 100 && !clock.paused; i++) {
+      await delay(40);
+      clock = await invoke("game.status");
+    }
+    assert.ok(clock.paused && !clock.replay.active && !clock.pending && !clock.lastError);
+    assert.equal(clock.tick, tape.endTick);
+    assert.deepEqual(await invoke(state), value);
+    return clock.tick;
+  });
+}
+
 async function play(name, { write, read, debug }) {
   const step = (count = 1) => write("game.step", { count });
   if (name === "pinball") {
@@ -265,6 +295,7 @@ async function audit(name, manifest, shared) {
   }
   const missing = [...entries.keys()].filter((id) => !exercised.has(id));
   assert.deepEqual(missing, [], `Unverified operations in ${name}`);
+  const playbackTicks = await follow(name, full.recording, tools);
   const count = (permission) =>
     [...entries.values()].filter((op) => op.permission === permission).length;
   const report = {
@@ -276,6 +307,7 @@ async function audit(name, manifest, shared) {
     described: entries.size,
     exercised: exercised.size,
     denied,
+    playbackTicks,
     gpu,
     gpuPasses,
     ...costs,

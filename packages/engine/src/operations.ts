@@ -16,7 +16,7 @@ export function controls<I>(engine: Engine<I>, history: Catalog["history"]) {
     }),
     operation({
       id: "game.status",
-      summary: "Read the completed tick, pending input count, plugins and event counts",
+      summary: "Read tick, pause, pending inputs, plugins, event counts and loaded replay progress",
       permission: "read",
       input: empty,
       run: () => engine.inspect(),

@@ -307,6 +307,93 @@ test("Replay freezes its tape and excludes live input even while a physics worke
   assert.deepEqual(received, ["original", "unlocked"]);
 });
 
+test("A loaded tape follows fixed steps and the clock, and stops exactly at the final tick", async () => {
+  const game = new Game<string>({ hz: 10 });
+  const log: string[] = [];
+  game.use({
+    name: "play",
+    systems: [
+      {
+        phase: "input",
+        run({ tick, inputs }) {
+          log.push(`${tick}:${inputs.join()}`);
+        },
+      },
+    ],
+  });
+  const tape = {
+    hz: 10,
+    seed: 1,
+    plugins: ["play"],
+    endTick: 4,
+    events: [
+      { tick: 2, inputs: ["a", "b"] },
+      { tick: 4, inputs: ["c"] },
+    ],
+  };
+  game.loadReplay(tape);
+  tape.events[1].inputs[0] = "mutated";
+  assert.equal(game.paused, true);
+  assert.deepEqual(game.inspect().replay, { active: true, endTick: 4 });
+  assert.equal(game.send("touch"), false);
+  assert.equal((await game.advance(3)).steps, 0);
+  await game.step(2);
+  assert.deepEqual(log, ["1:", "2:a,b"]);
+  game.paused = false;
+  assert.deepEqual(await game.advance(1.25), { steps: 2, alpha: 0, dropped: 0 });
+  assert.deepEqual(log, ["1:", "2:a,b", "3:", "4:c"]);
+  assert.equal(game.paused, true);
+  assert.deepEqual(game.inspect().replay, { active: false, endTick: 4 });
+  assert.equal((await game.advance(1)).steps, 0);
+  assert.equal(game.send("live"), true);
+  await game.step();
+  assert.equal(log.at(-1), "5:live");
+  assert.equal(game.inspect().replay, undefined);
+});
+
+test("A paused tape excludes schedule changes, recordings and a second playback", async () => {
+  const game = new Game().use({ name: "physics", systems: [] });
+  const tape = { hz: 60, seed: 1, plugins: ["physics"], events: [], endTick: 3 };
+  assert.throws(() => game.loadReplay({ ...tape, seed: 2 }), /seed/);
+  assert.equal(game.inspect().replay, undefined);
+  assert.equal(game.paused, false);
+  game.loadReplay(tape);
+  assert.throws(() => game.use({ name: "debug", systems: [] }), /replay/);
+  await assert.rejects(game.unuse("physics"), /replay/);
+  assert.throws(() => game.record(), /fresh/);
+  assert.throws(() => game.loadReplay(tape), /fresh/);
+  await assert.rejects(game.replay(tape), /fresh/);
+  await game.step(600);
+  assert.equal(game.tick, 3);
+  assert.equal(await game.unuse("physics"), true);
+});
+
+test("Discarding an unfinished tape on failure or disposal releases playback", async () => {
+  for (const dispose of [false, true]) {
+    const game = new Game<string>().use({
+      name: "physics",
+      systems: [
+        {
+          phase: "physics",
+          async run() {
+            await Promise.resolve();
+            assert.equal(game.send("key"), false);
+            throw Error("Job stopped");
+          },
+        },
+      ],
+    });
+    game.loadReplay({ hz: 60, seed: 1, plugins: ["physics"], events: [], endTick: 3 });
+    if (dispose) await game.dispose();
+    else {
+      await assert.rejects(game.step(2), /Job stopped/);
+      assert.equal(game.send("retry"), true);
+      assert.equal(game.inspect().pending, 1);
+    }
+    assert.equal(game.inspect().replay, undefined);
+  }
+});
+
 test("An interrupted replay releases the input lock", async () => {
   const game = new Game<string>().use({
     name: "physics",

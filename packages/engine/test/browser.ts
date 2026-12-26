@@ -576,6 +576,164 @@ export async function checkEngineReplay() {
   }
 }
 
+export async function checkLoadedReplay() {
+  const engine = await createEngine<string>(new OffscreenCanvas(4, 4), { hz: 120 });
+  const draws: number[] = [];
+  const inputs: string[] = [];
+  engine.use({
+    name: "trial",
+    systems: [
+      {
+        phase: "update",
+        run(step) {
+          inputs.push(...step.inputs);
+        },
+      },
+    ],
+    draw({ tick, encoder, view }) {
+      draws.push(tick);
+      encoder
+        .beginRenderPass({
+          colorAttachments: [
+            { view, loadOp: "clear", storeOp: "store", clearValue: [tick / 6, 0, 0, 1] },
+          ],
+        })
+        .end();
+    },
+    operations: [
+      ...replayOperations(engine, { scene: "trial/v1", input: s.enum(["a", "b"]) }),
+      inputCommand(engine, {
+        id: "trial.input",
+        summary: "Send a live command",
+        input: s.object({}),
+        command: () => "live",
+      }),
+    ],
+  });
+  const tape = {
+    scene: "trial/v1",
+    hz: 120,
+    seed: 1,
+    plugins: ["trial"],
+    endTick: 6,
+    events: [
+      { tick: 2, inputs: ["a"] },
+      { tick: 6, inputs: ["b"] },
+    ],
+  };
+  const call = requests(engine.connect(["read", "write"]));
+  const status = () => call<ReturnType<typeof engine.inspect>>("game.status");
+  try {
+    await call("replay.play", { tape, mode: "load" });
+    const initial = await status();
+    expect(initial.paused && !initial.tick && initial.replay?.active, "Tape ran on load");
+    expect(!engine.send("key").queued, "Accepted direct input during playback");
+    expect(!(await call<{ queued: boolean }>("trial.input")).queued, "Accepted agent input");
+    await call("game.step", { count: 2 });
+    expect(inputs.join() === "a" && engine.tick === 2, "Missed the first command");
+    await call("game.resume");
+    const later = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    for (let i = 0; i < 30 && !engine.inspect().paused; i++) await later();
+    await later();
+    await later();
+    const end = await status();
+    expect(end.paused && end.tick === 6 && end.replay?.active === false, "Missed the endpoint");
+    expect(inputs.join() === "a,b", "Live input leaked into the tape");
+    expect(draws.at(-1) === 6 && draws.at(-2) !== 6, "Final frame was skipped or redrawn");
+    expect((await engine.sample(0, 0)).rgba[0] === 255, "Last frame was not visible");
+    expect(engine.send("key").queued, "Input remained blocked");
+  } finally {
+    await engine.dispose();
+  }
+}
+
+export async function checkPlaybackQueue() {
+  const engine = await createEngine<number>(new OffscreenCanvas(4, 4));
+  const tape = {
+    hz: 60,
+    seed: 1,
+    plugins: ["counter"],
+    endTick: 2,
+    events: [{ tick: 2, inputs: [42] }],
+  };
+  const draws: number[] = [];
+  let score = 0;
+  engine.use({
+    name: "counter",
+    systems: [
+      {
+        phase: "input",
+        run({ inputs }) {
+          score += inputs[0] ?? 1;
+        },
+      },
+    ],
+    draw({ tick }) {
+      draws.push(tick);
+    },
+  });
+  try {
+    const load = engine.loadReplay(tape);
+    tape.events[0].inputs[0] = 999;
+    await load;
+    await Promise.all([engine.step(600), engine.step()]);
+    expect(draws.join() === "0,2" && score === 43, "Queued steps passed the replay endpoint");
+    await engine.step();
+    expect(engine.tick === 3, "Live steps failed after playback");
+  } finally {
+    await engine.dispose();
+  }
+}
+
+export async function checkPlaybackPause() {
+  const engine = await createEngine<string>(new OffscreenCanvas(4, 4), { maxSteps: 1 });
+  const call = requests(engine.connect(["write"]));
+  const frames: number[] = [];
+  let release: () => void = () => {};
+  let started = 0;
+  engine.use({
+    name: "worker",
+    systems: [
+      {
+        phase: "physics",
+        run({ tick }) {
+          started = tick;
+          return new Promise<void>((resolve) => {
+            release = resolve;
+          });
+        },
+      },
+    ],
+    draw({ tick }) {
+      frames.push(tick);
+    },
+  });
+  async function runUntilWorker(tick: number) {
+    engine.start();
+    for (let i = 0; i < 30 && started < tick; i++)
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    expect(started === tick && engine.tick === tick - 1, "Unexpected in-flight tick");
+  }
+  try {
+    await engine.loadReplay({ hz: 60, seed: 1, plugins: ["worker"], events: [], endTick: 3 });
+    await runUntilWorker(1);
+    const pause = call<ReturnType<typeof engine.inspect>>("game.pause");
+    expect(!engine.send("touch").queued, "Input accepted while waiting for physics");
+    release();
+    const state = await pause;
+    expect(state.paused && state.replay?.active && state.tick === 1, "Lost the paused cursor");
+    expect(frames.at(-1) === 1, "Pause did not wait for the current frame");
+    await runUntilWorker(2);
+    const disposing = engine.dispose();
+    release();
+    await disposing;
+    expect(frames.at(-1) === 2 && !engine.inspect().replay, "Disposal lost or retained a frame");
+  } finally {
+    release();
+    await engine.dispose();
+  }
+}
+
 export async function checkReplayOperations() {
   const open = async (scene: string) => {
     const engine = await createEngine<string>(new OffscreenCanvas(4, 4));
@@ -632,11 +790,13 @@ export async function checkReplayOperations() {
         ],
       },
     ]) {
-      const reply = await next.agent.invoke("replay.play", { tape: invalid });
-      expect(
-        !reply.ok && !next.engine.tick && !next.log.length,
-        "Invalid replay touched the world",
-      );
+      for (const args of [{ tape: invalid }, { tape: invalid, mode: "load" }]) {
+        const reply = await next.agent.invoke("replay.play", args);
+        expect(
+          !reply.ok && !next.engine.tick && !next.log.length && !next.engine.inspect().replay,
+          "Invalid replay touched the world",
+        );
+      }
     }
     await requests(next.agent)("replay.play", { tape });
     expect(
@@ -665,6 +825,8 @@ export async function checkReplayBudget() {
     const tape = { ...empty, endTick: 1, events: [{ tick: 1, inputs: [text] }] };
     const playback = await agent.invoke("replay.play", { tape });
     expect(!playback.ok && engine.tick === 0, "Oversized UTF-8 replay was accepted");
+    const loaded = await agent.invoke("replay.play", { tape, mode: "load" });
+    expect(!loaded.ok && !engine.inspect().replay, "Oversized UTF-8 replay was loaded");
     await call("replay.start");
     engine.send(text);
     await engine.step();

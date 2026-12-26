@@ -110,11 +110,20 @@ export class Engine<Input = never> {
   }
 
   replay(tape: Tape<Input>) {
+    return this.#replay(tape, false);
+  }
+
+  loadReplay(tape: Tape<Input>) {
+    return this.#replay(tape, true);
+  }
+
+  #replay(tape: Tape<Input>, load: boolean) {
     this.#active();
     const snapshot = structuredClone(tape);
     return this.#queue(async () => {
       if (!this.#game.paused) throw Error("Pause before replay");
-      await this.#game.replay(snapshot, this.#trace.current?.system);
+      if (load) this.#game.loadReplay(snapshot);
+      else await this.#game.replay(snapshot, this.#trace.current?.system);
       this.#alpha = 0;
       this.surface.frame(this.#draw);
       return this.#game.inspect();
@@ -156,8 +165,7 @@ export class Engine<Input = never> {
 
   send(input: Input) {
     this.#active();
-    this.#game.send(input);
-    return { queued: true };
+    return { queued: this.#game.send(input) };
   }
 
   #draw = (frame: GPUFrame) => {
@@ -212,7 +220,7 @@ export class Engine<Input = never> {
         this.surface.frame(this.#draw);
       }, "clock").then(
         () => {
-          if (generation === this.#generation) this.#schedule(generation);
+          if (generation === this.#generation && !this.#game.paused) this.#schedule(generation);
         },
         () => this.#stop(),
       );
@@ -248,7 +256,10 @@ export class Engine<Input = never> {
 
   step(count = 1) {
     this.#stop();
+    const replaying = this.#game.replaying;
     return this.#queue(async () => {
+      // A previous queued step may already have completed this tape.
+      if (replaying && !this.#game.replaying) return this.#game.inspect();
       await this.#game.step(count, this.#trace.current?.system);
       this.#alpha = 0;
       this.surface.frame(this.#draw);

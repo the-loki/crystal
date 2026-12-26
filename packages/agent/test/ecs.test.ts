@@ -134,6 +134,26 @@ test("An input command validates before enqueueing and follows recorded input or
   await game.dispose();
 });
 
+test("Input commands report declined live input during a loaded replay", async () => {
+  const game = new Game<string>();
+  game.loadReplay({ seed: 1, hz: 60, events: [], plugins: [], endTick: 1 });
+  const catalog = new Catalog();
+  catalog.install([
+    inputCommand(game, {
+      id: "trial.jump",
+      summary: "Jump on the next step",
+      input: s.object({}),
+      command: () => "jump",
+    }),
+  ]);
+  const agent = catalog.connect(["write"]);
+  assert.deepEqual(await agent.invoke("trial.jump"), { ok: true, value: { queued: false } });
+  assert.equal(game.inspect().pending, 0);
+  await game.step();
+  assert.deepEqual(await agent.invoke("trial.jump"), { ok: true, value: { queued: true } });
+  await game.dispose();
+});
+
 test("A present tag with no payload still has a projection", async () => {
   const world = new World();
   const alive = component<void>("alive");
