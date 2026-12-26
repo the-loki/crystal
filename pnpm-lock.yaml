@@ -520,6 +520,12 @@ importers:
         specifier: workspace:*
         version: link:../resources
     devDependencies:
+      '@crystal/agent':
+        specifier: workspace:*
+        version: link:../agent
+      '@crystal/gpu':
+        specifier: workspace:*
+        version: link:../gpu
       '@crystal/renderer':
         specifier: workspace:*
         version: link:../renderer

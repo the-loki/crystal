@@ -1,7 +1,15 @@
 import type { Optional } from "@crystal/core";
 import type { Memory, Reservation } from "@crystal/resources";
+import { exposure } from "./exposure.ts";
+import {
+  type AutoExposureOptions,
+  type ExposureFrame,
+  exposureSettings,
+} from "./exposure-settings.ts";
 import { plan, programs } from "./graph.ts";
 import { targets } from "./targets.ts";
+
+export type { AutoExposureOptions, ExposureFrame } from "./exposure-settings.ts";
 
 export interface PostOptions {
   bloom?: number;
@@ -106,6 +114,7 @@ export class PostProcessor {
   private readonly gpu: ReturnType<typeof programs>;
   private graph: Optional<ReturnType<typeof plan>>;
   private scene: Optional<ReturnType<typeof canvas>>;
+  private meter: Optional<ReturnType<typeof exposure>>;
   private destroyed = false;
   private readonly memory: Optional<Memory>;
   private readonly reservation: Optional<Reservation>;
@@ -149,15 +158,55 @@ export class PostProcessor {
     return this.scene.texture;
   }
 
-  render(encoder: GPUCommandEncoder, target: GPUTextureView, options: PostOptions = {}) {
+  autoExposure(options: AutoExposureOptions | false = {}) {
+    if (this.destroyed) throw Error("Post processor was destroyed");
+    if (options === false) {
+      this.meter?.destroy();
+      this.meter = undefined;
+      return;
+    }
+    if (this.sceneFormat !== "rgba16float") throw RangeError("Auto exposure requires an HDR scene");
+    const settings = exposureSettings(options);
+    if (this.meter) this.meter.options = settings;
+    else this.meter = exposure(this.device, this.memory, this.gpu.uniform, settings);
+  }
+
+  private activeMeter() {
+    if (!this.meter) throw Error("Automatic exposure is off");
+    return this.meter;
+  }
+  lockExposure(locked: boolean) {
+    this.activeMeter().locked = locked;
+  }
+  resetExposure() {
+    this.activeMeter().reset();
+  }
+  async readExposure() {
+    return this.activeMeter().read();
+  }
+  exposureStatus() {
+    return (
+      this.meter?.status() ?? {
+        enabled: false as const,
+        locked: false,
+        reading: false,
+        ram: 0,
+        vram: 0,
+      }
+    );
+  }
+
+  render(
+    encoder: GPUCommandEncoder,
+    target: GPUTextureView,
+    options: PostOptions = {},
+    frame?: ExposureFrame,
+  ) {
     if (this.destroyed) throw Error("Post processor was destroyed");
     if (!this.scene || target === this.scene.attachment)
       throw Error("Expected separate scene and output views");
-    this.device.queue.writeBuffer(
-      this.gpu.uniform,
-      0,
-      controls(options, this.values, this.sceneFormat === "rgba16float"),
-    );
+    controls(options, this.values, this.sceneFormat === "rgba16float");
+    this.meter?.prepare(frame ?? {}, this.values[0]);
     const enabled = (options.bloom ?? 0) > 0;
     if (this.graph?.enabled !== enabled) {
       const previous = this.graph;
@@ -171,20 +220,31 @@ export class PostProcessor {
       );
       previous?.destroy();
     }
+    this.device.queue.writeBuffer(this.gpu.uniform, 0, this.values);
+    this.meter?.run({ encoder, scene: this.scene.sample, texture: this.scene.texture });
     this.graph.run({ encoder, target });
   }
   inspect() {
-    return (
-      this.graph?.inspect() ?? {
-        passes: [],
-        culled: [],
-        transients: { vram: 0, saved: 0, physical: 0, slots: [] },
+    const result = this.graph?.inspect() ?? {
+      passes: [],
+      culled: [],
+      transients: { vram: 0, saved: 0, physical: 0, slots: [] },
+    };
+    if (this.meter && this.graph) {
+      const prefix = this.meter.passes;
+      result.passes.unshift(...prefix);
+      for (const slot of result.transients.slots) {
+        slot.first += prefix.length;
+        slot.last += prefix.length;
       }
-    );
+    }
+    return result;
   }
   destroy() {
     if (this.destroyed) return;
     this.destroyed = true;
+    this.meter?.destroy();
+    this.meter = undefined;
     this.gpu.uniform.destroy();
     this.graph?.destroy();
     this.scene?.destroy();
