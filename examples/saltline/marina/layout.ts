@@ -14,19 +14,20 @@ const harbors = [
 const voyages: Lane[] = [
   { x: -175, z: 164, rx: 49, rz: 71, speed: 0.034, phase: 0.073, size: 1.3 },
   { x: -308, z: 211, rx: 44, rz: 109, speed: -0.024, phase: 0.825, size: 1.081 },
-  { x: -448, z: 512, rx: 45, rz: 132, speed: -0.024, phase: 0.546, size: 1.362 },
-  { x: -581, z: 635, rx: 43, rz: 119, speed: 0.022, phase: 1.741, size: 0.942 },
-  { x: -497, z: 925, rx: 57, rz: 84, speed: 0.034, phase: 1.13, size: 1.143 },
+  { x: -423, z: 561, rx: 36, rz: 78, speed: -0.024, phase: 0.546, size: 1.362 },
+  { x: -523, z: 640, rx: 28, rz: 95, speed: 0.022, phase: 1.741, size: 0.942 },
+  { x: -645, z: 913, rx: 50, rz: 83, speed: 0.034, phase: 1.13, size: 1.143 },
   { x: -432, z: 1168, rx: 54, rz: 83, speed: -0.031, phase: 0.694, size: 0.98 },
   { x: -404, z: 1416, rx: 54, rz: 98, speed: 0.022, phase: 1.082, size: 1.03 },
-  { x: -474, z: 1662, rx: 36, rz: 102, speed: -0.034, phase: 0.371, size: 1.237 },
+  { x: -366, z: 1762, rx: 32, rz: 74, speed: -0.034, phase: 0.371, size: 1.237 },
 ];
 const runners: Lane[] = [
   { x: -157, z: 321, rx: 38, rz: 51, speed: 0.153, phase: 1.566, size: 1.06 },
   { x: -355, z: 736, rx: 31, rz: 32, speed: -0.125, phase: 0.291, size: 1.194 },
-  { x: -371, z: 847, rx: 38, rz: 32, speed: 0.172, phase: 2.73, size: 0.843 },
+  { x: -341, z: 813, rx: 26, rz: 18, speed: 0.172, phase: 2.73, size: 0.843 },
   { x: -313, z: 1661, rx: 34, rz: 75, speed: -0.113, phase: 1.116, size: 1.214 },
 ];
+export const routes = [flagship, ...voyages, ...runners] as const;
 export function boating(
   yacht: Fleet,
   far: Fleet,

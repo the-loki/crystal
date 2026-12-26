@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Batch, MaterialOptions, MeshData } from "@crystal/renderer";
+import { islets } from "../../islands.ts";
 import { createMarina, seaHeight } from "../index.ts";
+import { routes } from "../layout.ts";
 
 function recorder() {
   const data: MeshData[] = [],
@@ -139,4 +141,18 @@ test("Failures and shutdown reclaim all budgeted resources, including partial up
   }
   marina.destroy();
   assert.equal(device.alive(), 0);
+});
+
+test("the full sailing circuits keep a hull and reef allowance around every island", () => {
+  for (const lane of routes) {
+    for (let i = 0; i < 720; i++) {
+      const a = (i * Math.PI) / 360;
+      const px = lane.x + lane.rx * Math.cos(a),
+        pz = lane.z + lane.rz * Math.sin(a);
+      for (const { x, z, rx, rz } of islets) {
+        const r = Math.hypot((px - x) / rx, (pz - z) / rz);
+        assert.ok(r > 1.25, `${lane.x},${lane.z} near ${x}, ${z} at angle ${a}`);
+      }
+    }
+  }
 });
