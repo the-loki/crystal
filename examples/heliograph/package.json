@@ -6,6 +6,7 @@
     "@crystal/2d": "workspace:*",
     "@crystal/agent": "workspace:*",
     "@crystal/core": "workspace:*",
+    "@crystal/effects": "workspace:*",
     "@crystal/engine": "workspace:*",
     "@crystal/environment": "workspace:*",
     "@crystal/geometry": "workspace:*",

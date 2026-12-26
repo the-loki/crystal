@@ -11,6 +11,8 @@ async function complete(page, call) {
   assert.equal(s.target.code, "L03");
   const readout = await call("survey.ui");
   assert.ok(readout.sprites > 60 && readout.drawCalls < 25, "Flight instruments");
+  const { wake } = await call("survey.stats");
+  assert.ok(wake?.jets > 0 && !wake.dropped);
   assert.ok(readout.fix?.code === "L03");
   assert.ok(readout.fix.x > 0 && readout.fix.x < 2560 && readout.fix.y > 0 && readout.fix.y < 1440);
   assert.ok(readout.targets.some((t) => t.action === "map"));
@@ -120,6 +122,10 @@ export async function verify(page) {
   await call("survey.input", { action: { type: "camera" } });
   await step(1);
   assert.equal((await state()).camera, 1);
+  await page.keyboard.press("c");
+  await step(1);
+  assert.equal((await state()).camera, 2);
+  assert.equal((await call("survey.stats")).wake.quads, 0);
   await page.keyboard.press("x");
   await step(3);
   assert.equal((await state()).phase, "dock");

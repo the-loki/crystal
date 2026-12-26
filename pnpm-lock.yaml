@@ -224,6 +224,9 @@ importers:
       '@crystal/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@crystal/effects':
+        specifier: workspace:*
+        version: link:../../packages/effects
       '@crystal/engine':
         specifier: workspace:*
         version: link:../../packages/engine

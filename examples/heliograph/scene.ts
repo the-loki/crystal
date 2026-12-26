@@ -36,6 +36,7 @@ function observation(engine: Engine<SurveyInput>, basin: Basin, sight: Landscape
     const { gear, bank, pitch, throttle, boost, hover } = aircraft;
     const craft = {
       position: point.position,
+      velocity: aircraft.velocity,
       model: transform(point.position, point.rotation),
       gear,
       bank,
