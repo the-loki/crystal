@@ -34,7 +34,12 @@ interface Dolly {
 }
 const tracks: Record<(typeof itinerary)[number]["key"], Dolly> = {
   lagoon: { from: [12, 4, 24], to: [23, 6, 22], focus: [-27, 12, -19], fov: 1.14 },
-  erg: { from: [18, 5, -33], to: [-2, 2, -42], focus: [-4, 14, 25], fov: 1.2 },
+  erg: {
+    from: [10.13, 3.954, -10.7],
+    to: [-8.613, 7.253, -24.874],
+    focus: [0.33, 5.253, -1.5],
+    fov: 1.011,
+  },
   ridge: { from: [-14, 0, -17], to: [-19, 4, -19], focus: [32, 15, 22], fov: 1.06 },
   gorge: { from: [11, -3, -17], to: [18, 4, -17], focus: [4, -10, 22], fov: 1.11 },
   quarry: { from: [-2, -6.2, 14], to: [2, -5.2, 17], focus: [18, 20, -44], fov: 1.19 },

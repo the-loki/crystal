@@ -1,5 +1,6 @@
 import type { Renderer, Vec3 } from "@crystal/renderer";
 import { ResourceScope } from "@crystal/resources";
+import { createErg, ergColliders, ergSurfaceWGSL } from "./erg/index.ts";
 import type { HeightAt } from "./flight/terrain.ts";
 import { createGorge, gorgeColliders, gorgeSurfaceWGSL } from "./gorge/index.ts";
 import { createLagoon, lagoonColliders, lagoonSurfaceWGSL } from "./lagoon/index.ts";
@@ -7,22 +8,25 @@ import { createPort, portColliders, portSurfaceWGSL } from "./port/index.ts";
 import { createQuarry, quarryColliders, quarrySurfaceWGSL } from "./quarry/index.ts";
 import { createRidge, ridgeColliders, ridgeSurfaceWGSL } from "./ridge/index.ts";
 import { createSolar, solarColliders, solarSurfaceWGSL } from "./solar/index.ts";
+import type { itinerary } from "./survey/route.ts";
 import { allowsRock } from "./terrain/rocks.ts";
 import { createTraffic, trafficColliders, trafficSurfaceWGSL } from "./traffic/index.ts";
 export const stationMaterials = [
   quarrySurfaceWGSL,
   lagoonSurfaceWGSL,
+  ergSurfaceWGSL,
   solarSurfaceWGSL,
   ridgeSurfaceWGSL,
   gorgeSurfaceWGSL,
   portSurfaceWGSL,
   trafficSurfaceWGSL,
 ];
-export type Readings = Partial<Record<"lagoon" | "quarry" | "solar" | "ridge" | "gorge", number>>;
+export type Readings = Partial<Record<(typeof itinerary)[number]["key"], number>>;
 export function stationHulls(heightAt: HeightAt) {
   return [
     ...quarryColliders(),
     ...lagoonColliders(),
+    ...ergColliders(),
     ...solarColliders(),
     ...ridgeColliders(),
     ...gorgeColliders(),
@@ -47,6 +51,7 @@ export function createStations(renderer: Renderer, heightAt: HeightAt) {
     const port = scope.own(createPort(renderer, heightAt));
     const gorge = scope.own(createGorge(renderer, heightAt));
     const traffic = scope.own(createTraffic(renderer, heightAt, allowsRock));
+    const erg = scope.own(createErg(renderer, heightAt));
     const ridge = scope.own(createRidge(renderer, heightAt));
     function update({ eye, time, active, craft, throttle, eclipse, readings }: Activity) {
       return [
@@ -55,6 +60,7 @@ export function createStations(renderer: Renderer, heightAt: HeightAt) {
         ...lagoon.update(eye, time, readings.lagoon ?? active, craft),
         ...gorge.update(eye, time, readings.gorge ?? active, craft),
         ...traffic.update(eye, time, active, craft, eclipse),
+        ...erg.update(eye, time, readings.erg ?? active, craft, eclipse),
         ...port.update(eye, time, active, craft, throttle, eclipse),
         ...ridge.update(eye, time, readings.ridge ?? active, craft, eclipse),
       ];
@@ -66,6 +72,7 @@ export function createStations(renderer: Renderer, heightAt: HeightAt) {
         ...ridge.lights(),
         ...gorge.lights(),
         ...port.lights(),
+        ...erg.lights(),
         ...traffic.lights(),
       ];
     }
