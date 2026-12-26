@@ -34,3 +34,28 @@ test("The quickstart lookup finds a public API in the local checkout", () => {
     ),
   );
 });
+
+test("Geometry and depth comparisons retain the native 2560 by 1440 capture size", () => {
+  const captures = [
+    "clusters-shaded",
+    "clusters-meshlets",
+    "clusters-residency",
+    "clusters-pages",
+    "saltline-stone",
+    "saltline-piers",
+    "saltline-depth-scene",
+  ];
+  for (const name of captures) {
+    const webp = readFileSync(`docs/images/${name}.webp`);
+    assert.equal(webp.toString("ascii", 8, 12), "WEBP");
+    const chunk = webp.toString("ascii", 12, 16);
+    assert.ok(["VP8 ", "VP8X", "VP8L"].includes(chunk));
+    const size =
+      chunk === "VP8X"
+        ? [webp.readUIntLE(24, 3) + 1, webp.readUIntLE(27, 3) + 1]
+        : chunk === "VP8L"
+          ? [(webp.readUInt16LE(21) & 16383) + 1, ((webp.readUInt32LE(21) >>> 14) & 16383) + 1]
+          : [webp.readUInt16LE(26) & 16383, webp.readUInt16LE(28) & 16383];
+    assert.deepEqual(size, [2560, 1440], name);
+  }
+});
