@@ -8,6 +8,7 @@ import { shadowOperations } from "@crystal/shadows/agent";
 import type { SkyOptions } from "@crystal/sky";
 import { AerialClouds } from "@crystal/sky/aerial";
 import { aerialOperations } from "@crystal/sky/agent";
+import { virtualTextureOperations } from "@crystal/virtual-texture/agent";
 import { clear, haze, post } from "./atmosphere.ts";
 import { type Controls, craftSurfaceWGSL, createCraft } from "./craft/index.ts";
 import { createLagoon, lagoonSurfaceWGSL } from "./lagoon/index.ts";
@@ -104,6 +105,7 @@ export function createBasin(
       ...stage.operations(),
       ...scans.operations,
       ...ground.operations,
+      ...virtualTextureOperations(relief, "terrain.relief"),
       ...shadowOperations(shadow, "stage.shadows"),
       ...aerialOperations(clouds, "stage.clouds"),
     ];

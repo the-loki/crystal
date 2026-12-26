@@ -1,5 +1,5 @@
 import type { Optional } from "@crystal/core";
-import { PageTable, type TableOptions } from "@crystal/pages";
+import { PageTable, pageAt, pageId, type TableOptions } from "@crystal/pages";
 import type { Reservation } from "@crystal/resources";
 import { TileRequests } from "./requests.ts";
 import { binding } from "./sampling.ts";
@@ -86,6 +86,27 @@ export class VirtualTexture {
   #active() {
     if (this.#destroyed) throw Error("Virtual texture was destroyed");
   }
+  probe(u: number, v: number, level: number) {
+    this.#active();
+    const { pool } = this.#pages;
+    if (
+      !(
+        u >= 0 &&
+        u <= 1 &&
+        v >= 0 &&
+        v <= 1 &&
+        Number.isInteger(level) &&
+        level >= 0 &&
+        level <= pool.maxLevel
+      )
+    )
+      throw RangeError("Probe is outside the virtual texture");
+    const side = 2 ** level;
+    const cell = (x: number) => Math.min(side - 1, Math.floor(x * side));
+    const requested = pageId(level, cell(u), cell(v));
+    const page = pool.lookup(requested);
+    return { requested, ...page, ...pageAt(page.id) };
+  }
   request(ids: Iterable<number>) {
     this.#active();
     const next = new Set<number>();
@@ -150,6 +171,7 @@ export class VirtualTexture {
   stats() {
     return {
       ...this.#pages.stats(),
+      maxLevel: this.#pages.pool.maxLevel,
       ...this.#requests.stats(),
       poolBytes: this.#bytes,
       wanted: this.#wanted.length,

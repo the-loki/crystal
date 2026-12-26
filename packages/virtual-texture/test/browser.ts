@@ -1,6 +1,9 @@
+import { Catalog } from "@crystal/agent";
 import { type GPUFrame, openGPU, readPixels } from "@crystal/gpu";
+import { pageId } from "@crystal/pages";
 import { Renderer } from "@crystal/renderer";
 import { Memory } from "@crystal/resources";
+import { virtualTextureOperations } from "../src/agent.ts";
 import { proceduralTiles, VirtualTexture } from "../src/index.ts";
 
 function expect(test: unknown, message: string): asserts test {
@@ -191,5 +194,65 @@ export async function checkTileDeviceLoss() {
   } finally {
     vt.destroy();
     surface.destroy();
+  }
+}
+
+export async function checkVirtualTextureAgent(device: GPUDevice) {
+  let fail = true;
+  const source = proceduralTiles(4, () => [92, 138, 211, 255]);
+  const texture = new VirtualTexture(device, {
+    source: {
+      ...source,
+      load: (tile) => {
+        if (fail) throw Error("Tile unavailable");
+        return source.load(tile);
+      },
+    },
+    maxLevel: 3,
+    capacity: 3,
+  });
+  const catalog = new Catalog();
+  const remove = catalog.install(virtualTextureOperations(texture, "sand"));
+  const editor = catalog.connect(["read", "write", "debug"]);
+  const reader = catalog.connect(["read"]);
+  async function call(id: string, input: unknown = {}) {
+    const result = await editor.invoke(`sand.${id}`, input);
+    if (!result.ok) throw Error(JSON.stringify(result));
+    return result.value as Record<string, number>;
+  }
+  const probe = () => call("probe", { uv: [1, 0.56], level: 3 });
+  try {
+    expect((await reader.invoke("sand.stats", {})).ok, "Missing read access");
+    for (const id of ["retry", "request", "settle", "invalidate", "probe"]) {
+      expect(!(await reader.invoke(`sand.${id}`, {})).ok, "Reader modified the tile cache");
+    }
+    const detail = await probe();
+    expect(
+      detail.level === 0 && detail.requested === pageId(3, 7, 4),
+      "Edge probe missed root fallback",
+    );
+    expect(
+      !(await editor.invoke("sand.probe", { uv: [-0.1, 0.5], level: 1 })).ok,
+      "Wrapped invalid UV",
+    );
+    expect(
+      !(await editor.invoke("sand.request", { ids: [1, 3, 85] })).ok,
+      "Accepted an invalid trailing page",
+    );
+    expect(texture.stats().wanted === 0, "Partial request committed");
+    await call("request", { ids: [pageId(1, 1, 1)] });
+    expect((await call("settle")).failed === 1, "Tile failure disappeared");
+    fail = false;
+    await call("retry");
+    expect((await call("settle")).resident === 2, "Retry did not load the tile");
+    expect((await probe()).level === 1, "Ancestor residency was not reported");
+    await call("request", { ids: [detail.requested] });
+    expect((await call("settle")).resident === 3, "Fine page did not settle");
+    expect((await probe()).level === 3, "Requested page was not resident");
+    await call("invalidate");
+    expect((await probe()).level === 0, "Stale mapping after invalidation");
+  } finally {
+    remove();
+    texture.destroy();
   }
 }
