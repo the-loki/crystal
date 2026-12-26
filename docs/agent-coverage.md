@@ -23,6 +23,8 @@ node scripts/api.mjs Operations
 
 ## 连接一个场景
 
+自定义项目可将[当前运行的开发页面与本机 MCP 进程配对](agent-dev.md)，直接使用相同的三个工具。以下命令为内置示例打开独立会话。
+
 MCP 客户端可在仓库根目录启动 `node --conditions=crystal scripts/agent.mjs tidelight`。默认暂停且只读。常驻工具仅有以下三个。
 
 1. 向 `crystal.search` 传 `{"query":"game.status","limit":1}`。使用关键词定位功能，浏览大目录时保留搜索词，将 `nextCursor` 传给下次的 `cursor`。

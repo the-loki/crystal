@@ -118,6 +118,8 @@ await engine.unuse("match");
 
 ## 接入 MCP
 
+调试自己已打开的浏览器游戏时，使用[开发页与本机 MCP 进程配对](agent-dev.md)。它复用现有引擎和操作目录，默认只读。下方的 `serveStdio` 用于处理器与 MCP 服务位于同一 Node 进程的项目。
+
 ```ts
 import { serveStdio } from "@crystal/agent/stdio";
 

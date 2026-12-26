@@ -14,6 +14,16 @@
       "crystal": "./src/stdio.ts",
       "types": "./dist/stdio.d.ts",
       "default": "./dist/stdio.js"
+    },
+    "./dev": {
+      "crystal": "./src/dev.ts",
+      "types": "./dist/dev.d.ts",
+      "default": "./dist/dev.js"
+    },
+    "./dev/stdio": {
+      "crystal": "./src/dev-stdio.ts",
+      "types": "./dist/dev-stdio.d.ts",
+      "default": "./dist/dev-stdio.js"
     }
   },
   "dependencies": {
