@@ -1,0 +1,73 @@
+import type { Vec3 } from "@crystal/geometry";
+import type { Material, Renderer } from "@crystal/renderer";
+import { ResourceScope } from "@crystal/resources";
+import type { HeightAt } from "../flight/terrain.ts";
+import type { Row } from "../solar/frame.ts";
+import { aerostat } from "./lift.ts";
+import { type Allows, type Landing, moored } from "./routes.ts";
+
+export { trafficSurfaceWGSL } from "./finish.ts";
+export { trafficSites } from "./routes.ts";
+
+export function createTraffic(
+  renderer: Pick<Renderer, "createMesh" | "createMaterial">,
+  heightAt: HeightAt,
+  allows: Allows,
+) {
+  return ResourceScope.build((scope) => {
+    const groups: { row: Row; range: number }[] = [],
+      layers: Row[] = [];
+    const paints = new Map<number, Material>();
+    let closed = false;
+    scope.defer(() => {
+      for (const { row } of groups) row.instances.length = 0;
+      layers.length = groups.length = 0;
+      paints.clear();
+      closed = true;
+    });
+    const yard: Landing = {
+      heightAt,
+      allows,
+      add(data, models = [moored()], variant = 2001, range = 18300) {
+        let pbr = paints.get(variant);
+        if (!pbr) {
+          pbr = scope.own(renderer.createMaterial({ variant }));
+          paints.set(variant, pbr);
+        }
+        const row: Row = {
+          mesh: scope.own(renderer.createMesh(data)),
+          pbr,
+          instances: models.map((model) => ({ model })),
+          revision: 0,
+          surface: "custom",
+        };
+        groups.push({ row, range });
+        return row;
+      },
+    };
+    aerostat(yard);
+    function update(
+      eye: Vec3,
+      _time: number,
+      _active: number,
+      _craft: Vec3,
+      _eclipse: number,
+    ): readonly Row[] {
+      if (closed) throw Error("Air traffic released");
+      layers.length = 0;
+      for (const { row, range } of groups) {
+        for (const { model: m } of row.instances) {
+          const dx = m[12] - eye[0],
+            dy = m[13] - eye[1],
+            dz = m[14] - eye[2];
+          if (dx * dx + dy * dy + dz * dz <= range * range) {
+            layers.push(row);
+            break;
+          }
+        }
+      }
+      return layers;
+    }
+    return { update };
+  });
+}
