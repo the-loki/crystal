@@ -315,6 +315,10 @@ export async function checkIrradianceEnvironment(device: GPUDevice) {
     volume.load("red", bakeIrradiance(room));
     const mix = await draw(0, { pbr });
     check(mix[0] > 0.25 && mix[0] < 0.32, "Missing local irradiance with a coated material");
+    const dusk = await draw(0, { pbr }, [0, 0, 0], 0.17);
+    close(dusk[0], mix[0] * 0.17);
+    close(dusk[1], base[1]);
+    close(dusk[2], base[2]);
     close(mix[1], base[1]);
     close(mix[2], base[2]);
     const mirror = await draw(0, { pbr, instances: [{ model: transform(0), metallic: 1 }] });
