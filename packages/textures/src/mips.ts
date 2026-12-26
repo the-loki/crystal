@@ -47,7 +47,7 @@ export function downsample(device: GPUDevice, kind: TextureKind, format: GPUText
   const layout = pipeline.getBindGroupLayout(0);
   return (texture: GPUTexture) => {
     const level = (baseMipLevel: number) => texture.createView({ baseMipLevel, mipLevelCount: 1 });
-    const targets = [];
+    const targets: { view: GPUTextureView; group: GPUBindGroup }[] = [];
     let src = level(0);
     for (let i = 1; i < texture.mipLevelCount; i++) {
       const view = level(i);
