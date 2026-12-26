@@ -38,3 +38,44 @@ test("the upper terraces retain a planted forecourt between buildings and the re
   );
   assert.ok(tall.length > 206);
 });
+
+test("the cinema faces arriving drivers with a sheltered marquee and original lobby art", () => {
+  const house = survey().parcels.find((p) => p.type === "cinema");
+  assert.ok(house && house.region === 0 && house.d > 7 && house.d < 30);
+  const matrix = transform(house.position, [0, house.yaw, 0]);
+  for (const level of [0, 1, 2] as const) {
+    const { vertices: v, indices } = architecture("cinema", level);
+    assert.ok(indices.length / 3 < [17100, 5900, 2700][level]);
+    let low = 0,
+      tall = 0,
+      posters = 0;
+    for (let i = 0; i < v.length; i += 12) {
+      const [x, y, z] = v.subarray(i, i + 3);
+      const p = transformPoint(matrix, [x, y, z]);
+      const k = Math.floor(v[i + 6]);
+      if (k === tag.marquee && y > 11 && z > 5) tall++;
+      if (k === tag.marquee && y > 3.2 && y < 5 && z > 6.5) low++;
+      if (k === tag.bill) posters++;
+      assert.ok(distanceToRoad(p, station(p, house.d)) > 11.2);
+    }
+    assert.ok(tall > 20 && low > 24 && posters >= 8);
+  }
+});
+
+test("the box office has two velvet queue lines and a backlit canopy facing both approaches", () => {
+  const { vertices: v } = architecture("cinema", 0);
+  let left = 0,
+    right = 0,
+    front = 0,
+    bows = 0;
+  for (let j = 0; j < v.length; j += 12) {
+    const [x, y, z] = v.subarray(j, j + 3);
+    const kind = Math.floor(v[j + 6]);
+    if (kind === tag.velvet && y < 1.4 && z > 5.32) {
+      if (x < 0) left++;
+      else right++;
+    }
+    if (kind === tag.cinemaSign) z > 7 ? front++ : bows++;
+  }
+  assert.ok(left > 24 && right > 24 && front === 4 && bows === 8);
+});

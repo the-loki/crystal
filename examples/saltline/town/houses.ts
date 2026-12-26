@@ -1,5 +1,6 @@
 import type { Vec3 } from "@crystal/renderer";
 import { Build, iron, ivory, type Level, shade, stone, tag, terra, white, wood } from "./build.ts";
+import { theatre } from "./cinema.ts";
 import { awning, lantern, parasol, planter, railing, shops, upper, windowBay } from "./facade.ts";
 import { landmark } from "./landmark.ts";
 import { homes, type Kind } from "./plan.ts";
@@ -207,6 +208,10 @@ function seafront(b: Build, bar: boolean) {
 
 export function architecture(type: Kind, level: Level) {
   const b = new Build(level);
+  if (type === "cinema") {
+    theatre(b);
+    return b.finish();
+  }
   if (type === "palace") {
     rivieraHotel(b);
     return b.finish();
