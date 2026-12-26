@@ -224,3 +224,14 @@ test("Wind does not churn distant instance buffers", () => {
   assert.equal(far.instances[0].model[4], 0);
   grove.destroy();
 });
+test("an empty forest accepts a budget but neither reserves memory nor uploads geometry", () => {
+  const memory = new Memory();
+  const renderer = mock();
+  const field = createGrove(renderer, [], { memory });
+  assert.deepEqual(field.update([0, 10, -12], 0.5), []);
+  assert.equal(field.stats.plants, 0);
+  assert.equal(renderer.items.size, 0);
+  assert.equal(memory.status().count, 0);
+  field.destroy();
+  assert.equal(memory.status().denied, 0);
+});

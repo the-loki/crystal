@@ -169,7 +169,9 @@ export function createGrove(
   const collection = new Map<Species, BatchLevel[]>();
   const trees: Specimen[] = [];
   const batches: Batch[] = [];
-  const reservation = memory?.reserve("Plant transforms", { ram: plants.length * 64 });
+  const reservation = plants.length
+    ? memory?.reserve("Plant transforms", { ram: plants.length * 64 })
+    : undefined;
   let destroyed = false;
   let atlasBytes = 0;
   let near = 0,
