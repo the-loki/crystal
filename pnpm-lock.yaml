@@ -227,6 +227,9 @@ importers:
       '@crystal/resources':
         specifier: workspace:*
         version: link:../../packages/resources
+      '@crystal/scenery':
+        specifier: workspace:*
+        version: link:../scenery
       '@crystal/streaming':
         specifier: workspace:*
         version: link:../../packages/streaming

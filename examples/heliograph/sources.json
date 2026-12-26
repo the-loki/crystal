@@ -1,0 +1,137 @@
+[
+  {
+    "name": "namaqualand_cliff_02_1k.gltf",
+    "size": 2857,
+    "sha256": "025d245c7bbd0dfeb061c95a03a79699b5e39c9b3b04e7f0c8f729d2b99830cf"
+  },
+  {
+    "name": "namaqualand_cliff_02.bin",
+    "size": 5697152,
+    "sha256": "da05a038b3a1f3b46cd8cf074d20b8d3e2b2148d30806e1feb0309e941200595"
+  },
+  {
+    "name": "boulder_01_1k.gltf",
+    "size": 2773,
+    "sha256": "51487934db898b4c24072780a451e34eca5c02e3ada24a62bbc600bbc4019e92"
+  },
+  {
+    "name": "boulder_01.bin",
+    "size": 2938808,
+    "sha256": "7f5b06503d62bd95bfe9c6b8a354a5cc8ff04a4d271a8cf87a3e3125db4232d7"
+  },
+  {
+    "name": "rock_09_1k.gltf",
+    "size": 2745,
+    "sha256": "636e57eb0090889627da18edaec202ff9f65f83101b94f91b7da4d21dc080ab9"
+  },
+  {
+    "name": "rock_09.bin",
+    "size": 286592,
+    "sha256": "780c37d6fc11ca3a01c3763535ef883908b6007271a46bd446d2289ded820751"
+  },
+  {
+    "name": "cliff_side_diff_2k.jpg",
+    "size": 3387348,
+    "sha256": "bc6f92d72eb6383ecc3a1094ed9f5b37efb36ccf83cf29699bb5990e6775afee"
+  },
+  {
+    "name": "cliff_side_nor_gl_2k.jpg",
+    "size": 3585856,
+    "sha256": "eec5c0bb3daa1ad72f0f9c1d19caf78e84dfedcf3283b35b5a5dcf163718025f"
+  },
+  {
+    "name": "cliff_side_arm_1k.jpg",
+    "size": 551350,
+    "sha256": "6ec77eadb99d00a0a0e68ae40b09e4cc4931941ada1114e5a4d9dd94e8a046dd"
+  },
+  {
+    "name": "rock_08_diff_2k.jpg",
+    "size": 2633011,
+    "sha256": "1d55cc7c6357ad30b9486c38f280c6da095a0a07246b2659403a3a36006db521"
+  },
+  {
+    "name": "rock_08_nor_gl_2k.jpg",
+    "size": 3406692,
+    "sha256": "5577d9766de427110c43b4d50be021389599421fd3f0249b1ee07e40bf27738e"
+  },
+  {
+    "name": "rock_08_arm_1k.jpg",
+    "size": 165940,
+    "sha256": "41665bec9a56c7fb764e0e1fa09c46e1a334b3b64227ab5a0e5930c936d4f3a7"
+  },
+  {
+    "name": "dry_ground_01_diff_2k.jpg",
+    "size": 2541635,
+    "sha256": "b6b601e75ba68d91ea1b09af87e95f186d15d8210e4f14692f9b20d2e21d437b"
+  },
+  {
+    "name": "dry_ground_01_nor_gl_2k.jpg",
+    "size": 1080854,
+    "sha256": "ffb7d63a0d93ff7fa352a2b9340ce5d3e29156435634dfe75e7647a99fee9fa8"
+  },
+  {
+    "name": "dry_ground_01_arm_1k.jpg",
+    "size": 184324,
+    "sha256": "e6627e56850bf5021162081bbd886fbb38465850dbcee854b9b5deedfb2c3fed"
+  },
+  {
+    "name": "red_sand_diff_2k.jpg",
+    "size": 2284307,
+    "sha256": "edc4db33e3edbb7b2d1dfad6c9f6337046fe11b75e8943c0fec38b86d14280a4"
+  },
+  {
+    "name": "red_sand_nor_gl_2k.jpg",
+    "size": 4550804,
+    "sha256": "45ce515b4f96833d4182b349ab1114a9f50b6a273ebae021fd1eb7a0fa5c5311"
+  },
+  {
+    "name": "red_sand_arm_1k.jpg",
+    "size": 684472,
+    "sha256": "1bc5a154be585d096e5c72199f6072e970e57d98ca9f87f63c91dc692e36610e"
+  },
+  {
+    "name": "namaqualand_cliff_02_diff_2k.jpg",
+    "size": 2845716,
+    "sha256": "9618e2a42155b93189e0bac9edebcc46a6af1357f4f6ed56f79ca1714690d4f0"
+  },
+  {
+    "name": "namaqualand_cliff_02_nor_gl_2k.jpg",
+    "size": 4125317,
+    "sha256": "634bc52174130d6992a7539d1f7bb923c4a103f117ab09966782c0e89eb571f6"
+  },
+  {
+    "name": "namaqualand_cliff_02_arm_1k.jpg",
+    "size": 813799,
+    "sha256": "c48be80f40db3c64500b9289c92fd2492e51069270f9e041e540aaa0af207667"
+  },
+  {
+    "name": "boulder_01_diff_2k.jpg",
+    "size": 3672483,
+    "sha256": "90bbaa17c1fe0254d2b0b6e5148264fa834953a72724d566f14af029eebe3ca3"
+  },
+  {
+    "name": "boulder_01_nor_gl_2k.jpg",
+    "size": 4649207,
+    "sha256": "5174b318712ac7725cbcb55d422607f9c66d7f8d035c5412ab897b5939e2db6b"
+  },
+  {
+    "name": "boulder_01_arm_1k.jpg",
+    "size": 659386,
+    "sha256": "c57187c5746b6be913fa53846cb44ff78743e7ca5000f131c9627b99563c2b87"
+  },
+  {
+    "name": "rock_09_diff_2k.jpg",
+    "size": 2102702,
+    "sha256": "657406a77530db692061b475681f98cbf1c67be81a5c422830dbe6eb36df813a"
+  },
+  {
+    "name": "rock_09_nor_gl_2k.jpg",
+    "size": 2565303,
+    "sha256": "944b7763b6431671e07b4e7ebe082cf747e791513e27c830a3bb2dbee0246614"
+  },
+  {
+    "name": "rock_09_arm_1k.jpg",
+    "size": 322950,
+    "sha256": "594e2cec49e6bb40bd9bab2649e37dcc261079456cf4d6f680f56770c19db5ea"
+  }
+]
