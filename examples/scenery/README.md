@@ -1,17 +1,23 @@
 # 本地场景素材
 
-两款游戏的自然岩体、路面和石材来自 [Poly Haven](https://polyhaven.com/)，原素材依其[许可说明](https://polyhaven.com/license)为 [CC0](https://creativecommons.org/publicdomain/zero/1.0/)。以下为素材页。离线准备时使用[公开 API](https://github.com/Poly-Haven/Public-API/blob/master/ToS.md) 查询选定文件，带项目专用 User-Agent。游戏和构建过程仅访问仓库内的派生文件。
+自然岩体、路面和石材来自 [Poly Haven](https://polyhaven.com/)，原素材依其[许可说明](https://polyhaven.com/license)为 [CC0](https://creativecommons.org/publicdomain/zero/1.0/)。以下为素材页。离线准备时使用[公开 API](https://github.com/Poly-Haven/Public-API/blob/master/ToS.md) 查询选定文件，带项目专用 User-Agent。游戏和构建过程仅访问仓库内的派生文件。
 
-| 游戏     | 本地前缀 | 来源                                                                   |
-| -------- | -------- | ---------------------------------------------------------------------- |
-| 风切海岸 | cliff    | [Coastal Cliff 01](https://polyhaven.com/a/coastal_cliff_01)           |
-| 风切海岸 | asphalt  | [Asphalt Track](https://polyhaven.com/a/asphalt_track)                 |
-| 风切海岸 | strata   | [Cliff Side](https://polyhaven.com/a/cliff_side)                       |
-| 雨幕遗庭 | rocks    | [Rock Moss Set 01](https://polyhaven.com/a/rock_moss_set_01)           |
-| 雨幕遗庭 | floor    | [Cobblestone Floor 001](https://polyhaven.com/a/cobblestone_floor_001) |
-| 雨幕遗庭 | earth    | [Forrest Ground 01](https://polyhaven.com/a/forrest_ground_01)         |
-| 雨幕遗庭 | blocks   | [Medieval Blocks 05](https://polyhaven.com/a/medieval_blocks_05)       |
-| 雨幕遗庭 | moss     | [Mossy Sandstone](https://polyhaven.com/a/mossy_sandstone)             |
+| 游戏     | 本地前缀 | 来源                                                                                                                                                                                                  |
+| -------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 风切海岸 | cliff    | [Coastal Cliff 01](https://polyhaven.com/a/coastal_cliff_01)                                                                                                                                          |
+| 风切海岸 | asphalt  | [Asphalt Track](https://polyhaven.com/a/asphalt_track)                                                                                                                                                |
+| 风切海岸 | strata   | [Cliff Side](https://polyhaven.com/a/cliff_side)                                                                                                                                                      |
+| 雨幕遗庭 | rocks    | [Rock Moss Set 01](https://polyhaven.com/a/rock_moss_set_01)                                                                                                                                          |
+| 雨幕遗庭 | floor    | [Cobblestone Floor 001](https://polyhaven.com/a/cobblestone_floor_001)                                                                                                                                |
+| 雨幕遗庭 | earth    | [Forrest Ground 01](https://polyhaven.com/a/forrest_ground_01)                                                                                                                                        |
+| 雨幕遗庭 | blocks   | [Medieval Blocks 05](https://polyhaven.com/a/medieval_blocks_05)                                                                                                                                      |
+| 雨幕遗庭 | moss     | [Mossy Sandstone](https://polyhaven.com/a/mossy_sandstone)                                                                                                                                            |
+| 日冕荒原 | slab     | [Namaqualand Cliff 02](https://polyhaven.com/a/namaqualand_cliff_02)                                                                                                                                  |
+| 日冕荒原 | talus    | [Boulder 01](https://polyhaven.com/a/boulder_01)                                                                                                                                                      |
+| 日冕荒原 | shale    | [Rock 09](https://polyhaven.com/a/rock_09)                                                                                                                                                            |
+| 日冕荒原 | ground   | [Cliff Side](https://polyhaven.com/a/cliff_side) · [Rock 08](https://polyhaven.com/a/rock_08) · [Dry Ground 01](https://polyhaven.com/a/dry_ground_01) · [Red Sand](https://polyhaven.com/a/red_sand) |
+
+日冕荒原的[地形说明](../heliograph/terrain/README.md)记录了[源文件](../heliograph/sources.json)如何制成多层高程、流送的沉积数据、材质图集和几何簇。下列处理与复核步骤适用于风切海岸和雨幕遗庭。
 
 ## 海岛高程
 

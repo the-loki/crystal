@@ -1,0 +1,86 @@
+export const desertMaterials = {
+  "ground-base.webp": {
+    kind: "color",
+    width: 2048,
+    height: 2048,
+    bytes: 1145580,
+    sha256: "voxDoSkqLHxFJpXnc2j8CFpWyerM216KURYR+A+aIX4=",
+  },
+  "ground-relief.webp": {
+    kind: "data",
+    width: 2048,
+    height: 2048,
+    bytes: 1366432,
+    sha256: "Zc5Wr9zXJMc4C1CaHN6NgfDD/mONNGU0mR/M4eo+q2Q=",
+  },
+  "slab-base.webp": {
+    kind: "color",
+    width: 2048,
+    height: 2048,
+    bytes: 660414,
+    sha256: "/Iiz45ofnM3RFoR+MNUr34cJB8Pxc6elRrhRAiWTQA4=",
+  },
+  "slab-normal.webp": {
+    kind: "normal",
+    width: 2048,
+    height: 2048,
+    bytes: 1147902,
+    sha256: "xlraoiNnBYxYGJOVYhoGleczm2XwS0N2CBD4We8/HOo=",
+  },
+  "slab-orm.webp": {
+    kind: "data",
+    width: 768,
+    height: 768,
+    bytes: 60962,
+    sha256: "wHU/fuDpUM7a5zK+LHBPFVE2Ok38d6bQPJxJWMQVyEk=",
+  },
+  "talus-base.webp": {
+    kind: "color",
+    width: 1024,
+    height: 1024,
+    bytes: 321096,
+    sha256: "MPFB67ngIlrcqCrLIg/74lshC0eMVHS/dK65mvdcXAw=",
+  },
+  "talus-normal.webp": {
+    kind: "normal",
+    width: 1024,
+    height: 1024,
+    bytes: 384316,
+    sha256: "tq1HxeJmu5eMR0p5VfpvLqMmQ3PceGUsFJ8W3KPOQX0=",
+  },
+  "talus-orm.webp": {
+    kind: "data",
+    width: 768,
+    height: 768,
+    bytes: 41804,
+    sha256: "px5Urh/XhMof+3eRqKMhLHkNJ+ACYu0SeJqAluNYjuU=",
+  },
+  "shale-base.webp": {
+    kind: "color",
+    width: 512,
+    height: 512,
+    bytes: 37820,
+    sha256: "dvhFE1TH6TRca0nk7orPVAmHWN4UL4Y+J9ZJN+ZvkXY=",
+  },
+  "shale-normal.webp": {
+    kind: "normal",
+    width: 512,
+    height: 512,
+    bytes: 61176,
+    sha256: "Kfnvr0I7Pw0QiCD1LlS0F7oQcQIo5Sq8U/iFNrM5w7k=",
+  },
+  "shale-orm.webp": {
+    kind: "data",
+    width: 512,
+    height: 512,
+    bytes: 11064,
+    sha256: "EjWU0jSl51B056YPl9yLi263q5DVkP2K19qFTtBNFRk=",
+  },
+} as const;
+
+export const rockDirectory = {
+  name: "rocks",
+  sha256: "QO1gxY3uXnTlBvJvZ/jQKf6WAYZZjuYrhCXqyiYIHRg=",
+  bytes: 92046,
+  parts: 3,
+} as const;
