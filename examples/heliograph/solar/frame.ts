@@ -32,6 +32,7 @@ export const steel: Color = [0.304, 0.355, 0.373, 0.8];
 export const iron: Color = [0.053, 0.08, 0.097, 0.8];
 export const coal: Color = [0.014, 0.022, 0.027, 0.8];
 export const glass: Color = [0.017, 0.105, 0.163, 0.7];
+export const windowpane: Color = [0.026, 0.112, 0.147, 0.4];
 export const concrete: Color = [0.421, 0.411, 0.375, 0.6];
 export const amber: Color = [1, 0.317, 0.037, 0.5];
 export const frost: Color = [0.258, 0.868, 1, 0.5];
@@ -66,6 +67,17 @@ export class Frame {
   }
   pipe(points: Vec3[], radius: number, color: Color, sides = 6) {
     this.parts.push({ mesh: tube(points, radius, sides, color) });
+  }
+  beam(a: Vec3, b: Vec3, width: number, height: number, color: Color) {
+    const dx = b[0] - a[0],
+      dy = b[1] - a[1],
+      dz = b[2] - a[2];
+    const mid: Vec3 = [a[0] + dx * 0.5, a[1] + dy * 0.5, a[2] + dz * 0.5];
+    this.block(mid, [width, height, Math.hypot(dx, dy, dz)], color, 0, [
+      -Math.atan2(dy, Math.hypot(dx, dz)),
+      Math.atan2(dx, dz),
+      0,
+    ]);
   }
   hoop(radius: number, width: number, z: number, depth: number, color: Color, sides = 128) {
     const l = z - depth * 0.5,

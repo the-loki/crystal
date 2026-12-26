@@ -101,3 +101,24 @@ test("Destroying the station or aborting its assembly releases every owned mesh 
     assert.equal(data.size + types.size, 0);
   }
 });
+
+test("An elevated transfer gallery spans the forks above a clear northbound service lane", () => {
+  const { renderer, inspect } = lab();
+  const station = createSolar(renderer, () => 180);
+  const stations = new Set<number>();
+  let east = 0,
+    west = 0;
+  for (const row of station.update(approach, 0, 1, 0)) {
+    inspect(row, ([x, y, z]) => {
+      if (Math.abs(z + 8750) > 240) return;
+      const u = x - 1200;
+      if (Math.abs(u) < 126 && y > 275 && y < 339) stations.add(Math.floor(u / 24));
+      if (Math.abs(u) < 24) assert.ok(y > 267 || y < 191);
+      if (u > 196) east = Math.max(east, y);
+      if (u < -196) west = Math.max(west, y);
+    });
+  }
+  assert.ok(stations.size >= 10);
+  assert.ok(Math.max(east, west) > 644 && Math.abs(east - west) > 43);
+  station.destroy();
+});
