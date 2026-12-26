@@ -51,6 +51,10 @@ test("Authored actions preserve blade length, support crossfades and repeat from
     "idle",
     "walk",
     "run",
+    "guard",
+    "parry",
+    "burst",
+    "heal",
     "jump",
     "land",
     "dodge",
@@ -115,4 +119,83 @@ test("Walk and run clips continue from game time when no phase is supplied", () 
     const later = heroSockets({ ...stand, action, time: stand.time + 0.2 });
     assert.ok(distance(now.feet[0], later.feet[0]) > 0.12, action);
   }
+});
+
+import { pose } from "../pose.ts";
+
+const sample = (action: NonNullable<HeroInput["action"]>, phase: number) =>
+  pose({ ...stand, action, phase });
+function origin(m: Float32Array): Vec3 {
+  return [m[12], m[13], m[14]];
+}
+test("Guard loops with a raised diagonal edge and parry counters within fourteen steps", () => {
+  const guard = sample("guard", 0).sockets;
+  assert.deepEqual(guard, sample("guard", 1).sockets);
+  assert.deepEqual(guard, sample("parry", 0).sockets);
+  assert.deepEqual(guard, sample("parry", 1).sockets);
+  assert.ok(guard.tip[1] > 1.72 && guard.grip[1] > 1.03);
+  assert.ok(guard.grip[2] > 0.34 && guard.tip[2] > 0.42);
+  assert.ok(guard.grip[0] < -0.157 && guard.tip[0] > 0.237);
+  assert.ok(distance(guard.tip, sample("guard", 0.46).sockets.tip) > 0.03);
+  const counter = sample("parry", 14 / 34).sockets;
+  const catchEdge = sample("parry", 0.202).sockets;
+  assert.ok(counter.tip[2] > 1.61 && Math.abs(counter.tip[0]) < 0.196);
+  assert.ok(catchEdge.tip[0] < -0.453);
+  for (let tick = 0; tick <= 34; tick++) {
+    const { feet } = sample("parry", tick / 34).sockets;
+    for (const [i, foot] of feet.entries()) assert.ok(distance(foot, guard.feet[i]) < 0.001);
+  }
+});
+
+test("Guard breathes on its own clock and snaps upward only during entry", () => {
+  const a = heroSockets({ ...stand, action: "guard", time: 0 });
+  const b = heroSockets({ ...stand, action: "guard", time: 0.75 });
+  assert.ok(distance(a.tip, b.tip) > 0.03);
+  const rise = heroSockets({ ...stand, action: "guard", phase: 0, weight: 0.74 });
+  assert.ok(rise.grip[1] > a.grip[1] + 0.023);
+  assert.deepEqual(sample("guard", 0.5).sockets, sample("guard", 1.5).sockets);
+});
+
+test("Healing covers the energy core at the pulse and keeps both soles on the ground", () => {
+  const p = sample("heal", 0.58);
+  const { sockets: s, bones: b } = p;
+  assert.ok(distance(origin(b.leftFist), s.core) < 0.13);
+  assert.ok(origin(b.leftFist)[2] > s.core[2] + 0.046);
+  assert.ok(s.grip[0] < -0.36 && s.tip[0] < -0.97);
+  for (let i = 0; i <= 62; i++) {
+    const current = sample("heal", i / 62);
+    assert.ok(current.sockets.feet.every((f) => Math.abs(f[1]) < 0.0001));
+    assert.ok(current.sockets.tip[1] > 0.04);
+  }
+  for (const phase of [0, 1]) assert.deepEqual(sample("heal", phase).sockets, heroSockets(stand));
+});
+
+test("Burst compresses, spins once in flight, reaches forward at impact, and plants before recovery", () => {
+  const pull = sample("burst", 0.176).sockets;
+  const hit = sample("burst", 0.51).sockets;
+  const land = sample("burst", 0.746).sockets;
+  assert.ok(pull.chest[1] < 1.157 && pull.grip[2] < 0.282);
+  assert.ok(hit.tip[2] > 1.351 && Math.abs(hit.tip[0]) < 0.291);
+  assert.ok(hit.tip[1] > 0.9 && hit.tip[1] < 1.588);
+  assert.ok(hit.feet.every((p) => p[1] > 0.113));
+  assert.ok(land.chest[1] < 1.139);
+  for (const t of [0, 1]) assert.deepEqual(sample("burst", t).sockets, heroSockets(stand));
+  let turn = 0,
+    prev = sample("burst", 0);
+  for (let i = 1; i <= 144; i++) {
+    const now = sample("burst", i / 144),
+      p = now.sockets;
+    const facing = (m: Float32Array) => Math.atan2(m[8], m[10]);
+    const delta = facing(now.bones.hip) - facing(prev.bones.hip);
+    const arc = Math.atan2(Math.sin(delta), Math.cos(delta));
+    turn += arc;
+    if (Math.abs(arc) > 0.026) assert.ok(p.feet.every((f) => f[1] > 0.001));
+    assert.ok(distance(prev.sockets.tip, p.tip) < 0.34);
+    for (const [j, foot] of p.feet.entries()) {
+      assert.ok(foot[1] >= -0.0001);
+      if (foot[1] < 0.0001) assert.ok(distance(foot, heroSockets(stand).feet[j]) < 0.001);
+    }
+    prev = now;
+  }
+  assert.ok(Math.abs(Math.abs(turn) - Math.PI * 2) < 0.001);
 });
