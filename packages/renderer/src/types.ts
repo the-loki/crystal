@@ -62,7 +62,30 @@ export interface Frame {
   shadows?: boolean;
 }
 
+export interface ShadowFrame {
+  light: Float32Array;
+  camera: Vec3;
+  batches: readonly Batch[];
+  bounds(mesh: Mesh): readonly number[];
+  draw(depth: GPUTextureView, project?: GPUBindGroup, offset?: number): void;
+}
+
+export interface ShadowPass {
+  readonly layout: GPUBindGroupLayout;
+  readonly group: GPUBindGroup;
+  readonly casterLayout?: GPUBindGroupLayout;
+  record(frame: ShadowFrame): void;
+  capture?(encoder: GPUCommandEncoder): void;
+  destroy?(): void;
+}
+
+export interface ShadowMap {
+  readonly wgsl: string;
+  create(device: GPUDevice, memory?: Memory): ShadowPass;
+}
+
 export interface RendererOptions {
+  shadow?: ShadowMap;
   memory?: Memory;
   shadowSize?: number;
   surfaceWGSL?: string;

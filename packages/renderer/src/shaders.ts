@@ -117,8 +117,6 @@ struct Sky {
 
 const vertexSource = /* wgsl */ `
 @group(0) @binding(2) var<storage, read> visible: array<u32>;
-@group(1) @binding(0) var shadowMap:texture_depth_2d;
-@group(1) @binding(1) var shadowSampler:sampler_comparison;
 
 @group(2) @binding(0) var lightmap:texture_2d<f32>;
 @group(2) @binding(1) var mapSampler:sampler;
@@ -152,7 +150,7 @@ fn normalWorld(model:mat4x4f,n:vec3f)->vec3f {
 }
 
 @vertex fn caster(v:Vertex,@builtin(instance_index) i:u32)->@builtin(position) vec4f {
-  return frame.light*instances[visible[i*2u+1u]].model*vec4f(v.position,1.0);
+  return shadowPosition(frame.light*instances[visible[i*2u+1u]].model*vec4f(v.position,1.0));
 }
 
 @vertex fn forward(v:Vertex,@builtin(instance_index) i:u32) -> Fragment {
@@ -206,16 +204,14 @@ fn bounce(s:Surface,v:vec3f,f0:vec3f,nv:f32,baked:vec3f)->vec3f {
 }
 `;
 
-const shadeSource = /* wgsl */ `
-fn shadow(world:vec3f,n:vec3f)->f32 {
-  if(frame.sun.w==0.0){return 1.0;}
-  let pos=frame.light * vec4f(world,1.0);
-  let uv=pos.xy*vec2f(0.5,-0.5)+0.5;
-  let edge=max(max(abs(pos.x),abs(pos.y)),abs(2.0*pos.z-1.0));
-  if(edge>=1.0){return 1.0;}
+const standardShadow = /* wgsl */ `
+@group(1) @binding(0) var shadowMap:texture_depth_2d;
+@group(1) @binding(1) var shadowSampler:sampler_comparison;
+
+fn shadowPosition(position:vec4f)->vec4f{return position;}
+
+fn filterShadow(uv:vec2f,depth:f32)->f32 {
   let texel=1.0/vec2f(textureDimensions(shadowMap));
-  let slope=1.0-saturate(dot(n,normalize(frame.sun.xyz)));
-  let depth=pos.z-frame.ambient.w*(1.0+3.0*slope);
   var light=0.0;
   for(var y=-1; y<=1; y++) {
     for(var x=-1; x<=1; x++) {
@@ -223,7 +219,20 @@ fn shadow(world:vec3f,n:vec3f)->f32 {
       light+=textureSampleCompareLevel(shadowMap,shadowSampler,uv+offset,depth);
     }
   }
-  return mix(light/9.0,1.0,smoothstep(0.92,1.0,edge));
+  return light/9.0;
+}
+`;
+
+const shadeSource = /* wgsl */ `
+fn shadow(world:vec3f,n:vec3f)->f32 {
+  if(frame.sun.w==0.0){return 1.0;}
+  let pos=frame.light * vec4f(world,1.0);
+  let uv=pos.xy*vec2f(0.5,-0.5)+0.5;
+  let edge=max(max(abs(pos.x),abs(pos.y)),abs(2.0*pos.z-1.0));
+  if(edge>=1.0){return 1.0;}
+  let slope=1.0-saturate(dot(n,normalize(frame.sun.xyz)));
+  let depth=pos.z-frame.ambient.w*(1.0+3.0*slope);
+  return mix(filterShadow(uv,depth),1.0,smoothstep(0.92,1.0,edge));
 }
 @fragment fn shade(f:Fragment) -> @location(0) vec4f {
   var s=material(f);
@@ -242,6 +251,6 @@ fn shadow(world:vec3f,n:vec3f)->f32 {
 }
 `;
 
-export function meshSource(custom: string) {
-  return lighting + vertexSource + surfaces(custom) + brdf + shadeSource;
+export function meshSource(custom: string, shadow = standardShadow) {
+  return lighting + shadow + vertexSource + surfaces(custom) + brdf + shadeSource;
 }

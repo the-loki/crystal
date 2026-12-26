@@ -7,7 +7,7 @@ import { writeFrame } from "./frame.ts";
 import { Geometry } from "./mesh.ts";
 import { type Pipelines, pipelines } from "./pipeline.ts";
 import { Targets } from "./targets.ts";
-import type { Batch, Frame, Mesh, MeshData, RendererOptions } from "./types.ts";
+import type { Batch, Frame, Mesh, MeshData, RendererOptions, ShadowPass, Vec3 } from "./types.ts";
 
 export type {
   Batch,
@@ -17,6 +17,9 @@ export type {
   Mesh,
   MeshData,
   RendererOptions,
+  ShadowFrame,
+  ShadowMap,
+  ShadowPass,
   SurfaceKind,
   Vec3,
 } from "./types.ts";
@@ -27,6 +30,8 @@ interface Context {
   msaa: boolean;
   batches: readonly DrawBatch[];
   materials: readonly Batch[];
+  camera: Vec3;
+  uniforms: Float32Array;
   programs: Pipelines;
 }
 
@@ -44,21 +49,32 @@ function cull({ encoder, batches, programs }: Context) {
   pass.end();
 }
 
-function shadows({ encoder, batches, programs }: Context) {
-  const { view, pipeline } = programs.shadow;
-  const pass = encoder.beginRenderPass({
-    label: "Sun depth",
-    colorAttachments: [],
-    depthStencilAttachment: {
-      view,
-      depthLoadOp: "clear",
-      depthClearValue: 1,
-      depthStoreOp: "store",
+function shadows({ encoder, batches, programs, camera, uniforms, materials }: Context) {
+  programs.shadow.record({
+    light: uniforms.subarray(44, 60),
+    camera,
+    batches: materials,
+    bounds(mesh) {
+      if (!(mesh instanceof Geometry)) throw Error("Unknown shadow mesh");
+      return mesh.bounds;
+    },
+    draw(view, project, offset) {
+      const pass = encoder.beginRenderPass({
+        label: "Sun depth",
+        colorAttachments: [],
+        depthStencilAttachment: {
+          view,
+          depthLoadOp: "clear",
+          depthClearValue: 1,
+          depthStoreOp: "store",
+        },
+      });
+      pass.setPipeline(programs.caster);
+      if (project) pass.setBindGroup(1, project, offset === undefined ? [] : [offset]);
+      for (const batch of batches) batch.encode(pass, true);
+      pass.end();
     },
   });
-  pass.setPipeline(pipeline);
-  for (const batch of batches) batch.encode(pass, true);
-  pass.end();
 }
 
 function forward({ encoder, batches, attachments, programs, msaa, materials }: Context) {
@@ -115,7 +131,9 @@ export class Renderer {
       throw RangeError("Invalid shadow map size");
     this.device = device;
     this.memory = options.memory;
-    const depth = textureBytes({ width: size, height: size, format: "depth32float" });
+    const depth = options.shadow
+      ? 0
+      : textureBytes({ width: size, height: size, format: "depth32float" });
     const constantBytes = 64 * Float32Array.BYTES_PER_ELEMENT;
     this.allocation = new Allocation(
       device,
@@ -126,7 +144,9 @@ export class Renderer {
         vram: constantBytes + depth + 8,
       },
     );
+    let custom: Optional<ShadowPass>;
     try {
+      custom = options.shadow?.create(device, this.memory);
       this.uniforms = new Float32Array(64);
       this.frame = this.allocation.buffer({
         size: this.uniforms.byteLength,
@@ -141,8 +161,11 @@ export class Renderer {
         size,
         options.surfaceWGSL,
         options.skyWGSL,
+        options.shadow?.wgsl,
+        custom,
       );
     } catch (error) {
+      custom?.destroy?.();
       this.allocation.destroy();
       throw error;
     }
@@ -212,8 +235,11 @@ export class Renderer {
       msaa: frame.msaa ?? true,
       batches: this.batches,
       materials: frame.batches,
+      camera: frame.camera.position,
+      uniforms: this.uniforms,
       programs: this.programs,
     });
+    if (frame.shadows !== false) this.programs.shadow.capture?.(encoder);
   }
   async readStats() {
     this.active();
@@ -230,6 +256,7 @@ export class Renderer {
     for (const mesh of this.meshes) mesh.destroy();
     for (const batch of this.batches) batch.destroy();
     this.batches.length = 0;
+    this.programs.shadow.destroy?.();
     this.allocation.destroy();
     this.targets.destroy();
   }

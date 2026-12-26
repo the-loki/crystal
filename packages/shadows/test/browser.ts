@@ -1,0 +1,295 @@
+import { type Batch, type Environment, Renderer } from "@crystal/renderer";
+import { Memory } from "@crystal/resources";
+import { type ShadowOptions, VirtualShadows } from "@crystal/shadows";
+
+function matrix(x = 0, y = 0, z = 0, width = 1, height = 1) {
+  return new Float32Array([width, 0, 0, 0, 0, height, 0, 0, 0, 0, 1, 0, x, y, z, 1]);
+}
+function check(value: boolean, reason: string) {
+  if (!value) throw Error(reason);
+}
+const quad = {
+  vertices: new Float32Array(
+    [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ].flatMap(([x, y]) => [x * 0.5, y * 0.5, 0, 0, 0, -1, 0, 0, 1, 1, 1, 1]),
+  ),
+  indices: new Uint32Array([0, 1, 2, 0, 2, 3]),
+};
+const environment = {
+  sunDirection: [2, 0, -1],
+  sunColor: [3, 3, 3],
+  ambient: [0, 0, 0],
+  skyTop: [0, 0, 0],
+  skyHorizon: [0, 0, 0],
+  fogDensity: 0,
+  shadowCenter: [0, 0, 0.4],
+  shadowRadius: 2,
+  shadowBias: 0.001,
+} as const;
+const center = 32 * 260;
+function scene(device: GPUDevice, options: ShadowOptions) {
+  const memory = new Memory({ vram: 4 * 1024 * 1024 });
+  const shadow = new VirtualShadows(options);
+  const renderer = new Renderer(device, "rgba8unorm", { memory, shadow });
+  const mesh = renderer.createMesh(quad);
+  const ground: Batch = { mesh, instances: [{ model: matrix(0, 0, 0.85, 1.8, 1.8) }], revision: 0 };
+  const obstacle: Batch = { mesh, instances: [{ model: matrix(1.6, 0, 0.05) }] };
+  const target = device.createTexture({
+    format: "rgba8unorm",
+    size: [64, 64],
+    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+  });
+  const pixels = device.createBuffer({
+    size: 64 * 256,
+    usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+  });
+  async function paint(
+    shadows = true,
+    batches = [ground, obstacle],
+    overrides: Partial<Environment> = {},
+    collect = true,
+    msaa = false,
+  ) {
+    const encoder = device.createCommandEncoder();
+    renderer.render(encoder, target.createView(), {
+      width: 64,
+      height: 64,
+      camera: { position: [0, 0, -1], viewProjection: matrix() },
+      batches,
+      environment: { ...environment, ...overrides },
+      msaa,
+      shadows,
+    });
+    encoder.copyTextureToBuffer(
+      { texture: target },
+      { buffer: pixels, bytesPerRow: 256 },
+      [64, 64],
+    );
+    device.queue.submit([encoder.finish()]);
+    if (collect) await shadow.collect();
+    await pixels.mapAsync(GPUMapMode.READ);
+    const data = new Uint8Array(pixels.getMappedRange().slice(0));
+    pixels.unmap();
+    return data;
+  }
+  return {
+    paint,
+    shadow,
+    renderer,
+    ground,
+    obstacle,
+    memory,
+    async destroy() {
+      pixels.destroy();
+      target.destroy();
+      renderer.destroy();
+      renderer.destroy();
+      await device.queue.onSubmittedWorkDone();
+      check(memory.status().count === 0, "Virtual shadows retained resources");
+    },
+  };
+}
+
+export async function checkRootShadow(device: GPUDevice) {
+  const world = scene(device, { pageSize: 64, maxLevel: 3, capacity: 1 });
+  try {
+    const lit = await world.paint(false);
+    const shade = await world.paint();
+    check(lit[center] > shade[center] + 75, "The root failed to cast a shadow");
+    check(
+      (await world.renderer.readStats()).visible === 1,
+      "The off-camera caster was rendered in the scene",
+    );
+    check(world.shadow.stats().writes === 1, "Root page missing");
+    const repeat = await world.paint();
+    check(
+      repeat[center] === shade[center] && world.shadow.stats().writes === 0,
+      "Static root not reused",
+    );
+    check(world.shadow.stats().fallback > 0, "Fine requests did not use the root");
+  } finally {
+    await world.destroy();
+  }
+}
+
+export async function checkShadowRefinement(device: GPUDevice) {
+  const world = scene(device, { maxLevel: 2, capacity: 17, pageSize: 32, maxWrites: 1 });
+  const reference = scene(device, { maxLevel: 0, capacity: 1, pageSize: 128 });
+  try {
+    const coarse = await world.paint();
+    const count = world.shadow.stats().feedback;
+    check(count > 1, "No visible receivers requested detail");
+    let refined = coarse;
+    for (let i = 0; i < count; i++) {
+      refined = await world.paint();
+      check(world.shadow.stats().writes === 1, "Refinement did not honor one page per frame");
+    }
+    const full = world.shadow.stats();
+    check(
+      full.resident === count + 1 && full.fallback === 0,
+      "Not all requested pages became resident",
+    );
+    const cached = await world.paint();
+    check(
+      cached.every((n, i) => n === refined[i]) && world.shadow.stats().writes === 0,
+      "Static pages were redrawn",
+    );
+    const expected = await reference.paint();
+    let coarseError = 0,
+      refinedError = 0;
+    for (let i = 0; i < expected.length; i += 4) {
+      coarseError += Math.abs(coarse[i] - expected[i]);
+      refinedError += Math.abs(refined[i] - expected[i]);
+    }
+    check(
+      coarseError > 100 && refinedError < coarseError * 0.1,
+      "Detailed page filtering or border projection diverges from equal-resolution depth",
+    );
+  } finally {
+    await world.destroy();
+    await reference.destroy();
+  }
+}
+
+export async function checkShadowChanges(device: GPUDevice) {
+  const world = scene(device, { pageSize: 32, maxLevel: 4, capacity: 64, maxWrites: 64 });
+  const { shadow, obstacle, ground } = world;
+  const moved = 16 * 256 + 32 * 4;
+  obstacle.instances[0].model = matrix(1.6, 0, 0.05, 0.6, 0.34);
+  try {
+    await world.paint();
+    const original = await world.paint();
+    check(original[moved] > original[center] + 75, "Initial shadow missing");
+    await world.paint();
+    check(shadow.stats().writes === 0, "Stationary dynamic caster triggered redraw");
+    obstacle.instances[0].model[13] = 0.5;
+    const changed = await world.paint();
+    check(changed[center] > changed[moved] + 75, "Old or new position retained stale depth");
+    const local = shadow.stats();
+    check(
+      local.writes > 1 && local.writes < local.resident,
+      "Moving object invalidated unrelated pages",
+    );
+    const removed = await world.paint(true, [ground]);
+    check(removed[moved] > changed[moved] + 75, "Disappearing caster left a shadow");
+    const relit = await world.paint(true, [ground, obstacle], { sunDirection: [-2, 0, -1] });
+    check(relit[moved] > changed[moved] + 55, "Stale shadow after light change");
+    check(
+      shadow.stats().resident === 1 && shadow.stats().invalidated > 1,
+      "Old projection remained mapped",
+    );
+    await world.paint(true, [ground, obstacle], { sunDirection: [-2, 0, -1] });
+    shadow.invalidate();
+    await world.paint(true, [ground, obstacle], { sunDirection: [-2, 0, -1] });
+    check(shadow.stats().resident === 1, "Explicit invalidation left fine pages mapped");
+  } finally {
+    await world.destroy();
+  }
+}
+
+export async function checkShadowFeedback(device: GPUDevice) {
+  const world = scene(device, { pageSize: 48, maxLevel: 4, capacity: 4, maxWrites: 2 });
+  try {
+    const lit = await world.paint(false, undefined, {}, false, true);
+    for (let n = 0; n < 7; n++) {
+      const result = await world.paint(true, undefined, {}, false, true);
+      check(result[center] + 65 < lit[center], "A page transition left a missing shadow");
+    }
+    const stats = world.shadow.stats();
+    check(
+      stats.resident === 4 && stats.feedback > 4 && stats.writes === 0,
+      "Automatic feedback failed to converge",
+    );
+    check(
+      stats.fallback === stats.feedback && stats.maxResidentLevel > 0 && stats.maxResidentLevel < 4,
+      "Small pool failed to serve requests from intermediate parent pages",
+    );
+    check(stats.feedbackErrors === 0, "Asynchronous shadow feedback failed");
+    await world.shadow.collect();
+  } finally {
+    await world.destroy();
+  }
+}
+
+export async function checkShadowBudget(device: GPUDevice) {
+  const shadow = new VirtualShadows({ pageSize: 32, maxLevel: 3, capacity: 4 });
+  const memory = new Memory({ vram: 1024 });
+  let denied = false;
+  try {
+    new Renderer(device, "rgba8unorm", { memory, shadow });
+  } catch (error) {
+    denied = error instanceof Error && error.name === "BudgetError";
+  }
+  check(denied && memory.status().count === 0, "Failed shadow initialization leaked memory");
+  const large = new Memory();
+  const renderer = new Renderer(device, "rgba8unorm", { memory: large, shadow });
+  try {
+    const estimate = large.status().vram.used;
+    check(
+      estimate > 20000 && estimate < 50000,
+      "Virtual pages allocated a duplicate full depth map",
+    );
+    let duplicate = false;
+    try {
+      new Renderer(device, "rgba8unorm", { memory: large, shadow });
+    } catch (error) {
+      duplicate = error instanceof Error && error.message.includes("attached");
+    }
+    check(
+      duplicate && large.status().vram.used === estimate,
+      "Views accidentally shared a shadow cache",
+    );
+  } finally {
+    renderer.destroy();
+  }
+  check(large.status().vram.pending > 0, "Shadow storage retired before GPU completion");
+  await device.queue.onSubmittedWorkDone();
+  check(large.status().count === 0, "Shadow buffers leaked");
+}
+
+export async function checkShadowHistoryPressure(device: GPUDevice) {
+  const shadow = new VirtualShadows({ maxLevel: 0, pageSize: 16 });
+  const memory = new Memory({ ram: 372 });
+  const renderer = new Renderer(device, "rgba8unorm", { memory, shadow });
+  const mesh = renderer.createMesh(quad);
+  const target = device.createTexture({
+    format: "rgba8unorm",
+    size: [64, 64],
+    usage: GPUTextureUsage.RENDER_ATTACHMENT,
+  });
+  const one: Batch = { mesh, instances: [{ model: matrix(0, 0, 0.5) }], revision: 1 };
+  function draw(batches: Batch[]) {
+    const encoder = device.createCommandEncoder();
+    renderer.render(encoder, target.createView(), {
+      width: 64,
+      height: 64,
+      msaa: false,
+      camera: { position: [0, 0, -1], viewProjection: matrix() },
+      environment,
+      batches,
+    });
+    device.queue.submit([encoder.finish()]);
+  }
+  try {
+    let failed = false;
+    try {
+      draw([one, one]);
+    } catch (error) {
+      failed = error instanceof Error && error.name === "BudgetError";
+    }
+    check(failed, "Caster history did not obey the RAM limit");
+    check(memory.status().ram.used === 260, "Rejected frame retained incomplete caster history");
+    draw([one]);
+    await shadow.collect();
+    check(shadow.stats().writes === 1, "No root page after reducing geometry");
+  } finally {
+    renderer.destroy();
+    target.destroy();
+    await device.queue.onSubmittedWorkDone();
+    check(memory.status().count === 0, "Leaked history reservation");
+  }
+}

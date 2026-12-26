@@ -114,3 +114,11 @@ const renderer = new Renderer(device, format, {
 版本缓存用弱引用识别批次，实例列表和用户贴图无需交给缓存长期持有。静态批次上传后立即归还打包暂存。动态批次复用暂存，实例数不超过容量四分之一并持续 30 帧时尝试缩容。若剩余预算无法同时容纳新旧缓冲，该轮保留旧缓冲。空批次不占绘制槽位，多余的槽位当帧释放。
 
 尺寸或容量切换期间要为新旧资源同时留出额度。分配失败会抛出 `BudgetError`，宿主可降低分辨率、实例数或关闭 MSAA 后重新编码。已销毁的 GPU 对象仍计入 `pending`，直到队列完成。最后提交后销毁渲染器并等待 `device.queue.onSubmittedWorkDone()`，可核对预算是否回到创建前的水平。
+
+## 阴影扩展
+
+默认使用 `shadowSize` 指定的单张深度图。可通过 `RendererOptions.shadow` 接入[定向光虚拟阴影贴图](shadows.md)。自定义实现会替代默认深度分配，渲染器包自身不依赖虚拟页表。
+
+`ShadowMap.wgsl` 为网格着色器提供 `shadowPosition(pos: vec4f) -> vec4f` 和 `filterShadow(uv: vec2f, depth: f32) -> f32`。使用第 1 个绑定组（`@group(1)`）。`create(device, memory)` 创建 `ShadowPass`，其中 `layout` 和 `group` 用于颜色采样，可选的 `casterLayout` 用于深度绘制。绑定组 0、2 和 3 分别留给实例、材质贴图和材质扩展。
+
+`record` 接收当前光源矩阵、相机位置、批次、网格局部包围盒和 `draw`。包围盒按中心 XYZ、填充、半长 XYZ、填充排列。调用 `draw(depthView, projectionGroup, dynamicOffset)` 会清空单采样的 `depth32float` 目标并发出经 GPU 剔除的间接绘制。可选 `capture` 在颜色完成后编码反馈，`destroy` 随渲染器一起调用。自定义着色器和扩展须来自可信代码。
