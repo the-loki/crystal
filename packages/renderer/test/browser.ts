@@ -759,3 +759,4 @@ export {
   materialSampler,
   transparentGlass,
 } from "./material.ts";
+export { checkIndirectMesh } from "./pull.ts";

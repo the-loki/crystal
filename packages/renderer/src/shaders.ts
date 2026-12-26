@@ -1,7 +1,7 @@
 import { mappedSurface, mappedVertex, type Variant } from "./pbr.ts";
 import { surfaces } from "./surfaces.ts";
 
-function shared(motion = false) {
+export function shared(motion = false) {
   return /* wgsl */ `
 struct Frame {
   camera: mat4x4f,
@@ -157,7 +157,9 @@ struct Sky {
   );
 }
 
-function vertexSource(motion: boolean, attributes: boolean) {
+function vertexSource(motion: boolean, attributes: boolean, pull: string) {
+  const input = pull ? "@builtin(vertex_index) j:u32" : "v:Vertex";
+  const index = (slot: string) => (pull ? `pullInstance(${slot})` : `visible[${slot}]`);
   return /* wgsl */ `
 ${motion ? "@group(0) @binding(3) var<storage, read> previous:array<mat4x4f>;" : ""}
 @group(0) @binding(2) var<storage, read> visible: array<u32>;
@@ -196,15 +198,18 @@ fn normalWorld(model:mat4x4f,n:vec3f)->vec3f {
   return unit(adj*n)*select(1.0,-1.0,dot(x,adj[0])<0.0);
 }
 
+${pull}
 fn casterPosition(v:Vertex,i:u32)->vec4f{
-  return shadowPosition(frame.light*instances[visible[i*2u+1u]].model*vec4f(v.position,1.0));
+  return shadowPosition(frame.light*instances[${index("i*2u+1u")}].model*vec4f(v.position,1.0));
 }
-@vertex fn caster(v:Vertex,@builtin(instance_index) i:u32)->@builtin(position) vec4f {
+@vertex fn caster(${input},@builtin(instance_index) i:u32)->@builtin(position) vec4f {
+  ${pull ? "let v=pullVertex(i*2u+1u,j);" : ""}
   return casterPosition(v,i);
 }
 
-@vertex fn forward(v:Vertex,@builtin(instance_index) i:u32) -> Fragment {
-  let index=visible[i*2u];
+@vertex fn forward(${input},@builtin(instance_index) i:u32) -> Fragment {
+  ${pull ? "let v=pullVertex(i*2u,j);" : ""}
+  let index=${index("i*2u")};
   let instance=instances[index];
   let world=instance.model*vec4f(v.position,1);
   let color=vec4f(v.color.rgb*instance.tint.rgb,v.color.a);
@@ -367,13 +372,14 @@ export function meshSource(
   variant: Variant = "plain",
   indirect = ambient,
   extra = false,
+  pull = "",
 ) {
   const attributes = variant === "attributes";
   return (
     lighting(motion) +
     shadow +
-    vertexSource(motion, attributes) +
-    (variant === "plain" ? "" : mappedSurface(attributes)) +
+    vertexSource(motion, attributes, pull) +
+    (variant === "plain" ? "" : mappedSurface(attributes, !!pull)) +
     surfaces(custom, variant) +
     brdf +
     indirect +

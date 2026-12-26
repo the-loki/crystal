@@ -1,6 +1,7 @@
 import type { Optional } from "@crystal/core";
 import type { Allocation } from "./allocation.ts";
 import type { DepthMode } from "./depth.ts";
+import type { IndirectMesh } from "./indirect.ts";
 import { lightmaps } from "./maps.ts";
 import { Occlusion } from "./occlusion.ts";
 import type { Variant } from "./pbr.ts";
@@ -42,7 +43,7 @@ function computeLayout(device: GPUDevice) {
   });
 }
 
-function batchLayout(device: GPUDevice, motion: boolean) {
+function batchLayout(device: GPUDevice, motion: boolean, pull = false) {
   const { VERTEX, FRAGMENT } = GPUShaderStage;
   return device.createBindGroupLayout({
     entries: [
@@ -51,6 +52,9 @@ function batchLayout(device: GPUDevice, motion: boolean) {
       { binding: 2, visibility: VERTEX, buffer: { type: "read-only-storage" } },
       ...(motion
         ? [{ binding: 3, visibility: VERTEX, buffer: { type: "read-only-storage" as const } }]
+        : []),
+      ...(pull
+        ? [{ binding: 4, visibility: VERTEX, buffer: { type: "read-only-storage" as const } }]
         : []),
     ],
   });
@@ -125,9 +129,10 @@ function meshVariant(
   kind: Variant,
   module: GPUShaderModule,
   { batch, shadow, maps, material, targets, constants, mainDepth }: Mode,
+  pull = false,
 ) {
   const textured = kind !== "plain";
-  const buffers = kind === "attributes" ? [vertexLayout, extraLayout] : [vertexLayout];
+  const buffers = pull ? [] : kind === "attributes" ? [vertexLayout, extraLayout] : [vertexLayout];
   const vertex = { module, entryPoint: "forward", buffers };
   const group = textured ? maps.pbrLayout() : maps.layout;
   const layout = device.createPipelineLayout({
@@ -207,10 +212,10 @@ export function pipelines(
     layout: device.createPipelineLayout({ bindGroupLayouts: [compute] }),
     compute: { module: device.createShaderModule({ label: "Cull", code: cullSource() }) },
   });
-  const mesh = (variant: Variant) =>
+  const mesh = (variant: Variant, source?: IndirectMesh["pull"]) =>
     device.createShaderModule({
       label: `Mesh ${variant}`,
-      code: `${material?.code ?? ""}\n${meshSource(surfaceWGSL, plugin?.wgsl, lights?.wgsl, motion, variant, indirect?.wgsl, surfaceData)}`,
+      code: `${material?.code ?? ""}\n${meshSource(surfaceWGSL, plugin?.wgsl, lights?.wgsl, motion, variant, indirect?.wgsl, surfaceData, source?.(variant === "attributes"))}`,
     });
   const sky = device.createShaderModule({
     label: "Sky",
@@ -227,19 +232,34 @@ export function pipelines(
   if (motion) targets.push({ format: "rg16float" });
   if (surfaceData) targets.push({ format: "rgba16float" }, { format: "rgba8unorm" });
   const mode: Mode = { batch, shadow, maps, material, targets, constants, mainDepth };
-  const variant = (kind: Variant) => meshVariant(device, kind, mesh(kind), mode);
-  const plain = variant("plain");
+  function family(batch: GPUBindGroupLayout, source?: IndirectMesh["pull"]) {
+    const variants = new Map<Variant, ReturnType<typeof meshVariant>>();
+    function variant(mapped = false, extra = false) {
+      const kind = mapped ? (extra ? "attributes" : "maps") : "plain";
+      let shader = variants.get(kind);
+      if (!shader) {
+        shader = meshVariant(device, kind, mesh(kind, source), { ...mode, batch }, !!source);
+        variants.set(kind, shader);
+      }
+      return shader;
+    }
+    return { batch, variant };
+  }
+  const regular = family(batch);
+  const plain = regular.variant();
+  plain.caster();
   const occlusion = enabled
     ? new Occlusion(device, memory, compute, batch, plain.vertex, mainDepth)
     : undefined;
-  let basic: Optional<typeof plain>, detailed: Optional<typeof plain>;
-  function mapped(extra: boolean) {
-    if (extra) {
-      detailed ??= variant("attributes");
-      return detailed;
+  const sources = new WeakMap<IndirectMesh["pull"], typeof regular>();
+  function surfaces(source?: IndirectMesh["pull"]) {
+    if (!source) return regular;
+    let cached = sources.get(source);
+    if (!cached) {
+      cached = family(batchLayout(device, motion, true), source);
+      sources.set(source, cached);
     }
-    basic ??= variant("maps");
-    return basic;
+    return cached;
   }
   function compile(count: number) {
     const background = device.createRenderPipeline({
@@ -282,12 +302,9 @@ export function pipelines(
     occlusion,
     motion,
     cull,
-    batch,
+    surfaces,
     shaders,
     shadow,
-    caster: plain.caster(),
-    mapped,
-    plain,
     maps,
     material,
     lights,
