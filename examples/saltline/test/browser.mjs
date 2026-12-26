@@ -15,6 +15,8 @@ export async function verify(page) {
   await verifySound(page);
   await verifyScans(page, call, 1);
   await verifyLighting(call, 6);
+  const clouds = await call("stage.clouds.shadow.stats");
+  assert.ok(clouds.enabled && clouds.builds > 0 && clouds.vram < 1024 * 1024);
   assert.equal((await read()).phase, "showcase");
   const probe = await call("stage.local.stats");
   assert.ok(probe.valid && probe.instances > 0 && probe.instances <= probe.capacity);
@@ -33,6 +35,7 @@ export async function verify(page) {
   await step(34);
   await step(1);
   const motion = await call("stage.motion.stats");
+  assert.ok((await call("stage.clouds.shadow.stats")).builds > clouds.builds);
   assert.ok(motion.valid && motion.layerBytes > 0);
   await call("stage.motion.set", { mode: "off" });
   assert.equal((await call("stage.motion.stats")).layerBytes, 0);

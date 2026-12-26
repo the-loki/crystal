@@ -44,3 +44,38 @@ test("each high island has a different erosion pattern and a submerged skirt", (
   }
   assert.equal(unique.size, 16);
 });
+
+test("baked sky visibility distinguishes each peak from steep shadowed gullies", () => {
+  const field = gunzipSync(readFileSync(new URL("../assets/ridges.bin.gz", import.meta.url)));
+  for (const [land, tile] of reliefTiles(field)) {
+    const { vertices: v } = makeIsland(land, tile);
+    let peak = 0,
+      deep = 0;
+    for (let i = 0; i < v.length; i += 12) {
+      if (v[i + 1] > v[peak + 1]) peak = i;
+      if (v[i + 1] > 5 && v[i + 10] < 0.73) deep++;
+      assert.ok(v[i + 10] >= 0 && v[i + 10] <= 1);
+    }
+    assert.equal(v[peak + 10], 1);
+    assert.ok(deep > 100, `Only ${deep} sheltered samples on ridge ${land.seed}`);
+  }
+});
+
+test("the erosion atlas stays pinned at wet margins and summits while shaping gentler foothills", () => {
+  const field = gunzipSync(readFileSync(new URL("../assets/ridges.bin.gz", import.meta.url)));
+  for (const [land, tile] of reliefTiles(field)) {
+    const { vertices: v } = makeIsland(land, tile);
+    let inset = 0,
+      count = 0;
+    for (let j = 0; j < tile.length; j++) {
+      const raw = (tile[j] / 255) * (land.height + 3.5) - 3.5;
+      const final = v[j * 12 + 1];
+      if (raw < 0 || raw > land.height * 0.99) assert.ok(Math.abs(final - raw) < 0.03);
+      if (raw > land.height * 0.18 && raw < land.height * 0.47) {
+        inset += raw - final;
+        count++;
+      }
+    }
+    assert.ok(inset / count > land.height * 0.077);
+  }
+});

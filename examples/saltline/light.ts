@@ -37,7 +37,7 @@ const evening = {
     },
   },
   grade: {
-    stops: 0.113,
+    stops: 0.184,
     kelvin: 6430,
     tint: 0.016,
     toe: 0.527,
