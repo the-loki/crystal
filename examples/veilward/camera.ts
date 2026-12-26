@@ -5,6 +5,7 @@ import { clamp, deltaYaw } from "./combat/path.ts";
 import type { Encounter } from "./combat/world.ts";
 import type { FoeInput } from "./foes/index.ts";
 import type { HeroInput } from "./hero/index.ts";
+import { ease } from "./seals/gold.ts";
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
@@ -61,25 +62,43 @@ export function frameCamera(
   const [x, h, z] = hero.position;
   const yaw = s.previousYaw + deltaYaw(s.previousYaw, s.yaw) * t;
   const pitch = mix(s.previousPitch, s.pitch, t);
-  const boss = s.stage === "warden" ? clamp((now - s.entered) / 56) : 0;
+  const boss = s.stage === "warden" ? ease(0, 82, now - s.entered) : 0;
   const tall = clamp((1.32 - aspect) / 0.69);
   const pulse = hero.action === "burst" ? Math.sin((hero.phase ?? 0) * Math.PI) : 0;
-  const away = 4.31 + 3.57 * boss + 0.72 * tall + 0.68 * pulse;
-  const offset = -0.512 - 0.26 * boss;
+  // A wider shoulder angle separates the two helmets as the guards close in.
+  const court =
+    s.stage === "court"
+      ? ease(0, 50, now - s.entered)
+      : s.courtClear > 0
+        ? ease(53, 0, now - s.courtClear)
+        : 0;
+  const duel = court * (1 - tall);
+  // Return before impact so a successful parry can cancel the swing without a cut.
+  const strike = warden?.action === "slam" ? (warden.phase ?? 0) : 0;
+  const lift = boss * ease(0.02, 0.27, strike) * ease(0.62, 0.48, strike);
+  const away = 4.31 + 2.91 * boss + 0.72 * tall + 0.68 * pulse - 0.94 * duel + 1.02 * lift;
+  const offset = -0.74 - (0.4 + 1.38 * duel + 2.16 * boss) * (1 - tall);
+  const focus = 5.13 - 2.52 * duel - 2.18 * boss;
   const dx = Math.sin(yaw),
     dz = Math.cos(yaw);
   const climb = Math.sin(pitch) * away;
   const eye: Vec3 = [
     x - dx * away + dz * offset,
-    Math.max(0.87, 2.491 + 1.65 * boss + 0.38 * h + 0.32 * pulse + climb),
+    Math.max(0.87, 2.491 + 1.42 * boss + 0.48 * lift + 0.38 * h + 0.32 * pulse + climb),
     z - dz * away - dx * offset,
   ];
   const target: Vec3 = [
-    x + dx * 5.13,
-    1.076 + 1.39 * boss + 0.35 * h - 0.18 * climb - 1.9 * Math.max(0, pitch - 0.4),
-    z + dz * 5.13,
+    x + dx * focus,
+    0.648 +
+      0.474 * duel +
+      2.18 * boss +
+      1.111 * lift +
+      0.35 * h -
+      0.18 * climb -
+      1.9 * Math.max(0, pitch - 0.4),
+    z + dz * focus,
   ];
-  const fov = 0.878 + 0.258 * boss + 0.36 * tall + 0.047 * pulse;
+  const fov = 0.925 + 0.166 * boss + 0.094 * lift + 0.36 * tall + 0.047 * pulse;
   const reach = armScale(s, now, hero.position, eye, warden);
   if (reach >= 1) return lens(eye, target, aspect, fov);
   const shot = reframe(hero.position, eye, target, fov, boss, reach, warden);
