@@ -63,16 +63,18 @@ async function verifyTouch(context, server) {
     await button(page, "关闭截图").tap();
     await checkCard(page, "veilward");
     const touch = await phone.newCDPSession(page);
-    await touch.send("Input.dispatchTouchEvent", {
-      type: "touchStart",
-      touchPoints: [{ x: 278, y: 175 }],
-    });
-    await touch.send("Input.dispatchTouchEvent", {
-      type: "touchMove",
-      touchPoints: [{ x: 112, y: 175 }],
-    });
-    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-    await checkCard(page, "momiji");
+    for (const expected of ["heliograph", "momiji"]) {
+      await touch.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [{ x: 278, y: 175 }],
+      });
+      await touch.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ x: 112, y: 175 }],
+      });
+      await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await checkCard(page, expected);
+    }
   } finally {
     await phone.close();
   }
@@ -129,6 +131,13 @@ export async function verifyGallery(context, server, names) {
     assert.equal(await page.locator("h1").innerText(), "雨幕遗庭");
     assert.equal(await page.locator("#subtitle").innerText(), "VEILWARD");
     await page.keyboard.press("ArrowRight");
+    await checkCard(page, "heliograph");
+    assert.equal(await page.locator("#subtitle").innerText(), "HELIOGRAPH");
+    await button(page, "查看实机截图").click();
+    await viewer.locator("img").evaluate((img) => img.decode());
+    assert.match(await viewer.locator("img").getAttribute("src"), /heliograph\.webp$/);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("ArrowRight");
     await checkCard(page, "momiji");
     await page.mouse.move(1160, 340);
     await page.mouse.down();
@@ -144,6 +153,12 @@ export async function verifyGallery(context, server, names) {
       [900, 740],
       [785, 740],
       [600, 822],
+      [541, 744],
+      [540, 841],
+      [540, 744],
+      [540, 640],
+      [393, 812],
+      [489, 720],
       [390, 844],
       [320, 640],
       [844, 390],
@@ -192,10 +207,11 @@ export async function verifyGallery(context, server, names) {
     await verifyReplay(page, "pinball", 320, 640);
     await verifyReplay(page, "saltline", 1440, 900);
     await verifyReplay(page, "veilward", 1440, 900);
+    await verifyReplay(page, "heliograph", 1440, 900);
     await verifyReplay(page, "tidelight", 390, 844);
     assert.deepEqual(
       tapes,
-      ["momiji", "pinball", "saltline", "veilward", "tidelight"].map(
+      ["momiji", "pinball", "saltline", "veilward", "heliograph", "tidelight"].map(
         (id) => `${server.url}/replays/${id}.json`,
       ),
     );
@@ -253,6 +269,23 @@ async function verifyReplay(page, id, width, height) {
   assert.equal((await scene(page, "game.status")).tick, tick + 1);
   await page.keyboard.press("ArrowLeft");
   assert.equal(await page.locator("body").getAttribute("data-scene"), id);
+  if (id === "heliograph") {
+    // Advance the long crossing via fixed steps. Keep the last second on the gallery clock.
+    const left = await iframe.evaluate(async (f) => {
+      const advance = async (id, args = {}) => {
+        const r = await f.contentWindow.crystal.invoke(id, args);
+        if (!r.ok) throw Error(r.error.code);
+        return r.value;
+      };
+      let state = await advance("game.status");
+      while (state.tick + 60 < state.replay.endTick)
+        state = await advance("game.step", {
+          count: Math.min(600, state.replay.endTick - state.tick - 60),
+        });
+      return state.replay.endTick - state.tick;
+    });
+    assert.equal(left, 60);
+  }
   await button(page, "播放").click();
   await state(page, "ended");
   const end = await scene(page, "game.status");
@@ -274,6 +307,11 @@ async function verifyReplay(page, id, width, height) {
         race.player.place === 1 &&
         race.player.penalty === 0,
     );
+  } else if (id === "heliograph") {
+    const run = await scene(page, "survey.state");
+    assert.equal(run.phase, "report");
+    assert.ok(run.distance > 80000 && run.contacts >= 44 && !run.recoveries && !run.practice);
+    assert.ok(run.stationData.every((s) => s.signal === 1));
   } else if (id === "veilward") {
     const ward = await scene(page, "ward.state");
     assert.equal(ward.phase, "victory");

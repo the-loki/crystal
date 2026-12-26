@@ -106,6 +106,10 @@ async function record(name, { write, read }) {
   assert.equal((await write("game.step", { count: 2 })).tick, 2);
   let state;
   switch (name) {
+    case "heliograph":
+      state = "survey.state";
+      await write("survey.input", { action: { type: "launch" } });
+      break;
     case "veilward":
       state = "ward.state";
       await write("ward.input", { action: { type: "start" } });
@@ -161,6 +165,7 @@ async function follow(name, { tape, state, value }, tools) {
     assert.ok(start.paused && start.tick === 0);
     assert.deepEqual(start.replay, { active: true, endTick: tape.endTick });
     const [action, args] = {
+      heliograph: ["survey.input", { action: { type: "camera" } }],
       veilward: ["ward.input", { action: { type: "jump" } }],
       saltline: ["race.control", { action: "recover" }],
       pinball: ["pinball.input", { key: "left", down: true }],
@@ -184,9 +189,70 @@ async function follow(name, { tape, state, value }, tools) {
   });
 }
 
+async function landscape({ read, write, debug }) {
+  const grid = await read("terrain.stats");
+  const ring = await debug("terrain.ring", { level: grid.levels - 1 });
+  assert.ok(ring.span >= 32000 && ring.spacing === grid.spacing * 2 ** (grid.levels - 1));
+  assert.ok((await write("terrain.refresh")).scheduled);
+  for (const name of ["terrain.shadows", "terrain.pit"]) {
+    const before = await read(`${name}.stats`);
+    const {
+      origin: [x, z],
+      span,
+    } = await debug(`${name}.tile`, { index: 0 });
+    assert.ok(span > 0 && before.vram > 0);
+    assert.ok((await write(`${name}.refresh`, { bounds: [x, z, x + 1, z + 1] })).dirty >= 1);
+  }
+  const { maxLevel } = await read("terrain.relief.stats");
+  const query = { uv: [0.25, 0.25], level: maxLevel };
+  const { requested } = await debug("terrain.relief.probe", query);
+  await write("terrain.relief.request", { ids: [requested] });
+  await write("terrain.relief.retry");
+  assert.equal((await write("terrain.relief.settle")).failed, 0);
+  assert.equal((await debug("terrain.relief.probe", query)).id, requested);
+  assert.equal((await write("terrain.relief.invalidate")).resident, 1);
+  assert.equal((await read("partition.stats")).total, 1024);
+  assert.equal((await debug("partition.list", { limit: 5 })).items.length, 5);
+  const { position } = await read("survey.state");
+  assert.equal((await read("stage.shadows.stats")).feedbackErrors, 0);
+  assert.ok((await read("stage.shadows.probe", { position })).inside);
+  assert.equal((await write("stage.shadows.budget", { maxWrites: 8 })).maxWrites, 8);
+  assert.ok((await write("stage.shadows.invalidate")).scheduled);
+  assert.ok((await read("stage.clouds.stats")).valid);
+  assert.equal((await write("stage.clouds.set", { steps: 28 })).steps, 28);
+  await cloudTransmission({ read, write });
+}
+
+async function cloudTransmission({ read, write }) {
+  assert.ok((await read("stage.clouds.shadow.stats")).ready);
+  assert.equal((await write("stage.clouds.shadow.set", { strength: 0.55 })).strength, 0.55);
+}
+
+async function localCapture({ read, write, debug }) {
+  assert.ok((await read("stage.local.stats")).valid);
+  assert.equal((await debug("stage.local.sample", { face: 3, x: 8, y: 8 })).rgba.length, 4);
+  assert.equal((await write("stage.local.configure", { strength: 0.8 })).strength, 0.8);
+  assert.ok((await write("stage.local.invalidate")).scheduled);
+}
+
 async function play(name, { write, read, debug }) {
   const step = (count = 1) => write("game.step", { count });
-  if (name === "veilward") {
+  if (name === "heliograph") {
+    const tools = { read, write, debug };
+    assert.equal((await read("survey.state")).phase, "flight");
+    assert.equal((await read("survey.chart")).length, 6);
+    assert.equal((await read("survey.trials")).length, 4);
+    assert.ok((await read("survey.ui")).sprites > 0);
+    await landscape(tools);
+    await localCapture(tools);
+    const at = { x: 2048, z: 8470 };
+    const { surface } = await read("survey.ground", at);
+    await debug("survey.jump", { ...at, y: surface + 128, heading: 0.1 });
+    await step(4);
+    assert.ok((await read("survey.state")).practice);
+    assert.ok((await debug("survey.stats")).map.triangles > 0);
+    await stage(tools);
+  } else if (name === "veilward") {
     const { hero, phase } = await read("ward.state");
     assert.equal(phase, "play");
     const { id } = await read("ward.foe", { slot: 0 });
@@ -215,10 +281,8 @@ async function play(name, { write, read, debug }) {
     assert.ok(run.player.speed > 12 && run.camera === 1);
     assert.equal((await debug("race.car", { index: 0 })).telemetry.wheels.length, 4);
     assert.ok((await debug("race.stats")).visible > 0);
-    assert.ok((await read("stage.local.stats")).valid);
-    assert.equal((await debug("stage.local.sample", { face: 3, x: 8, y: 8 })).rgba.length, 4);
-    assert.equal((await write("stage.local.configure", { strength: 0.8 })).strength, 0.8);
-    assert.ok((await write("stage.local.invalidate")).scheduled);
+    await localCapture({ read, write, debug });
+    await cloudTransmission({ read, write });
     await stage({ read, write, debug });
   } else if (name === "pinball") {
     assert.ok((await read("pinball.state")).power > 0);

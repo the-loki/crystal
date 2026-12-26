@@ -8,15 +8,15 @@ import { buildExamples, scenes } from "./examples.mjs";
 import { geometryMetrics, transfers, versusClassic } from "./profile-geometry.mjs";
 import { serve } from "./server.mjs";
 
-const games = ["saltline", "veilward"];
+const games = ["saltline", "veilward", "heliograph"];
 const geometryModes = ["classic", "default", "full"];
 const frames = 120,
   warmup = 60;
 
 export function replayStart(tape, geometryScene) {
   assert.equal(tape?.hz, 60, "Expected a 60 Hz gameplay replay");
-  // Sample near clusters on the second cliff road and during the bridge encounter.
-  const ratio = geometryScene === "saltline" ? 0.63 : geometryScene === "veilward" ? 0.32 : 0.52;
+  // Sample near the coastal cliff, during the bridge encounter and on the pass up to the ridge.
+  const ratio = { saltline: 0.63, veilward: 0.32, heliograph: 0.306 }[geometryScene] ?? 0.52;
   const start = Math.round(tape.endTick * ratio);
   assert.ok(
     Number.isSafeInteger(tape.endTick) && start >= warmup && start + frames < tape.endTick,
@@ -42,11 +42,13 @@ export function options(args, available = scenes()) {
     (![...geometryModes, "compare"].includes(geometry) ||
       !names.every((name) => games.includes(name)))
   )
-    throw Error("Expected --geometry classic|default|full|compare with saltline or veilward");
+    throw Error(
+      "Expected --geometry classic|default|full|compare with saltline, veilward or heliograph",
+    );
   const settings = geometry ? { names, geometry } : { names };
   if (resolution === undefined) return settings;
   if (!["native", "quality"].includes(resolution) || !names.every((name) => games.includes(name)))
-    throw Error("Expected --profile native|quality with saltline or veilward");
+    throw Error("Expected --profile native|quality with saltline, veilward or heliograph");
   return { ...settings, resolution, viewport: { width: 2560, height: 1440 } };
 }
 
@@ -110,6 +112,19 @@ export function summarize(rows) {
 }
 
 export function workload(name, start, end) {
+  if (name === "heliograph") {
+    for (const state of [start, end])
+      assert.ok(
+        state.phase === "flight" &&
+          !state.practice &&
+          !state.flight.grounded &&
+          !state.flight.crashed,
+        "Expected a live survey flight",
+      );
+    const distance = [start.distance, end.distance];
+    assert.ok(distance[1] > distance[0], "The aircraft did not advance");
+    return { workload: "flight", leg: [start.leg, end.leg], distance };
+  }
   if (name === "saltline") {
     assert.ok(start.phase === "race" && end.phase === "race", "Expected active racing");
     const distance = [start.player.distance, end.player.distance];
@@ -162,7 +177,7 @@ async function exercise({ name, tower, frames, warmup, tape, startTick, geometry
   const { hz } = await invoke("game.status");
   const count = hz / 60;
   const next = () => new Promise((resolve) => requestAnimationFrame(resolve));
-  const game = name === "saltline" ? "race" : "ward";
+  const game = { saltline: "race", veilward: "ward", heliograph: "survey" }[name];
   async function snapshot(scene) {
     if (geometry === "default") {
       await invoke("stage.geometry.settle");

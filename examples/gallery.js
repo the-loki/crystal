@@ -67,6 +67,21 @@ const scenes = [
       ["veilward-clear", "破晓"],
     ],
   },
+  {
+    subtitle: "HELIOGRAPH",
+    genre: "3D 飞行探索",
+    desc: "掠过盐湖，穿越风暴脊和风门峡。同步六座观测站，在巨环中央见证日全食。",
+    tech: "1,024 km² 连续地形 · 虚拟纹理 · 体积云",
+    images: [
+      ["heliograph", "起飞"],
+      ["heliograph-lake", "盐湖负荷站"],
+      ["heliograph-erg", "鸣沙海"],
+      ["heliograph-summit", "风暴脊"],
+      ["heliograph-ravine", "风门峡"],
+      ["heliograph-wheel", "旋井矿区"],
+      ["heliograph-corona", "日全食"],
+    ],
+  },
 ];
 
 document.querySelector("#total").textContent = String(scenes.length).padStart(2, "0");
