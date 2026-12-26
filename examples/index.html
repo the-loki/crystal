@@ -48,9 +48,12 @@
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 2a1 1 0 0 1 1.5-.9l13 8a1 1 0 0 1 0 1.8l-13 8A1 1 0 0 1 4 18Z"/></svg>
           进入游戏
         </a>
-        <button type="button" class="screens" aria-haspopup="dialog">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="8" cy="9.5" r="1.4"/><path d="m3 18 5-4 3 2 5-6 6 6"/></svg>
-          查看实机截图
+        <button type="button" class="watch" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9a9 9 0 1 1 .2 6M3 4v5h5"/><path d="M10 8.5v7l5.5-3.5Z" fill="currentColor" stroke="none"/></svg>
+          通关回放
+        </button>
+        <button type="button" class="screens" aria-haspopup="dialog" aria-label="查看实机截图" title="查看实机截图">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8a2 2 0 0 1 2-2h3l2-3h6l2 3h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z"/><circle cx="12" cy="12.8" r="4.2"/></svg>
         </button>
       </div>
       <noscript>请启用 JavaScript 以切换示例和运行游戏。</noscript>
@@ -78,7 +81,7 @@
     <span class="requirement">运行游戏需要 WebGPU</span>
     <span class="tech" id="tech"></span>
   </footer>
-  <dialog aria-labelledby="caption">
+  <dialog id="photos" aria-labelledby="caption">
     <div class="bar">
       <p id="caption" aria-live="polite"></p>
       <button type="button" class="round" aria-label="关闭截图"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
@@ -89,6 +92,35 @@
       <span id="slide"></span>
       <button type="button" class="round" data-dir="1" aria-label="下一张"><svg aria-hidden="true"><use href="#next"/></svg></button>
     </div>
+  </dialog>
+  <dialog id="player" aria-label="通关回放">
+    <div class="stage">
+      <div class="watch-message">
+        <p id="watch-note" role="status"></p>
+        <button type="button" class="retry">重试</button>
+      </div>
+    </div>
+    <button type="button" class="exit" aria-label="退出回放" title="退出回放 (Esc)" aria-keyshortcuts="Escape">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg>
+    </button>
+    <h2 id="film"><span></span> <span id="film-state" role="status">通关回放</span></h2>
+    <div class="transport">
+      <button type="button" class="toggle" aria-label="播放" aria-keyshortcuts="Space">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path class="pause-icon" d="M6 4h4v16H6zm8 0h4v16h-4z"/>
+          <path class="play-icon" d="M6 3v18l15-9z"/>
+        </svg>
+      </button>
+      <button type="button" class="step" aria-label="单步" title="单步 (→)" aria-keyshortcuts="ArrowRight">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v14l11-7z" fill="currentColor" stroke="none"/><path d="M19 5v14" stroke-width="2.4"/></svg>
+      </button>
+      <button type="button" class="again" aria-label="重播" title="重播 (R)" aria-keyshortcuts="R">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9a9 9 0 1 1 .2 6M3 4v5h5"/></svg>
+      </button>
+      <progress aria-label="回放进度" max="1" value="0"></progress>
+      <span class="time"><span>0:00</span> / <span>0:00</span></span>
+    </div>
+    <a class="challenge" href="./momiji/">亲自挑战<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#next"/></svg></a>
   </dialog>
 </body>
 </html>

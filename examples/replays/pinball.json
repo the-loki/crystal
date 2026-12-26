@@ -1,0 +1,45 @@
+{
+  "scene": "pinball/v2",
+  "seed": 76,
+  "hz": 120,
+  "plugins": ["physics", "pinball", "particles", "matsuri", "controls"],
+  "events": [
+    {
+      "tick": 1,
+      "inputs": [
+        {
+          "key": "launch",
+          "down": true
+        }
+      ]
+    },
+    {
+      "tick": 97,
+      "inputs": [
+        {
+          "key": "launch",
+          "down": false
+        }
+      ]
+    },
+    {
+      "tick": 1052,
+      "inputs": [
+        {
+          "key": "right",
+          "down": true
+        }
+      ]
+    },
+    {
+      "tick": 1064,
+      "inputs": [
+        {
+          "key": "right",
+          "down": false
+        }
+      ]
+    }
+  ],
+  "endTick": 1273
+}

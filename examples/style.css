@@ -116,8 +116,7 @@ header a svg {
   width: 17px;
   height: 17px;
 }
-header a:hover,
-.screens:hover {
+header a:hover {
   color: var(--gold);
 }
 main {
@@ -220,24 +219,39 @@ h1 {
   margin: 1.55em 0 1.75em;
 }
 .actions {
-  gap: clamp(20px, 2.4vw, 42px);
+  gap: clamp(8px, 1vw, 16px);
   white-space: nowrap;
 }
 .actions > * {
+  justify-content: center;
   font-size: 14px;
   gap: 9px;
-  min-height: 46px;
+  height: 54px;
+  border-radius: 7px;
   letter-spacing: 0.06em;
 }
+.actions button {
+  border: 1px solid #fff7;
+  background: rgba(var(--base), 0.58);
+}
+:where(.actions) button:hover {
+  color: var(--gold);
+  border-color: currentColor;
+}
+.actions .watch {
+  width: 146px;
+  font-weight: 600;
+}
+.actions .screens {
+  aspect-ratio: 1;
+  flex: none;
+}
 .actions .play {
-  justify-content: center;
   color: #191713;
   background: var(--gold);
   font-weight: 700;
   font-size: 16px;
   width: 168px;
-  height: 54px;
-  border-radius: 7px;
   letter-spacing: 0.13em;
   transition:
     background 0.2s,
@@ -401,6 +415,244 @@ dialog .switcher,
   min-width: 72px;
   font-variant-numeric: tabular-nums;
 }
+html:has(#player[open]) {
+  overflow: hidden;
+}
+#player {
+  --inset: clamp(12px, 3.5vw, 68px);
+  --bar: clamp(66px, 8.2vh, 86px);
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  background: rgb(var(--base));
+  grid-template:
+    "stage stage stage stage" minmax(0, 1fr)
+    "exit film transport challenge" var(--bar)
+    / auto auto 1fr auto;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+#player[open] {
+  display: grid;
+}
+.stage {
+  grid-area: stage;
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+.stage iframe {
+  display: block;
+  border: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+#player[data-state="loading"] iframe {
+  opacity: 0;
+}
+.watch-message {
+  position: absolute;
+  inset: 50% 12px auto;
+  transform: translateY(-50%);
+  margin: 0;
+  color: var(--gold);
+  text-align: center;
+  letter-spacing: 0.08em;
+}
+#film {
+  grid-area: film;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: #e0dedb;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+#film span:first-child {
+  color: var(--gold);
+  margin-right: 0.55em;
+  font:
+    800 21px "Noto Serif CJK SC",
+    "Songti SC",
+    "SimSun",
+    serif;
+}
+#film-state {
+  display: inline-block;
+  min-width: 4.5em;
+}
+#player button,
+.challenge {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+#player button:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+#player button:focus-visible,
+#player a:focus-visible {
+  outline-offset: 2px;
+}
+#player .retry {
+  display: none;
+}
+#player[data-state="failed"] .retry {
+  display: grid;
+  border: 1px solid var(--gold);
+  border-radius: 7px;
+  margin: 0 auto;
+  width: 110px;
+}
+#player[data-state="ended"] .again {
+  color: var(--gold);
+  box-shadow: inset 0 0 0 1px var(--gold);
+}
+#player button:enabled:hover {
+  color: var(--gold);
+  background: #fff1;
+}
+#player .exit {
+  grid-area: exit;
+  margin: 0 12px 0 var(--inset);
+  border: 1px solid #fff6;
+}
+.challenge {
+  grid-area: challenge;
+  grid-auto-flow: column;
+  width: auto;
+  padding: 0 18px;
+  gap: 9px;
+  margin-right: var(--inset);
+  background: var(--gold);
+  color: #12191e;
+  border-radius: 7px;
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+.challenge:hover {
+  background: white;
+}
+.challenge svg {
+  width: 18px;
+  stroke-width: 2;
+}
+.transport {
+  grid-area: transport;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 5px;
+  margin: 0 clamp(24px, 4vw, 88px);
+}
+#player .toggle {
+  background: var(--gold);
+  color: #12191e;
+}
+#player .toggle:enabled:hover {
+  background: #fff;
+  color: #12191e;
+}
+.toggle svg {
+  fill: currentColor;
+  stroke: none;
+}
+.pause-icon,
+[data-state="playing"] .play-icon {
+  display: none;
+}
+[data-state="playing"] .pause-icon {
+  display: block;
+}
+.transport .time {
+  font:
+    14px / 1 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: #a7acb1;
+  white-space: nowrap;
+}
+.time > :first-child {
+  color: #fff9ee;
+}
+.transport progress {
+  appearance: none;
+  border: none;
+  border-radius: 2px;
+  overflow: hidden;
+  background: #fff3;
+  accent-color: var(--gold);
+  height: 4px;
+  min-width: 0;
+  flex: 1 1 0;
+  margin: 0 13px;
+}
+.transport progress::-webkit-progress-bar {
+  background: transparent;
+}
+.transport progress::-webkit-progress-value {
+  background: var(--gold);
+}
+.transport progress::-moz-progress-bar {
+  background: var(--gold);
+}
+@media (max-width: 539px), (max-width: 760px) and (min-height: 521px) {
+  #player {
+    grid-template:
+      "exit film challenge" 60px
+      "stage stage stage" minmax(0, 1fr)
+      "transport transport transport" 62px
+      / auto 1fr auto;
+    padding-top: env(safe-area-inset-top);
+  }
+}
+@media (max-width: 760px) {
+  #player {
+    --inset: 12px;
+  }
+  #player .exit {
+    margin-right: 8px;
+    border: 0;
+  }
+  #film {
+    letter-spacing: 0.03em;
+    font-size: 12px;
+  }
+  #film span:first-child {
+    font-size: 18px;
+    margin-right: 0.2em;
+  }
+  .challenge {
+    font-size: 13px;
+    padding: 0 11px;
+    gap: 5px;
+  }
+  .transport {
+    gap: 0;
+    margin: 0 14px;
+  }
+  .transport .time {
+    font-size: 12px;
+  }
+  .transport progress {
+    margin: 0 10px 0 5px;
+  }
+}
+@media (min-width: 540px) and (max-width: 760px) and (max-height: 520px) {
+  #film-state {
+    display: none;
+  }
+}
+@media (max-height: 520px) {
+  #player {
+    --bar: 54px;
+  }
+}
 @media (max-width: 1050px) {
   body {
     --gutter: 5vw;
@@ -490,11 +742,15 @@ dialog .switcher,
   }
   .actions > * {
     font-size: 13px;
+    height: 48px;
+    gap: 6px;
   }
   .actions .play {
-    height: 48px;
     width: min(44vw, 165px);
     font-size: 15px;
+  }
+  .actions .watch {
+    width: min(35vw, 133px);
   }
   .switcher {
     gap: 9px;
@@ -539,6 +795,13 @@ dialog .switcher,
   }
 }
 @media (max-width: 360px) {
+  .actions > * {
+    height: 44px;
+    gap: 4px;
+  }
+  .actions .play {
+    font-size: 14px;
+  }
   .edition {
     display: none;
   }
