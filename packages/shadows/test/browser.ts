@@ -931,3 +931,53 @@ export async function checkWorldShadowDiagnostics(device: GPUDevice) {
     await world.destroy();
   }
 }
+
+export async function checkGrazingShadowContact(device: GPUDevice) {
+  const world = scene(device, { pageSize: 64, maxLevel: 0, capacity: 1 });
+  const { ground, obstacle } = world;
+  obstacle.shadowOnly = true;
+  // At a 4:1 sun angle a blocker 5 cm above the plane casts 20 cm sideways.
+  // Move that contact patch through sub-texel phases of the fixed light grid.
+  const settings = { sunDirection: [4, 0, -1] as const, shadowBias: 0.000001 };
+  try {
+    for (const sunDirection of [
+      [4, 0, -1],
+      [11, -3, -1],
+      [18, -4, -1],
+      [7, 4, -1],
+    ] as const) {
+      const angle = { ...settings, sunDirection };
+      const lit = await world.paint(false, [ground], angle);
+      const bare = await world.paint(true, [ground], angle);
+      for (let x = 18; x < 46; x++) {
+        const p = 32 * 256 + x * 4;
+        check(Math.abs(lit[p] - bare[p]) <= 1, "Low sun caused receiver acne");
+      }
+    }
+    const lit = await world.paint(false, [ground], settings);
+    for (let i = -5; i <= 5; i++) {
+      obstacle.instances[0].model.set(matrix(0.2 + i / 32, 0, 0.8, 0.72, 1));
+      const shaded = await world.paint(true, [ground, obstacle], settings);
+      const p = center + i * 4;
+      check(lit[p] - shaded[p] > 58, "Grazing-angle bias erased contact shadow");
+    }
+  } finally {
+    await world.destroy();
+  }
+}
+
+export async function checkVirtualShadowSamplerBudget(device: GPUDevice) {
+  const pass = new VirtualShadows({ pageSize: 32, maxLevel: 0 }).create(device);
+  try {
+    const material = device.createBindGroupLayout({
+      entries: Array.from({ length: device.limits.maxSamplersPerShaderStage }, (_, binding) => ({
+        binding,
+        visibility: GPUShaderStage.FRAGMENT,
+        sampler: {},
+      })),
+    });
+    device.createPipelineLayout({ bindGroupLayouts: [pass.layout, material] });
+  } finally {
+    pass.destroy?.();
+  }
+}
