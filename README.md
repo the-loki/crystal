@@ -72,10 +72,11 @@ node --conditions=crystal scripts/agent.mjs tidelight --write --debug
 pnpm check
 pnpm size
 pnpm bench
+pnpm bench:examples
 pnpm audit
 pnpm test:browser
 pnpm test:examples
 pnpm test:agent
 ```
 
-`pnpm check` 包含 Biome、共享可空泛型规则、TypeScript、单元测试、ESM 构建和隔离的消费者类型检查。后三个浏览器命令需要 Chromium 和可用的 WebGPU 适配器。若本机缺少 Chromium，可用 `pnpm exec playwright-core install chromium` 单独安装。参见[验证环境、范围与数据口径](docs/testing.md)。
+`pnpm check` 包含 Biome、共享可空泛型规则、TypeScript、单元测试、ESM 构建和隔离的消费者类型检查。`pnpm bench:examples` 和后三个浏览器验证命令需要 Chromium 和可用的 WebGPU 适配器。若本机缺少 Chromium，可用 `pnpm exec playwright-core install chromium` 单独安装。参见[验证环境、范围与数据口径](docs/testing.md)。

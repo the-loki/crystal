@@ -16,6 +16,7 @@
     "test:consumer": "node --test scripts/consumer.mjs",
     "test:gpu": "node scripts/test-gpu.mjs",
     "bench": "node scripts/bench.mjs",
+    "bench:examples": "node scripts/profile.mjs",
     "size": "node scripts/size.mjs",
     "test:browser": "node scripts/test-browser.mjs",
     "examples": "node scripts/examples.mjs",
