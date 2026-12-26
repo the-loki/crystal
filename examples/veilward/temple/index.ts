@@ -89,8 +89,6 @@ export function createTemple(
     platform(site);
     causeway(site);
     engrave(site);
-    shrines(site);
-    animated.push(clock(site));
     sentinels(site);
     meridian(site);
     thresholds(site);
@@ -102,6 +100,12 @@ export function createTemple(
     growth(site);
     drift(site);
     animated.push(lamps(site));
+    // Let the gates and arcades establish depth before filling the skyline.
+    // Preserve planting order because the grove seeds each instance in sequence.
+    animated.push(clock(site));
+    const ivy: Plant[] = [];
+    shrines({ ...site, plants: ivy });
+    plants.unshift(...ivy);
     stats.batches = batches.length;
     stats.plants = plants.length;
     if (memory) {

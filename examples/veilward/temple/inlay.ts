@@ -199,12 +199,10 @@ export function engrave(site: Site) {
     stone.drum([0, -0.22, z], 2.477, 0.456, chalk, 2.477, 96);
   }
   astrolabe(stone, f, courts[1].z);
-  site.add("timber", planks.finish());
-  site.add("slate", mapStone(stone.finish(), 3.11));
-  site.add("bronze", f.finish());
-  site.add(
-    "bronze",
-    compass(),
-    courts.map(({ z }) => transform([0, 0, z])),
-  );
+  // The walkable slab already casts the footprint of all four shallow reliefs.
+  site.add("timber", planks.finish()).castShadow = false;
+  site.add("slate", mapStone(stone.finish(), 3.11)).castShadow = false;
+  site.add("bronze", f.finish()).castShadow = false;
+  const centers = courts.map(({ z }) => transform([0, 0, z]));
+  site.add("bronze", compass(), centers).castShadow = false;
 }

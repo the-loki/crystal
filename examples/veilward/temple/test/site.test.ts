@@ -588,3 +588,27 @@ test("Ruined meridian ribs frame the upper sanctuary and its curved steps end ou
   assert.ok(tiers.size >= 4);
   scene.destroy();
 });
+
+test("The gatehouse occludes the skyline before the tower roofs reach the fragment shader", () => {
+  const { renderer, art, surfaces } = stage();
+  const scene = createTemple(renderer, art);
+  const roofs = scene.batches.filter(({ pbr }) => pbr && surfaces.get(pbr) === 704);
+  const gate = roofs.findIndex(({ instances }) =>
+    instances.some(({ model }) => Math.abs(model[14] - 16.4) < 0.1),
+  );
+  const skyline = roofs.findIndex(({ instances }) => instances.some(({ model }) => model[14] > 90));
+  assert.ok(gate >= 0 && gate < skyline);
+  scene.destroy();
+});
+
+test("Only the solid walkway casts the shadow of the thin pavement and inlaid decking", () => {
+  const { renderer, art, surfaces } = stage();
+  const scene = createTemple(renderer, art);
+  for (const { pbr, castShadow } of scene.batches) {
+    if (!pbr) continue;
+    const kind = surfaces.get(pbr);
+    if (kind === 700) assert.ok(castShadow);
+    if (kind === 708 || kind === 709) assert.equal(castShadow, false);
+  }
+  scene.destroy();
+});
