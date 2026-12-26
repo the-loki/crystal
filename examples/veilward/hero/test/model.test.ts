@@ -1,0 +1,146 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { transformPoint, type Vec3 } from "@crystal/geometry";
+import type { DynamicMesh, Mesh, MeshData, Renderer } from "@crystal/renderer";
+import { Memory } from "@crystal/resources";
+import { createHero, heroSockets, heroSurfaceWGSL } from "../index.ts";
+
+function stage(fail = Infinity) {
+  const meshes = new Map<Mesh, MeshData>();
+  let active = 0,
+    uploads = 0;
+  function upload(data: MeshData) {
+    if (meshes.size === fail) throw new Error("budget");
+    const mesh: Mesh = {
+      destroy() {
+        meshes.delete(mesh);
+      },
+    };
+    meshes.set(mesh, data);
+    return mesh;
+  }
+  const renderer: Pick<Renderer, "createMesh" | "createMaterial" | "createDynamicMesh"> = {
+    createMesh: upload,
+    createDynamicMesh(data) {
+      const mesh = upload(data);
+      return Object.assign(mesh, {
+        write(vertices: Float32Array) {
+          assert.equal(vertices.length, data.vertices.length);
+          assert.ok(vertices.every(Number.isFinite));
+          uploads++;
+        },
+      }) as DynamicMesh;
+    },
+    createMaterial(options = {}) {
+      assert.ok(options.variant && options.variant >= 400 && options.variant < 500);
+      active++;
+      return {
+        destroy() {
+          active--;
+        },
+        masked: false,
+        maskRevision: 0,
+        invalidateMask() {},
+      };
+    },
+  };
+  return {
+    meshes,
+    renderer,
+    get active() {
+      return active;
+    },
+    get uploads() {
+      return uploads;
+    },
+  };
+}
+
+test("Joint meshes and animated cloth retain anatomical scale and have a bounded draw count", () => {
+  const test = stage();
+  const hero = createHero(test.renderer);
+  const stance = { position: [0, 0, 0] as Vec3, yaw: 0, time: 0 };
+  assert.deepEqual(hero.update(stance), heroSockets(stance));
+  assert.ok(hero.batches.length <= 24);
+  assert.ok(heroSurfaceWGSL.includes("materialVariant"));
+  let low = Infinity,
+    high = -Infinity,
+    triangles = 0;
+  for (const { mesh, instances, pbr, surface } of hero.batches) {
+    assert.ok(pbr && surface === "custom");
+    const data = test.meshes.get(mesh);
+    assert.ok(data);
+    assert.ok(data.vertices.every(Number.isFinite));
+    for (const { model } of instances) {
+      triangles += data.indices.length / 3;
+      for (let i = 0; i < data.vertices.length; i += 12) {
+        const v = data.vertices;
+        const p = transformPoint(model, [v[i], v[i + 1], v[i + 2]]);
+        low = Math.min(low, p[1]);
+        high = Math.max(high, p[1]);
+        const length = Math.hypot(v[i + 3], v[i + 4], v[i + 5]);
+        assert.ok(Math.abs(length - 1) < 0.0001);
+      }
+    }
+  }
+  assert.ok(Math.abs(low) < 0.012, `sole ${low}`);
+  assert.ok(high > 1.815 && high < 1.918, `crown ${high}`);
+  assert.equal(hero.stats.triangles, triangles);
+  assert.ok(triangles >= 100000 && triangles <= 450000, `triangles ${triangles}`);
+  const before = test.uploads;
+  const action = { ...stance, time: 1, speed: 5.7 };
+  assert.deepEqual(hero.update(action), heroSockets(action));
+  assert.ok(test.uploads > before);
+  hero.destroy();
+  hero.destroy();
+  assert.equal(test.active, 0);
+  assert.equal(test.meshes.size, 0);
+  assert.throws(() => hero.update(stance));
+});
+
+test("Allocation failure disposes completed armor and material uploads", () => {
+  const test = stage(3);
+  assert.throws(() => createHero(test.renderer), /budget/);
+  assert.equal(test.active, 0);
+  assert.equal(test.meshes.size, 0);
+});
+
+test("Mantle settles below its clasp without stretching through a dash or running cycle", () => {
+  const test = stage();
+  const hero = createHero(test.renderer);
+  for (const action of ["dodge", "run", "jump", "attack1", "attack2", "attack3"] as const) {
+    const pose = hero.update({ position: [0, 0, 0], yaw: 0, time: 0.54, action, phase: 0.54 });
+    const batch = hero.batches[hero.batches.length - 1];
+    const cloth = test.meshes.get(batch.mesh)?.vertices;
+    assert.ok(cloth);
+    let low = Infinity,
+      high = -Infinity;
+    for (let i = 0; i < cloth.length; i += 12) {
+      const [, y] = transformPoint(batch.instances[0].model, [
+        cloth[i],
+        cloth[i + 1],
+        cloth[i + 2],
+      ]);
+      low = Math.min(low, y);
+      high = Math.max(high, y);
+    }
+    assert.ok(low > 0.022 && low < pose.chest[1] - 0.29, `${action} hem ${low}`);
+    assert.ok(high < pose.chest[1] + 0.46, `${action} clasp ${high}`);
+  }
+  hero.destroy();
+});
+
+test("Cloth vertices respect the host RAM budget even when a later upload fails", () => {
+  const test = stage();
+  const memory = new Memory({ ram: 100000 });
+  const hero = createHero(test.renderer, memory);
+  assert.equal(memory.usage().ram.used, hero.stats.clothBytes);
+  assert.throws(() => createHero(test.renderer, memory));
+  hero.destroy();
+  assert.equal(memory.status().count, 0);
+  assert.equal(test.meshes.size, 0);
+  assert.equal(test.active, 0);
+  const failed = stage(3);
+  assert.throws(() => createHero(failed.renderer, memory), /budget/);
+  assert.equal(memory.status().count, 0);
+});
