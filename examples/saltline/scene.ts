@@ -1,7 +1,7 @@
 import { type Engine, type Frame, ResourceScope } from "@crystal/engine";
 import { createGrove, floraSurfaceWGSL } from "@crystal/flora";
 import { transform, type Vec3 } from "@crystal/geometry";
-import { interpolatePose, vehicleState } from "@crystal/physics";
+import { interpolatePose, interpolateWheels, vehicleState } from "@crystal/physics";
 import { type Library, loadScenery } from "@crystal/scenery";
 import { createStage, type Resolution, type Stage } from "@crystal/scenery/stage";
 import { daylight } from "@crystal/sky";
@@ -120,11 +120,10 @@ function scenery(engine: Engine<RaceInput>, art: Library, stage: Stage) {
       const time = Math.max(0, frame.time - lag);
       const poses = s.cars.map((id) => interpolatePose(world, id, alpha));
       for (const [i, car] of cars.entries()) {
-        const state = world.get(s.cars[i], vehicleState);
         const base = poses[i];
         car.update(
           transform(base.position, base.rotation),
-          state?.wheels,
+          interpolateWheels(world, s.cars[i], alpha),
           drivers[i].brake,
           drivers[i].boost,
         );

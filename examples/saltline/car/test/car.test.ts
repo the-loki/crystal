@@ -264,3 +264,115 @@ test("Generated vertex frames and triangle addresses are valid for both detail l
   hero.destroy();
   rival.destroy();
 });
+
+test("Mirrored splitter and diffuser trim meet without internal tube caps along the center plane", () => {
+  for (const lod of ["hero", "rival"] as const) {
+    const device = recorder();
+    const car = createCar(device, { lod });
+    try {
+      let caps = 0;
+      for (const { vertices: v, indices } of device.meshes) {
+        for (let i = 0; i < indices.length; i += 3) {
+          const a = indices[i] * 12,
+            b = indices[i + 1] * 12,
+            c = indices[i + 2] * 12;
+          if (
+            v[a + 1] < 0.2 &&
+            Math.abs(v[a + 2]) > 2.25 &&
+            Math.max(Math.abs(v[a]), Math.abs(v[b]), Math.abs(v[c])) < 0.000002
+          )
+            caps++;
+        }
+      }
+      assert.equal(caps, 0, lod);
+    } finally {
+      car.destroy();
+    }
+  }
+});
+
+// Barycentric ray intersections on a coordinate plane.
+function hits({ vertices: v, indices }: MeshData, axis: number, y: number, z: number) {
+  const row = (axis + 1) % 3,
+    col = (axis + 2) % 3;
+  const depths: number[] = [];
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = indices[i] * 12,
+      b = indices[i + 1] * 12,
+      c = indices[i + 2] * 12;
+    const ay = v[a + row] - v[c + row],
+      az = v[a + col] - v[c + col];
+    const by = v[b + row] - v[c + row],
+      bz = v[b + col] - v[c + col];
+    const py = y - v[c + row],
+      pz = z - v[c + col],
+      area = ay * bz - az * by;
+    if (!area) continue;
+    const u = (py * bz - pz * by) / area,
+      t = (ay * pz - az * py) / area,
+      w = 1 - u - t;
+    if (u > 0 && t > 0 && w > 0) depths.push(u * v[a + axis] + t * v[b + axis] + w * v[c + axis]);
+  }
+  return depths;
+}
+
+function crossings(mesh: MeshData, r: number, angle: number, minimum: number) {
+  return hits(mesh, 0, r * Math.cos(angle), r * Math.sin(angle)).filter((x) => x > minimum).length;
+}
+
+test("The splitter stripe stands clear of the carbon panel along its span", () => {
+  const device = recorder(),
+    car = createCar(device);
+  const carbon = device.meshes[device.variants.indexOf(301)];
+  const gold = device.meshes[device.variants.indexOf(304)];
+  try {
+    for (const x of [-0.61, -0.38, 0.02, 0.43, 0.61]) {
+      const y = 0.136 + 0.027 * (x / 0.906) ** 4;
+      const front = Math.max(...hits(carbon, 2, x, y));
+      const stripe = Math.max(...hits(gold, 2, x, y));
+      assert.ok(
+        front > 2.2 && stripe - front > 0.001,
+        `Insufficient clearance at ${x}: ${stripe - front}`,
+      );
+    }
+  } finally {
+    car.destroy();
+  }
+});
+
+test("The spoke trunk, fork and polished bevel each present a single surface to the viewer", () => {
+  for (const lod of ["hero", "rival"] as const) {
+    const device = recorder(),
+      car = createCar(device, { lod });
+    const rim = device.meshes[device.variants.indexOf(310)];
+    try {
+      for (const [radius, angle] of [
+        [0.095, -0.031],
+        [0.14, -0.058],
+        [0.16, 0.14],
+        [0.21, 0.168],
+      ]) {
+        assert.equal(crossings(rim, radius, angle, 0.095), 1, `${lod} radius ${radius}`);
+      }
+      assert.equal(crossings(rim, 0.21, 0, 0.095), 0);
+      assert.equal(crossings(rim, 0.068, 0.36, 0.118), 1, "The hub hides the leading bevel");
+      assert.equal(crossings(rim, 0.0505, 0.61, 0.118), 0, "Neighboring spokes clip at the hub");
+      assert.equal(crossings(rim, 0.239, 0.172, 0.125), 0, "Spoke punctures the outer rim");
+    } finally {
+      car.destroy();
+    }
+  }
+});
+
+test("Brake wear bands are part of the rotor surface", () => {
+  const device = recorder(),
+    car = createCar(device);
+  const rotor = device.meshes[device.variants.indexOf(311)];
+  try {
+    for (const radius of [0.118, 0.132, 0.154, 0.182, 0.189]) {
+      assert.equal(crossings(rotor, radius - 0.0001, 0.39, 0.068), 1);
+    }
+  } finally {
+    car.destroy();
+  }
+});

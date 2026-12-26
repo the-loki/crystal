@@ -103,32 +103,45 @@ function tire(kit: Kit) {
 }
 
 function spoke(kit: Kit, angle: number, branch: number) {
-  const n = kit.detail(8, 3);
-  const profile = (u: number, v: number, offset: number): Vec3 => {
-    const r = branch ? mix(0.079, 0.245, u) : mix(0.046, 0.104, u);
-    const width = branch ? mix(0.028, 0.012, u) : mix(0.034, 0.027, u);
-    const theta =
-      angle + (branch ? -0.042 + branch * (0.039 + 0.145 * u * u) + 0.038 * u : -0.042 * u);
-    return polar(
-      0.125 + offset - 0.025 * Math.sin(((r - 0.04) * Math.PI) / 0.21) + 0.007 * (1 - Math.abs(v)),
-      r,
-      theta + (v * width) / r,
-    );
+  const n = kit.detail(14, 6);
+  const root = 0.046,
+    tip = 0.238;
+  const split = Math.floor((n * (0.184 - root)) / (tip - root)) / n;
+  // Each side shares the trunk centerline until the two arms physically separate.
+  const profile = (u: number, v: number, offset = 0): Vec3 => {
+    const r = mix(root, tip, u);
+    const t = Math.max(0, (r - 0.079) / 0.166);
+    const center = angle - 0.042 * Math.min(1, (r - root) / 0.033) + 0.038 * t;
+    const width = mix(0.028, 0.012, t);
+    const fork = r * (0.039 + 0.145 * t * t);
+    const edge = Math.min(0.57 * r, width + fork + 0.004 * (1 - smooth(root, 0.079, r)));
+    const inside = Math.max(0, fork - width);
+    const bevel = edge - 0.42 * width;
+    const y = v <= 1 ? mix(inside, bevel, v) : mix(bevel, edge, v - 1);
+    const centerDepth = 0.125 - 0.025 * Math.sin(((r - 0.04) * Math.PI) / 0.21);
+    const depth = mix(0.12, centerDepth, smooth(0.074, 0.102, r)) - 0.011 * smooth(0.215, tip, r);
+    const ridge = 1 - Math.abs(y - fork) / width;
+    return polar(depth + offset + 0.007 * ridge, r, center + (branch * y) / r);
   };
-  const across = (u: number, v: number) => profile(u, v * 2 - 1, 0);
-  kit.add("rim", surfaceSpoke(n, across, anthracite));
-  for (const d of [-1, 1]) {
-    const edge = (u: number, v: number) => profile(u, d, -0.021 * v);
-    kit.add("rim", surfaceSpoke(n, edge, [0.048, 0.052, 0.065]));
-    if ((branch && d === branch) || !branch) {
-      const bevel = (u: number, v: number) => profile(u, d * (1 - 0.42 * v), 0.0009);
-      kit.add("rim", surfaceSpoke(n, bevel, steel));
-    }
-  }
-}
-
-function surfaceSpoke(n: number, fn: (u: number, v: number) => Vec3, color: Color) {
-  return spokeGrid(n, 2, fn, color);
+  const wall: Color = [0.048, 0.052, 0.065];
+  kit.add("rim", spokeGrid(n, 2, profile, anthracite));
+  kit.add(
+    "rim",
+    spokeGrid(n, 1, (u, v) => profile(u, 1 + v), steel),
+  );
+  kit.add(
+    "rim",
+    spokeGrid(n, 1, (u, v) => profile(u, 2, -0.021 * v), wall),
+  );
+  kit.add(
+    "rim",
+    spokeGrid(
+      Math.round(n * (1 - split)),
+      1,
+      (u, v) => profile(mix(split, 1, u), 0, -0.021 * v),
+      wall,
+    ),
+  );
 }
 
 function alloy(kit: Kit) {
@@ -174,7 +187,6 @@ function alloy(kit: Kit) {
   disc(kit, "rim", [0.137, 0, 0], 0.021, 0.005, ink, sides);
   for (let i = 0; i < 5; i++) {
     const a = (tau * i) / 5;
-    spoke(kit, a, 0);
     for (const d of [-1, 1]) spoke(kit, a, d);
     disc(kit, "rim", polar(0.128, 0.039, a + 0.47), 0.0067, 0.01, steel, 6);
   }
@@ -194,26 +206,63 @@ function alloy(kit: Kit) {
   }
 }
 
+const iron: Color = [0.365, 0.36, 0.352];
+const wear: Color = [0.165, 0.166, 0.16];
+
+function rotorFace(kit: Kit, sides: number) {
+  if (!kit.hero) {
+    disc(kit, "brake", [0.056, 0, 0], 0.193, 0.025, iron, sides);
+    return;
+  }
+  // Embed wear bands in the disc instead of stacking almost coplanar rings.
+  const shape: Vec2[] = [[0.193, 0.0685]];
+  for (const radius of [0.189, 0.182, 0.154, 0.132, 0.118])
+    shape.push([radius + 0.0014, 0.0685], [radius, 0.0685], [radius - 0.0014, 0.0685]);
+  shape.push([0.11, 0.0685]);
+  const face = lathe(shape, sides, (_, v) =>
+    Math.round(v * (shape.length - 1)) % 3 === 2 ? wear : iron,
+  );
+  kit.add("brake", face, transform([0, 0, 0], roll));
+  ring(
+    kit,
+    "brake",
+    [
+      [0, 0.0435],
+      [0.193, 0.0435],
+    ],
+    iron,
+    sides,
+  );
+  ring(
+    kit,
+    "brake",
+    [
+      [0.193, 0.0435],
+      [0.193, 0.0685],
+    ],
+    iron,
+    sides,
+  );
+}
+
 function rotor(kit: Kit) {
-  const sides = kit.detail(84, 30);
-  disc(kit, "brake", [0.056, 0, 0], 0.193, 0.025, [0.365, 0.36, 0.352], sides);
+  const sides = kit.detail(72, 30);
+  rotorFace(kit, sides);
   disc(kit, "brake", [0.071, 0, 0], 0.112, 0.009, [0.074, 0.082, 0.093], sides);
   if (kit.hero) {
-    for (const r of [0.118, 0.132, 0.154, 0.182, 0.189]) {
-      ring(
-        kit,
-        "brake",
-        [
-          [r + 0.0007, 0.0688],
-          [r - 0.0007, 0.0688],
-        ],
-        [0.165, 0.166, 0.16],
-      );
-    }
+    const hole = lathe(
+      [
+        [0.004, -0.0006],
+        [0.004, 0.001],
+        [0, 0.001],
+      ],
+      6,
+      drilled,
+    );
     for (let i = 0; i < 24; i++)
       for (let d = 0; d < 3; d++) {
-        const p = polar(0.0686, 0.128 + d * 0.025, (tau * i) / 24 + d * 0.046);
-        disc(kit, "brake", p, 0.004, 0.0007, drilled, 6);
+        const p = polar(0.0685, 0.128 + d * 0.025, (tau * i) / 24 + d * 0.046);
+        kit.add("brake", hole, transform(p, roll));
       }
   }
   const fire: Color = [0.98, 0.295, 0.012];
