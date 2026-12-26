@@ -1,4 +1,5 @@
 import { corona } from "./corona.ts";
+import { diffuseLookup, transport } from "./transport.ts";
 
 export const medium = /* wgsl */ `
 struct Weather {
@@ -16,6 +17,8 @@ struct Weather {
   key: vec4f,
   profile: vec4f,
   solar: vec4f,
+  optics: vec4f,
+  twilight: vec4f,
 }
 const skyPi=3.141592654;
 const earth=6360.;
@@ -56,65 +59,42 @@ fn skyUV(dir:vec3f)->vec2f {
 }
 `;
 
-export const scattering =
-  medium +
-  /* wgsl */ `
-@group(0) @binding(0) var<uniform> weather: Weather;
+export function scattering(mode: "single" | "dust" | "multiple") {
+  const diffuse = mode === "multiple";
+  const stratified = mode !== "single";
+  return (
+    medium +
+    transport(stratified) +
+    /* wgsl */ `
 @group(0) @binding(1) var airMap:texture_storage_2d<rgba16float,write>;
+${diffuse ? diffuseLookup : ""}
 
-fn profile(h:f32)->vec3f {
-  let k=weather.air.xyz;
-  return k*vec3f(exp(-h/8.),exp(-h/1.2),max(0.,1.-abs(h-25.)/15.));
-}
-
-fn opticalDepth(path:vec3f)->vec3f {
-  return vec3f(.005802,.013558,.0331)*path.x
-    +.00444*path.y + vec3f(.00065,.001881,.000085)*path.z;
-}
-
-// Using height differences avoids subtracting large squared radii at grazing incidence.
-fn heightAt(h:f32,b:f32,d:f32)->f32 {
-  let delta=h*(2.*earth+h)+d*(2.*b+d);
-  return max(0.,delta/(sqrt(earth*earth+delta)+earth));
-}
-
-fn atmosphereEnd(h:f32,b:f32)->f32{
-  return sqrt(b*b+(100.-h)*(2.*earth+h+100.))-b;
-}
-
-fn incoming(h:f32,b:f32)->vec3f {
-  if(b< -sqrt(h*(2.*earth+h))){return vec3f(0);}
-  let distance=atmosphereEnd(h,b);
-  var path=vec3f(0.);
-  for(var i=0;i<10;i++){
-    let at=(f32(i)+.5)/10.;
-    path+=profile(heightAt(h,b,distance*at*at))*(.2*at*distance);
-  }
-  return exp(-opticalDepth(path));
-}
-
-fn scatter(d:vec3f,source:vec4f,tint:vec3f,ground:vec3f)->vec3f {
+fn scatter(d:vec3f,source:vec4f,tint:vec3f,ground:vec3f,radius:f32)->vec3f {
   if((source.w==0.||source.y< -.32)&&all(ground==vec3f(0.))){return vec3f(0);}
   let h=weather.tint.w;
   let b=(earth+h)*d.y;
   let mu=clamp(dot(d,source.xyz),-1.,1.);
-  let ray=vec3f(.005802,.013558,.0331)*(.75*(1.+mu*mu));
-  let aerosol=.003996*cloudPhase(mu,weather.air.w);
+  let ray=rayleigh*(.75*(1.+mu*mu));
+  let phase=cloudPhase(mu,weather.air.w);
+  let aerosol=.003996*phase;
   var distance=atmosphereEnd(h,b);
   if(weather.profile.x>0. && d.y<tangent(h)){
-    let delta=h*(2.*earth+h);
-    distance=delta/max(.000001,-b+sqrt(max(0.,b*b-delta)));
+    distance=groundEnd(h,b);
   }
-  var path=vec3f(0.);
+  let closest=saturate(-b/max(.00001,distance));
+  var path=Path(0.);
   var integral=vec3f(0.);
   for(var i=0;i<24;i++){
     let u=(f32(i)+.5)/24.;
-    let t=distance*u*u;
+    let w=stratify(u,closest);
+    let t=${stratified ? "distance*w.x" : "distance*u*u"};
     let y=heightAt(h,b,t);
-    let step=profile(y)*(distance*(2./24.)*u);
-    let toLight=incoming(y,(earth+h)*source.y+t*mu);
+    let step=profile(y)*(${stratified ? "distance*w.y/24." : "distance*(2./24.)*u"});
+    let along=(earth+h)*source.y+t*mu;
+    let toLight=incoming(y,along,${diffuse ? "radius*earth*weather.optics.x" : "0."});
     let transmission=exp(-opticalDepth(path+step*.5));
-    integral+=transmission*toLight*(ray*step.x+aerosol*step.y);
+    integral+=transmission*toLight*(ray*step.x+aerosol*step.y${stratified ? "+dustScatter*phase*step.w" : ""});
+    ${diffuse ? "integral+=transmission*scatteringDepth(step)*irradiance(y,along)*(4.*skyPi*weather.optics.x);" : ""}
     path+=step;
   }
   return source.w*tint*integral/(4.*skyPi)+ground*exp(-opticalDepth(path));
@@ -136,15 +116,18 @@ fn build(@builtin(global_invocation_id) id:vec3u){
     ground=weather.ground.rgb*(beam/skyPi+weather.ambient.rgb);
   }
   let visible=1.-weather.solar.w;
-  let sun=scatter(d,weather.sun,weather.tint.rgb*visible,ground);
-  let moon=scatter(d,weather.moon,moonColor,vec3f(0.));
-  let twilight=weather.ground.w*vec3f(.002,.004,.011);
+  let sun=scatter(d,weather.sun,weather.tint.rgb*visible,ground,weather.beam.w);
+  let moon=scatter(d,weather.moon,moonColor,vec3f(0.),weather.lunar.w);
+  let fill=weather.twilight.rgb*(.48+.65*exp(-3.9*abs(y-edge)));
+  let twilight=weather.ground.w*vec3f(.002,.004,.011)+fill;
   let rim=(y-edge-.008)/.047;
   let daylight=smoothstep(.0,.64,max(weather.solar.r,weather.solar.b));
   let dusk=daylight*(vec3f(.20,.057,.016)*exp(-rim*rim)+vec3f(.006,.016,.044)*exp(-1.38*abs(y-edge)))*smoothstep(.87,1.,weather.solar.w);
   textureStore(airMap,id.xy,vec4f(sun+moon+twilight+dusk,1.));
 }
-`;
+`
+  );
+}
 
 export const skyShader =
   medium +
@@ -215,6 +198,10 @@ fn skyRadiance(d:vec3f)->vec3f{
   if(a.ambient.w>0.){
     let field=stars(d,pixel,78.)+stars(d,pixel,157.)*.55;
     bodies+=12.*a.ambient.w*field*smoothstep(.025,.28,d.y);
+  }
+  if(a.optics.x>0.){
+    let edge=select(0.,tangent(a.tint.w),a.profile.x>0.);
+    bodies*=mix(1.,smoothstep(edge-halfPixel,edge+halfPixel,d.y),a.optics.x);
   }
   return air+sky.a*bodies;
 }
