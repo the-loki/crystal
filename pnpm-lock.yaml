@@ -386,6 +386,9 @@ importers:
       '@crystal/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@crystal/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
       '@crystal/environment':
         specifier: workspace:*
         version: link:../../packages/environment
@@ -458,12 +461,6 @@ importers:
       '@crystal/abilities':
         specifier: workspace:*
         version: link:../../packages/abilities
-      '@crystal/agent':
-        specifier: workspace:*
-        version: link:../../packages/agent
-      '@crystal/ao':
-        specifier: workspace:*
-        version: link:../../packages/ao
       '@crystal/audio':
         specifier: workspace:*
         version: link:../../packages/audio
@@ -473,36 +470,21 @@ importers:
       '@crystal/engine':
         specifier: workspace:*
         version: link:../../packages/engine
-      '@crystal/environment':
-        specifier: workspace:*
-        version: link:../../packages/environment
       '@crystal/example-sound':
         specifier: workspace:*
         version: link:../sound
       '@crystal/flora':
         specifier: workspace:*
         version: link:../flora
-      '@crystal/fog':
-        specifier: workspace:*
-        version: link:../../packages/fog
       '@crystal/geometry':
         specifier: workspace:*
         version: link:../../packages/geometry
-      '@crystal/gpu':
-        specifier: workspace:*
-        version: link:../../packages/gpu
       '@crystal/input':
         specifier: workspace:*
         version: link:../../packages/input
       '@crystal/lights':
         specifier: workspace:*
         version: link:../../packages/lights
-      '@crystal/physics':
-        specifier: workspace:*
-        version: link:../../packages/physics
-      '@crystal/reflections':
-        specifier: workspace:*
-        version: link:../../packages/reflections
       '@crystal/renderer':
         specifier: workspace:*
         version: link:../../packages/renderer
@@ -515,18 +497,9 @@ importers:
       '@crystal/sky':
         specifier: workspace:*
         version: link:../../packages/sky
-      '@crystal/taa':
-        specifier: workspace:*
-        version: link:../../packages/taa
-      '@crystal/textures':
-        specifier: workspace:*
-        version: link:../../packages/textures
       '@crystal/ui':
         specifier: workspace:*
         version: link:../../packages/ui
-      '@crystal/view':
-        specifier: workspace:*
-        version: link:../../packages/view
 
   packages/2d:
     dependencies:

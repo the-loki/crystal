@@ -1,0 +1,173 @@
+import { type Engine, type Frame, ResourceScope } from "@crystal/engine";
+import { createGrove, floraSurfaceWGSL } from "@crystal/flora";
+import type { Vec3 } from "@crystal/geometry";
+import { type Library, loadScenery } from "@crystal/scenery";
+import { createStage, type Resolution, type Stage } from "@crystal/scenery/stage";
+import { frameCamera } from "./camera.ts";
+import { cast, finishing } from "./cast.ts";
+import { clamp } from "./combat/path.ts";
+import { projectiles } from "./combat/projectiles.ts";
+import { warnings } from "./combat/threats.ts";
+import { type Encounter, impact, sound, type Turn, ward } from "./combat/world.ts";
+import { templeAssets } from "./content.ts";
+import type { WardInput } from "./controls/index.ts";
+import { createFoes, foeSurfaceWGSL } from "./foes/index.ts";
+import { combatSurfaceWGSL, createCombatFX } from "./fx/index.ts";
+import { createHero, heroSurfaceWGSL } from "./hero/index.ts";
+import { conditions, lanterns, weather } from "./lighting.ts";
+import { createRain, rainSurfaceWGSL, thunder } from "./rain/index.ts";
+import { createSeals, sealSurfaceWGSL } from "./seals/index.ts";
+import { createTemple, templeSurfaceWGSL } from "./temple/index.ts";
+import { createWild, wildSurfaceWGSL } from "./wild/index.ts";
+
+const surfaces = [
+  heroSurfaceWGSL,
+  foeSurfaceWGSL,
+  templeSurfaceWGSL,
+  floraSurfaceWGSL,
+  wildSurfaceWGSL,
+  rainSurfaceWGSL,
+  combatSurfaceWGSL,
+  sealSurfaceWGSL,
+].join("\n");
+type Game = Engine<WardInput>;
+function valley(game: Game, stage: Stage, art: Library) {
+  const memory = game.resources,
+    { renderer } = stage.view,
+    { device } = game.surface;
+  return ResourceScope.build((scope) => {
+    const temple = scope.own(createTemple(renderer, art, { device, memory }));
+    const wild = scope.own(createWild(renderer, art, { device, memory }));
+    const grove = scope.own(
+      createGrove(renderer, [...temple.plants, ...wild.plants], {
+        device,
+        memory,
+        wind: 0.38,
+        detail: 0.78,
+      }),
+    );
+    const seals = scope.own(createSeals(renderer, { memory }));
+    const fixed = [...temple.batches, ...wild.batches];
+    function update(s: Encounter, eye: Vec3, time: number) {
+      temple.update(eye, time);
+      wild.update(eye, time);
+      grove.update(eye, time);
+      const opened = (tick: number) => (tick < 0 ? 0 : clamp((time * 60 - tick) / 51));
+      const visible = s.phase !== "title";
+      seals.update(eye, time, visible ? [opened(s.courtClear), opened(s.spanClear)] : [1, 1]);
+      return [...fixed, ...grove.batches, ...seals.batches];
+    }
+    function stats() {
+      return { wild: wild.stats, temple: temple.stats, grove: grove.stats, seals: seals.stats };
+    }
+    return { stats, update };
+  });
+}
+
+function production(game: Game, stage: Stage, art: Library) {
+  const world = game.world,
+    memory = game.resources,
+    { device } = game.surface;
+  const { view } = stage,
+    { renderer } = view;
+  return ResourceScope.build((scope) => {
+    const valleyScene = scope.own(valley(game, stage, art));
+    const hero = scope.own(createHero(renderer, memory));
+    const foes = scope.own(createFoes(renderer));
+    const rain = scope.own(createRain(renderer, { device, memory }));
+    const effects = scope.own(createCombatFX(renderer, { memory }));
+    let previous = -1,
+      cut = "",
+      revision = -1;
+    function step(step: Turn) {
+      const s = world.singleton(ward);
+      if (s.revision !== revision) {
+        effects.reset();
+        revision = s.revision;
+      }
+      if (s.phase === "title") return;
+      const time = step.tick * step.dt;
+      if (thunder(time)) sound(step, "thunder");
+      effects.step({
+        time,
+        ...cast(world, time, 1),
+        hits: Array.from(step.events.read(impact), (e) => e.value),
+        projectiles: projectiles(world),
+        warnings: warnings(world, s),
+      });
+    }
+    function draw(frame: Frame) {
+      const s = world.singleton(ward);
+      const alpha = game.inspect().paused ? 1 : frame.alpha;
+      const time = Math.max(0, frame.time + (alpha - 1) / game.hz);
+      const actors = cast(world, time, alpha);
+      const { camera, target } = frameCamera(s, actors.hero, frame.width / frame.height, alpha);
+      const key = `${s.revision}.${finishing(s) ? "play" : s.phase}`;
+      const resetHistory = key !== cut || Math.abs(time - previous) > 0.125;
+      const batches = valleyScene.update(s, camera.position, time);
+      const sockets = hero.update(actors.hero);
+      const enemies = foes.update(actors.foes);
+      rain.update(camera.position, target, time, 0.72);
+      effects.update(camera.position, time);
+      batches.push(...hero.batches, ...foes.batches, ...rain.batches, ...effects.batches);
+      stage.render(frame, {
+        ...conditions(s, actors),
+        camera,
+        time,
+        batches,
+        lights: lanterns(s, actors, sockets.tip),
+        resetHistory,
+      });
+      cut = key;
+      previous = time;
+      return { heads: enemies.map((e) => e.head), camera, time };
+    }
+    async function stats() {
+      const { instances, batches, visible, uploadedBytes, occluded, occlusionLevels } =
+        await renderer.readStats();
+      return {
+        instances,
+        batches,
+        visible,
+        uploadedBytes,
+        occluded,
+        occlusionLevels,
+        ...valleyScene.stats(),
+        effects: effects.stats,
+        hero: hero.stats,
+        foes: foes.stats,
+        rain: rain.stats,
+        invertedDepth: renderer.temporalInputs().invertedDepth,
+        lights: await stage.lights.readStats(),
+        assets: art.stats,
+      };
+    }
+    return { step, draw, stats };
+  });
+}
+
+export function createScene(
+  game: Game,
+  resolution: Resolution,
+  blur: boolean,
+  progress: (value: number) => void,
+) {
+  return ResourceScope.load(async (scope) => {
+    const memory = game.resources;
+    const stage = scope.own(
+      createStage(game.surface, memory, {
+        invertedDepth: true,
+        sky: weather,
+        resolution,
+        indirect: 0.91,
+        surfaceWGSL: surfaces,
+        motion: { mode: blur ? "half" : "off", shutter: 0.25, maxRadius: 9 },
+      }),
+    );
+    const art = scope.own(
+      await loadScenery(game.surface.device, stage.view.renderer, memory, templeAssets, progress),
+    );
+    const show = scope.own(production(game, stage, art));
+    return { step: show.step, draw: show.draw, stats: show.stats, operations: stage.operations() };
+  });
+}

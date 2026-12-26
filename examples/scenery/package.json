@@ -4,12 +4,14 @@
   "type": "module",
   "exports": {
     ".": "./index.ts",
-    "./stage": "./stage.ts"
+    "./stage": "./stage.ts",
+    "./mount": "./mount.ts"
   },
   "dependencies": {
     "@crystal/agent": "workspace:*",
     "@crystal/ao": "workspace:*",
     "@crystal/core": "workspace:*",
+    "@crystal/engine": "workspace:*",
     "@crystal/environment": "workspace:*",
     "@crystal/fog": "workspace:*",
     "@crystal/gltf": "workspace:*",

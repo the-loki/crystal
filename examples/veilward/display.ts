@@ -1,0 +1,58 @@
+import type { World } from "@crystal/core";
+import type { Vec3 } from "@crystal/geometry";
+import { project } from "./camera.ts";
+import { clamp, distance } from "./combat/path.ts";
+import { combatant, unit, ward } from "./combat/world.ts";
+import type { Menu } from "./controls/bindings.ts";
+import type { HudState } from "./hud/layout.ts";
+
+export function display(
+  world: World,
+  heads: Vec3[],
+  matrix: Float32Array,
+  width: number,
+  height: number,
+  time: number,
+  menu: Menu,
+): HudState {
+  const s = world.singleton(ward);
+  const hero = combatant(world, s.hero);
+  const meter = hero.kit.resources;
+  const { phase, stage, hud, elapsed, kills, deaths, best, combo, message } = s;
+  const targets: HudState["targets"][number][] = [];
+  for (const [slot, id] of s.foes.entries()) {
+    const foe = combatant(world, id);
+    const lock = s.target === id,
+      boss = slot === 5;
+    if (phase !== "play" || foe.body.dead >= 0) continue;
+    if (!lock && distance(hero.body, foe.body) > (boss ? 22 : 12.5)) continue;
+    const at = heads[slot];
+    const spot = project(matrix, [at[0], at[1] + 0.45, at[2]]);
+    if (!spot || spot.x < 0.027 || spot.x > 0.973 || spot.y < 0 || spot.y > 0.91) continue;
+    targets.push({ x: spot.x * width, y: spot.y * height, health: unit(foe), lock, boss });
+  }
+  return {
+    ...menu,
+    phase,
+    stage,
+    hud,
+    time,
+    elapsed,
+    combo,
+    best,
+    kills,
+    deaths,
+    message,
+    targets,
+    health: unit(hero),
+    energy: meter.energy * 0.01,
+    stamina: meter.stamina * 0.01,
+    flasks: meter.flasks,
+    damage: clamp(1 - (s.tick - hero.body.hurt) / 27),
+    parry: clamp(1 - (s.tick - s.riposte) / 32),
+    flash: clamp((s.expires - s.tick) / 18),
+    ...(stage === "warden" && {
+      boss: { health: unit(combatant(world, s.foes[5])), stage: s.fury ? 2 : 1 },
+    }),
+  };
+}

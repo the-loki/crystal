@@ -106,6 +106,10 @@ async function record(name, { write, read }) {
   assert.equal((await write("game.step", { count: 2 })).tick, 2);
   let state;
   switch (name) {
+    case "veilward":
+      state = "ward.state";
+      await write("ward.input", { action: { type: "start" } });
+      break;
     case "saltline":
       state = "race.state";
       await write("race.drive", { gas: 1, brake: 0, left: 0, handbrake: false, boost: false });
@@ -157,6 +161,7 @@ async function follow(name, { tape, state, value }, tools) {
     assert.ok(start.paused && start.tick === 0);
     assert.deepEqual(start.replay, { active: true, endTick: tape.endTick });
     const [action, args] = {
+      veilward: ["ward.input", { action: { type: "jump" } }],
       saltline: ["race.control", { action: "recover" }],
       pinball: ["pinball.input", { key: "left", down: true }],
       momiji: ["garden.reset", {}],
@@ -181,7 +186,26 @@ async function follow(name, { tape, state, value }, tools) {
 
 async function play(name, { write, read, debug }) {
   const step = (count = 1) => write("game.step", { count });
-  if (name === "saltline") {
+  if (name === "veilward") {
+    const { hero, phase } = await read("ward.state");
+    assert.equal(phase, "play");
+    const { id } = await read("ward.foe", { slot: 0 });
+    const [player, guard] = await read("ability.state", { entities: [hero.id, id] });
+    assert.equal(player.value.resources.health, 100);
+    assert.ok(guard.value.skills.includes("strike"));
+    const skill = { entity: hero.id, skill: "jump" };
+    assert.ok((await debug("ability.explain", skill)).ready);
+    assert.ok((await write("ability.use", skill)).queued);
+    await step(20);
+    assert.ok((await read("ward.state")).hero.y > 1);
+    await write("ward.input", { action: { type: "move", left: 0, forward: 1 } });
+    await step(185);
+    assert.equal((await read("ward.state")).stage, "court");
+    const threats = await debug("ward.threats");
+    assert.ok(Array.isArray(threats.warnings));
+    assert.ok((await debug("ward.stats")).visible > 0);
+    await stage({ read, write, debug });
+  } else if (name === "saltline") {
     assert.equal((await read("race.state")).phase, "countdown");
     await write("race.control", { action: "camera" });
     await write("race.look", { yaw: 0.14, pitch: 0.08 });

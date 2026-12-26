@@ -1,6 +1,6 @@
-import { createEngine, type Engine } from "@crystal/engine";
+import type { Engine } from "@crystal/engine";
 import { createPhysicsWorker, physicsSystem } from "@crystal/physics";
-import type { Resolution } from "@crystal/scenery/stage";
+import { mount, type Screen } from "@crystal/scenery/mount";
 import { createRaceAudio } from "./audio/index.ts";
 import { raceOperations } from "./commands.ts";
 import { controls } from "./controls.ts";
@@ -8,18 +8,7 @@ import { createHud } from "./hud/index.ts";
 import { driving, type RaceInput, startGrid } from "./race.ts";
 import { createScene } from "./scene.ts";
 
-function progress(value: number) {
-  const meter = document.querySelector("progress"),
-    output = document.querySelector("output");
-  if (meter) meter.value = Math.round(100 * value);
-  if (output) output.value = `正在装载赛道　${Math.round(value * 100)}%`;
-}
-async function install(
-  engine: Engine<RaceInput>,
-  canvas: HTMLCanvasElement,
-  resolution: Resolution,
-  blur: boolean,
-) {
+async function install(engine: Engine<RaceInput>, { canvas, resolution, blur, progress }: Screen) {
   const grid = startGrid(engine.world);
   const solver = await createPhysicsWorker(new URL("./physics-worker.js", import.meta.url), {
     ...grid.physics,
@@ -57,49 +46,4 @@ async function install(
   });
   engine.use(controls(engine, canvas, hud.hit, menu));
 }
-async function main() {
-  const canvas = document.querySelector("canvas");
-  if (!canvas) throw Error("No game surface");
-  const params = new URLSearchParams(location.search);
-  const engine = await createEngine<RaceInput>(canvas, {
-    hz: 60,
-    seed: 317,
-    maxSteps: 8,
-    gpuTiming: params.has("gpuTiming"),
-    memory: { ram: 512 * 1024 ** 2, vram: 1700 * 1024 ** 2 },
-  });
-  const resize = () => {
-    engine.resize(innerWidth, innerHeight, Math.min(2, devicePixelRatio));
-    if (document.documentElement.dataset.ready && engine.inspect().paused) void engine.render();
-  };
-  try {
-    resize();
-    const level = params.get("resolution");
-    await install(
-      engine,
-      canvas,
-      level === "quality" || level === "balanced" || level === "performance" ? level : "native",
-      params.get("motion") !== "off",
-    );
-    await engine.render();
-    Object.assign(window, { crystal: engine.connect(["read", "write", "debug"]) });
-    document.documentElement.dataset.ready = "true";
-    if (!params.has("paused")) engine.start();
-    window.addEventListener("resize", resize);
-    window.addEventListener("pagehide", (e) => {
-      if (e.persisted) return;
-      window.removeEventListener("resize", resize);
-      void engine.dispose();
-    });
-  } catch (error) {
-    await engine.dispose();
-    throw error;
-  }
-}
-
-main().catch((error) => {
-  const output = document.querySelector("output");
-  if (output) output.value = "载入失败。请使用支持 WebGPU 的浏览器并检查本地游戏素材。";
-  document.querySelector("progress")?.remove();
-  console.error(error);
-});
+mount(317, "正在装载赛道", install);
