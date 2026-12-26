@@ -65,5 +65,8 @@ export class ClusterPlan {
       order[count++] = id;
     }
     this.ids = order.subarray(0, count);
+    // Error determines admission. Read winners in the archive's parent order so
+    // successive sibling pairs can share a single decoded block.
+    if (missing) this.ids.sort();
   }
 }
