@@ -201,8 +201,13 @@ test("Gate bursts replay deterministically, and finish paper clears without cove
         const snap = stats();
         assert.ok(snap.stats.shards > 52);
         assert.equal(snap.stats.waves, 1);
+        const shards = fx.batches.find((batch) => renderer.variants.get(batch.pbr) === 36);
+        assert.ok(shards);
+        assert.equal(!!shards.transparent, false, "Crossing charge shards must resolve by depth");
+        assert.equal(shards.castShadow, false);
         const pulse = fx.batches.find((b) => renderer.variants.get(b.pbr) === 38);
-        const mesh = renderer.geometry.get(pulse?.mesh);
+        assert.ok(pulse?.transparent);
+        const mesh = renderer.geometry.get(pulse.mesh);
         assert.ok(mesh && mesh.indices.length >= 84);
         for (let i = 0; i < mesh.vertices.length; i += 12) {
           const r = Math.hypot(mesh.vertices[i], mesh.vertices[i + 2]);
@@ -233,6 +238,18 @@ test("Gate bursts replay deterministically, and finish paper clears without cove
     assert.equal(fx.stats.waves, 0);
     await game.step(72);
     assert.ok(view().length > 0 && fx.stats.paper > 100);
+    const paper = fx.batches.find((batch) => renderer.variants.get(batch.pbr) === 37);
+    assert.ok(paper);
+    assert.equal(!!paper.transparent, false, "Overlapping confetti needs per-pixel depth");
+    assert.equal(paper.castShadow, false);
+    assert.ok(paper.instances.every((item) => item.emissive === 1));
+    await game.step(163);
+    view();
+    assert.ok(fx.stats.paper > 0);
+    assert.ok(
+      paper.instances.some(({ model }) => Math.hypot(model[0], model[1], model[2]) < 0.046),
+      "Spent paper must shrink away",
+    );
     assert.equal(fx.stats.dropped, 0);
     game.send({ type: "restart" });
     await game.step();

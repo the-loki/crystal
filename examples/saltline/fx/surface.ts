@@ -73,7 +73,10 @@ if(materialVariant()>=30u&&materialVariant()<=38u){
      }
      if(kind==36u){
        let blade=abs(q.x-.259*q.y)+.416*abs(q.y);
-       alpha=(1.-smoothstep(.351,.595,blade))*(1.-smoothstep(.821,.997,abs(q.y)));
+       let shard=(1.-smoothstep(.351,.595,blade))*(1.-smoothstep(.821,.997,abs(q.y)));
+       if(shard*weight<.36){discard;}
+       light*=.74+.26*weight;
+       alpha=1.;
      }
 
    }

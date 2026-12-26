@@ -25,7 +25,8 @@ function layer(
     pbr,
     instances,
     surface: "custom",
-    transparent: true,
+    // Shards and paper overlap. Their depth must win independently of GPU compaction order.
+    transparent: variant !== 36 && variant !== 37,
     castShadow: false,
     revision: 0,
   };
