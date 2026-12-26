@@ -178,3 +178,12 @@ export async function checkWaterWhitecaps(device: GPUDevice) {
   check(rms(light, 3) === 0 && rms(wide, 3) < 0.01, "Whitecaps appeared in calm or distant water");
   check(rms(gale, 3) > 0.02 && rms(gale, 3) < 0.3, "Wind gusts did not produce isolated whitecaps");
 }
+
+export async function checkWaterShelfTransition(device: GPUDevice) {
+  const front = (grade: number) => `waterBreakers(p,x,y,t,wind,.34,vec2f(-${grade},0.),vec4f(0.))`;
+  const [base, change] = await sample(device, [front(0.028), `${front(0.028)}-${front(0.039)}`]);
+  check(
+    rms(change, 2) < 0.4 * rms(base, 2),
+    "A small change in bed inclination wrapped the crest phase",
+  );
+}

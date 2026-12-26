@@ -36,6 +36,24 @@ function column(x: number, heightAt: HeightAt) {
   return { x, points };
 }
 
+// Only switch diagonals for a depth difference of at least one metre.
+// Signed depths are stored in the last vertex channel with an 80 m range.
+function crossesShelf(vertices: Float32Array, first: number, second: number) {
+  const a = first * 12 + 11,
+    b = second * 12 + 11;
+  // Restrict the switch to submerged shelves in the top two metres.
+  if (
+    vertices[a] < 0.1 ||
+    vertices[a] > 0.125 ||
+    vertices[b + 12] < 0.1 ||
+    vertices[b + 12] > 0.125
+  )
+    return false;
+  const current = Math.abs(vertices[a + 12] - vertices[b]);
+  const alternate = Math.abs(vertices[b + 12] - vertices[a]);
+  return current - alternate > 1 / 80;
+}
+
 // Adjacent columns share their entire edge even when sampled at different pitches.
 function stitch(
   vertices: Float32Array,
@@ -50,7 +68,10 @@ function stitch(
     const a = first + 1 < limit ? vertices[(first + 1) * 12 + 2] : Infinity;
     const b = second + 1 < end ? vertices[(second + 1) * 12 + 2] : Infinity;
     indices[index++] = first;
-    if (a + vertices[first * 12 + 2] <= b + vertices[second * 12 + 2]) {
+    const left = vertices[first * 12 + 2],
+      right = vertices[second * 12 + 2];
+    const across = a === b && left === right && crossesShelf(vertices, first, second);
+    if (!across && a + left <= b + right) {
       indices[index++] = ++first;
       indices[index++] = second;
     } else {
