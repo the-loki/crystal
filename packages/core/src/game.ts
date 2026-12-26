@@ -1,0 +1,206 @@
+import { randomStream, type Tape, type TapeEvent, validateTape } from "./tape.ts";
+import type { Optional } from "./types.ts";
+import { World } from "./world.ts";
+
+const phases = ["input", "update", "physics", "late"] as const;
+export type Phase = (typeof phases)[number];
+
+export interface Step<Input> {
+  readonly world: World;
+  readonly random: () => number;
+  readonly tick: number;
+  readonly dt: number;
+  readonly inputs: readonly Input[];
+}
+
+export interface System<Input> {
+  readonly phase: Phase;
+  run(step: Step<Input>): void;
+}
+
+export interface Plugin<Input = never> {
+  readonly name: string;
+  readonly systems: readonly System<Input>[];
+  readonly requires?: readonly string[];
+  dispose?(): void;
+}
+
+export interface GameOptions {
+  seed?: number;
+  hz?: number;
+  maxSteps?: number;
+}
+
+function count(value: number, label: string) {
+  if (!Number.isSafeInteger(value) || value < 1)
+    throw RangeError(`${label} must be a positive integer`);
+  return value;
+}
+
+export class Game<Input = never> {
+  readonly world = new World();
+  readonly hz: number;
+  readonly maxSteps: number;
+  paused = false;
+  readonly seed: number;
+  #random: () => number;
+  #events: Optional<TapeEvent<Input>[]>;
+  #tick = 0;
+  #stepping = false;
+  #disposed = false;
+  #plugins = new Map<string, Plugin<Input>>();
+  #fraction = 0;
+  #pending: Input[] = [];
+  #systems: System<Input>[] = [];
+
+  constructor(options: GameOptions = {}) {
+    this.seed = options.seed ?? 1;
+    this.#random = randomStream(this.seed);
+    this.hz = count(options.hz ?? 60, "hz");
+    this.maxSteps = count(options.maxSteps ?? 5, "maxSteps");
+  }
+
+  get tick() {
+    return this.#tick;
+  }
+
+  #ready() {
+    if (this.#disposed) throw Error("Game is disposed");
+    if (this.#stepping) throw Error("Cannot change schedule or enter another step during a step");
+  }
+
+  #schedule() {
+    this.#systems = [...this.#plugins.values()].flatMap((p) => p.systems);
+    this.#systems.sort((a, b) => phases.indexOf(a.phase) - phases.indexOf(b.phase));
+  }
+
+  use(plugin: Plugin<Input>) {
+    this.#ready();
+    if (this.#events) throw Error("Cannot change plugins while recording");
+    if (!plugin.name || this.#plugins.has(plugin.name))
+      throw Error(`Invalid or duplicate plugin: ${plugin.name}`);
+    for (const name of plugin.requires ?? []) {
+      if (!this.#plugins.has(name)) throw Error(`${plugin.name} requires ${name}`);
+    }
+    this.#plugins.set(plugin.name, plugin);
+    this.#schedule();
+    return this;
+  }
+
+  unuse(name: string) {
+    this.#ready();
+    if (this.#events) throw Error("Cannot change plugins while recording");
+    for (const plugin of this.#plugins.values()) {
+      if (plugin.requires?.includes(name)) throw Error(`${plugin.name} requires ${name}`);
+    }
+    const plugin = this.#plugins.get(name);
+    if (!plugin) return false;
+    this.#plugins.delete(name);
+    this.#schedule();
+    plugin.dispose?.();
+    return true;
+  }
+
+  dispose() {
+    if (this.#disposed) return;
+    this.#ready();
+    this.#disposed = true;
+    const errors = [];
+    for (const plugin of [...this.#plugins.values()].reverse()) {
+      try {
+        plugin.dispose?.();
+      } catch (error) {
+        errors.push(error);
+      }
+    }
+    this.#plugins.clear();
+    this.#systems = [];
+    this.#pending = [];
+    if (errors.length) throw new AggregateError(errors, "Plugin cleanup failed");
+  }
+
+  inspect() {
+    return {
+      tick: this.#tick,
+      hz: this.hz,
+      paused: this.paused,
+      plugins: [...this.#plugins.keys()],
+      pending: this.#pending.length,
+    };
+  }
+
+  send(input: Input) {
+    this.#ready();
+    this.#pending.push(structuredClone(input));
+  }
+
+  #fresh() {
+    this.#ready();
+    if (this.#tick || this.#pending.length || this.#events) throw Error("A fresh game is required");
+  }
+
+  record(): () => Tape<Input> {
+    this.#fresh();
+    const events: TapeEvent<Input>[] = [];
+    this.#events = events;
+    const plugins = [...this.#plugins.keys()];
+    return () => {
+      this.#ready();
+      if (this.#events !== events) throw Error("Recording stopped");
+      this.#events = undefined;
+      return { seed: this.seed, hz: this.hz, plugins, events, endTick: this.#tick };
+    };
+  }
+
+  replay(tape: Tape<Input>) {
+    this.#fresh();
+    validateTape(tape, this.hz, this.seed, [...this.#plugins.keys()]);
+    for (const { tick, inputs } of tape.events) {
+      const wait = tick - this.#tick - 1;
+      if (wait > 0) this.step(wait);
+      this.#pending = structuredClone(inputs);
+      this.step();
+    }
+    if (tape.endTick > this.#tick) this.step(tape.endTick - this.#tick);
+  }
+
+  step(times = 1) {
+    this.#ready();
+    count(times, "steps");
+    this.#stepping = true;
+    try {
+      for (let i = 0; i < times; i++) {
+        if (this.#events && this.#pending.length)
+          this.#events.push({ tick: this.#tick + 1, inputs: structuredClone(this.#pending) });
+        const frame = {
+          world: this.world,
+          random: this.#random,
+          tick: ++this.#tick,
+          dt: 1 / this.hz,
+          inputs: this.#pending,
+        };
+        this.#pending = [];
+        for (const system of this.#systems) system.run(frame);
+      }
+    } catch (error) {
+      this.paused = true;
+      throw error;
+    } finally {
+      this.#stepping = false;
+    }
+  }
+
+  advance(seconds: number) {
+    this.#ready();
+    const elapsed = seconds * this.hz;
+    if (!Number.isFinite(elapsed) || elapsed < 0 || elapsed > Number.MAX_SAFE_INTEGER)
+      throw RangeError("Invalid elapsed seconds");
+    if (this.paused) return { steps: 0, alpha: this.#fraction, dropped: 0 };
+    const total = this.#fraction + elapsed;
+    const whole = Math.floor(total + 1e-10);
+    this.#fraction = Math.max(0, total - whole);
+    const steps = Math.min(whole, this.maxSteps);
+    if (steps) this.step(steps);
+    return { steps, alpha: this.#fraction, dropped: whole - steps };
+  }
+}
