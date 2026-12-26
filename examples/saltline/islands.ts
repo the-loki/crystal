@@ -154,7 +154,11 @@ export function createIslands(renderer: Renderer, art: Library) {
         { model: transform(), roughness: 0.95 },
       );
     const rock = art.surface("cliff", { normalScale: 0.9 });
-    const reefs = kit.group(art.mesh("cliff-far"), { ...rock, occluder: true });
+    const classic = art.detail === "classic";
+    const reefs = kit.group(art.mesh(classic ? "cliff-far" : "cliff"), {
+      ...rock,
+      occluder: classic,
+    });
     for (const isle of islets.slice(0, 11)) {
       for (let j = 0; j < 11; j++) {
         const angle = j * 2.399;

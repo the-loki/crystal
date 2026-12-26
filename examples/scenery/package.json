@@ -5,15 +5,14 @@
   "exports": {
     ".": "./index.ts",
     "./stage": "./stage.ts",
-    "./mount": "./mount.ts"
+    "./mount": "./mount.ts",
+    "./scans": "./scans.ts"
   },
   "dependencies": {
     "@crystal/agent": "workspace:*",
-    "@crystal/ao": "workspace:*",
     "@crystal/core": "workspace:*",
     "@crystal/engine": "workspace:*",
     "@crystal/environment": "workspace:*",
-    "@crystal/fog": "workspace:*",
     "@crystal/gltf": "workspace:*",
     "@crystal/gpu": "workspace:*",
     "@crystal/lights": "workspace:*",
@@ -22,7 +21,7 @@
     "@crystal/renderer": "workspace:*",
     "@crystal/resources": "workspace:*",
     "@crystal/sky": "workspace:*",
-    "@crystal/taa": "workspace:*",
+    "@crystal/streaming": "workspace:*",
     "@crystal/textures": "workspace:*",
     "@crystal/view": "workspace:*"
   }

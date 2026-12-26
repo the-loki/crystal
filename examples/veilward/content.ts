@@ -117,3 +117,10 @@ export const templeAssets = {
     sha256: "hTi6fVD4ZNDIwLkCU7GTqfgF8LW6pklSpHfwJRh70ew=",
   },
 } as const;
+
+export const templeScan = {
+  name: "rocks",
+  bytes: 10546,
+  sha256: "2WoEuy3Vq3o2s4nuA0q50e7eNIR9ds53/YZBm3Alues=",
+  parts: 6,
+} as const;

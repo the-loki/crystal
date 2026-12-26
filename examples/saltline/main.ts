@@ -8,7 +8,8 @@ import { createHud } from "./hud/index.ts";
 import { driving, type RaceInput, startGrid } from "./race.ts";
 import { createScene } from "./scene.ts";
 
-async function install(engine: Engine<RaceInput>, { canvas, resolution, blur, progress }: Screen) {
+async function install(engine: Engine<RaceInput>, screen: Screen) {
+  const { canvas } = screen;
   const grid = startGrid(engine.world);
   const solver = await createPhysicsWorker(new URL("./physics-worker.js", import.meta.url), {
     ...grid.physics,
@@ -17,7 +18,7 @@ async function install(engine: Engine<RaceInput>, { canvas, resolution, blur, pr
   engine.use(physicsSystem(solver)).use(driving);
   const audio = createRaceAudio(engine);
   engine.use(audio);
-  const scene = await createScene(engine, resolution, progress, blur);
+  const scene = await createScene(engine, screen);
   engine.use({
     name: "saltline.scenery",
     systems: scene.systems,

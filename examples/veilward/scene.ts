@@ -1,15 +1,18 @@
 import { type Engine, type Frame, ResourceScope } from "@crystal/engine";
 import { createGrove, floraSurfaceWGSL } from "@crystal/flora";
 import type { Vec3 } from "@crystal/geometry";
-import { type Library, loadScenery } from "@crystal/scenery";
-import { createStage, type Resolution, type Stage } from "@crystal/scenery/stage";
+import type { Batch } from "@crystal/renderer";
+import type { Library } from "@crystal/scenery";
+import type { Screen } from "@crystal/scenery/mount";
+import { loadScans, type Scans } from "@crystal/scenery/scans";
+import { createStage, type Stage } from "@crystal/scenery/stage";
 import { frameCamera } from "./camera.ts";
 import { cast, finishing } from "./cast.ts";
 import { clamp } from "./combat/path.ts";
 import { projectiles } from "./combat/projectiles.ts";
 import { warnings } from "./combat/threats.ts";
 import { type Encounter, impact, sound, type Turn, ward } from "./combat/world.ts";
-import { templeAssets } from "./content.ts";
+import { templeAssets, templeScan } from "./content.ts";
 import type { WardInput } from "./controls/index.ts";
 import { createFoes, foeSurfaceWGSL } from "./foes/index.ts";
 import { combatSurfaceWGSL, createCombatFX } from "./fx/index.ts";
@@ -64,7 +67,8 @@ function valley(game: Game, stage: Stage, art: Library) {
   });
 }
 
-function production(game: Game, stage: Stage, art: Library) {
+function production(game: Game, stage: Stage, scans: Scans) {
+  const { art } = scans;
   const world = game.world,
     memory = game.resources,
     { device } = game.surface;
@@ -99,6 +103,7 @@ function production(game: Game, stage: Stage, art: Library) {
         warnings: warnings(world, s),
       });
     }
+    let displayed: readonly Batch[] = [];
     function draw(frame: Frame) {
       const s = world.singleton(ward);
       const alpha = game.inspect().paused ? 1 : frame.alpha;
@@ -119,6 +124,7 @@ function production(game: Game, stage: Stage, art: Library) {
       rain.update(camera.position, target, time, 0.72);
       effects.update(camera.position, time);
       batches.push(...hero.batches, ...foes.batches, ...rain.batches, ...effects.batches);
+      displayed = batches;
       stage.render(frame, {
         ...conditions(s, actors),
         camera,
@@ -132,8 +138,15 @@ function production(game: Game, stage: Stage, art: Library) {
       return { heads: enemies.map((e) => e.head), camera, time };
     }
     async function stats() {
-      const { instances, batches, visible, uploadedBytes, occluded, occlusionLevels } =
-        await renderer.readStats();
+      const {
+        instances,
+        batches,
+        visible,
+        visibleByBatch,
+        uploadedBytes,
+        occluded,
+        occlusionLevels,
+      } = await renderer.readStats();
       return {
         instances,
         batches,
@@ -148,18 +161,15 @@ function production(game: Game, stage: Stage, art: Library) {
         rain: rain.stats,
         lights: await stage.lights.readStats(),
         assets: art.stats,
+        geometry: await scans.measure(displayed, visibleByBatch),
       };
     }
     return { step, draw, stats };
   });
 }
 
-export function createScene(
-  game: Game,
-  resolution: Resolution,
-  blur: boolean,
-  progress: (value: number) => void,
-) {
+export function createScene(game: Engine<WardInput>, screen: Screen) {
+  const { resolution, blur } = screen;
   return ResourceScope.load(async (scope) => {
     const memory = game.resources;
     const stage = scope.own(
@@ -171,10 +181,15 @@ export function createScene(
         motion: { mode: blur ? "half" : "off", shutter: 0.25, maxRadius: 9 },
       }),
     );
-    const art = scope.own(
-      await loadScenery(game.surface.device, stage.view.renderer, memory, templeAssets, progress),
+    const scans = scope.own(
+      await loadScans(game.surface.device, memory, stage, templeAssets, templeScan, screen),
     );
-    const show = scope.own(production(game, stage, art));
-    return { step: show.step, draw: show.draw, stats: show.stats, operations: stage.operations() };
+    const show = scope.own(production(game, stage, scans));
+    return {
+      step: show.step,
+      draw: show.draw,
+      stats: show.stats,
+      operations: [...stage.operations(), ...scans.operations],
+    };
   });
 }

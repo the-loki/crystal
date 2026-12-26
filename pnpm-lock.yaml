@@ -380,9 +380,6 @@ importers:
       '@crystal/agent':
         specifier: workspace:*
         version: link:../../packages/agent
-      '@crystal/ao':
-        specifier: workspace:*
-        version: link:../../packages/ao
       '@crystal/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -392,9 +389,6 @@ importers:
       '@crystal/environment':
         specifier: workspace:*
         version: link:../../packages/environment
-      '@crystal/fog':
-        specifier: workspace:*
-        version: link:../../packages/fog
       '@crystal/gltf':
         specifier: workspace:*
         version: link:../../packages/gltf
@@ -419,9 +413,9 @@ importers:
       '@crystal/sky':
         specifier: workspace:*
         version: link:../../packages/sky
-      '@crystal/taa':
+      '@crystal/streaming':
         specifier: workspace:*
-        version: link:../../packages/taa
+        version: link:../../packages/streaming
       '@crystal/textures':
         specifier: workspace:*
         version: link:../../packages/textures
