@@ -66,3 +66,24 @@ export async function checkDiagnostics() {
     gpu.destroy();
   }
 }
+
+export async function checkDeviceStartup() {
+  const gpu = navigator.gpu;
+  let attempts = 0;
+  const original = gpu.requestAdapter.bind(gpu);
+  Object.defineProperty(gpu, "requestAdapter", {
+    configurable: true,
+    value: async (options: GPURequestAdapterOptions) => {
+      attempts++;
+      if (attempts === 1) return null;
+      return original(options);
+    },
+  });
+  try {
+    const surface = await openGPU(new OffscreenCanvas(2, 2));
+    surface.destroy();
+    if (attempts !== 2) throw Error("Transient adapter failure was not handled");
+  } finally {
+    Reflect.deleteProperty(gpu, "requestAdapter");
+  }
+}

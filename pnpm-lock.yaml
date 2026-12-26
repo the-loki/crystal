@@ -194,6 +194,30 @@ importers:
         specifier: 6.0.3
         version: 6.0.3
 
+  examples/pinball:
+    dependencies:
+      '@crystal/2d':
+        specifier: workspace:*
+        version: link:../../packages/2d
+      '@crystal/effects':
+        specifier: workspace:*
+        version: link:../../packages/effects
+      '@crystal/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
+      '@crystal/geometry':
+        specifier: workspace:*
+        version: link:../../packages/geometry
+      '@crystal/physics':
+        specifier: workspace:*
+        version: link:../../packages/physics
+      '@crystal/renderer':
+        specifier: workspace:*
+        version: link:../../packages/renderer
+      '@crystal/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+
   examples/tidelight:
     dependencies:
       '@crystal/2d':

@@ -27,7 +27,11 @@ export async function openGPU(
     throw Error("WebGPU requires browser support and a secure context (HTTPS or localhost)");
   const context = canvas.getContext("webgpu");
   if (!context) throw Error("Cannot bind this canvas to WebGPU");
-  const adapter = await gpu.requestAdapter(options);
+  let adapter = await gpu.requestAdapter(options);
+  if (!adapter) {
+    await new Promise<void>((resolve) => setTimeout(resolve, 100));
+    adapter = await gpu.requestAdapter(options);
+  }
   if (!adapter) throw Error("No compatible WebGPU adapter");
   const device = await adapter.requestDevice();
   const format = gpu.getPreferredCanvasFormat();

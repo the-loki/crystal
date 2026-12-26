@@ -46,22 +46,11 @@ function operations(engine: Engine<Input>, status: () => Snapshot) {
   ];
 }
 
-async function open(canvas: HTMLCanvasElement) {
-  for (let attempt = 0; ; attempt++) {
-    await new Promise(requestAnimationFrame);
-    try {
-      return await createEngine<Input>(canvas, { hz: 60, seed: 11 });
-    } catch (error) {
-      if (attempt || !(error instanceof Error) || !error.message.includes("adapter")) throw error;
-    }
-  }
-}
-
 async function launch() {
   const canvas = document.querySelector("canvas");
   const home = document.querySelector("a");
   if (!canvas || !home) throw new Error("Missing game surface.");
-  const engine = await open(canvas);
+  const engine = await createEngine<Input>(canvas, { hz: 60, seed: 11 });
   const scene = dive(engine.world);
   const ui = new UI();
   const visuals = presentation(engine.surface.device, engine.surface.format, ui);
