@@ -88,3 +88,9 @@ export const coastScan = {
   sha256: "TPGzXNnbQRUFk3Pjpfj4whsIBMIq5QWP6fg8yNWaU6w=",
   parts: 1,
 } as const;
+
+export const ridgeAtlas = {
+  bytes: 118356,
+  unpacked: 204304,
+  sha256: "iNUydQR0NZsdmJARFUMDQWKWkuPYn7c4V1vuUSYfTE4=",
+} as const;
