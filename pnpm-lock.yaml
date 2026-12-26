@@ -239,6 +239,9 @@ importers:
       '@crystal/example-sound':
         specifier: workspace:*
         version: link:../sound
+      '@crystal/fog':
+        specifier: workspace:*
+        version: link:../../packages/fog
       '@crystal/geometry':
         specifier: workspace:*
         version: link:../../packages/geometry
@@ -287,6 +290,9 @@ importers:
       '@crystal/virtual-texture':
         specifier: workspace:*
         version: link:../../packages/virtual-texture
+      '@crystal/volumes':
+        specifier: workspace:*
+        version: link:../../packages/volumes
 
   examples/momiji:
     dependencies:

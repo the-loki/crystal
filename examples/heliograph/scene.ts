@@ -105,7 +105,7 @@ export async function installScene(engine: Engine<SurveyInput>, screen: Screen) 
   engine.use({
     name: "heliograph.route",
     requires: ["heliograph.survey", "heliograph.basin"],
-    systems: [{ phase: "late", run: follow }],
+    systems: [{ phase: "late", run: follow }, ...basin.climate.systems],
     operations: surveyOperations(engine, basin, canWarp),
   });
   engine.use(basin.partition);
