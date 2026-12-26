@@ -19,6 +19,8 @@
 
 按住鼠标在画面空白处拖动，可环视自己的车。V 打开声音。触屏可以同时按住转向、踏板和增压键。在曲线入口先对准路面黄色箭头，开过增压门再按空格。赛道采用米和秒，仪表显示公里每小时。默认按画布像素渲染，另有[质量优先](http://127.0.0.1:4173/saltline/?resolution=quality)、[平衡](http://127.0.0.1:4173/saltline/?resolution=balanced)、[性能优先](http://127.0.0.1:4173/saltline/?resolution=performance)三档时域重建。
 
+默认在傍晚发车。低角度阳光沿桥索在路面投出长影。也能选[拂晓](http://127.0.0.1:4173/saltline/?light=dawn)或[日间](http://127.0.0.1:4173/saltline/?light=day)。太阳、云层与调色随时段改变，阴影和车辆反射共用同一片天空。按 `stage.sky.set` 和 `stage.grade.set` 的参数在运行时调整。岩廊的烘焙反弹光仍使用同一套局部探针。
+
 默认在时域重建之后使用[运动模糊](../../docs/motion.md)。仪表在后处理完成后再绘制。可直接[关闭运动模糊试玩](http://127.0.0.1:4173/saltline/?motion=off)，也可通过 `stage.motion.set` 调整快门、采样数或关闭并释放图层。用 `stage.motion.stats` 核对实际分辨率与占用，`stage.motion.sample` 检查像素覆盖率和运动半径。
 
 | 跨海桥                                            | 山崖拱廊                                      | 港口                                              |
