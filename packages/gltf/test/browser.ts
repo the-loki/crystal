@@ -262,6 +262,19 @@ export async function checkPBRAttributeBudget(device: GPUDevice) {
     model.destroy();
   }
   await device.queue.onSubmittedWorkDone();
+  f.doc.materials = [{ alphaMode: "BLEND" }];
+  const pane = await loadGLB(f.build(), { memory, device, renderer });
+  try {
+    const [batch] = pane.batches;
+    verify(
+      batch.transparent && batch.pbr && !batch.pbr.masked,
+      "BLEND did not select transparent rendering",
+    );
+    verify(memory.usage().vram.used - before === 156 + 60 + 48, "BLEND stripped vertex opacity");
+  } finally {
+    pane.destroy();
+  }
+  await device.queue.onSubmittedWorkDone();
   f.doc.materials = [{}, { alphaMode: "MASK" }];
   f.primitives.push({ ...f.primitives[0], material: 1 });
   const mixed = await loadGLB(f.build(), { memory, device, renderer });

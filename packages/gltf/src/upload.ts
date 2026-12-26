@@ -106,11 +106,12 @@ function requiredAttributes({ primitives }: Parsed) {
   const used = new Set<MeshData>();
   for (const {
     mesh,
-    material: { pbr },
+    material: { pbr, transparent },
   } of primitives) {
     if (
       pbr &&
-      ((mesh.tangents && pbr.normal) || (mesh.vertexAlpha && pbr.alphaCutoff !== undefined))
+      ((mesh.tangents && pbr.normal) ||
+        (mesh.vertexAlpha && (transparent || pbr.alphaCutoff !== undefined)))
     )
       used.add(mesh);
   }
@@ -155,7 +156,7 @@ async function uploadParts(
     rigid: Batch[] = [];
   const attributes = requiredAttributes(parsed);
   for (const { mesh: data, skin, nodes, material } of parsed.primitives) {
-    const { image, pbr, ...properties } = material;
+    const { image, pbr, transparent, ...properties } = material;
     const part = meshes.get(data) ?? uploadMesh(options, attributes(data), skin);
     meshes.set(data, part);
     const instances = nodes.map((node) => ({
@@ -163,6 +164,7 @@ async function uploadParts(
       ...properties,
     }));
     const batch: Batch = { mesh: part.mesh, instances, revision: 0 };
+    if (transparent) batch.transparent = true;
     if (!skin) rigid.push(batch);
     for (const source of channels(material)) {
       if (source && !textures.has(source)) textures.set(source, await uploadImage(source, options));

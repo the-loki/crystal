@@ -37,9 +37,20 @@ function emitted(m: RecordData): Vec3 {
   return [strength * r, strength * g, strength * b];
 }
 
+function clearcoat(m: RecordData) {
+  const extensions = object(optional(m.extensions, {}), "material extensions");
+  const coat = object(optional(extensions.KHR_materials_clearcoat, {}), "clearcoat");
+  for (const key of ["clearcoatTexture", "clearcoatRoughnessTexture", "clearcoatNormalTexture"])
+    check(coat[key] === undefined, "clearcoat textures not supported");
+  return {
+    coat: factor(optional(coat.clearcoatFactor, 0)),
+    coatRoughness: factor(optional(coat.clearcoatRoughnessFactor, 0)),
+  };
+}
+
 function maps(m: RecordData, p: RecordData, image: ReturnType<typeof images>, opacity: number) {
   const mode = optional(m.alphaMode, "OPAQUE");
-  check(mode === "OPAQUE" || mode === "MASK", "only OPAQUE and MASK materials supported");
+  check(mode === "OPAQUE" || mode === "MASK" || mode === "BLEND", "unknown alphaMode");
   const alphaCutoff = scalar(m.alphaCutoff, 0.5, "alphaCutoff");
   check(alphaCutoff >= 0, "invalid alphaCutoff");
   const normal = image(m.normalTexture);
@@ -47,7 +58,16 @@ function maps(m: RecordData, p: RecordData, image: ReturnType<typeof images>, op
   const occlusion = image(m.occlusionTexture);
   const emissive = image(m.emissiveTexture);
   const emission = emitted(m);
-  if (!normal && !orm && !occlusion && !emissive && !emission.some(Boolean) && mode !== "MASK")
+  const layer = clearcoat(m);
+  if (
+    !normal &&
+    !orm &&
+    !occlusion &&
+    !emissive &&
+    !emission.some(Boolean) &&
+    !layer.coat &&
+    mode === "OPAQUE"
+  )
     return;
   const normalScale = normal
     ? scalar(object(m.normalTexture, "normal").scale, 1, "normal scale")
@@ -64,6 +84,7 @@ function maps(m: RecordData, p: RecordData, image: ReturnType<typeof images>, op
     emissive,
     emission,
     opacity,
+    ...layer,
     ...(mode === "MASK" ? { alphaCutoff } : {}),
   };
 }
@@ -79,7 +100,14 @@ function material(m: RecordData, image: ReturnType<typeof images>) {
   const roughness = factor(p.roughnessFactor);
   const metallic = factor(p.metallicFactor);
   const pbr = maps(m, p, image, opacity);
-  return { tint, roughness, metallic, image: image(p.baseColorTexture), pbr };
+  return {
+    tint,
+    roughness,
+    metallic,
+    image: image(p.baseColorTexture),
+    pbr,
+    ...(m.alphaMode === "BLEND" ? { transparent: true } : {}),
+  };
 }
 
 export type ParsedMaterial = ReturnType<typeof material>;

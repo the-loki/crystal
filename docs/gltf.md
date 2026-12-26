@@ -77,18 +77,20 @@ export async function installModel<Input>(engine: Engine<Input>, bytes: Uint8Arr
 
 - 底色与自发光图使用 sRGB 视图，法线、金属粗糙度和遮蔽图使用线性视图。相同图片用作多个通道时仍只有一张 GPU 纹理。
 - [金属粗糙度贴图](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#metallic-roughness-material)按 G 粗糙、B 金属采样，分别乘以材质系数。仅在声明 `occlusionTexture` 时使用其 R 通道，可与金属粗糙度共用图片，也可独立设置。
-- [法线贴图](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#additional-textures)使用 `normalTexture.scale`。有顶点法线时保留模型切线。缺失切线或按面补齐法线时，渲染器使用导数近似切线空间，不生成 MikkTSpace 切线。仅当同一网格的任一材质需要法线贴图切线或裁切用的顶点透明度时，才额外上传顶点属性。
+- [法线贴图](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#additional-textures)使用 `normalTexture.scale`。有顶点法线时保留模型切线。缺失切线或按面补齐法线时，渲染器使用导数近似切线空间，不生成 MikkTSpace 切线。仅当同一网格的任一材质需要法线贴图切线或裁切或混合用的顶点透明度时，才额外上传顶点属性。
 - 自发光等于 `emissiveFactor` 乘以线性自发光贴图。支持 [KHR_materials_emissive_strength](https://github.com/KhronosGroup/glTF/blob/main/extensions/2.0/Khronos/KHR_materials_emissive_strength/README.md) 的非负强度系数，默认为 1。大于 1 的亮度可通过线性 HDR 进入[辉光](post.md)。
+- [KHR_materials_clearcoat](https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Khronos/KHR_materials_clearcoat) 支持清漆权重与粗糙度两个标量，按格式规范各自缺省为 0。遇到清漆专用贴图时拒绝加载。
+- BLEND 输出 [透明批次](renderer.md#玻璃和清漆)，底色图 A、基础色系数 A 和顶点色 A 的乘积决定覆盖率。加载器保留模型原始顺序。多个透明几何相叠时，请在绘制前按相机远近排序。
 - [MASK](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#alpha-coverage) 以底色图 A、基础色系数 A 和顶点色 A 相乘，结果小于 `alphaCutoff` 时丢弃片元。默认阈值为 0.5，普通阴影与虚拟阴影采用相同规则。
 
 ## 支持范围
 
-| 数据                                                                                                                    | 支持与限制                                                                                                                                                                                                                                                 |
-| ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [容器与访问器](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html)                                               | GLB 2.0、JSON 和单个内嵌 BIN、常规及交错访问器、显式偏移和步长。拒绝 URI（包括 data URI）、共享内存、稀疏访问器以及不支持的必要扩展。未识别的可选扩展只取核心格式中可用的回退数据。                                                                        |
-| 几何                                                                                                                    | TRIANGLES，按顺序排列或 8、16、32 位无符号索引。位置和法线为浮点 VEC3。缺失法线时按面拆分顶点生成平面法线。TEXCOORD_0 与 COLOR_0 支持浮点或归一化无符号 8、16 位。颜色取线性 RGB，A 单独保留用于裁切，顶点遮蔽系数置 1。TANGENT 支持浮点 VEC4，手性为 ±1。 |
-| [材质](https://github.com/KhronosGroup/glTF/blob/main/specification/2.0/Specification.adoc#metallic-roughness-material) | 支持 OPAQUE 与 MASK。拒绝 BLEND 和使用其他 UV 集的贴图。按双面绘制，使用线性过滤、边缘钳制和单层 PNG 或 JPEG。忽略自定义采样器、单面剔除和纹理变换。依赖重复 UV 或半透明混合的模型需预处理。                                                               |
-| [节点与动画](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#animations)                                      | 保留矩阵或 TRS，按父节点乘局部矩阵组合。平移、缩放采用浮点关键帧，旋转另支持归一化有符号和无符号的 8、16 位数据。支持 STEP、LINEAR 和 CUBICSPLINE。拒绝矩阵节点上的变换动画和形变目标。动画只驱动节点，摄像机、灯光和碰撞体由游戏另行提供。                |
+| 数据                                                                                                                    | 支持与限制                                                                                                                                                                                                                                                       |
+| ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [容器与访问器](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html)                                               | GLB 2.0、JSON 和单个内嵌 BIN、常规及交错访问器、显式偏移和步长。拒绝 URI（包括 data URI）、共享内存、稀疏访问器以及不支持的必要扩展。未识别的可选扩展只取核心格式中可用的回退数据。                                                                              |
+| 几何                                                                                                                    | TRIANGLES，按顺序排列或 8、16、32 位无符号索引。位置和法线为浮点 VEC3。缺失法线时按面拆分顶点生成平面法线。TEXCOORD_0 与 COLOR_0 支持浮点或归一化无符号 8、16 位。颜色取线性 RGB，A 单独保留用于裁切和混合，顶点遮蔽系数置 1。TANGENT 支持浮点 VEC4，手性为 ±1。 |
+| [材质](https://github.com/KhronosGroup/glTF/blob/main/specification/2.0/Specification.adoc#metallic-roughness-material) | 支持 OPAQUE、MASK 和 BLEND。拒绝使用其他 UV 集的贴图。按双面绘制，使用线性过滤、边缘钳制和单层 PNG 或 JPEG。忽略自定义采样器、单面剔除和纹理变换。依赖重复 UV 的模型需预处理。                                                                                   |
+| [节点与动画](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#animations)                                      | 保留矩阵或 TRS，按父节点乘局部矩阵组合。平移、缩放采用浮点关键帧，旋转另支持归一化有符号和无符号的 8、16 位数据。支持 STEP、LINEAR 和 CUBICSPLINE。拒绝矩阵节点上的变换动画和形变目标。动画只驱动节点，摄像机、灯光和碰撞体由游戏另行提供。                      |
 
 ## 资源上限与测试
 

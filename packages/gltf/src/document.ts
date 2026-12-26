@@ -105,7 +105,7 @@ export function readDocument(input: Source, memory: Memory) {
     const required = list(root.extensionsRequired, "extensionsRequired");
     for (const ext of required)
       check(
-        ext === "KHR_materials_emissive_strength",
+        ext === "KHR_materials_emissive_strength" || ext === "KHR_materials_clearcoat",
         `unsupported required extension ${typeof ext === "string" ? ext.slice(0, 128) : ""}`,
       );
     const buffers = list(root.buffers, "buffers");

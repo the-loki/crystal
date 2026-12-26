@@ -281,7 +281,7 @@ test("masked PBR surfaces preserve shared texture roles and independent alpha", 
 
 test("invalid material data or optional vertex channels fail before GPU allocation", () => {
   for (const value of [
-    { alphaMode: "BLEND" },
+    { alphaMode: "UNKNOWN" },
     { alphaMode: "MASK", alphaCutoff: -0.1 },
     { emissiveFactor: [0, 2, 0] },
     { normalTexture: { index: 42 } },
@@ -329,4 +329,42 @@ test("authored glTF tangents keep their handedness and split distinct accessor s
   glb.destroy();
   values[3] = 0;
   assert.throws(() => parseGLB(f.build()), /handedness/);
+});
+
+test("clearcoat factors and blended opacity survive without extra textures", () => {
+  const f = fixture(),
+    key = "KHR_materials_clearcoat";
+  f.doc.extensionsUsed = [key];
+  f.doc.extensionsRequired = [key];
+  const values = { clearcoatFactor: 0.85, clearcoatRoughnessFactor: 0.2 };
+  f.doc.materials = [
+    {
+      alphaMode: "BLEND",
+      pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, 0.5] },
+      extensions: { [key]: values },
+    },
+  ];
+  const glb = parseGLB(f.build());
+  const { material } = glb.primitives[0];
+  assert.equal(material.transparent, true);
+  assert.equal(material.pbr?.opacity, 0.5);
+  assert.equal(material.pbr?.coat, 0.85);
+  assert.equal(material.pbr?.coatRoughness, 0.2);
+  assert.equal(material.pbr?.alphaCutoff, undefined);
+  glb.destroy();
+  for (const bad of [
+    { clearcoatFactor: 2 },
+    { clearcoatRoughnessFactor: -1 },
+    { clearcoatTexture: { index: 0 } },
+    { clearcoatNormalTexture: { index: 0 } },
+    { clearcoatRoughnessTexture: { index: 0 } },
+  ]) {
+    f.doc.materials = [{ extensions: { [key]: bad } }];
+    assert.throws(() => parseGLB(f.build()), /GLB/);
+  }
+  f.doc.materials = [{ extensions: { [key]: { clearcoatFactor: 0.4 } } }];
+  const solid = parseGLB(f.build());
+  assert.equal(solid.primitives[0].material.pbr?.coat, 0.4);
+  assert.equal(solid.primitives[0].material.pbr?.coatRoughness, 0);
+  solid.destroy();
 });
