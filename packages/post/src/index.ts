@@ -16,10 +16,10 @@ export interface PostOptions {
   upscale?: boolean;
 }
 
-function controls(options: PostOptions, values: Float32Array<ArrayBuffer>) {
+function controls(options: PostOptions, values: Float32Array<ArrayBuffer>, hdr: boolean) {
   const {
     bloom = 0,
-    threshold = 0.72,
+    threshold = hdr ? 1 : 0.72,
     exposure = 1,
     saturation = 1,
     contrast = 1,
@@ -52,7 +52,7 @@ function controls(options: PostOptions, values: Float32Array<ArrayBuffer>) {
     sharpness > 1 ||
     bloom < 0 ||
     threshold < 0 ||
-    threshold > 1
+    (!hdr && threshold > 1)
   )
     throw RangeError("Invalid post-processing controls");
   return values;
@@ -71,17 +71,27 @@ function canvas(
     )
   )
     throw RangeError("Invalid scene dimensions");
-  const srgb = format.endsWith("-srgb") ? format : (`${format}-srgb` as GPUTextureFormat);
+  const sample =
+    format === "rgba16float" || format.endsWith("-srgb")
+      ? format
+      : (`${format}-srgb` as GPUTextureFormat);
   const label = "Post scene";
   const group = targets(device, memory, label, [
-    { label, width, height, format, viewFormats: [srgb] },
+    {
+      label,
+      width,
+      height,
+      format,
+      viewFormats: sample === format ? [] : [sample],
+      readable: true,
+    },
   ]);
   const texture = group.textures[0];
   try {
     return {
       texture,
       attachment: texture.createView(),
-      sample: texture.createView({ format: srgb }),
+      sample: texture.createView({ format: sample }),
       destroy: group.destroy,
     };
   } catch (error) {
@@ -92,7 +102,7 @@ function canvas(
 
 export class PostProcessor {
   private readonly device: GPUDevice;
-  private readonly format: GPUTextureFormat;
+  readonly sceneFormat: GPUTextureFormat;
   private readonly gpu: ReturnType<typeof programs>;
   private graph: Optional<ReturnType<typeof plan>>;
   private scene: Optional<ReturnType<typeof canvas>>;
@@ -101,16 +111,20 @@ export class PostProcessor {
   private readonly reservation: Optional<Reservation>;
   private readonly values: Float32Array<ArrayBuffer>;
 
-  constructor(device: GPUDevice, format: GPUTextureFormat, options: { memory?: Memory } = {}) {
+  constructor(
+    device: GPUDevice,
+    format: GPUTextureFormat,
+    options: { memory?: Memory; hdr?: boolean } = {},
+  ) {
     if (!/^(bgra|rgba)8unorm(-srgb)?$/.test(format))
       throw RangeError("Expected an 8-bit RGBA or BGRA display format");
     this.device = device;
-    this.format = format;
+    this.sceneFormat = options.hdr ? "rgba16float" : format;
     this.memory = options.memory;
     this.reservation = this.memory?.reserve("Post settings", { ram: 48, vram: 48 });
     try {
       this.values = new Float32Array(12);
-      this.gpu = programs(device, format);
+      this.gpu = programs(device, format, options.hdr ?? false);
     } catch (error) {
       this.reservation?.release();
       throw error;
@@ -121,7 +135,7 @@ export class PostProcessor {
     const texture = this.scene?.texture;
     if (texture?.width !== width || texture.height !== height) {
       const previous = this.scene;
-      this.scene = canvas(this.device, this.format, width, height, this.memory);
+      this.scene = canvas(this.device, this.sceneFormat, width, height, this.memory);
       this.graph?.destroy();
       this.graph = undefined;
       previous?.destroy();
@@ -130,11 +144,20 @@ export class PostProcessor {
     return this.scene.attachment;
   }
 
+  sourceTexture(): GPUTexture {
+    if (this.destroyed || !this.scene) throw Error("No scene texture");
+    return this.scene.texture;
+  }
+
   render(encoder: GPUCommandEncoder, target: GPUTextureView, options: PostOptions = {}) {
     if (this.destroyed) throw Error("Post processor was destroyed");
     if (!this.scene || target === this.scene.attachment)
       throw Error("Expected separate scene and output views");
-    this.device.queue.writeBuffer(this.gpu.uniform, 0, controls(options, this.values));
+    this.device.queue.writeBuffer(
+      this.gpu.uniform,
+      0,
+      controls(options, this.values, this.sceneFormat === "rgba16float"),
+    );
     const enabled = (options.bloom ?? 0) > 0;
     if (this.graph?.enabled !== enabled) {
       const previous = this.graph;

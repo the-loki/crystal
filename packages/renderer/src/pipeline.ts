@@ -153,6 +153,10 @@ export function pipelines(
   const layout = device.createPipelineLayout({
     bindGroupLayouts: [batch, shadow.layout, maps.layout, ...(material ? [material.layout] : [])],
   });
+  const constants = {
+    srgb: Number(format.endsWith("-srgb")),
+    linearHDR: Number(format === "rgba16float"),
+  };
   function compile(count: number) {
     const forward = device.createRenderPipeline({
       label: "Forward",
@@ -163,7 +167,7 @@ export function pipelines(
         module: mesh,
         entryPoint: "shade",
         targets: [{ format }],
-        constants: { srgb: Number(format.endsWith("-srgb")) },
+        constants,
       },
       depthStencil: { format: "depth24plus", depthWriteEnabled: true, depthCompare: "less" },
     });
@@ -176,7 +180,7 @@ export function pipelines(
         module: sky,
         entryPoint: "skyFragment",
         targets: [{ format }],
-        constants: { srgb: Number(format.endsWith("-srgb")) },
+        constants,
       },
       depthStencil: { format: "depth24plus", depthWriteEnabled: false, depthCompare: "less-equal" },
     });

@@ -33,9 +33,9 @@ function overlay(device: GPUDevice, format: GPUTextureFormat) {
   };
 }
 
-function setup(device: GPUDevice, format: GPUTextureFormat) {
-  const renderer = new Renderer(device, format, { shadowSize: 32 });
-  const post = new PostProcessor(device, format);
+function setup(device: GPUDevice, format: GPUTextureFormat, hdr = false) {
+  const post = new PostProcessor(device, format, { hdr });
+  const renderer = new Renderer(device, post.sceneFormat, { shadowSize: 32 });
   const mesh = renderer.createMesh({
     vertices: new Float32Array(
       [
@@ -56,7 +56,13 @@ function setup(device: GPUDevice, format: GPUTextureFormat) {
     usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
   });
   const drawUI = overlay(device, format);
-  async function paint(settings: PostOptions | false, size = 64, ui = false) {
+  async function paint(
+    settings: PostOptions | false,
+    size = 64,
+    ui = false,
+    emissive = 2,
+    msaa = false,
+  ) {
     const encoder = device.createCommandEncoder();
     const view = target.createView();
     const source = settings === false ? view : post.source(size, size);
@@ -64,9 +70,9 @@ function setup(device: GPUDevice, format: GPUTextureFormat) {
       width: size,
       height: size,
       shadows: false,
-      msaa: false,
+      msaa,
       camera: { position: [0, 0, -1], viewProjection: identity },
-      batches: [{ mesh, instances: [{ model: identity, tint: [1, 0.2, 0.04], emissive: 2 }] }],
+      batches: [{ mesh, instances: [{ model: identity, tint: [1, 0.2, 0.04], emissive }] }],
       environment: {
         sunColor: [0, 0, 0],
         ambient: [0, 0, 0],
@@ -246,4 +252,105 @@ export async function checkPostResize(device: GPUDevice) {
   }
   await device.queue.onSubmittedWorkDone();
   check(memory.status().count === 0, "Post leak after resize");
+}
+
+async function centerRed(device: GPUDevice, texture: GPUTexture) {
+  const buffer = device.createBuffer({
+    size: 8,
+    usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
+  });
+  try {
+    const encoder = device.createCommandEncoder();
+    encoder.copyTextureToBuffer({ texture, origin: [32, 32] }, { buffer }, [1, 1]);
+    device.queue.submit([encoder.finish()]);
+    await buffer.mapAsync(GPUMapMode.READ);
+    return new Uint16Array(buffer.getMappedRange())[0];
+  } finally {
+    buffer.destroy();
+  }
+}
+
+export async function checkHDR(device: GPUDevice) {
+  const scene = setup(device, "rgba8unorm", true);
+  const sdr = setup(device, "rgba8unorm");
+  try {
+    check(scene.post.sceneFormat === "rgba16float", "HDR scene format is not floating point");
+    const neutral = await scene.paint({});
+    const directly = await sdr.paint(false);
+    check(
+      neutral.every((c, i) => Math.abs(c - directly[i]) <= 2),
+      "Deferred tone mapping changed color",
+    );
+    const threshold = { bloom: 0.35, threshold: 3 };
+    const dark = await scene.paint(threshold);
+    const bright = await scene.paint(threshold, 64, false, 8, true);
+    const red = await centerRed(device, scene.post.sourceTexture());
+    check(red === 0x4800, "Expected a linear emissive value of 8 in the scene");
+    const near = (51 * 64 + 32) * 4;
+    check(dark[near] === 0 && bright[near] > 35, "Scene brightness above 1 did not drive bloom");
+    const detail = await scene.paint(
+      { upscale: true, antialias: true, sharpness: 0.8, exposure: 0.25 },
+      64,
+      false,
+      8,
+    );
+    check(
+      Math.abs(detail[center] - neutral[center]) <= 2,
+      "Detail pass clipped HDR before exposure",
+    );
+    const overlay = await scene.paint({ ...threshold, exposure: 0 }, 64, true, 8);
+    check(
+      overlay.slice(center, center + 4).join(",") === "0,255,255,255" && overlay[center + 12] === 0,
+      "HDR altered the UI",
+    );
+  } finally {
+    sdr.destroy();
+    scene.destroy();
+  }
+}
+
+export async function checkHDRBudget(device: GPUDevice) {
+  const memory = new Memory({ vram: 32816 });
+  const post = new PostProcessor(device, "rgba8unorm-srgb", { hdr: true, memory });
+  try {
+    post.source(64, 64);
+    check(memory.status().vram.used === 32816, "HDR must reserve eight bytes per texel");
+    denied(() => post.source(65, 65));
+    check(post.sourceTexture().width === 64, "Failed resize replaced the HDR source");
+  } finally {
+    post.destroy();
+  }
+  await device.queue.onSubmittedWorkDone();
+  check(memory.status().count === 0, "HDR allocation leaked");
+}
+
+export async function checkHDRSky(device: GPUDevice) {
+  const post = new PostProcessor(device, "bgra8unorm-srgb", { hdr: true });
+  const renderer = new Renderer(device, post.sceneFormat, {
+    shadowSize: 32,
+    skyWGSL: "return vec3f(8.0);",
+  });
+  const target = device.createTexture({
+    format: "bgra8unorm-srgb",
+    size: [64, 64],
+    usage: GPUTextureUsage.RENDER_ATTACHMENT,
+  });
+  try {
+    const encoder = device.createCommandEncoder();
+    renderer.render(encoder, post.source(64, 64), {
+      width: 64,
+      height: 64,
+      batches: [],
+      camera: { position: [0, 0, -1], viewProjection: identity },
+      environment: { exposure: 0.5 },
+    });
+    post.render(encoder, target.createView());
+    device.queue.submit([encoder.finish()]);
+    const red = await centerRed(device, post.sourceTexture());
+    check(red === 0x4400, "Sky pre-exposure was not linear");
+  } finally {
+    target.destroy();
+    renderer.destroy();
+    post.destroy();
+  }
 }
