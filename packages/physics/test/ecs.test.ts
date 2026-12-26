@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { component, Game } from "@crystal/core";
-import { collision, createPhysics, force, physicsSystem, pose } from "../src/index.ts";
+import {
+  bodyVelocity,
+  collision,
+  createPhysics,
+  force,
+  physicsSystem,
+  pose,
+} from "../src/index.ts";
 
 test("Jolt commands and contacts run at the ECS step and update only linked entities", async () => {
   const game = new Game();
@@ -166,4 +173,44 @@ test("a late phase failure cannot advance the solver twice for one gameplay tick
   } finally {
     await game.dispose();
   }
+});
+
+test("opt-in velocity reports include the post-contact solver result and retire with physics", async () => {
+  const game = new Game();
+  const { world } = game;
+  const id = world.create(),
+    wall = world.create();
+  world.set(id, pose, { position: [0, 4, 0], rotation: [0, 0, 0, 1] });
+  const mover = {
+    id,
+    position: [0, 4, 0],
+    shape: { type: "sphere", radius: 0.5 },
+    motion: "dynamic",
+    continuous: true,
+    velocity: [5, 0, -305],
+    reportVelocity: true,
+  } as const;
+  const solver = await createPhysics({
+    bodies: [
+      mover,
+      {
+        id: wall,
+        position: [0, 4, -2.2],
+        shape: { type: "box", halfExtents: [16, 20, 0.1] },
+        motion: "static",
+      },
+    ],
+    gravity: [0, 0, 0],
+  });
+  assert.equal(solver.step(0).velocities?.length, 1);
+  assert.ok(solver.inspect().snapshotBytes > 64);
+  game.use(physicsSystem(solver));
+  await game.step(2);
+  const { velocity, angularVelocity } = world.require(id, bodyVelocity);
+  assert.ok(velocity[2] > -1);
+  assert.ok(angularVelocity.every(Number.isFinite));
+  assert.ok(!world.has(wall, bodyVelocity));
+  await game.unuse("physics");
+  assert.ok(!world.has(id, bodyVelocity));
+  await game.dispose();
 });

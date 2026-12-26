@@ -59,6 +59,8 @@ try {
 
 ## 读取与释放
 
+需要区分正碰和擦碰时，可在初始动态或运动学刚体上设置 `reportVelocity: true`。快照中的 `velocities` 只包含已开启的刚体。每项为 `{id, velocity, angularVelocity}`，单位为世界米每秒和弧度每秒。在 ECS 的 `late` 阶段用 `world.require(id, bodyVelocity)` 读取。连续碰撞可能截断本步位移，碰撞后剩余的切向速度应以求解器结果为准。每个开启报告的刚体额外估算 192 字节快照预算。
+
 每份快照含模拟步序号 `tick`、`Uint32Array` 类型的 `ids` 和 `Float32Array` 类型的 `transforms`。先按 `bodies` 顺序列出初始刚体，再按 `characters` 顺序列出角色。每个 ID 对应位置三项与四元数四项。Worker 直接转移两块独立缓冲区，调用方可保留或继续转移。`contacts` 仅包含本批次观察到的接触变化，按模拟步序号和 ID 排序，每项为 `{tick, a, b, type}`，类型为 `begin` 或 `end`。睡眠可能导致接触缓存移除，不能仅凭 `end` 判断几何分离。
 
 `raycast(origin, direction)` 查询从 `origin` 到 `origin + direction` 的线段，返回最近命中的 `id`、`fraction`、`position` 与 `normal`，未命中返回 `null`。`inspect()` 返回模拟步序号、固定步长、刚体数量、活动数量、配置的作业线程上限及 WASM 线性内存统计。

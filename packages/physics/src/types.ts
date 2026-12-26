@@ -27,6 +27,7 @@ export interface BodyOptions {
   velocity?: Vec3;
   angularVelocity?: Vec3;
   continuous?: boolean;
+  reportVelocity?: boolean;
   mass?: number;
   restitution?: number;
   friction?: number;
@@ -61,7 +62,14 @@ export interface PhysicsOptions {
   watchContacts?: readonly (readonly [number, number])[];
 }
 
+export interface BodyVelocity {
+  id: number;
+  velocity: Vec3;
+  angularVelocity: Vec3;
+}
+
 export interface PhysicsSnapshot {
+  velocities?: BodyVelocity[];
   tick: number;
   contacts: Contact[];
   characters?: CharacterState[];
