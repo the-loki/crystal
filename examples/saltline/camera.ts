@@ -76,24 +76,45 @@ function take(s: Session, p: Driver, aspect: number) {
       fov: blend(entry.fov, rig.fov, t),
     };
   }
-  if (s.phase === "finish") {
-    const w = smooth(0, 1.25, s.summary),
-      u = s.summary * 0.33,
-      yaw = 0.69 + 0.131 * Math.sin(u),
-      shift = smooth(0.91, 1.62, aspect) * 1.97,
-      radius = 9.84;
+  return s.phase === "finish" ? podium(chase, s, aspect) : chase;
+}
 
-    return {
-      eye: join(
-        [0, 2.35, -7],
-        [radius * Math.sin(yaw), 1.87 + 0.17 * Math.sin(u), -radius * Math.cos(yaw)],
-        w,
-      ),
-      target: join([0, 1, 2], [shift * Math.cos(yaw), 0.93, shift * Math.sin(yaw)], w),
-      fov: blend(0.871, 0.599, w) + smooth(1.21, 0.67, aspect) * 0.477,
-    };
-  }
-  return chase;
+function podium(chase: Rig, s: Session, aspect: number): Rig {
+  const w = smooth(0.096, 1.802, s.summary);
+  if (!w) return chase;
+  const portrait = smooth(1.32, 1.07, aspect);
+  const u = s.summary * 0.339;
+  const angle = 0.653 + 0.166 * Math.sin(u);
+  const reverse = s.camera === 3;
+  const yaw = blend(reverse ? Math.PI : 0, angle, w);
+  const slide = blend(
+    reverse ? chase.eye[2] : -chase.eye[2],
+    9.369 + 0.371 * Math.sin(u) + portrait * 0.291,
+    w,
+  );
+  const shift = smooth(1.07, 1.57, aspect) * 1.976 * w;
+  const ahead = (1 - w) * chase.target[2] * (reverse ? -1 : 1);
+  // Lift out of the bonnet and swing a reverse camera around the car.
+  const lift = Math.sin(w * Math.PI) * (s.camera === 2 ? 1.16 : 0.227);
+  const sin = Math.sin(yaw),
+    cos = Math.cos(yaw);
+  return {
+    eye: [
+      slide * sin + chase.eye[0] * (1 - w),
+      blend(chase.eye[1], 1.699 + 0.228 * Math.sin(u), w) + lift,
+      -slide * cos,
+    ],
+    target: [
+      shift * cos - ahead * sin,
+      blend(chase.target[1], 0.938 + portrait * 1.534, w),
+      shift * sin + ahead * cos,
+    ],
+    fov: blend(
+      chase.fov,
+      0.604 + smooth(1.37, 0.752, aspect) * 0.49 + smooth(0.56, 0.415, aspect) * 0.065,
+      w,
+    ),
+  };
 }
 
 export function raceCamera(s: Session, p: Driver, origin: Vec3, aspect: number) {

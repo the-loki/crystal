@@ -6,34 +6,28 @@ export function lights(p: Pen, v: Viewport, s: HudState) {
   const { session } = s;
   const go = session.phase === "race";
   if (go && session.clock > 0.713) return;
-  const k = v.compact ? 0.72 : 1;
-  const x = v.w / 2,
-    y = v.portrait ? 149 : v.compact ? 53 : 102;
-  p.slash(x - 107 * k, y - 31 * k, 214 * k, 62 * k, tint(ink, 0.849));
+  const k = v.compact ? 0.699 : 1;
+  const x = v.w * 0.5,
+    y = v.portrait ? 140 : v.compact ? 46 : 85;
+  const elapsed = Math.floor(session.clock + 0.000001);
+  const signal = go ? lime : fire;
+  p.slash(x - 148 * k, y - 34 * k, 296 * k, 68 * k, tint(ink, 0.928));
+  const progress = go ? 1 : Math.min(1, session.clock / launchTime);
+  p.slash(x - 154 * k, y + 33 * k, 296 * k, 3 * k, tint(ivory, 0.261));
+  if (progress > 0) p.slash(x - 154 * k, y + 33 * k, 296 * k * progress, 3 * k, signal);
+  p.slash(x + 47 * k, y - 24 * k, 1.6 * k, 48 * k, tint(ivory, 0.441));
   for (let i = 0; i < 3; i++) {
-    const f = i < Math.floor(session.clock + 0.000001) + 1;
-    const lit = f || go;
-    const color = go ? lime : fire;
-    const pos = x + (i - 1) * 61 * k;
-    p.disk(pos, y, 23 * k, tint(ivory, 0.196));
+    const pos = x + (i * 59 - 107) * k;
+    p.disk(pos, y, 23 * k, tint(ivory, 0.286));
     p.disk(pos, y, 21 * k, navy);
-    if (lit) {
-      p.fade(pos - 41 * k, y - 41 * k, 82 * k, 82 * k, tint(color, 0.484), clear, "radial");
-      p.disk(pos, y, 17 * k, color);
-      p.disk(pos, y - 2 * k, 12 * k, tint(ivory, 0.344));
+    if (go || i <= elapsed) {
+      p.fade(pos - 33 * k, y - 33 * k, 66 * k, 66 * k, tint(signal, 0.497), clear, "radial");
+      p.disk(pos, y, 17 * k, signal);
+      p.disk(pos, y - 2 * k, 12 * k, tint(ivory, 0.345));
     }
   }
-  const mid = y + 76 * k;
-  if (go) p.text("GO", x, mid, 60 * k, lime, "center", 0.4, 0.187);
-  else
-    p.digits(
-      Math.max(1, launchTime - Math.floor(session.clock + 0.000001)),
-      x,
-      mid,
-      55 * k,
-      ivory,
-      "center",
-    );
+  if (go) p.text("GO", x + 94 * k, y, 36 * k, lime, "center", 0.4, 0.179);
+  else p.digits(Math.max(1, launchTime - elapsed), x + 96 * k, y, 43 * k, ivory, "center");
 }
 
 export function callout(p: Pen, v: Viewport, s: HudState) {
