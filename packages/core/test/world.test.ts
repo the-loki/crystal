@@ -129,3 +129,16 @@ test("clearing a world invalidates cached joins and never recycles an old entity
   });
   assert.deepEqual(values, [id, 3, -1]);
 });
+
+test("required component reads distinguish absent rows from empty payloads", () => {
+  const world = new World(),
+    id = world.create(),
+    tag = component<void>("selected");
+  assert.throws(() => world.require(id, position), new RegExp(`position.*${id}`));
+  world.set(id, tag, undefined).set(id, position, { x: 4 });
+  world.require(id, position).x = 6;
+  assert.equal(world.get(id, position)?.x, 6);
+  assert.equal(world.require(id, tag), undefined);
+  world.destroy(id);
+  assert.throws(() => world.require(id, tag), /selected/);
+});

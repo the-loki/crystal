@@ -160,6 +160,13 @@ export class World {
     return i === undefined ? undefined : store.rows[i];
   }
 
+  require<T>(id: Entity, type: Component<T>): T {
+    const store = this.#table(type);
+    const i = store.index.get(id);
+    if (i === undefined) throw Error(`Missing ${type.name} on entity ${id}`);
+    return store.rows[i];
+  }
+
   singleton<T>(type: Component<T>): T {
     const { rows } = this.#table(type);
     if (rows.length !== 1)
