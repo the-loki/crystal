@@ -194,6 +194,25 @@ importers:
         specifier: 6.0.3
         version: 6.0.3
 
+  examples/flora:
+    dependencies:
+      '@crystal/geometry':
+        specifier: workspace:*
+        version: link:../../packages/geometry
+      '@crystal/renderer':
+        specifier: workspace:*
+        version: link:../../packages/renderer
+      '@crystal/resources':
+        specifier: workspace:*
+        version: link:../../packages/resources
+    devDependencies:
+      '@crystal/gpu':
+        specifier: workspace:*
+        version: link:../../packages/gpu
+      '@crystal/sky':
+        specifier: workspace:*
+        version: link:../../packages/sky
+
   examples/momiji:
     dependencies:
       '@crystal/2d':
