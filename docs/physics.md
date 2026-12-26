@@ -1,0 +1,81 @@
+# 刚体物理与 Worker
+
+`@crystal/physics` 是可选模块。创建世界时才载入 [JoltPhysics.js 1.1.2](https://registry.npmjs.org/jolt-physics/1.1.2)。浏览器建议用专用 Worker，Node 测试可在当前线程创建独立世界。两者都使用固定时间步，坐标以米为单位，Y 轴向上。
+
+## 一个落球场景
+
+```ts
+import { createPhysicsWorker } from "@crystal/physics";
+
+const world = await createPhysicsWorker(new URL("./physics-worker.js", import.meta.url), {
+  timeStep: 1 / 60,
+  gravity: [0, -9.81, 0],
+  bodies: [
+    {
+      id: 1,
+      motion: "static",
+      position: [0, -0.5, 0],
+      shape: { type: "box", halfExtents: [8, 0.5, 8] },
+    },
+    {
+      id: 2,
+      motion: "dynamic",
+      position: [0, 3, 0],
+      mass: 1,
+      shape: { type: "sphere", radius: 0.5 },
+    },
+  ],
+  watchContacts: [[1, 2]],
+});
+
+try {
+  const frame = await world.step(60, [{ type: "impulse", id: 2, impulse: [1, 0, 0] }]);
+  const offset = 7 * frame.ids.indexOf(2);
+  const center = frame.transforms.subarray(offset, offset + 3);
+  const ground = await world.raycast([5, 2, 0], [0, -3, 0]);
+  console.log(frame.tick, center, frame.contacts, ground, await world.inspect());
+} finally {
+  await world.dispose();
+}
+```
+
+用 `await createPhysics(options)` 可在本地运行相同场景。省去 Worker URL，初始化后 `step`、`raycast`、`inspect`、`dispose` 同步返回。两种入口的[类型定义](../packages/physics/src/types.ts)列出全部选项。
+
+## 世界与命令
+
+- `id` 是世界内唯一的无符号 32 位整数。`position` 为世界坐标，`rotation` 是单位四元数 `[x, y, z, w]`。球使用 `radius`，盒使用三轴半长 `halfExtents`，Y 轴胶囊使用 `radius` 和柱段半高 `halfHeight`。
+- `static` 固定，`dynamic` 由求解器推进，`kinematic` 接受运动目标。`velocity` 的单位为米每秒，`angularVelocity` 为弧度每秒。可指定千克质量 `mass`、摩擦系数 `friction` 和恢复系数 `restitution`。省略质量时沿用 Jolt 根据形状计算的质量。
+- `plane2D` 只允许 XY 平移和绕 Z 旋转，碰撞形状仍有厚度。`continuous` 为高速刚体启用线性扫掠。`sensor` 只检测接触。`watchContacts` 显式列出需观察的物体对，按每个固定步查询 Jolt 接触缓存，避免在求解器线程回调中修改世界。
+- `step(count, commands)` 默认推进一步，每步默认 1/60 秒。步数限 0 到 600，`step(0)` 可取初始快照。命令整批校验通过后按数组顺序执行一次。回放保留初始场景、构建版本、线程模式、步数和每批命令。不同硬件或构建的逐位一致性没有保证。
+
+| 命令       | 参数与行为                                                                    |
+| ---------- | ----------------------------------------------------------------------------- |
+| `impulse`  | 给动态刚体施加 `impulse`，可用世界坐标 `point` 形成偏心冲量。                 |
+| `velocity` | 设置非静态刚体的线速度 `velocity`。                                           |
+| `move`     | 运动学刚体在本批正数步内移向 `position` 和可选的 `rotation`，批次结束时停止。 |
+| `teleport` | 立即设置 `position` 和可选的 `rotation`，清零线速度和角速度。                 |
+
+## 读取与释放
+
+每份快照含步号 `tick`、`Uint32Array` 类型的 `ids` 和 `Float32Array` 类型的 `transforms`。按定义顺序排列，每个 ID 对应位置三项与四元数四项。Worker 直接转移两块独立缓冲区，调用方可保留或继续转移。`contacts` 仅包含本批次观察到的接触变化，按步号和 ID 排序，每项为 `{tick, a, b, type}`，类型为 `begin` 或 `end`。睡眠可能导致接触缓存移除，不能仅凭 `end` 判断几何分离。
+
+`raycast(origin, direction)` 查询从 `origin` 到 `origin + direction` 的线段，返回最近命中的 `id`、`fraction`、`position` 与 `normal`，未命中返回 `null`。`inspect()` 返回步号、固定步长、刚体数量、活动数量、配置的作业线程上限及 WASM 线性内存统计。
+
+一个 Worker 同时处理一个请求，等待上一批完成后再发送下一批。使用最近已完成的快照渲染。初始化与后续请求均受 `timeoutMs` 限制，默认 10 秒。超时或线程错误会终止 Worker，需要重新创建。参数错误仅拒绝当次请求。`dispose()` 可重复调用，空闲时释放 Jolt 资源后退出，有在途请求时立即终止并拒绝该请求。
+
+## 打包与部署
+
+把 `@crystal/physics/worker` 作为独立 ESM 入口输出为 `physics-worker.js`，开发时也可直接将 `packages/physics/src/worker.ts` 作为入口。主程序使用 `@crystal/physics`。将下表需要的文件从 `packages/physics/node_modules/jolt-physics/dist/` 复制到 Worker 脚本旁，保留原名，另随附上层目录的 `LICENSE`。这两种构建已内嵌 WASM。
+
+| 配置                 | 相对物理加载模块的动态导入路径              |
+| -------------------- | ------------------------------------------- |
+| 默认 `threads: 0`    | `./jolt-physics.wasm-compat.js`             |
+| `threads: 1` 到 `16` | `./jolt-physics.multithread.wasm-compat.js` |
+
+浏览器本地世界相对于包含加载器的 ESM 解析路径。可用 `moduleUrl` 指定可信的绝对或相对模块地址。多线程包会从自身目录再次加载同名 Worker 脚本。只有启用了物理的页面需要部署相应资源。
+
+单线程 WASM 在专用 Worker 中即可运行，无需跨源隔离。内部多线程需要安全上下文、共享内存和 SIMD。页面响应配置 `Cross-Origin-Opener-Policy: same-origin` 与 `Cross-Origin-Embedder-Policy: require-corp`，Worker 响应也配置相同的嵌入策略。若 `crossOriginIsolated` 为假，请使用默认模式。显式请求多线程失败时会报错。上游构建预建 16 个池线程，`threads` 只限制作业线程。每个模块实例的线性内存为 128 MiB。[Jolt 构建设置](https://github.com/jrouwe/JoltPhysics.js/blob/4a180925b90660a19b75ae576bd8abca6673bf71/CMakeLists.txt#L33-L79)与 [Emscripten 线程说明](https://emscripten.org/docs/porting/pthreads.html)提供部署细节。
+
+## 验证
+
+`pnpm test` 运行真实 WASM 测试。[浏览器测试](../packages/physics/test/browser.mjs)导出 `verifyPhysicsWorker(context)`，接收 Playwright 浏览器上下文，在内存构建 ESM 并启动回环服务器，分别检查单线程、隔离多线程、超时、失败恢复、快照所有权及销毁。

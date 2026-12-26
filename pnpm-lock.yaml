@@ -206,6 +206,15 @@ importers:
 
   packages/graph: {}
 
+  packages/physics:
+    dependencies:
+      '@crystal/core':
+        specifier: workspace:*
+        version: link:../core
+      jolt-physics:
+        specifier: 1.1.2
+        version: 1.1.2
+
   packages/renderer:
     dependencies:
       '@crystal/core':
@@ -453,6 +462,9 @@ packages:
     engines: {node: '>=18'}
     hasBin: true
 
+  jolt-physics@1.1.2:
+    resolution: {integrity: sha512-rkwIYyagu1O7Kl4LbeUcfoYDKAHXcBl6KuJEXjGLcPWTrWO81sCB5IOMnMkiIjpgr+HnVqcAySAKnYlVW5mKXg==}
+
   playwright-core@1.66.1:
     resolution: {integrity: sha512-lP5efAl+gYWinAxY57w9Nmrx84KG5xTxwNkMp+wygEFVXHLLjSIoVqRqW0DgJlLcTdr4qOKjyiyMb3tLHxJBAg==}
     engines: {node: '>=20'}
@@ -623,6 +635,8 @@ snapshots:
       '@esbuild/win32-arm64': 0.28.2
       '@esbuild/win32-ia32': 0.28.2
       '@esbuild/win32-x64': 0.28.2
+
+  jolt-physics@1.1.2: {}
 
   playwright-core@1.66.1: {}
 
