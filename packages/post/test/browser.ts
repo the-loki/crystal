@@ -149,7 +149,20 @@ export async function checkPost(device: GPUDevice) {
       "Bloom did not spread past the light source",
     );
     check(scene.post.inspect().passes.length === 5, "Missing glow passes");
+    const transient = scene.post.inspect().transients;
+    check(
+      transient.physical === 4 && transient.vram === 8 * (32 ** 2 + 16 ** 2 + 8 ** 2 + 4 ** 2),
+      "Unexpected bloom texture allocation",
+    );
+    check(
+      transient.slots[0].last === 1 && transient.slots[1].last === 4,
+      "Wrong intermediate lifetimes",
+    );
     const off = await scene.paint({});
+    check(
+      scene.post.inspect().transients.physical === 0,
+      "Hidden bloom targets remained allocated",
+    );
     check(scene.post.inspect().passes.length === 1, "Disabled glow still ran");
     check(off[near] === neutral[near], "Bloom leaked into a disabled frame");
     const ui = await scene.paint(

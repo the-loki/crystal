@@ -187,3 +187,19 @@ test("Nested render plans link repeated passes to their caller and separate excl
     assert.ok(Math.abs(parent.cpuSelfMs + nested.cpuEncodeMs - parent.cpuEncodeMs) < 1e-8);
   }
 });
+
+test("Texture slots ignore culled products but reject misspelled, imported and exported resources", () => {
+  const graph = compileGraph(
+    [
+      pass("base", ["camera"], ["scene"]),
+      pass("offline", ["scene"], ["unused"]),
+      pass("display", ["scene"], ["screen"]),
+    ],
+    { inputs: ["camera"], outputs: ["screen"] },
+  );
+  assert.deepEqual(graph.slots({ scene: "rgba", unused: "hdr" }), [
+    { name: "scene", first: 0, last: 1, slot: 0 },
+  ]);
+  for (const name of ["camera", "screen", "undeclared"])
+    assert.throws(() => graph.slots({ [name]: "rgba" }), /transient/);
+});

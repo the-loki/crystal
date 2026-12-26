@@ -373,7 +373,15 @@ importers:
 
   packages/gpu: {}
 
-  packages/graph: {}
+  packages/graph:
+    dependencies:
+      '@crystal/resources':
+        specifier: workspace:*
+        version: link:../resources
+    devDependencies:
+      '@crystal/gpu':
+        specifier: workspace:*
+        version: link:../gpu
 
   packages/input:
     dependencies:

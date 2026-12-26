@@ -174,7 +174,13 @@ export class PostProcessor {
     this.graph.run({ encoder, target });
   }
   inspect() {
-    return this.graph?.inspect() ?? { passes: [], culled: [] };
+    return (
+      this.graph?.inspect() ?? {
+        passes: [],
+        culled: [],
+        transients: { vram: 0, saved: 0, physical: 0, slots: [] },
+      }
+    );
   }
   destroy() {
     if (this.destroyed) return;

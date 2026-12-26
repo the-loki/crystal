@@ -65,3 +65,5 @@ drawUI(encoder, target);
 `new PostProcessor(device, format, { memory: engine.resources })` 可与渲染器使用同一份[共享预算](resources.md)。常量各占 48 字节 RAM 和 VRAM。场景颜色按每像素 SDR 4 字节或 HDR 8 字节计，辉光的四个 RGBA16F 中间目标按各级实际像素数乘 8 计，奇数边长向上取整。关闭辉光无需这些中间目标。
 
 调整尺寸或开启辉光前会先申请新目标，预算不足抛出 `BudgetError`，原有尺寸和计划继续有效。可保持原尺寸、关闭辉光重新编码。替换或销毁的纹理在 GPU 队列完成前继续计入显存。最终画布或离屏输出由调用者维护。
+
+辉光中间纹理由[渲染图的瞬态纹理分配器](graph.md)管理。`post.inspect().transients` 包含实际槽数、估算占用、复用节省与资源寿命。不同尺寸的层不会共用同一槽。关闭辉光时通道和对应的瞬态纹理一起移除。

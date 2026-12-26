@@ -24,10 +24,11 @@ export function lifetimes<T>(passes: readonly Pass<T>[], outputs: readonly strin
 export function allocate(
   ranges: ReadonlyMap<string, Lifetime>,
   formats: Readonly<Record<string, string>>,
+  dormant: ReadonlySet<string>,
 ) {
   const slots: { format: string; until: number }[] = [];
   for (const name of Object.keys(formats)) {
-    if (!ranges.has(name)) throw Error(`Not a transient resource: ${name}`);
+    if (!ranges.has(name) && !dormant.has(name)) throw Error(`Not a transient resource: ${name}`);
   }
   const assigned = [];
   for (const range of ranges.values()) {

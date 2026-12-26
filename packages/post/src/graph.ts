@@ -1,7 +1,7 @@
 import { compileGraph, type Pass, timedPass } from "@crystal/graph";
+import { createGraphTextures, type GraphTexture } from "@crystal/graph/textures";
 import type { Memory } from "@crystal/resources";
 import { bloom, composite } from "./shaders.ts";
-import { targets } from "./targets.ts";
 
 interface Context {
   encoder: GPUCommandEncoder;
@@ -59,6 +59,38 @@ function draw(device: GPUDevice, pipeline: GPURenderPipeline, inputs: GPUBinding
   };
 }
 
+function pyramid(size: GPUTexture, enabled: boolean) {
+  const descriptors: Record<string, GraphTexture> = {};
+  if (enabled)
+    for (const scale of [2, 4, 8, 16]) {
+      descriptors[`Bloom 1/${scale}`] = {
+        width: Math.ceil(size.width / scale),
+        height: Math.ceil(size.height / scale),
+        format: "rgba16float",
+      };
+    }
+  return descriptors;
+}
+
+function bind(
+  device: GPUDevice,
+  gpu: ReturnType<typeof programs>,
+  scene: GPUTextureView,
+  levels: GPUTextureView[],
+) {
+  const controls = { buffer: gpu.uniform };
+  const stages = levels.map((view, i) => {
+    const encode =
+      i === 0
+        ? draw(device, gpu.extract, [scene, gpu.sampler, controls])
+        : draw(device, gpu.reduce, [levels[i - 1], gpu.sampler]);
+    return (encoder: GPUCommandEncoder) => encode(encoder, view);
+  });
+  const glow = levels.length ? levels.slice(1) : [scene, scene, scene];
+  const display = draw(device, gpu.display, [scene, gpu.sampler, controls, ...glow]);
+  return { stages, display };
+}
+
 export function plan(
   device: GPUDevice,
   gpu: ReturnType<typeof programs>,
@@ -67,57 +99,32 @@ export function plan(
   enabled: boolean,
   memory?: Memory,
 ) {
-  const sizes = Array.from({ length: enabled ? 4 : 0 }, (_, i) => {
-    const factor = 2 ** (i + 1);
-    return {
-      width: Math.ceil(size.width / factor),
-      height: Math.ceil(size.height / factor),
-      format: "rgba16float" as const,
-      label: `Bloom 1/${factor}`,
-    };
+  const descriptors = pyramid(size, enabled);
+  const keys = Object.keys(descriptors);
+  let encoded: ReturnType<typeof bind>;
+  const steps: Pass<Context>[] = keys.map((name, i) => ({
+    name,
+    reads: [keys[i - 1] ?? "scene"],
+    writes: [name],
+    run: ({ encoder }) => encoded.stages[i](encoder),
+  }));
+  steps.push({
+    name: "Display",
+    reads: ["scene", ...keys.slice(1)],
+    writes: ["output"],
+    run: ({ encoder, target }) => encoded.display(encoder, target),
   });
-  const group = targets(device, memory, "Bloom pyramid", sizes);
+  const graph = compileGraph(steps, { inputs: ["scene"], outputs: ["output"] });
+  const group = createGraphTextures(device, graph, descriptors, {
+    label: "Bloom pyramid",
+    ...(memory && { memory }),
+  });
   try {
-    const graph = compile(device, gpu, scene, group.textures);
-    return { enabled, run: graph.run, inspect: graph.inspect, destroy: group.destroy };
+    encoded = bind(device, gpu, scene, keys.map(group.view));
+    const inspect = () => ({ ...graph.inspect(), transients: group.inspect() });
+    return { enabled, run: graph.run, inspect, destroy: group.destroy };
   } catch (error) {
     group.destroy();
     throw error;
   }
-}
-
-function compile(
-  device: GPUDevice,
-  gpu: ReturnType<typeof programs>,
-  scene: GPUTextureView,
-  textures: GPUTexture[],
-) {
-  const steps: Pass<Context>[] = [];
-  const controls = { buffer: gpu.uniform };
-  const levels = [scene];
-  const keys = ["scene"];
-  for (const [i, texture] of textures.entries()) {
-    const label = texture.label;
-    const view = texture.createView();
-    const input = [levels[i], gpu.sampler];
-    const encode =
-      i === 0 ? draw(device, gpu.extract, [...input, controls]) : draw(device, gpu.reduce, input);
-    steps.push({
-      name: label,
-      reads: [keys[i]],
-      writes: [label],
-      run: ({ encoder }) => encode(encoder, view),
-    });
-    levels.push(view);
-    keys.push(label);
-  }
-  const glow = textures.length ? levels.slice(2) : [scene, scene, scene];
-  const encode = draw(device, gpu.display, [scene, gpu.sampler, controls, ...glow]);
-  steps.push({
-    name: "Display",
-    reads: ["scene", ...keys.slice(2)],
-    writes: ["output"],
-    run: ({ encoder, target }) => encode(encoder, target),
-  });
-  return compileGraph(steps, { inputs: ["scene"], outputs: ["output"] });
 }

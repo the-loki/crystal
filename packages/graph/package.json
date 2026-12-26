@@ -9,9 +9,20 @@
       "crystal": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./textures": {
+      "crystal": "./src/textures.ts",
+      "types": "./dist/textures.d.ts",
+      "default": "./dist/textures.js"
     }
   },
   "files": [
     "dist"
-  ]
+  ],
+  "dependencies": {
+    "@crystal/resources": "workspace:*"
+  },
+  "devDependencies": {
+    "@crystal/gpu": "workspace:*"
+  }
 }

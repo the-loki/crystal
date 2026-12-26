@@ -61,9 +61,12 @@ function orderPasses<T>(passes: readonly Pass<T>[], options: GraphOptions) {
 export function compileGraph<T>(passes: readonly Pass<T>[], options: GraphOptions) {
   const ordered = orderPasses(passes, options);
   const ranges = lifetimes(ordered, options.outputs);
-  const culled = passes.filter((pass) => !ordered.includes(pass)).map((pass) => pass.name);
+  const active = new Set(ordered);
+  const unused = passes.filter((pass) => !active.has(pass));
+  const culled = unused.map((pass) => pass.name);
+  const dormant = new Set(unused.flatMap((pass) => pass.writes ?? []));
   return {
-    slots: (formats: Readonly<Record<string, string>>) => allocate(ranges, formats),
+    slots: (formats: Readonly<Record<string, string>>) => allocate(ranges, formats, dormant),
     run(context: T) {
       const scope = currentPass();
       if (!scope) {
