@@ -1,4 +1,5 @@
 import { Catalog } from "@crystal/agent";
+import { AmbientOcclusion } from "@crystal/ao";
 import { Fog } from "@crystal/fog";
 import { camera } from "@crystal/geometry";
 import { submitCommands } from "@crystal/gpu";
@@ -187,5 +188,99 @@ export async function checkViewScreenExtension(device: GPUDevice) {
     view.destroy();
     await device.queue.onSubmittedWorkDone();
     check(memory.status().count === 0, "Leaked auxiliary view outputs");
+  }
+}
+
+export async function checkViewAo(device: GPUDevice) {
+  const memory = new Memory();
+  const ao = new AmbientOcclusion(device, { memory });
+  const temporal = new TemporalUpscaler(device, { memory });
+  const view = new SceneView(device, "rgba8unorm", {
+    memory,
+    shadowSize: 4,
+    ao,
+    temporal,
+    fog: new Fog(device, { memory }),
+  });
+  const target = device.createTexture({
+    size: [frame.width, frame.height],
+    format: "rgba8unorm",
+    usage: GPUTextureUsage.RENDER_ATTACHMENT,
+  });
+  const registry = new Catalog();
+  const remove = registry.install(viewOperations(view, "camera"));
+  const read = registry.connect(["read"]);
+  const admin = registry.connect(["read", "write", "debug"]);
+  const draw = () =>
+    submitCommands(device, (encoder) =>
+      view.render(encoder, target.createView(), { ...frame, msaa: true, ao: { radius: 1.7 } }),
+    );
+  try {
+    const { graph } = view;
+    graph.select({ fog: "volume" });
+    check(
+      graph.inspect().passes.join() === "Forward,Ambient occlusion,Volumetric fog,TSR,Grade",
+      "Wrong AO composition order",
+    );
+    const off = graph.preview({ ao: "off" });
+    check(!off.passes.includes("Ambient occlusion"), "AO retained in disabled variant");
+    let behind = 0;
+    const detach = graph.use("test", (passes) => [
+      ...passes,
+      {
+        name: "Check occluded color",
+        reads: ["occluded"],
+        sideEffect: true,
+        run: (ctx) => {
+          check(ctx.scene.msaa === false && ao.inspect().valid, "AO unrecorded at extension");
+          behind++;
+        },
+      },
+    ]);
+    draw();
+    check(behind === 1, "AO output not available");
+    detach();
+    const active = ao.inspect();
+    check(
+      active.mode === "half" &&
+        active.width === 49 &&
+        active.height === 29 &&
+        active.radius === 1.7,
+      "Incorrect low resolution contacts",
+    );
+    check((await read.invoke("camera.ao.stats")).ok, "AO stats unavailable");
+    check(
+      !(await read.invoke("camera.ao.sample", { x: 1, y: 1 })).ok,
+      "AO readback permission missing",
+    );
+    check((await admin.invoke("camera.ao.sample", { x: 1, y: 1 })).ok, "AO readback unavailable");
+    check(!(await admin.invoke("camera.ao.set", { steps: 0 })).ok, "Accepted invalid AO steps");
+    check(
+      (await admin.invoke("camera.ao.set", { mode: "full", intensity: 1.4 })).ok,
+      "Cannot set AO quality",
+    );
+    draw();
+    check(
+      ao.inspect().width === 98 &&
+        ao.inspect().intensity === 1.4 &&
+        temporal.inspect().sinceReset === 1,
+      "AO did not invalidate history",
+    );
+    graph.select({ ao: "off" });
+    draw();
+    check(
+      !ao.inspect().bytes && view.renderer.screenInputs().indirect,
+      "Disabling AO broke shared attachments",
+    );
+    check(!(await admin.invoke("camera.ao.sample", { x: 1, y: 1 })).ok, "Stale AO sample");
+    check((await admin.invoke("camera.ao.set", {})).ok, "Reset rejected");
+    draw();
+    check(ao.inspect().mode === "half" && ao.inspect().radius === 1.7, "Scene AO not restored");
+  } finally {
+    remove();
+    target.destroy();
+    view.destroy();
+    await device.queue.onSubmittedWorkDone();
+    check(ao.inspect().destroyed && memory.status().count === 0, "View leaked AO");
   }
 }

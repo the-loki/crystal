@@ -345,6 +345,31 @@ importers:
         specifier: workspace:*
         version: link:../shadows
 
+  packages/ao:
+    dependencies:
+      '@crystal/core':
+        specifier: workspace:*
+        version: link:../core
+      '@crystal/geometry':
+        specifier: workspace:*
+        version: link:../geometry
+      '@crystal/gpu':
+        specifier: workspace:*
+        version: link:../gpu
+      '@crystal/graph':
+        specifier: workspace:*
+        version: link:../graph
+      '@crystal/renderer':
+        specifier: workspace:*
+        version: link:../renderer
+      '@crystal/resources':
+        specifier: workspace:*
+        version: link:../resources
+    devDependencies:
+      '@crystal/agent':
+        specifier: workspace:*
+        version: link:../agent
+
   packages/assets:
     dependencies:
       '@crystal/core':
@@ -810,6 +835,9 @@ importers:
 
   packages/view:
     dependencies:
+      '@crystal/ao':
+        specifier: workspace:*
+        version: link:../ao
       '@crystal/core':
         specifier: workspace:*
         version: link:../core

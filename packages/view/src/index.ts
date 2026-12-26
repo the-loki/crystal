@@ -1,3 +1,4 @@
+import type { AmbientOcclusion, OcclusionOptions } from "@crystal/ao";
 import type { Optional } from "@crystal/core";
 import type { Fog, FogOptions } from "@crystal/fog";
 import { onFrameAbort } from "@crystal/gpu";
@@ -9,6 +10,7 @@ import { passes, type Temporal, type ViewContext, type ViewFrame } from "./passe
 export type { Temporal, ViewContext, ViewFrame } from "./passes.ts";
 export interface SceneViewOptions extends Omit<RendererOptions, "motion"> {
   fog?: Fog;
+  ao?: AmbientOcclusion;
   temporal?: Temporal;
   exposure?: AutoExposureOptions;
 }
@@ -19,10 +21,11 @@ function scale(mode: string) {
   if (mode === "quality") return 2 / 3;
   return 1;
 }
-function choices({ fog, temporal }: SceneViewOptions) {
+function choices({ fog, temporal, ao }: SceneViewOptions) {
   return {
     bloom: ["scene", "off"],
     exposure: ["manual", "auto"],
+    ...(ao ? { ao: ["half", "full", "off"] } : {}),
     ...(fog ? { fog: ["distance", "height", "volume", "off"] } : {}),
     ...(temporal && "resolveTo" in temporal
       ? { resolution: ["quality", "balanced", "performance", "native"] }
@@ -36,24 +39,28 @@ export class SceneView {
   readonly temporal: Optional<Temporal>;
   readonly surfaceData: boolean;
   readonly fog: Optional<Fog>;
+  readonly ao: Optional<AmbientOcclusion>;
   readonly graph: RenderGraph<ViewContext>;
   private readonly exposure: AutoExposureOptions;
   private revision = 0;
   private time: Optional<number>;
   private overrides: Omit<FogOptions, "mode"> = {};
+  private contacts: Omit<OcclusionOptions, "mode"> = {};
   private destroyed = false;
 
   constructor(device: GPUDevice, format: GPUTextureFormat, options: SceneViewOptions = {}) {
-    const { memory, temporal, fog, exposure, ...rendererOptions } = options;
+    const { memory, temporal, fog, ao, exposure, ...rendererOptions } = options;
     this.fog = fog;
+    this.ao = ao;
     this.temporal = temporal;
     this.exposure = { ...exposure };
-    this.surfaceData = !!options.surfaceData;
+    this.surfaceData = !!(options.surfaceData || ao);
     const sampled = !!(fog || temporal || options.sampleDepth || this.surfaceData);
     this.post = new PostProcessor(device, format, { hdr: true, ...(memory ? { memory } : {}) });
     try {
       this.renderer = new Renderer(device, this.post.sceneFormat, {
         ...rendererOptions,
+        surfaceData: this.surfaceData,
         ...(memory ? { memory } : {}),
         motion: !!temporal,
         sampleDepth: sampled,
@@ -85,6 +92,15 @@ export class SceneView {
     this.reset();
   }
 
+  overrideAO(options: OcclusionOptions) {
+    if (!this.ao || this.destroyed) throw Error("This view has no ambient occlusion");
+    const { mode, ...rest } = options;
+    const ao = mode ?? (Object.keys(rest).length ? this.graph.selection.ao : "half");
+    this.graph.select({ ao });
+    this.contacts = { ...rest };
+    this.reset();
+  }
+
   reset() {
     this.temporal?.reset();
     if (this.post.exposureStatus().enabled) this.post.resetExposure();
@@ -104,6 +120,7 @@ export class SceneView {
     const { width, height } = this.size(input.width, input.height);
     const { temporal, graph, post } = this;
     const output: ViewFrame = { ...input, fog: { ...input.fog, ...this.overrides } };
+    if (this.ao) output.ao = { ...input.ao, ...this.contacts };
     const reset = !!input.resetHistory || this.revision !== graph.revision;
     const dt =
       this.time === undefined || input.time === undefined
@@ -144,6 +161,7 @@ export class SceneView {
     this.destroyed = true;
     this.temporal?.destroy();
     this.fog?.destroy();
+    this.ao?.destroy();
     this.renderer.destroy();
     this.post.destroy();
   }

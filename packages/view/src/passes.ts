@@ -1,3 +1,4 @@
+import type { AmbientOcclusion, OcclusionOptions } from "@crystal/ao";
 import type { Optional } from "@crystal/core";
 import type { Fog, FogOptions } from "@crystal/fog";
 import type { GraphSettings, Pass } from "@crystal/graph";
@@ -8,6 +9,7 @@ import type { TemporalAA, TemporalUpscaler } from "@crystal/taa";
 export type Temporal = TemporalAA | TemporalUpscaler;
 export interface ViewFrame extends Omit<Frame, "jitter"> {
   post?: PostOptions;
+  ao?: Omit<OcclusionOptions, "mode">;
   fog?: Omit<FogOptions, "mode">;
   reactive?: GPUTexture;
 }
@@ -30,6 +32,7 @@ interface Modules {
   readonly temporal: Optional<Temporal>;
   readonly surfaceData: boolean;
   readonly fog: Optional<Fog>;
+  readonly ao: Optional<AmbientOcclusion>;
 }
 
 function resolve(renderer: Renderer, temporal: Temporal, color: string): Pass<ViewContext> {
@@ -51,23 +54,35 @@ export function passes(
   settings: GraphSettings,
   sampled: boolean,
 ): Pass<ViewContext>[] {
-  const { renderer, fog, temporal, post } = modules;
+  const { renderer, fog, ao, temporal, post } = modules;
   const outputs = ["hdr"];
   if (sampled) outputs.push("depth");
   if (modules.surfaceData) outputs.push("indirect", "normalRoughness");
   if (temporal) outputs.push("motion");
   const mode = settings.fog;
+  const contacts = settings.ao;
   const items: Pass<ViewContext>[] = [
     {
       name: "Forward",
       writes: outputs,
       run: ({ encoder, color, scene }) => {
         renderer.render(encoder, color, scene);
+        if (contacts === "off") ao?.disable();
         if (mode !== "height" && mode !== "volume") fog?.disable();
       },
     },
   ];
   let color = "hdr";
+  if (ao && (contacts === "half" || contacts === "full")) {
+    items.push({
+      name: "Ambient occlusion",
+      reads: [color, "depth", "indirect", "normalRoughness"],
+      writes: ["occluded"],
+      run: ({ encoder, hdr, output }) =>
+        ao.render(encoder, hdr, renderer.screenInputs(), { ...output.ao, mode: contacts }),
+    });
+    color = "occluded";
+  }
   if (fog && (mode === "height" || mode === "volume")) {
     items.push({
       name: mode === "height" ? "Height fog" : "Volumetric fog",
