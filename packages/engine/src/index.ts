@@ -23,6 +23,7 @@ export {
 } from "@crystal/agent";
 export * from "@crystal/core";
 export * from "@crystal/resources";
+export { type ReplayTape, replayOperations } from "./replay.ts";
 export type { FrameSource, TraceFrame, TracePage } from "./trace.ts";
 export interface EngineOptions extends GameOptions {
   memory?: MemoryOptions;

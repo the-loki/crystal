@@ -5,6 +5,8 @@ import {
   event,
   inputCommand,
   inspectComponent,
+  type ReplayTape,
+  replayOperations,
   schema as s,
   type TraceFrame,
   type TracePage,
@@ -570,5 +572,111 @@ export async function checkEngineReplay() {
   } finally {
     await first.engine.dispose();
     await second.engine.dispose();
+  }
+}
+
+export async function checkReplayOperations() {
+  const open = async (scene: string) => {
+    const engine = await createEngine<string>(new OffscreenCanvas(4, 4));
+    const log: string[] = [];
+    engine.use({
+      name: "trial",
+      systems: [
+        {
+          phase: "input",
+          run({ inputs }) {
+            log.push(...inputs);
+          },
+        },
+      ],
+      operations: replayOperations(engine, { scene, input: s.enum(["left", "right"]) }),
+    });
+    return { engine, log, agent: engine.connect(["write"]) };
+  };
+  const first = await open("trial/v1");
+  const next = await open("trial/v1");
+  try {
+    for (const id of ["replay.start", "replay.finish", "replay.play"]) {
+      const viewer = first.engine.connect(["read", "debug"]);
+      expect(
+        !viewer.describe(id).ok && !(await viewer.invoke(id)).ok,
+        "Replay available without write permission",
+      );
+    }
+    const call = requests(first.agent);
+    expect(!(await first.agent.invoke("replay.finish")).ok, "Recorded without opt-in");
+    await call("replay.start");
+    first.engine.send("left");
+    await first.engine.step(2);
+    first.engine.send("private");
+    await first.engine.step();
+    const tape = await call<ReplayTape<string>>("replay.finish");
+    expect(
+      tape.truncated && tape.endTick === 2 && !JSON.stringify(tape).includes("private"),
+      "Leaked an unapproved input",
+    );
+    for (const invalid of [
+      { ...tape, scene: "trial/v2" },
+      { ...tape, endTick: 3601 },
+      { ...tape, events: [{ tick: 1, inputs: ["private"] }] },
+      { ...tape, events: [...tape.events, { tick: 1, inputs: ["right"] }] },
+      { ...tape, seed: 55 },
+      { ...tape, hz: 120 },
+      { ...tape, plugins: ["other"] },
+      {
+        ...tape,
+        events: [
+          { tick: 1, inputs: Array(600).fill("left") },
+          { tick: 2, inputs: Array(600).fill("right") },
+        ],
+      },
+    ]) {
+      const reply = await next.agent.invoke("replay.play", { tape: invalid });
+      expect(
+        !reply.ok && !next.engine.tick && !next.log.length,
+        "Invalid replay touched the world",
+      );
+    }
+    await requests(next.agent)("replay.play", { tape });
+    expect(
+      next.log.join(",") === "left" && next.engine.tick === 2 && next.engine.inspect().paused,
+      "Wrong replay target",
+    );
+    await next.engine.unuse("trial");
+    expect(!next.agent.describe("replay.play").ok, "Operation outlived the scene");
+  } finally {
+    await first.engine.dispose();
+    await next.engine.dispose();
+  }
+}
+
+export async function checkReplayBudget() {
+  const engine = await createEngine<string>(new OffscreenCanvas(4, 4));
+  const input = s.string({ maxLength: 65_536 });
+  const settings = { scene: "chat/v1", input };
+  const agent = engine.connect(["write"]);
+  const call = requests(agent);
+  const text = "潮".repeat(48_000);
+  engine.use({ name: "messages", systems: [], operations: replayOperations(engine, settings) });
+  try {
+    const limits = await call<{ maxBytes: number }>("replay.start");
+    const empty = await call<ReplayTape<string>>("replay.finish");
+    const tape = { ...empty, endTick: 1, events: [{ tick: 1, inputs: [text] }] };
+    const playback = await agent.invoke("replay.play", { tape });
+    expect(!playback.ok && engine.tick === 0, "Oversized UTF-8 replay was accepted");
+    await call("replay.start");
+    engine.send(text);
+    await engine.step();
+    const prefix = await call<ReplayTape<string>>("replay.finish");
+    expect(
+      prefix.truncated && prefix.events.length === 0 && prefix.endTick === 0,
+      "Oversized input survived",
+    );
+    expect(
+      new TextEncoder().encode(JSON.stringify(prefix)).length <= limits.maxBytes,
+      "Oversized export",
+    );
+  } finally {
+    await engine.dispose();
   }
 }

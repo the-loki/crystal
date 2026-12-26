@@ -172,3 +172,34 @@ node --conditions=crystal scripts/agent.mjs tidelight
 `createMcpHandler` 和 `serveStdio` 也接受异步的 `McpAgent` 实现。PNG 结果使用 [MCP 图像内容块](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#image-content)。图片数据只出现在 `content` 内 `type: "image"` 的块中。文本块和 `structuredContent` 都保留尺寸、类型和 MIME 信息，避免重复传输 Base64。
 
 从仓库根目录运行 `node --conditions=crystal --test scripts/agent.browser.mjs` 可验证真实子进程、独立权限、PNG 尺寸、模拟步和退出清理。
+
+## 让智能体录制和重放
+
+默认关闭录制。只有场景主动安装 `replayOperations` 才会发布录像操作，三项都需要 `write` 权限。将可公开的游戏输入列成严格的白名单。录像会包含玩家和智能体提交的这些输入，请勿将私密文本、账号信息或内部管理指令放入白名单。
+
+```ts
+import { createEngine, replayOperations, schema as s } from "@crystal/engine";
+
+type Action = { type: "move"; dx: number } | { type: "jump" };
+const engine = await createEngine<Action>(canvas, { seed: 7 });
+engine.use({
+  name: "training",
+  systems: [],
+  operations: replayOperations(engine, {
+    scene: "training/v1",
+    input: s.anyOf([
+      s.object({ type: s.enum(["move"]), dx: s.number({ minimum: -1, maximum: 1 }) }),
+      s.object({ type: s.enum(["jump"]) }),
+    ]),
+  }),
+});
+```
+
+1. 在全新且暂停的场景里调用 `replay.start`，此时应为第 0 步且没有排队输入。它会返回场景标识和录制上限。录制期间不能增删模块。
+2. 正常发送游戏输入、调用 `game.step`。也可启动帧循环，结束时先调用 `game.pause`。
+3. 调用 `replay.finish` 解除录制，保存结果中的 `value`。只记录已经完成的步，最后一次排队但尚未消费的输入不在录像内。
+4. 在相同初始内容和配置的**新实例**上调用 `replay.play`，参数为 `{ tape: value }`。验证整个录像后执行，完成时呈现最后一帧并保持暂停。通过场景状态操作对比结果。若要定位耗时，可在回放前开启[帧诊断](engine.md#按帧检查性能)。
+
+录像最多 3,600 步、1,024 条输入、128 KiB 紧凑 UTF-8 JSON。最多 128 个插件，每个名字最多 128 个码点。录制时给元数据预留空间。超限、某步含未批准输入或校验失败时，`truncated: true` 表示只留下之前可重放的完整前缀。游戏仍会继续运行。
+
+`replay.play` 只接受当前场景契约允许的值，逐条校验输入，并检查场景标识、种子、模拟频率、插件顺序和步序。场景标识由宿主维护，变更初始内容或规则时请更新版本。录像可以编辑，无法证明来源。不要据此认定成绩可信。它不加载插件代码、写入组件快照或恢复外部资源。跨硬件物理结果及异步加载时序仍受[回放限制](gameplay.md#回放)约束。
