@@ -46,13 +46,14 @@ function dimensions(device: GPUDevice, { pages }: MeshManifest, requested?: numb
 function inspect(cache: ClusterCache, source: Tables, leaves: number) {
   const { views, nodes, address, settings } = source;
   function stats() {
-    const camera = samples(),
+    const camera = { ...samples(), occludedPages: 0 },
       shadow = samples();
     let skipped = 0,
       errors = 0,
       completed = 0;
     for (const v of views) {
       v.add(camera, 0);
+      camera.occludedPages += v.values[14];
       v.add(shadow, 1);
       completed += v.completed;
       errors += v.errors;
