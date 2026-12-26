@@ -1,5 +1,12 @@
 import { type Agent, Catalog, type Operation, type Permission } from "@crystal/agent";
-import { Game, type GameOptions, type Optional, type Plugin } from "@crystal/core";
+import {
+  Game,
+  type GameOptions,
+  type Optional,
+  type Plugin,
+  type RecordingOptions,
+  type Tape,
+} from "@crystal/core";
 import { type GPUFrame, openGPU, type Surface } from "@crystal/gpu";
 import { Memory, type MemoryOptions } from "@crystal/resources";
 import { controls } from "./operations.ts";
@@ -16,6 +23,7 @@ export {
 } from "@crystal/agent";
 export * from "@crystal/core";
 export * from "@crystal/resources";
+export { type ReplayTape, replayOperations } from "./replay.ts";
 export type { FrameSource, TraceFrame, TracePage } from "./trace.ts";
 export interface EngineOptions extends GameOptions {
   memory?: MemoryOptions;
@@ -81,6 +89,24 @@ export class Engine<Input = never> {
     return this.#game.hz;
   }
 
+  record(options?: RecordingOptions<Input>) {
+    this.#active();
+    if (!this.#game.paused) throw Error("Pause before recording");
+    return this.#game.record(options);
+  }
+
+  replay(tape: Tape<Input>) {
+    this.#active();
+    const snapshot = structuredClone(tape);
+    return this.#queue(async () => {
+      if (!this.#game.paused) throw Error("Pause before replay");
+      await this.#game.replay(snapshot, this.#trace.current?.system);
+      this.#alpha = 0;
+      this.surface.frame(this.#draw);
+      return this.#game.inspect();
+    }, "replay");
+  }
+
   connect(grants: readonly Permission[] = []): Agent {
     const agent = this.#catalog.connect(grants);
     return {
@@ -94,8 +120,7 @@ export class Engine<Input = never> {
 
   use(module: Module<Input>) {
     this.#active();
-    const unload = this.#catalog.install(module.operations ?? []);
-    try {
+    const unload = this.#catalog.install(module.operations ?? [], () => {
       this.#game.use({
         name: module.name,
         systems: module.systems,
@@ -106,10 +131,7 @@ export class Engine<Input = never> {
           return module.dispose?.();
         },
       });
-    } catch (error) {
-      unload();
-      throw error;
-    }
+    });
     if (module.draw) this.#draws.set(module.name, module.draw.bind(module));
     return this;
   }

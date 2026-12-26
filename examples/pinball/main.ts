@@ -1,5 +1,11 @@
 import { createParticles, ParticleRenderer } from "@crystal/effects";
-import { createEngine, type Engine, operation, schema as s } from "@crystal/engine";
+import {
+  createEngine,
+  type Engine,
+  operation,
+  replayOperations,
+  schema as s,
+} from "@crystal/engine";
 import { createPhysicsWorker, physicsSystem } from "@crystal/physics";
 import { assets } from "./art.ts";
 import { controls } from "./controls.ts";
@@ -9,7 +15,9 @@ import { scene } from "./scene.ts";
 import { buildTable, hz } from "./table.ts";
 
 function operations(engine: Engine<Input>) {
+  const input = s.object({ key: s.enum(keys), down: s.boolean() });
   return [
+    ...replayOperations(engine, { scene: "pinball/v1", input }),
     operation({
       id: "pinball.state",
       summary: "Inspect points, balls, charge, flippers and position",
@@ -21,7 +29,7 @@ function operations(engine: Engine<Input>) {
       id: "pinball.input",
       summary: "Hold or release a pinball control on the next step",
       permission: "write",
-      input: s.object({ key: s.enum(keys), down: s.boolean() }),
+      input,
       run: (input) => engine.send(input),
     }),
   ];

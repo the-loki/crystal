@@ -163,15 +163,19 @@ export class Catalog {
       a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
     );
   }
-  install(entries: readonly Operation[]) {
+  install(entries: readonly Operation[], beforePublish?: () => undefined) {
     const pending = new Map<string, Operation>();
     for (const entry of entries) {
       if (this.#operations.has(entry.id) || pending.has(entry.id))
         throw new Error(`Duplicate operation: ${entry.id}`);
       pending.set(entry.id, checked(entry));
     }
+    // A host can reject the module without making its contracts visible or stale.
+    const revision = this.#revision;
+    beforePublish?.();
+    if (revision !== this.#revision) throw Error("Catalog changed during installation");
     for (const [id, entry] of pending) this.#operations.set(id, entry);
-    this.#refresh();
+    if (pending.size) this.#refresh();
     return () => {
       if (!pending.size) return;
       for (const id of pending.keys()) this.#operations.delete(id);

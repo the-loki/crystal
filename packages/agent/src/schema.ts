@@ -12,6 +12,7 @@ type Length = { minLength?: number; maxLength?: number };
 type Count = { minItems?: number; maxItems?: number };
 type StringRule = { type: "string"; enum?: readonly string[] } & Length;
 type ArrayRule = { type: "array"; items: Schema } & Count;
+type ChoiceRule = { type?: never; anyOf: readonly Schema[] };
 
 interface ObjectRule {
   type: "object";
@@ -25,6 +26,7 @@ export type Schema<T = unknown> = (
   | ObjectRule
   | StringRule
   | ArrayRule
+  | ChoiceRule
   | { type: "boolean" }
 ) &
   Typed<T>;
@@ -50,6 +52,9 @@ export const schema = {
   },
   enum<const S extends string>(choices: readonly S[]): Schema<S> {
     return { type: "string", enum: choices };
+  },
+  anyOf<const S extends readonly Schema[]>(anyOf: S): Schema<Infer<S[number]>> {
+    return { anyOf };
   },
   boolean(): Schema<boolean> {
     return { type: "boolean" };
@@ -118,6 +123,10 @@ function checkText(rule: StringRule, data: unknown, path: string): Optional<Fail
 
 export function validate(rule: Schema, data: unknown, path = ""): Optional<Failure> {
   switch (rule.type) {
+    case undefined:
+      if (!rule.anyOf.some((item) => !validate(item, data, path)))
+        return failure("INVALID_ARGUMENT", "No allowed variant matched.", path);
+      return;
     case "object":
       return checkProperties(rule, data, path);
     case "array":
@@ -164,6 +173,13 @@ export function supported(rule: Schema, depth = 0): boolean {
   const only = (...keys: string[]) =>
     Object.keys(rule).every((key) => key === "type" || keys.includes(key));
   switch (rule.type) {
+    case undefined:
+      return (
+        Object.keys(rule).length === 1 &&
+        Array.isArray(rule.anyOf) &&
+        rule.anyOf.length > 0 &&
+        rule.anyOf.every((variant) => supported(variant, depth + 1))
+      );
     case "object":
       return (
         only("properties", "required", "additionalProperties") &&

@@ -8,6 +8,6 @@ export {
   type System,
   type SystemTiming,
 } from "./game.ts";
-export { randomStream, type Tape, type TapeEvent } from "./tape.ts";
+export { type RecordingOptions, randomStream, type Tape, type TapeEvent } from "./tape.ts";
 export type { Maybe, Nullable, Optional } from "./types.ts";
 export { type Component, component, type Entity, type Query, World } from "./world.ts";

@@ -5,6 +5,8 @@ import {
   event,
   inputCommand,
   inspectComponent,
+  type ReplayTape,
+  replayOperations,
   schema as s,
   type TraceFrame,
   type TracePage,
@@ -324,6 +326,10 @@ export async function checkFrameTrace() {
     );
     const pass = detail.passes[0];
     expect(
+      pass.id === 1 && pass.parent === 0 && pass.cpuSelfMs === pass.cpuEncodeMs,
+      "Missing pass attribution",
+    );
+    expect(
       pass.name === "Lighting" && pass.plugin === "board" && pass.cpuEncodeMs >= 0,
       "Wrong pass",
     );
@@ -455,6 +461,220 @@ export async function checkTraceBounds() {
     expect(
       !clean.summary.failed && clean.systems.length === 0,
       "Trace retained an unloaded system",
+    );
+  } finally {
+    await engine.dispose();
+  }
+}
+
+export async function checkAtomicInstall() {
+  const engine = await createEngine(new OffscreenCanvas(4, 4));
+  const agent = engine.connect(["read"]);
+  const detail = agent.describe("game.status");
+  expect(detail.ok, "Missing baseline operation");
+  const page = agent.search({ limit: 1 });
+  expect(page.ok && page.value.nextCursor, "No continuation to test");
+  const badge = inspectComponent(engine.world, component<number>("badge"), {
+    id: "player.badge",
+    summary: "Read badge score",
+    project: (value) => value,
+  });
+  try {
+    let refused = 0;
+    for (const module of [
+      { name: "invalid", systems: [], requires: ["missing"], operations: [badge] },
+      { name: "duplicate", systems: [], operations: [badge, badge] },
+    ]) {
+      try {
+        engine.use(module);
+      } catch {
+        refused++;
+      }
+    }
+    expect(
+      refused === 2 && !engine.inspect().plugins.length && !agent.describe("player.badge").ok,
+      "Half-installed plugin",
+    );
+    expect(
+      (await agent.invoke("game.status", {}, detail.value.revision)).ok,
+      "Failed install invalidated a contract",
+    );
+    engine.use({ name: "silent", systems: [] });
+    expect(
+      agent.search({ limit: 1, cursor: page.value.nextCursor }).ok,
+      "Empty install invalidated pagination",
+    );
+    engine.use({ name: "badge", systems: [], operations: [badge] });
+    expect(
+      !(await agent.invoke("game.status", {}, detail.value.revision)).ok,
+      "Real changes did not invalidate contracts",
+    );
+    await engine.unuse("badge");
+    expect(!agent.describe("player.badge").ok, "Leaked contract");
+  } finally {
+    await engine.dispose();
+  }
+}
+
+export async function checkEngineReplay() {
+  const target = async () => {
+    const engine = await createEngine<number>(new OffscreenCanvas(8, 8), { seed: 3 });
+    const score = component<number>("score");
+    const player = engine.world.create();
+    const draws: number[] = [];
+    engine.world.set(player, score, 0);
+    engine.use({
+      name: "trial",
+      systems: [
+        {
+          phase: "update",
+          run({ world, inputs }) {
+            for (const points of inputs) world.set(player, score, world.singleton(score) + points);
+          },
+        },
+      ],
+      draw({ tick }) {
+        draws.push(tick);
+      },
+    });
+    return { engine, draws, score: () => engine.world.singleton(score) };
+  };
+  const first = await target();
+  const second = await target();
+  try {
+    const baseline = first.engine.connect(["write"]);
+    expect(!baseline.describe("replay.start").ok, "Unconfigured replay exposed");
+    const finish = first.engine.record();
+    first.engine.send(42);
+    await first.engine.step(2);
+    const tape = finish();
+    const call = requests(second.engine.connect(["debug"]));
+    await call("trace.configure", { enabled: true });
+    const run = second.engine.replay(tape);
+    tape.events[0].inputs[0] = 99;
+    await run;
+    expect(
+      second.score() === 42 && second.draws.join(",") === "2",
+      "Engine replay did not restore the same final frame",
+    );
+    const { items } = await call<TracePage>("trace.frames");
+    expect(
+      items[0].source === "replay" && items[0].tick === 2 && items[0].systems === 2,
+      "Untraceable replay",
+    );
+    let rejected = false;
+    try {
+      await second.engine.replay(tape);
+    } catch {
+      rejected = true;
+    }
+    expect(rejected && second.score() === 42, "Played over a used world");
+  } finally {
+    await first.engine.dispose();
+    await second.engine.dispose();
+  }
+}
+
+export async function checkReplayOperations() {
+  const open = async (scene: string) => {
+    const engine = await createEngine<string>(new OffscreenCanvas(4, 4));
+    const log: string[] = [];
+    engine.use({
+      name: "trial",
+      systems: [
+        {
+          phase: "input",
+          run({ inputs }) {
+            log.push(...inputs);
+          },
+        },
+      ],
+      operations: replayOperations(engine, { scene, input: s.enum(["left", "right"]) }),
+    });
+    return { engine, log, agent: engine.connect(["write"]) };
+  };
+  const first = await open("trial/v1");
+  const next = await open("trial/v1");
+  try {
+    for (const id of ["replay.start", "replay.finish", "replay.play"]) {
+      const viewer = first.engine.connect(["read", "debug"]);
+      expect(
+        !viewer.describe(id).ok && !(await viewer.invoke(id)).ok,
+        "Replay available without write permission",
+      );
+    }
+    const call = requests(first.agent);
+    expect(!(await first.agent.invoke("replay.finish")).ok, "Recorded without opt-in");
+    await call("replay.start");
+    first.engine.send("left");
+    await first.engine.step(2);
+    first.engine.send("private");
+    await first.engine.step();
+    const tape = await call<ReplayTape<string>>("replay.finish");
+    expect(
+      tape.truncated && tape.endTick === 2 && !JSON.stringify(tape).includes("private"),
+      "Leaked an unapproved input",
+    );
+    for (const invalid of [
+      { ...tape, scene: "trial/v2" },
+      { ...tape, endTick: 3601 },
+      { ...tape, events: [{ tick: 1, inputs: ["private"] }] },
+      { ...tape, events: [...tape.events, { tick: 1, inputs: ["right"] }] },
+      { ...tape, seed: 55 },
+      { ...tape, hz: 120 },
+      { ...tape, plugins: ["other"] },
+      {
+        ...tape,
+        events: [
+          { tick: 1, inputs: Array(600).fill("left") },
+          { tick: 2, inputs: Array(600).fill("right") },
+        ],
+      },
+    ]) {
+      const reply = await next.agent.invoke("replay.play", { tape: invalid });
+      expect(
+        !reply.ok && !next.engine.tick && !next.log.length,
+        "Invalid replay touched the world",
+      );
+    }
+    await requests(next.agent)("replay.play", { tape });
+    expect(
+      next.log.join(",") === "left" && next.engine.tick === 2 && next.engine.inspect().paused,
+      "Wrong replay target",
+    );
+    await next.engine.unuse("trial");
+    expect(!next.agent.describe("replay.play").ok, "Operation outlived the scene");
+  } finally {
+    await first.engine.dispose();
+    await next.engine.dispose();
+  }
+}
+
+export async function checkReplayBudget() {
+  const engine = await createEngine<string>(new OffscreenCanvas(4, 4));
+  const input = s.string({ maxLength: 65_536 });
+  const settings = { scene: "chat/v1", input };
+  const agent = engine.connect(["write"]);
+  const call = requests(agent);
+  const text = "潮".repeat(48_000);
+  engine.use({ name: "messages", systems: [], operations: replayOperations(engine, settings) });
+  try {
+    const limits = await call<{ maxBytes: number }>("replay.start");
+    const empty = await call<ReplayTape<string>>("replay.finish");
+    const tape = { ...empty, endTick: 1, events: [{ tick: 1, inputs: [text] }] };
+    const playback = await agent.invoke("replay.play", { tape });
+    expect(!playback.ok && engine.tick === 0, "Oversized UTF-8 replay was accepted");
+    await call("replay.start");
+    engine.send(text);
+    await engine.step();
+    const prefix = await call<ReplayTape<string>>("replay.finish");
+    expect(
+      prefix.truncated && prefix.events.length === 0 && prefix.endTick === 0,
+      "Oversized input survived",
+    );
+    expect(
+      new TextEncoder().encode(JSON.stringify(prefix)).length <= limits.maxBytes,
+      "Oversized export",
     );
   } finally {
     await engine.dispose();

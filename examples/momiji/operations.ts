@@ -1,4 +1,4 @@
-import { type Engine, operation, schema as s } from "@crystal/engine";
+import { type Engine, operation, replayOperations, schema as s } from "@crystal/engine";
 import { sites } from "./landmarks.ts";
 import type { Input, pilgrimage } from "./play.ts";
 import type { scenery } from "./scene.ts";
@@ -19,7 +19,21 @@ export function operations(
     });
   }
   const axis = s.number({ minimum: -1, maximum: 1 });
+  const focus = { site: s.integer({ minimum: 0, maximum: 2 }) };
+  const hold = { active: s.boolean() };
+  const orbit = { yaw: axis, pitch: axis, zoom: axis };
+  const lanterns = { strength: s.number({ minimum: 0, maximum: 3 }) };
   return [
+    ...replayOperations(engine, {
+      scene: "momiji/v1",
+      input: s.anyOf([
+        s.object({ type: s.enum(["focus"]), ...focus }),
+        s.object({ type: s.enum(["hold"]), ...hold }),
+        s.object({ type: s.enum(["orbit"]), ...orbit }),
+        s.object({ type: s.enum(["lanterns"]), ...lanterns }),
+        s.object({ type: s.enum(["overview", "reset", "toggle", "cancel", "photo"]) }),
+      ]),
+    }),
     operation({
       id: "garden.stats",
       summary: "Inspect passes, GPU visibility, lamp lists, effects and HDR grading",
@@ -53,28 +67,28 @@ export function operations(
       id: "garden.focus",
       summary: "Fly to a lantern, numbered from 0 to 2",
       permission: "write",
-      input: s.object({ site: s.integer({ minimum: 0, maximum: 2 }) }),
+      input: s.object(focus),
       run: ({ site }) => engine.send({ type: "focus", site }),
     }),
     operation({
       id: "garden.hold",
       summary: "Start or release lantern charge. Power rises from 0 to 1 in one second.",
       permission: "write",
-      input: s.object({ active: s.boolean() }),
+      input: s.object(hold),
       run: ({ active }) => engine.send({ type: "hold", active }),
     }),
     operation({
       id: "garden.orbit",
       summary: "Rotate, tilt or zoom the camera by a relative amount",
       permission: "write",
-      input: s.object({ yaw: axis, pitch: axis, zoom: axis }),
+      input: s.object(orbit),
       run: (args) => engine.send({ type: "orbit", ...args }),
     }),
     operation({
       id: "garden.lanterns",
       summary: "Adjust the intensity of dynamic lights from 0 to 3",
       permission: "write",
-      input: s.object({ strength: s.number({ minimum: 0, maximum: 3 }) }),
+      input: s.object(lanterns),
       run: (args) => engine.send({ type: "lanterns", ...args }),
     }),
     submit("overview", "garden.overview", "Restore the overview"),

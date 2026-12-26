@@ -37,6 +37,10 @@ unload();
 - `search({ query, limit, cursor })` 对 ID 和摘要进行不区分大小写的子串匹配，按 ID 排序。无参数即可遍历，默认每页 10 项，上限 50。后续请求重复查询，将 `value.nextCursor` 原样传入 `cursor`。遇到 `STALE_CURSOR` 从首页重查。
 - `describe(id)` 返回摘要、权限、输入结构和目录版本。建议传入该版本执行 `invoke(id, args, revision)`，避免热替换后调用同名处理器。遇到 `STALE_REVISION` 先重新查看契约。目录版本只反映模块注册变化，场景的并发编辑条件由操作自身校验。
 
+引擎会先校验操作与插件依赖，再一起安装。失败和没有公开操作的模块不会让已有的版本号或分页游标失效。独立宿主可用 `catalog.install(entries, beforePublish)` 在操作校验后、目录发布前执行同步安装。回调抛错即取消本次发布。回调中不要再次修改操作目录。
+
+热替换玩法模块时请复用原有的组件定义。名字相同的两个 `component()` 调用产生不同的组件标识，重建实体不会移除已注册的组件表。更换不兼容的组件结构时请创建新世界。
+
 ## 选择可查看的组件和可提交的输入
 
 在引擎模块的 `operations` 中注册 `inspectComponent` 和 `inputCommand`。前者由游戏作者指定组件和公开字段，后者将已校验的参数转成游戏输入。二者也可以从 `@crystal/agent` 导入，配合独立的 `World`、`Game` 和 `Catalog` 使用。
@@ -96,14 +100,15 @@ await engine.unuse("match");
 
 构造器生成可序列化的 [JSON Schema 2020-12 子集](https://json-schema.org/draft/2020-12/json-schema-validation)。输入根节点必须是 `s.object({...})`。对象默认所有字段必填，未知字段会被拒绝。用 `s.optional(field)` 表示可省略属性。
 
-| 构造器                                  | 允许的数据                       |
-| --------------------------------------- | -------------------------------- |
-| `s.number({ minimum, maximum })`        | 有限数值，含上下界               |
-| `s.integer({ minimum, maximum })`       | JavaScript 安全整数              |
-| `s.boolean()`                           | 布尔值                           |
-| `s.string({ minLength, maxLength })`    | 按 Unicode 码点计数的字符串      |
-| `s.enum(["low", "high"])`               | 有限个不同的字符串选项           |
-| `s.array(item, { minItems, maxItems })` | 逐项校验的数组，可嵌套对象或数组 |
+| 构造器                                  | 允许的数据                                   |
+| --------------------------------------- | -------------------------------------------- |
+| `s.number({ minimum, maximum })`        | 有限数值，含上下界                           |
+| `s.integer({ minimum, maximum })`       | JavaScript 安全整数                          |
+| `s.boolean()`                           | 布尔值                                       |
+| `s.string({ minLength, maxLength })`    | 按 Unicode 码点计数的字符串                  |
+| `s.enum(["low", "high"])`               | 有限个不同的字符串选项                       |
+| `s.array(item, { minItems, maxItems })` | 逐项校验的数组，可嵌套对象或数组             |
+| `s.anyOf([variantA, variantB])`         | 至少符合一种完整的参数结构，每种结构独立检查 |
 
 各项边界均可省略。处理器可同步或异步执行，参数会复制，返回值应为 JSON 数据，无返回值按 `null` 处理。避免把 GPU 句柄、循环引用或含敏感数据的对象放入结果。
 
@@ -167,3 +172,50 @@ node --conditions=crystal scripts/agent.mjs tidelight
 `createMcpHandler` 和 `serveStdio` 也接受异步的 `McpAgent` 实现。PNG 结果使用 [MCP 图像内容块](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#image-content)。图片数据只出现在 `content` 内 `type: "image"` 的块中。文本块和 `structuredContent` 都保留尺寸、类型和 MIME 信息，避免重复传输 Base64。
 
 从仓库根目录运行 `node --conditions=crystal --test scripts/agent.browser.mjs` 可验证真实子进程、独立权限、PNG 尺寸、模拟步和退出清理。
+
+## 让智能体录制和重放
+
+默认关闭录制。只有场景主动安装 `replayOperations` 才会发布录像操作，三项都需要 `write` 权限。将可公开的游戏输入列成严格的白名单。录像会包含玩家和智能体提交的这些输入，请勿将私密文本、账号信息或内部管理指令放入白名单。
+
+```ts
+import { createEngine, replayOperations, schema as s } from "@crystal/engine";
+
+type Action = { type: "move"; dx: number } | { type: "jump" };
+const engine = await createEngine<Action>(canvas, { seed: 7 });
+engine.use({
+  name: "training",
+  systems: [],
+  operations: replayOperations(engine, {
+    scene: "training/v1",
+    input: s.anyOf([
+      s.object({ type: s.enum(["move"]), dx: s.number({ minimum: -1, maximum: 1 }) }),
+      s.object({ type: s.enum(["jump"]) }),
+    ]),
+  }),
+});
+```
+
+1. 在全新且暂停的场景里调用 `replay.start`，此时应为第 0 步且没有排队输入。它会返回场景标识和录制上限。录制期间不能增删模块。
+2. 正常发送游戏输入、调用 `game.step`。也可启动帧循环，结束时先调用 `game.pause`。
+3. 调用 `replay.finish` 解除录制，保存结果中的 `value`。只记录已经完成的步，最后一次排队但尚未消费的输入不在录像内。
+4. 在相同初始内容和配置的**新实例**上调用 `replay.play`，参数为 `{ tape: value }`。验证整个录像后执行，完成时呈现最后一帧并保持暂停。通过场景状态操作对比结果。若要定位耗时，可在回放前开启[帧诊断](engine.md#按帧检查性能)。
+
+录像最多 3,600 步、1,024 条输入、128 KiB 紧凑 UTF-8 JSON。最多 128 个插件，每个名字最多 128 个码点。录制时给元数据预留空间。超限、某步含未批准输入或校验失败时，`truncated: true` 表示只留下之前可重放的完整前缀。游戏仍会继续运行。
+
+`replay.play` 只接受当前场景契约允许的值，逐条校验输入，并检查场景标识、种子、模拟频率、插件顺序和步序。场景标识由宿主维护，变更初始内容或规则时请更新版本。录像可以编辑，无法证明来源。不要据此认定成绩可信。它不加载插件代码、写入组件快照或恢复外部资源。跨硬件物理结果及异步加载时序仍受[回放限制](gameplay.md#回放)约束。
+
+### 在两个 MCP 会话间复现《潮光》
+
+三个示例都已经注册录像操作。以 `node --conditions=crystal scripts/agent.mjs tidelight --write` 启动第一个会话，通过 `crystal.invoke` 顺序调用下表操作。
+
+| 操作            | 参数 `args`         | 观察结果                                 |
+| --------------- | ------------------- | ---------------------------------------- |
+| `replay.start`  | `{}`                | 返回场景 `tidelight/v1` 与上限           |
+| `tide.aim`      | `{"x":355,"y":140}` | 输入已排队                               |
+| `game.step`     | `{"count":80}`      | 已完成 80 步                             |
+| `replay.finish` | `{}`                | 保存 `structuredContent.value` 为 `tape` |
+| `tide.status`   | `{}`                | 已收集一枚星贝                           |
+
+以相同参数启动第二个进程。用 `crystal.invoke` 调用 `replay.play`，参数 `args` 为含有 `tape` 字段的对象。再次查询 `tide.status`，检查步内输入产生的相同进度。录像由客户端保管，桥接进程不自动写入文件。
+
+`pnpm test:agent` 为《潮光》、弹珠台和《千灯山》各启动两个独立进程，验证命令白名单、拒绝无效录像后仍在第 0 步、有效回放最终状态和进程退出清理。
