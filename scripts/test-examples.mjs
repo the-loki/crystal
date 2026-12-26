@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { withBrowser } from "./browser.mjs";
 import { buildExamples, scenes } from "./examples.mjs";
+import { verifyGallery } from "./gallery.browser.mjs";
 import { serve } from "./server.mjs";
 
 async function checkIsolation(context, server) {
@@ -82,6 +83,7 @@ try {
   try {
     await withBrowser(async (context) => {
       await checkIsolation(context, server);
+      if (names.length === scenes().length) await verifyGallery(context, server, names);
       for (const name of names) await verifyScene(context, server, name);
     });
   } finally {

@@ -20,3 +20,10 @@ test("Standalone examples include private assets and leave out all unused runtim
   assert.equal(await readFile(join(out, "assets/title.svg"), "utf8"), "<svg/>");
   assert.match(await readFile(join(out, "main.js"), "utf8"), /console.log\(1\)/);
 });
+
+test("Building one scene keeps the gallery and other example assets out of its preview server", async (t) => {
+  const tmp = await mkdtemp(join(tmpdir(), "crystal-one-scene-"));
+  t.after(() => rm(tmp, { recursive: true, force: true }));
+  await buildExamples(tmp, { names: ["tidelight"] });
+  assert.deepEqual(await readdir(tmp), ["tidelight"]);
+});

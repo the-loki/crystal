@@ -1,0 +1,124 @@
+const scenes = [
+  {
+    subtitle: "MOUNTAIN OF LANTERNS",
+    genre: "3D 风景探索",
+    desc: "沿着朱桥向山寺走去。点亮三盏祈愿灯，看烟花落满湖面。",
+    tech: "虚拟几何 · 虚拟阴影 · HDR 泛光",
+    images: [
+      ["momiji", "夕照"],
+      ["moonlight", "月夜"],
+      ["tower", "五重塔"],
+      ["autumn", "秋山"],
+      ["momiji-phone", "竖屏"],
+    ],
+  },
+  {
+    subtitle: "YOI MATSURI",
+    genre: "3D 物理弹珠",
+    desc: "蓄力，松手！接住落下的钢珠，敲响招财猫头顶的三面花鼓，挑战五千分。",
+    tech: "Jolt 物理 · 独立 Worker · 程序化模型",
+    images: [
+      ["pinball", "祭典弹珠台"],
+      ["pinball-phone", "竖屏"],
+    ],
+  },
+  {
+    subtitle: "TIDELIGHT",
+    genre: "2D 海底冒险",
+    desc: "跟随小海獭潜入珊瑚丛，冲刺穿过海蜇群。三片海域里藏着十八枚星贝。",
+    tech: "精灵批处理 · 自定义水波材质 · 自绘界面",
+    images: [
+      ["tidelight", "珊瑚浅湾"],
+      ["tidelight-phone", "竖屏"],
+    ],
+  },
+];
+
+const cards = [...document.querySelectorAll(".choices button")];
+const covers = document.querySelectorAll(".cover");
+const viewer = document.querySelector("dialog");
+const photo = viewer.querySelector("img");
+const title = document.querySelector("h1");
+const screens = document.querySelector(".screens");
+let current = 0;
+let slide = 0;
+
+function select(index) {
+  current = (index + scenes.length) % scenes.length;
+  const scene = scenes[current];
+  const card = cards[current];
+  const id = card.dataset.id;
+  document.body.dataset.scene = id;
+  for (const [i, choice] of cards.entries()) {
+    choice.setAttribute("aria-pressed", String(i === current));
+    covers[i].hidden = i !== current;
+  }
+  title.textContent = card.querySelector("span").textContent;
+  for (const field of ["subtitle", "genre", "desc", "tech"]) {
+    document.getElementById(field).textContent = scene[field];
+  }
+  document.querySelector("#current").textContent = String(current + 1).padStart(2, "0");
+  document.querySelector(".play").href = `./${id}/`;
+  history.replaceState(null, "", `#${id}`);
+}
+
+function showPhoto(index) {
+  const list = scenes[current].images;
+  slide = (index + list.length) % list.length;
+  const [filename, label] = list[slide];
+  const caption = `${title.textContent} · ${label}`;
+  photo.alt = caption;
+  photo.src = `./previews/${filename}.webp`;
+  document.querySelector("#caption").textContent = caption;
+  document.querySelector("#slide").textContent = `${slide + 1} / ${list.length}`;
+}
+
+function advance(dir) {
+  if (viewer.open) return showPhoto(slide + dir);
+  const moveFocus = cards.includes(document.activeElement);
+  select(current + dir);
+  if (moveFocus) cards[current].focus();
+}
+
+for (const [i, card] of cards.entries()) {
+  card.addEventListener("click", () => select(i));
+}
+for (const button of document.querySelectorAll("button[data-dir]")) {
+  button.addEventListener("click", () => advance(Number(button.dataset.dir)));
+}
+screens.addEventListener("click", () => {
+  showPhoto(0);
+  viewer.showModal();
+});
+viewer.querySelector(".bar button").addEventListener("click", () => viewer.close());
+document.addEventListener("keydown", (event) => {
+  if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+  if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+  event.preventDefault();
+  advance(event.key === "ArrowLeft" ? -1 : 1);
+});
+for (const surface of [document.querySelector(".art"), photo]) {
+  let start;
+  surface.addEventListener("pointerdown", (event) => {
+    if (event.isPrimary) start = event.clientX;
+  });
+  surface.addEventListener("pointerup", (event) => {
+    if (!event.isPrimary || start === undefined) return;
+    const delta = event.clientX - start;
+    start = undefined;
+    if (Math.abs(delta) > 50) advance(Math.sign(-delta));
+  });
+  surface.addEventListener("pointercancel", () => {
+    start = undefined;
+  });
+}
+function restore() {
+  select(
+    Math.max(
+      0,
+      cards.findIndex((card) => card.dataset.id === location.hash.slice(1)),
+    ),
+  );
+}
+window.addEventListener("hashchange", restore);
+restore();

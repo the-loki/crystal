@@ -61,7 +61,8 @@ export async function buildExamples(
   const out = resolve(directory);
   const examples = join(root, "examples");
   const available = scenes(root);
-  await staticFiles(examples, out, ["index.html", "previews", "style.css", "gallery.js"]);
+  if (available.every((name) => names.includes(name)))
+    await staticFiles(examples, out, ["index.html", "previews", "style.css", "gallery.js"]);
   return Promise.all(
     names.map((name) => {
       if (!available.includes(name)) throw Error(`Unknown scene ${name}`);

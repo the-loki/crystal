@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0a1016">
+  <title>Crystal · 示例集</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./gallery.js"></script>
+</head>
+<body data-scene="momiji">
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="prev" viewBox="0 0 24 24"><path d="M5 12h14M12 5l-7 7 7 7"/></symbol>
+    <symbol id="next" viewBox="0 0 24 24"><path d="M19 12H5m7-7 7 7-7 7"/></symbol>
+  </svg>
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 38 44" aria-hidden="true" class="crystal">
+        <path d="M18.4 0 10 16 1.8 13.3zm1.3 0 9.2 16 7-3zm-18.9 15L9 17.8 17.6 43 2 30zM37 15l-8 3-8.7 25L36 30z"/>
+        <path d="M19 4 12 16h14zm0 37-7.2-22.5h14.4z"/>
+      </svg>
+      <span>CRYSTAL</span>
+    </div>
+    <span class="edition">示例集</span>
+    <nav aria-label="项目">
+      <a href="https://github.com/the-loki/crystal/tree/master/docs" target="_blank" rel="noreferrer">引擎文档</a>
+      <a href="https://github.com/the-loki/crystal" target="_blank" rel="noreferrer">
+        GitHub <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg>
+      </a>
+    </nav>
+  </header>
+  <main>
+    <div class="art" aria-hidden="true">
+      <img class="cover" alt="" src="./previews/autumn.webp" fetchpriority="high">
+      <img class="cover" alt="" src="./previews/pinball-cover.webp" hidden>
+      <img class="cover" alt="" src="./previews/tidelight-cover.webp" hidden>
+    </div>
+    <section class="details">
+      <div aria-live="polite" aria-atomic="true">
+        <p class="category"><span id="genre"></span></p>
+        <h1>千灯山</h1>
+        <p lang="en" id="subtitle"></p>
+        <p id="desc"></p>
+      </div>
+      <div class="actions">
+        <a href="./momiji/" class="play">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 2a1 1 0 0 1 1.5-.9l13 8a1 1 0 0 1 0 1.8l-13 8A1 1 0 0 1 4 18Z"/></svg>
+          进入游戏
+        </a>
+        <button type="button" class="screens" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="8" cy="9.5" r="1.4"/><path d="m3 18 5-4 3 2 5-6 6 6"/></svg>
+          查看实机截图
+        </button>
+      </div>
+      <noscript>请启用 JavaScript 以切换示例和运行游戏。</noscript>
+    </section>
+    <div class="shelf">
+      <nav aria-label="选择示例" class="choices">
+        <button type="button" data-id="momiji" aria-pressed="true">
+          <img src="./previews/autumn.webp" alt=""><span>千灯山</span>
+        </button>
+        <button type="button" data-id="pinball" aria-pressed="false">
+          <img src="./previews/pinball-cover.webp" alt=""><span>宵祭</span>
+        </button>
+        <button type="button" data-id="tidelight" aria-pressed="false">
+          <img src="./previews/tidelight-cover.webp" alt=""><span>潮光</span>
+        </button>
+      </nav>
+      <div class="switcher">
+        <span class="position"><b id="current">01</b><i></i>03</span>
+        <button type="button" class="round" data-dir="-1" aria-label="上一个示例"><svg aria-hidden="true"><use href="#prev"/></svg></button>
+        <button type="button" class="round" data-dir="1" aria-label="下一个示例"><svg aria-hidden="true"><use href="#next"/></svg></button>
+      </div>
+    </div>
+  </main>
+  <footer>
+    <span class="requirement">运行游戏需要 WebGPU</span>
+    <span class="tech" id="tech"></span>
+  </footer>
+  <dialog aria-labelledby="caption">
+    <div class="bar">
+      <p id="caption" aria-live="polite"></p>
+      <button type="button" class="round" aria-label="关闭截图"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
+    </div>
+    <img class="slide" alt="" draggable="false">
+    <div class="switcher">
+      <button type="button" class="round" data-dir="-1" aria-label="上一张"><svg aria-hidden="true"><use href="#prev"/></svg></button>
+      <span id="slide"></span>
+      <button type="button" class="round" data-dir="1" aria-label="下一张"><svg aria-hidden="true"><use href="#next"/></svg></button>
+    </div>
+  </dialog>
+</body>
+</html>
