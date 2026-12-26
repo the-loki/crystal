@@ -14,12 +14,20 @@ export class Targets {
   private readonly format: GPUTextureFormat;
   private readonly memory: Optional<Memory>;
   private readonly motion: boolean;
+  private readonly sampled: boolean;
 
-  constructor(device: GPUDevice, format: GPUTextureFormat, motion: boolean, memory?: Memory) {
+  constructor(
+    device: GPUDevice,
+    format: GPUTextureFormat,
+    motion: boolean,
+    sampled: boolean,
+    memory?: Memory,
+  ) {
     this.device = device;
     this.format = format;
     this.memory = memory;
     this.motion = motion;
+    this.sampled = sampled;
   }
 
   private resize(width: number, height: number, sampleCount: number) {
@@ -33,7 +41,7 @@ export class Targets {
         (msaa ? bytes(this.format) : 0) +
         (this.motion ? bytes("rg16float") : 0),
     });
-    const make = (format: GPUTextureFormat) =>
+    const make = (format: GPUTextureFormat, sample = false) =>
       allocation.texture({
         label: format,
         size: [width, height],
@@ -41,10 +49,11 @@ export class Targets {
         format,
         usage:
           GPUTextureUsage.RENDER_ATTACHMENT |
-          (this.motion ? GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC : 0),
+          (this.motion ? GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC : 0) |
+          (sample ? GPUTextureUsage.TEXTURE_BINDING : 0),
       });
     try {
-      const depth = make(depthFormat);
+      const depth = make(depthFormat, this.sampled);
       const velocity = this.motion ? make("rg16float") : undefined;
       const color = msaa ? make(this.format) : undefined;
       this.destroy();
@@ -89,6 +98,11 @@ export class Targets {
       },
     };
   }
+  depth() {
+    if (!this.current) throw Error("Missing depth attachment");
+    return this.current.depth;
+  }
+
   inputs() {
     if (!this.current?.velocity) throw Error("Missing motion attachments");
     return { depth: this.current.depth, motion: this.current.velocity };

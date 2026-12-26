@@ -1,4 +1,5 @@
 import type { Allocation } from "./allocation.ts";
+import { Occlusion } from "./occlusion.ts";
 import { cullSource, meshSource, skySource } from "./shaders.ts";
 import type { LightPass, RendererOptions, ShadowPass } from "./types.ts";
 
@@ -11,6 +12,23 @@ const vertexLayout: GPUVertexBufferLayout = {
     { shaderLocation: 3, offset: 32, format: "float32x4" },
   ],
 };
+
+function computeLayout(device: GPUDevice) {
+  const types: GPUBufferBindingType[] = [
+    "uniform",
+    "read-only-storage",
+    "storage",
+    "storage",
+    "uniform",
+  ];
+  return device.createBindGroupLayout({
+    entries: types.map((type, binding) => ({
+      binding,
+      buffer: { type },
+      visibility: GPUShaderStage.COMPUTE,
+    })),
+  });
+}
 
 function batchLayout(device: GPUDevice, motion: boolean) {
   const { VERTEX, FRAGMENT } = GPUShaderStage;
@@ -127,14 +145,23 @@ export function pipelines(
   format: GPUTextureFormat,
   uniform: GPUBuffer,
   shadowSize: number,
-  { surfaceWGSL = "", skyWGSL, material, shadow: plugin, motion = false }: RendererOptions,
+  {
+    surfaceWGSL = "",
+    skyWGSL,
+    material,
+    shadow: plugin,
+    motion = false,
+    occlusion: enabled = false,
+    memory,
+  }: RendererOptions,
   custom?: ShadowPass,
   lights?: LightPass,
 ) {
+  const compute = computeLayout(device);
   const cull = device.createComputePipeline({
     label: "Frustum culling",
-    layout: "auto",
-    compute: { module: device.createShaderModule({ label: "Cull", code: cullSource }) },
+    layout: device.createPipelineLayout({ bindGroupLayouts: [compute] }),
+    compute: { module: device.createShaderModule({ label: "Cull", code: cullSource() }) },
   });
   const mesh = device.createShaderModule({
     label: "Mesh",
@@ -142,6 +169,8 @@ export function pipelines(
   });
   const sky = device.createShaderModule({ label: "Sky", code: skySource(skyWGSL, motion) });
   const batch = batchLayout(device, motion);
+  const vertex = { module: mesh, entryPoint: "forward", buffers: [vertexLayout] };
+  const occlusion = enabled ? new Occlusion(device, memory, compute, batch, vertex) : undefined;
   const shadow = custom ?? shadowPass(allocation, device, shadowSize);
   const caster = device.createRenderPipeline({
     label: "Shadow casters",
@@ -168,7 +197,7 @@ export function pipelines(
       label: "Forward",
       layout,
       multisample: { count },
-      vertex: { module: mesh, entryPoint: "forward", buffers: [vertexLayout] },
+      vertex,
       fragment: {
         module: mesh,
         entryPoint: "shade",
@@ -206,6 +235,6 @@ export function pipelines(
     }
     return mode;
   }
-  return { motion, cull, batch, shaders, shadow, caster, maps, material, lights };
+  return { occlusion, motion, cull, batch, shaders, shadow, caster, maps, material, lights };
 }
 export type Pipelines = ReturnType<typeof pipelines>;

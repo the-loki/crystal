@@ -18,6 +18,7 @@
     "@crystal/agent": "workspace:*",
     "@crystal/core": "workspace:*",
     "@crystal/gpu": "workspace:*",
+    "@crystal/graph": "workspace:*",
     "@crystal/resources": "workspace:*"
   }
 }

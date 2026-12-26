@@ -41,6 +41,7 @@ export class DrawBatch {
   readonly visible: GPUBuffer;
   readonly previous: Optional<GPUBuffer>;
   historyMatches = false;
+  occluder = false;
   private readonly memory: Optional<Memory>;
   private readonly allocation: Allocation;
   private staging: Optional<Float32Array<ArrayBuffer>>;
@@ -70,13 +71,13 @@ export class DrawBatch {
     this.capacity = Math.min(max, 2 ** Math.ceil(Math.log2(count)));
     this.mesh = mesh;
     this.memory = memory;
+    const commands = drawStride * 2 + (pipelines.occlusion ? 4 : 0);
     this.allocation = new Allocation(
       device,
       memory,
       "Draw instances, visible IDs, bounds and indirect arguments",
       {
-        vram:
-          this.capacity * (instanceSize + 8 + (pipelines.motion ? 64 : 0)) + 32 + drawStride * 2,
+        vram: this.capacity * (instanceSize + 8 + (pipelines.motion ? 64 : 0)) + 32 + commands,
       },
     );
     const make = (label: string, size: number, usage: number) =>
@@ -86,7 +87,7 @@ export class DrawBatch {
       this.data = make("Instances", this.capacity * instanceSize, STORAGE | COPY_DST);
       this.visible = make("Visible IDs", this.capacity * 8, STORAGE);
       this.bounds = make("Local bounds", 32, UNIFORM | COPY_DST);
-      this.draw = make("Indexed draw", drawStride * 2, STORAGE | INDIRECT | COPY_DST | COPY_SRC);
+      this.draw = make("Indexed draw", commands, STORAGE | INDIRECT | COPY_DST | COPY_SRC);
       const shared = [frame, this.data, this.visible];
       this.compute = bind(device, pipelines.cull.getBindGroupLayout(0), [
         ...shared,
@@ -184,13 +185,17 @@ export async function visibility(
   device: GPUDevice,
   batches: readonly DrawBatch[],
   total: number,
+  occlusion: boolean,
   memory?: Memory,
 ) {
-  const counts = new Array<number>(total).fill(0);
+  const visibleByBatch = new Array<number>(total).fill(0);
+  const occludedByBatch = new Array<number>(total).fill(0);
+  const counts = { visibleByBatch, occludedByBatch };
   if (!batches.length) return counts;
   const indices = batches.map((batch) => batch.index);
   const encoder = device.createCommandEncoder();
-  const size = 4 * batches.length;
+  const stride = occlusion ? 8 : 4;
+  const size = stride * batches.length;
   const allocation = new Allocation(device, memory, "Visibility readback", {
     ram: size,
     vram: size,
@@ -200,13 +205,18 @@ export async function visibility(
       size,
       usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
     });
-    for (const [i, batch] of batches.entries())
-      encoder.copyBufferToBuffer(batch.draw, 4, buffer, i * 4, 4);
+    for (const [i, batch] of batches.entries()) {
+      encoder.copyBufferToBuffer(batch.draw, 4, buffer, i * stride, 4);
+      if (occlusion)
+        encoder.copyBufferToBuffer(batch.draw, drawStride * 2, buffer, i * stride + 4, 4);
+    }
     device.queue.submit([encoder.finish()]);
     await buffer.mapAsync(GPUMapMode.READ);
     const result = new Uint32Array(buffer.getMappedRange());
     indices.forEach((index, i) => {
-      counts[index] = result[i];
+      const offset = (i * stride) / 4;
+      visibleByBatch[index] = result[offset];
+      if (occlusion) occludedByBatch[index] = result[offset + 1];
     });
     return counts;
   } finally {

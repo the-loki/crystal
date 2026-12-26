@@ -587,3 +587,12 @@ export {
   checkMotionValidation,
   checkMotionVisibility,
 } from "./motion.ts";
+
+export {
+  checkOcclusion,
+  checkOcclusionBudget,
+  checkOcclusionCasters,
+  checkOcclusionChanges,
+  checkOcclusionEdges,
+  checkOcclusionWorkload,
+} from "./occlusion.ts";

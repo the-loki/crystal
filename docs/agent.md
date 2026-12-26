@@ -37,6 +37,61 @@ unload();
 - `search({ query, limit, cursor })` 对 ID 和摘要进行不区分大小写的子串匹配，按 ID 排序。无参数即可遍历，默认每页 10 项，上限 50。后续请求重复查询，将 `value.nextCursor` 原样传入 `cursor`。遇到 `STALE_CURSOR` 从首页重查。
 - `describe(id)` 返回摘要、权限、输入结构和目录版本。建议传入该版本执行 `invoke(id, args, revision)`，避免热替换后调用同名处理器。遇到 `STALE_REVISION` 先重新查看契约。目录版本只反映模块注册变化，场景的并发编辑条件由操作自身校验。
 
+## 选择可查看的组件和可提交的输入
+
+在引擎模块的 `operations` 中注册 `inspectComponent` 和 `inputCommand`。前者由游戏作者指定组件和公开字段，后者将已校验的参数转成游戏输入。二者也可以从 `@crystal/agent` 导入，配合独立的 `World`、`Game` 和 `Catalog` 使用。
+
+```ts
+import {
+  component,
+  createEngine,
+  inputCommand,
+  inspectComponent,
+  schema as s,
+} from "@crystal/engine";
+
+type Input = { type: "award"; points: number };
+const engine = await createEngine<Input>(canvas);
+const score = component<{ points: number; privateNote: string }>("score");
+const player = engine.world.create();
+engine.world.set(player, score, { points: 0, privateNote: "local" });
+engine.use({
+  name: "match",
+  systems: [
+    {
+      phase: "update",
+      run({ world, inputs }) {
+        for (const input of inputs) world.singleton(score).points += input.points;
+      },
+    },
+  ],
+  operations: [
+    inspectComponent(engine.world, score, {
+      id: "match.score",
+      summary: "读取选手分数",
+      project: ({ points }) => ({ points }),
+    }),
+    inputCommand(engine, {
+      id: "match.award",
+      summary: "下一模拟步为选手加分",
+      input: s.object({ points: s.integer({ minimum: 1, maximum: 10 }) }),
+      command: ({ points }) => ({ type: "award", points }),
+    }),
+  ],
+});
+
+const agent = engine.connect(["read", "write"]);
+await agent.invoke("match.award", { points: 4 });
+await agent.invoke("game.step");
+const result = await agent.invoke("match.score", { entities: [player] });
+await engine.unuse("match");
+```
+
+- `inspectComponent` 需要 `read`。先用 `world.entities` 查看实体 ID 和组件名，再在 `entities` 指定 1 至 64 个正整数。按请求顺序返回 `{ id, value }`，实体或组件不存在时返回 `{ id, missing: true }`。查询按 ID 直接访问，未注册的组件没有读取内容的操作。
+- `project(value, entity)` 由可信宿主提供，应同步返回所需的 JSON 数据，避免修改组件或返回整个对象。客户端不能传入代码、属性路径或字段选择器。需要按玩家隔离数据时，由宿主限制连接或实现专用的授权操作。
+- `inputCommand` 需要 `write`。参数先通过操作目录的严格校验，`command(args)` 再构造一条输入交给 `send`。`{ queued: true }` 表示已排队。系统在后续模拟步按输入顺序处理，录制时与玩家输入一同进入回放。实体存活、物品归属等玩法条件仍由系统在消费时检查。
+- 卸载模块后两个操作立即从目录移除。已经排队的输入遵循原有的游戏规则。组件仍由世界和玩法模块管理。调试性能时还可通过独立的 `debug` 权限查看[帧与模拟步耗时](engine.md#按帧检查性能)。
+
 ## 参数与错误
 
 构造器生成可序列化的 [JSON Schema 2020-12 子集](https://json-schema.org/draft/2020-12/json-schema-validation)。输入根节点必须是 `s.object({...})`。对象默认所有字段必填，未知字段会被拒绝。用 `s.optional(field)` 表示可省略属性。

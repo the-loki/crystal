@@ -7,7 +7,10 @@
 ```mermaid
 flowchart TD
   ECS[同一模拟步的快照] --> C[GPU 视锥剔除和间接参数]
-  Z0[上一帧深度层级] -.保守遮挡测试.-> C
+  C --> B[可选的当帧遮挡物深度]
+  B --> HZ[遮挡物最远深度层级]
+  HZ --> OQ[保守遮挡测试]
+  OQ --> F
   C --> D[按需深度预通道]
   C --> S[常规或虚拟阴影]
   D --> Z[深度层级 Hi-Z]
@@ -36,12 +39,12 @@ flowchart TD
 
 ## 第一阶段，提升大场景与夜景的表现
 
-| 能力与研究依据                                                                                                                                                                                                                     | 选择和代价                                                                                                      | 验证                                                                               |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| [视锥网格多光源](https://dev.epicgames.com/documentation/en-us/unreal-engine/forward-shading-renderer-in-unreal-engine)                                                                                                            | 先支持点光、聚光和一盏投影日光。计算着色器将灯光分配到屏幕瓦片，重叠高时再按深度分层。与现有前向材质共用 BRDF。 | 用小场景的逐灯求和结果对照。暴露每格峰值、溢出和剔除数。无局部灯时跳过预处理。     |
-| [遮挡剔除](https://dev.epicgames.com/documentation/en-us/unreal-engine/visibility-and-occlusion-culling-in-unreal-engine)                                                                                                          | 先对稳定遮挡物生成深度金字塔。在当前深度约定下取区域最远值。扩张投影范围，保留跨近裁面和不确定的物体。          | 相机切换时清空历史。快速转向、开门和遮挡物移开后与关闭剔除的基准图比较，防止漏画。 |
-| [虚拟阴影](https://dev.epicgames.com/documentation/en-us/unreal-engine/virtual-shadow-maps-in-unreal-engine)与[虚拟纹理](https://dev.epicgames.com/documentation/en-us/unreal-engine/streaming-virtual-texturing-in-unreal-engine) | 使用[同一种页表](pages.md)和不同的物理页池。深度与色彩有独立失效规则。增量上传和重绘按帧限额。                  | 特写、长距离拉远、移除投影物和低显存，核对回退、驻留、更新和接缝。                 |
-| [分层材质](https://dev.epicgames.com/documentation/en-us/unreal-engine/substrate-materials-in-unreal-engine)与[贴花](https://dev.epicgames.com/documentation/en-us/unreal-engine/decals-in-unreal-engine)                          | 在可替换的 WGSL 表面函数上支持法线、清漆、湿润、遮罩和少量混合层。先支持网格贴花，大量投影贴花再考虑额外缓冲。  | 检查切线、镜像、粗糙度端点和能量。未使用的材质变体不编译。                         |
+| 能力与研究依据                                                                                                                                                                                                                     | 选择和代价                                                                                                      | 验证                                                                           |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| [视锥网格多光源](https://dev.epicgames.com/documentation/en-us/unreal-engine/forward-shading-renderer-in-unreal-engine)                                                                                                            | 先支持点光、聚光和一盏投影日光。计算着色器将灯光分配到屏幕瓦片，重叠高时再按深度分层。与现有前向材质共用 BRDF。 | 用小场景的逐灯求和结果对照。暴露每格峰值、溢出和剔除数。无局部灯时跳过预处理。 |
+| [遮挡剔除](https://dev.epicgames.com/documentation/en-us/unreal-engine/visibility-and-occlusion-culling-in-unreal-engine)                                                                                                          | [当帧遮挡物](renderer.md#分层深度遮挡剔除)按区域取最远深度，扩张投影范围并保留跨近裁面和不确定的实例。          | 快速转向、开门、遮挡物移开和多重采样时，与关闭剔除的基准图比较，防止漏画。     |
+| [虚拟阴影](https://dev.epicgames.com/documentation/en-us/unreal-engine/virtual-shadow-maps-in-unreal-engine)与[虚拟纹理](https://dev.epicgames.com/documentation/en-us/unreal-engine/streaming-virtual-texturing-in-unreal-engine) | 使用[同一种页表](pages.md)和不同的物理页池。深度与色彩有独立失效规则。增量上传和重绘按帧限额。                  | 特写、长距离拉远、移除投影物和低显存，核对回退、驻留、更新和接缝。             |
+| [分层材质](https://dev.epicgames.com/documentation/en-us/unreal-engine/substrate-materials-in-unreal-engine)与[贴花](https://dev.epicgames.com/documentation/en-us/unreal-engine/decals-in-unreal-engine)                          | 在可替换的 WGSL 表面函数上支持法线、清漆、湿润、遮罩和少量混合层。先支持网格贴花，大量投影贴花再考虑额外缓冲。  | 检查切线、镜像、粗糙度端点和能量。未使用的材质变体不编译。                     |
 
 ## 第二阶段，共用深度、光照和历史
 

@@ -12,6 +12,25 @@ export interface GraphOptions {
   readonly outputs: readonly string[];
 }
 
+export interface PassTiming {
+  name: string;
+  cpuEncodeMs: number;
+  failed: boolean;
+}
+
+type Observer = (timing: PassTiming) => void;
+const observers: Observer[] = [];
+
+// Encoding is synchronous. Never carry an observer across a promise or another frame.
+export function tracePasses(observe: Observer, encode: () => void) {
+  observers.push(observe);
+  try {
+    encode();
+  } finally {
+    observers.pop();
+  }
+}
+
 function indexPasses<T>(passes: readonly Pass<T>[], inputs: Set<string>) {
   const names = new Set<string>();
   const producer = new Map<string, Pass<T>>();
@@ -61,7 +80,21 @@ export function compileGraph<T>(passes: readonly Pass<T>[], options: GraphOption
   return {
     slots: (formats: Readonly<Record<string, string>>) => allocate(ranges, formats),
     run(context: T) {
-      for (const pass of ordered) pass.run(context);
+      const observe = observers.at(-1);
+      if (!observe) {
+        for (const pass of ordered) pass.run(context);
+        return;
+      }
+      for (const pass of ordered) {
+        const start = performance.now();
+        let failed = true;
+        try {
+          pass.run(context);
+          failed = false;
+        } finally {
+          observe({ cpuEncodeMs: performance.now() - start, name: pass.name, failed });
+        }
+      }
     },
     inspect: () => ({ culled: [...culled], passes: ordered.map((pass) => pass.name) }),
   };

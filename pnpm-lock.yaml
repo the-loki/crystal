@@ -313,6 +313,9 @@ importers:
       '@crystal/gpu':
         specifier: workspace:*
         version: link:../gpu
+      '@crystal/graph':
+        specifier: workspace:*
+        version: link:../graph
       '@crystal/resources':
         specifier: workspace:*
         version: link:../resources

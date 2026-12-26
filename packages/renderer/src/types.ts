@@ -30,6 +30,7 @@ export const surfaceIds = {
 };
 export type SurfaceKind = keyof typeof surfaceIds;
 export interface Batch {
+  occluder?: boolean;
   castShadow?: boolean;
   surface?: SurfaceKind;
   materialGroup?: GPUBindGroup;
@@ -62,6 +63,7 @@ export interface TemporalInputs {
 }
 
 export interface Frame {
+  occlusion?: boolean;
   jitter?: readonly [number, number];
   resetHistory?: boolean;
   time?: number;
@@ -116,6 +118,7 @@ export interface LocalLights {
 }
 
 export interface RendererOptions {
+  occlusion?: boolean;
   motion?: boolean;
   lights?: LocalLights;
   shadow?: ShadowMap;

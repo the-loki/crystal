@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Game } from "../src/index.ts";
+import { event, Game, type SystemTiming } from "../src/index.ts";
 
 test("Clock advances fixed ticks, clamps catch-up and delivers inputs only once in phase order", async () => {
   const game = new Game<string>({ hz: 10, maxSteps: 2 });
@@ -145,4 +145,92 @@ test("A pending physics job holds back the tick, events and following input unti
   assert.deepEqual(states, [1]);
   await game.step();
   assert.deepEqual(states, [1, 2]);
+});
+
+test("A sampled advance attributes event counts and the whole asynchronous wait to their systems", async () => {
+  const game = new Game({ hz: 1 });
+  const hit = event<number>("hit");
+  let resume: () => void = () => {};
+  const job = new Promise<void>((resolve) => {
+    resume = resolve;
+  });
+  const log: SystemTiming[] = [];
+  game
+    .use({
+      name: "motion",
+      systems: [
+        { phase: "late", run() {} },
+        {
+          phase: "input",
+          run({ events }) {
+            events.emit(hit, 1);
+          },
+        },
+      ],
+    })
+    .use({
+      name: "solver",
+      systems: [
+        {
+          phase: "physics",
+          async run({ events }) {
+            await job;
+            events.emit(hit, 2);
+            events.emit(hit, 3);
+          },
+        },
+      ],
+    });
+  const advancing = game.advance(2, (timing) => log.push(timing));
+  assert.deepEqual(
+    log.map((s) => s.plugin),
+    ["motion"],
+  );
+  const start = performance.now();
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  const waited = performance.now() - start;
+  resume();
+  await advancing;
+  assert.deepEqual(
+    log.slice(0, 3).map(({ wallMs: _, ...s }) => s),
+    [
+      {
+        tick: 1,
+        plugin: "motion",
+        phase: "input",
+        index: 1,
+        events: 1,
+        awaited: false,
+        failed: false,
+      },
+      {
+        tick: 1,
+        plugin: "solver",
+        phase: "physics",
+        index: 0,
+        events: 2,
+        awaited: true,
+        failed: false,
+      },
+      {
+        tick: 1,
+        plugin: "motion",
+        phase: "late",
+        index: 0,
+        events: 0,
+        awaited: false,
+        failed: false,
+      },
+    ],
+  );
+  assert.ok(log[1].wallMs >= waited);
+  assert.deepEqual(
+    log.map((s) => s.tick),
+    [1, 1, 1, 2, 2, 2],
+  );
+  await game.unuse("motion");
+  await game.step(1, (timing) => log.push(timing));
+  assert.equal(log.at(-1)?.plugin, "solver");
+  await game.step();
+  assert.equal(log.length, 7);
 });

@@ -20,6 +20,19 @@ export interface System<Input> {
   run(step: Step<Input>): void | Promise<void>;
 }
 
+export interface SystemTiming {
+  tick: number;
+  plugin: string;
+  phase: Phase;
+  index: number;
+  events: number;
+  wallMs: number;
+  awaited: boolean;
+  failed: boolean;
+}
+
+type Trace = (timing: SystemTiming) => void;
+
 export interface Plugin<Input = never> {
   readonly name: string;
   readonly systems: readonly System<Input>[];
@@ -54,7 +67,7 @@ export class Game<Input = never> {
   #plugins = new Map<string, Plugin<Input>>();
   #fraction = 0;
   #pending: Input[] = [];
-  #systems: System<Input>[] = [];
+  #systems: { plugin: string; index: number; system: System<Input> }[] = [];
 
   constructor(options: GameOptions = {}) {
     this.seed = options.seed ?? 1;
@@ -73,8 +86,10 @@ export class Game<Input = never> {
   }
 
   #schedule() {
-    this.#systems = [...this.#plugins.values()].flatMap((p) => p.systems);
-    this.#systems.sort((a, b) => phases.indexOf(a.phase) - phases.indexOf(b.phase));
+    this.#systems = [...this.#plugins.values()].flatMap((p) =>
+      p.systems.map((system, index) => ({ plugin: p.name, index, system })),
+    );
+    this.#systems.sort((a, b) => phases.indexOf(a.system.phase) - phases.indexOf(b.system.phase));
   }
 
   use(plugin: Plugin<Input>) {
@@ -168,7 +183,7 @@ export class Game<Input = never> {
     if (tape.endTick > this.#tick) await this.step(tape.endTick - this.#tick);
   }
 
-  async step(times = 1) {
+  async step(times = 1, trace?: Trace) {
     this.#ready();
     count(times, "steps");
     this.#stepping = true;
@@ -187,9 +202,37 @@ export class Game<Input = never> {
         };
         this.#pending = [];
         try {
-          for (const system of this.#systems) {
-            const job = system.run(frame);
-            if (job) await job;
+          if (!trace) {
+            for (const { system } of this.#systems) {
+              const job = system.run(frame);
+              if (job) await job;
+            }
+          } else {
+            for (const { plugin, index, system } of this.#systems) {
+              const before = events.count;
+              const start = performance.now();
+              let awaited = false,
+                failed = true;
+              try {
+                const job = system.run(frame);
+                if (job) {
+                  awaited = true;
+                  await job;
+                }
+                failed = false;
+              } finally {
+                trace({
+                  wallMs: performance.now() - start,
+                  tick: frame.tick,
+                  plugin,
+                  phase: system.phase,
+                  index,
+                  events: events.count - before,
+                  awaited,
+                  failed,
+                });
+              }
+            }
           }
           this.#tick = frame.tick;
         } finally {
@@ -204,7 +247,7 @@ export class Game<Input = never> {
     }
   }
 
-  async advance(seconds: number) {
+  async advance(seconds: number, trace?: Trace) {
     this.#ready();
     const elapsed = seconds * this.hz;
     if (!Number.isFinite(elapsed) || elapsed < 0 || elapsed > Number.MAX_SAFE_INTEGER)
@@ -214,7 +257,7 @@ export class Game<Input = never> {
     const whole = Math.floor(total + 1e-10);
     this.#fraction = Math.max(0, total - whole);
     const steps = Math.min(whole, this.maxSteps);
-    if (steps) await this.step(steps);
+    if (steps) await this.step(steps, trace);
     return { steps, alpha: this.#fraction, dropped: whole - steps };
   }
 }
