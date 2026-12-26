@@ -1,3 +1,4 @@
+import { solarSite } from "./frame.ts";
 export const solarSurfaceWGSL = /* wgsl */ `
 if(materialVariant()==1400u || materialVariant()==1404u){
  let code=round(f.color.a*10.);
@@ -111,5 +112,42 @@ if(materialVariant()==1400u || materialVariant()==1404u){
  s.emission=f.material.z*hot*(.56+.44*join)*(.28+.72*response);
  s.roughness=.39;
  s.metallic=.6;
+}else if(materialVariant()==1405u){
+ let local=f.world.xz-vec2f(${solarSite[0]}.,${solarSite[2]}.);
+ let point=abs(local);
+ let r=length(local);
+ let theta=atan2(local.x,local.y);
+ let t=theta/6.2831853+.5;
+ let scan=saturate(f.material.z);
+ let mm=clamp(length(f.world-frame.eye.xyz)*.00043,.018,.71);
+ let grit=noise(local*5.74);
+ let age=noise(local*.336+grit*.3);
+ let panel=hash(floor(local*.182));
+ let grid=abs(fract(local*.182)-.5);
+ let groove=smoothstep(.481,.498,max(grid.x,grid.y));
+ let rivet=1.-smoothstep(.006,.021,length(grid-.439));
+ let race=abs(r-27.57);
+ let gap=abs(fract(t*24.)-.5);
+ let trim=(1.-smoothstep(.47-mm*.25,.497,gap))*(1.-smoothstep(1.31,1.62,race));
+ let ticks=(1.-smoothstep(.14,.17,abs(fract(t*96.)-.5)))*(1.-smoothstep(.67,.74,abs(r-24.51)));
+ let crossbar=1.-smoothstep(.23,.35+mm,min(point.x,point.y));
+ let icon=(1.-smoothstep(.68,.79,abs(point.x-3.34)))*step(point.y,6.16)+
+      (1.-smoothstep(.04,.71,point.y))*step(point.x,3.46);
+ let stencil=1.-smoothstep(.06,.31+mm,abs(r-13.27));
+ let mast=1.-smoothstep(.34,.39+mm,abs(point.x-8.16));
+ let strip=mast*step(point.y,11.)+crossbar*smoothstep(11.,14.,r)*(1.-smoothstep(22.,23.,r));
+ let arrow=1.-smoothstep(.71,.868,abs(point.y-point.x-16.16));
+ let paint=saturate(icon+ticks+strip+stencil+arrow*step(point.x,5.));
+ s.albedo=vec3f(.036,.054,.072)*(.69+.41*panel+.31*grit)*(1.-.78*groove)+rivet*vec3f(.11,.13,.17);
+ s.albedo=mix(s.albedo,vec3f(.593,.136,.024),trim*(.56+.39*grit));
+ s.albedo=mix(s.albedo,vec3f(.832,.874,.892),paint*(.68+.29*smoothstep(.01,.57,age)));
+ s.metallic=.24;s.roughness=.611+.21*grit;
+ let taper=1.-smoothstep(.357,.438,gap);
+ let edge=(1.-smoothstep(.166,.26+mm,abs(r-31.42)))*taper;
+ let pulses=(1.-smoothstep(.354,.396,gap))*(1.-smoothstep(.276,.359+mm,abs(r-21.362)));
+ let echoRadius=13.+7.*fract(time*.33);
+ let wave=(1.-smoothstep(.17,.61+mm,abs(r-echoRadius)))*(1.-scan);
+ let lamp=mix(vec3f(1.604,.274,.024),vec3f(.06,1.531,2.34),step(t,scan));
+ s.emission=lamp*(pulses+edge*.67)+vec3f(.076,.703,1.)*(wave+paint*.119*scan);
 }
 `;

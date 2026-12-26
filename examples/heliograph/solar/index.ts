@@ -47,10 +47,9 @@ export function createSolar(
     materials.clear();
   }
   try {
-    control(site);
     pavement(site);
     plant(site);
-    const systems = [instrument(site), collector(site), domes(site), field(site)];
+    const systems = [control(site), instrument(site), collector(site), domes(site), field(site)];
     function update(eye: Vec3, time: number, active: number, eclipse: number): readonly Row[] {
       if (destroyed) throw Error("Solar station destroyed");
       for (const sample of systems) sample(eye, time, active, eclipse);

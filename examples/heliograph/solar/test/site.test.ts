@@ -301,3 +301,27 @@ test("Slewing the secondary telescope keeps its counterweight above the azimuth 
   }
   station.destroy();
 });
+
+test("Calibration lights respond to the scan without changing the certified landing height", () => {
+  const { renderer, inspect, types } = lab();
+  const station = createSolar(renderer, () => 180);
+  const pad = station
+    .update(solarSite, 0, 0, 0)
+    .find((row) => row.pbr && types.get(row.pbr) === 1405);
+  assert.ok(pad);
+  let radius = 0;
+  inspect(pad, ([x, y, z]) => {
+    assert.equal(y, solarSite[1]);
+    radius = Math.max(radius, Math.hypot(x - solarSite[0], z - solarSite[2]));
+  });
+  assert.ok(radius > 31 && radius <= 34);
+  assert.equal(pad.instances[0].emissive, 0);
+  const matrix = pad.instances[0].model.slice();
+  station.update(solarSite, 1, 1, 0);
+  assert.equal(pad.instances[0].emissive, 1);
+  const version = pad.revision;
+  station.update(solarSite, 2, 1, 0);
+  assert.equal(pad.revision, version);
+  assert.deepEqual(pad.instances[0].model, matrix);
+  station.destroy();
+});
