@@ -268,3 +268,20 @@ test("A later velocity command supersedes an earlier kinematic target", async (t
   ]);
   assert.ok(world.step().transforms[0] > start.transforms[0]);
 });
+
+test("linear and angular velocities enter one fixed step and omission preserves rotation", async (t) => {
+  const world = await createPhysics({ gravity: [0, 0, 0], bodies: [ball] });
+  t.after(() => world.dispose());
+  const move = { type: "velocity", id: 7, velocity: [30, 0, 0] } as const;
+  assert.throws(
+    () => world.step(1, [move, { ...move, angularVelocity: [0, NaN, 0] }]),
+    /angularVelocity/,
+  );
+  assert.equal(world.step(0).tick, 0);
+  const first = world.step(1, [{ ...move, angularVelocity: [0, 2, 0] }]).transforms;
+  assert.ok(Math.abs(first[0] - 0.5) < 0.002 && first[4] > 0.016);
+  const next = world.step(1, [move]).transforms;
+  assert.ok(next[4] > first[4] + 0.016);
+  const held = world.step(4, [{ ...move, angularVelocity: [0, 0, 0] }]).transforms;
+  assert.ok(Math.abs(held[4] - next[4]) < 1e-5);
+});
