@@ -5,10 +5,10 @@ import { blades } from "./loadouts.ts";
 import { clamp, confine, deltaYaw, distance, heading, move } from "./path.ts";
 import {
   type Actor,
-  type Agent,
   active,
-  agent,
   announce,
+  type Combatant,
+  combatant,
   type Encounter,
   fighter,
   nearest,
@@ -47,13 +47,13 @@ export function accept(step: Turn, s: Encounter, input: WardInput) {
   }
   s.buffer = { name: input.type, expires: step.tick + 12 };
 }
-function recoverStamina(step: Turn, hero: Agent) {
+function recoverStamina(step: Turn, hero: Combatant) {
   const action = active(hero)?.skill;
   if (action === "dodge" || action === "jump") return;
   const rate = hasTag(hero.kit, "guarding") ? 5 : 19;
   adjust(hero.kit, "stamina", rate * step.dt);
 }
-function chooseSkill(step: Turn, s: Encounter, hero: Agent) {
+function chooseSkill(step: Turn, s: Encounter, hero: Combatant) {
   const request =
     s.buffer.name && s.buffer.expires >= s.tick
       ? s.buffer.name
@@ -73,7 +73,7 @@ function chooseSkill(step: Turn, s: Encounter, hero: Agent) {
   s.buffer.name = "";
   step.events.emit(skillRequest, { entity: s.hero, skill });
 }
-export function prepareKnight(step: Turn, s: Encounter, hero: Agent) {
+export function prepareKnight(step: Turn, s: Encounter, hero: Combatant) {
   const { kit, body } = hero;
   if (s.target) {
     const target = step.world.require(s.target, fighter);
@@ -90,8 +90,8 @@ export function prepareKnight(step: Turn, s: Encounter, hero: Agent) {
   chooseSkill(step, s, hero);
 }
 
-function focus(s: Encounter, step: Turn, hero: Agent, limit: number): Optional<Actor> {
-  const target = s.target ? agent(step.world, s.target) : nearest(s, step.world, limit);
+function focus(s: Encounter, step: Turn, hero: Combatant, limit: number): Optional<Actor> {
+  const target = s.target ? combatant(step.world, s.target) : nearest(s, step.world, limit);
   if (!target) return;
   if (distance(target.body, hero.body) > limit + target.body.radius) return;
   return target.body;
@@ -99,7 +99,7 @@ function focus(s: Encounter, step: Turn, hero: Agent, limit: number): Optional<A
 function direction(s: Encounter) {
   return s.yaw + Math.atan2(s.left, s.forward);
 }
-function begin(step: Turn, s: Encounter, hero: Agent, skill: string) {
+function begin(step: Turn, s: Encounter, hero: Combatant, skill: string) {
   const { body } = hero;
   if (skill.startsWith("attack")) {
     s.chain = Number(skill.at(-1));
@@ -130,7 +130,7 @@ function begin(step: Turn, s: Encounter, hero: Agent, skill: string) {
     }
   }
 }
-export function knightEvents(step: Turn, s: Encounter, hero: Agent) {
+export function knightEvents(step: Turn, s: Encounter, hero: Combatant) {
   for (const { value } of step.events.read(abilityEvent)) {
     if (value.entity !== s.hero) continue;
     if (value.type === "start") begin(step, s, hero, value.skill);
@@ -153,7 +153,7 @@ export function knightEvents(step: Turn, s: Encounter, hero: Agent) {
   }
 }
 
-function advanceBlade(step: Turn, s: Encounter, hero: Agent, t: number) {
+function advanceBlade(step: Turn, s: Encounter, hero: Combatant, t: number) {
   const { body } = hero;
   const target = focus(s, step, hero, 4.3);
   let travel = target?.slot === 5 ? 0.031 : 0.055;
@@ -164,7 +164,7 @@ function advanceBlade(step: Turn, s: Encounter, hero: Agent, t: number) {
   }
   if (t < 0.53) move(body, body.yaw, travel * Math.sin((t / 0.53) * Math.PI));
 }
-function walk(step: Turn, s: Encounter, hero: Agent, weight: number) {
+function walk(step: Turn, s: Encounter, hero: Combatant, weight: number) {
   const { body } = hero;
   const amount = clamp(Math.hypot(s.left, s.forward));
   const guard = hasTag(hero.kit, "guarding");
@@ -178,7 +178,7 @@ function walk(step: Turn, s: Encounter, hero: Agent, weight: number) {
   if (body.speed < 0.02) body.speed = 0;
   move(body, amount ? yaw : body.yaw, body.speed * step.dt);
 }
-export function advanceKnight(step: Turn, s: Encounter, hero: Agent) {
+export function advanceKnight(step: Turn, s: Encounter, hero: Combatant) {
   const { body } = hero,
     skill = active(hero)?.skill;
   const t = stageAge(hero);

@@ -24,16 +24,23 @@ function actor(slot: number, x: number, z: number) {
     stun: -200,
     dead: -1,
     roll: 0,
+    displacement: [0, 0] as [number, number],
   };
 }
 export type Actor = ReturnType<typeof actor>;
 export const fighter = component<Actor>("veilward.fighter");
+export const intent = component<{ next: number; pattern: number; aim: Point }>("veilward.intent");
 export const impact = event<CombatHit>("veilward.impact");
 
 export function encounter(hero: Entity, foes: Entity[]) {
   return {
     hero,
     foes,
+    entered: 0,
+    courtClear: -1,
+    spanClear: -1,
+    nextStrike: 0,
+    fury: false,
     phase: "title" as WardMix["phase"],
     stage: "approach" as Stage,
     tick: 0,
@@ -70,21 +77,21 @@ export function encounter(hero: Entity, foes: Entity[]) {
 }
 export type Encounter = ReturnType<typeof encounter>;
 export const ward = component<Encounter>("veilward.session");
-export interface Agent {
+export interface Combatant {
   id: Entity;
   body: Actor;
   kit: Abilities;
 }
-export function agent(world: World, id: Entity): Agent {
+export function combatant(world: World, id: Entity): Combatant {
   return { id, body: world.require(id, fighter), kit: world.require(id, abilities) };
 }
-export function unit(a: Agent) {
+export function unit(a: Combatant) {
   return a.kit.resources.health / a.kit.limits.health;
 }
-export function active(a: Agent) {
+export function active(a: Combatant) {
   return a.kit.active.get("body");
 }
-export function stageAge(a: Agent, alpha = 1) {
+export function stageAge(a: Combatant, alpha = 1) {
   const action = active(a);
   if (!action) return 0;
   return clamp((a.kit.tick - action.start + alpha - 1) / (action.end - action.start));
@@ -124,7 +131,10 @@ export function resetActors(world: World, s: Encounter) {
   world.set(s.hero, fighter, actor(-1, 0, -26)).set(s.hero, abilities, swordbearer());
   for (const [slot, id] of s.foes.entries()) {
     const [x, z] = formation[slot];
-    world.set(id, fighter, actor(slot, x, z)).set(id, abilities, adversary(slot));
+    world
+      .set(id, fighter, actor(slot, x, z))
+      .set(id, abilities, adversary(slot))
+      .set(id, intent, { next: 0, pattern: 0, aim: { x, z } });
   }
 }
 export function startWard(world: World) {
@@ -137,12 +147,17 @@ export function startWard(world: World) {
   resetActors(world, s);
   return s;
 }
-export function nearest(s: Encounter, world: World, limit = 20): Optional<Agent> {
+export function reachable(s: Encounter, slot: number) {
+  if (s.stage === "approach" || s.stage === "court") return slot < 4;
+  if (s.stage === "bridge") return slot === 4;
+  return slot === 5;
+}
+export function nearest(s: Encounter, world: World, limit = 20): Optional<Combatant> {
   const p = world.require(s.hero, fighter);
-  let best: Optional<Agent>;
+  let best: Optional<Combatant>;
   for (const id of s.foes) {
-    const opponent = agent(world, id);
-    if (opponent.body.dead >= 0) continue;
+    const opponent = combatant(world, id);
+    if (opponent.body.dead >= 0 || !reachable(s, opponent.body.slot)) continue;
     const d = distance(p, opponent.body) - opponent.body.radius;
     if (d < limit) {
       best = opponent;

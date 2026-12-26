@@ -40,7 +40,18 @@ export function swordbearer() {
     },
   });
 }
+const attacks = {
+  strike: windup(60, 0.56),
+  shoot: windup(83, 0.6),
+  sweep: windup(76, 0.59),
+  slam: windup(97, 0.62),
+  storm: windup(102, 0.65),
+  awaken: { duration: 118 },
+};
 export function adversary(slot: number) {
-  const health = slot === 5 ? 1320 : slot >= 3 ? 94 : 126;
-  return loadout({ state: "alive", resources: { health }, limits: { health } });
+  const health = slot === 5 ? 1700 : slot >= 3 ? 94 : 126;
+  const { strike, shoot, sweep, slam, storm, awaken } = attacks;
+  const skills: Record<string, Skill> =
+    slot === 5 ? { sweep, slam, storm, awaken } : slot >= 3 ? { shoot } : { strike };
+  return loadout({ state: "alive", resources: { health }, limits: { health }, skills });
 }
