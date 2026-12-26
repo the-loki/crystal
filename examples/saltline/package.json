@@ -6,6 +6,7 @@
     "@crystal/2d": "workspace:*",
     "@crystal/ao": "workspace:*",
     "@crystal/core": "workspace:*",
+    "@crystal/effects": "workspace:*",
     "@crystal/engine": "workspace:*",
     "@crystal/environment": "workspace:*",
     "@crystal/flora": "workspace:*",
