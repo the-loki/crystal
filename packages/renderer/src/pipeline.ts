@@ -210,11 +210,14 @@ export function pipelines(
     layout: device.createPipelineLayout({ bindGroupLayouts: [compute] }),
     compute: { module: device.createShaderModule({ label: "Cull", code: cullSource() }) },
   });
-  const mesh = (variant: Variant, source?: IndirectMesh["pull"]) =>
-    device.createShaderModule({
+  const mesh = (variant: Variant, source?: IndirectMesh["pull"]) => {
+    const { functions = "", body } =
+      typeof surfaceWGSL === "function" ? surfaceWGSL(variant) : { body: surfaceWGSL };
+    return device.createShaderModule({
       label: `Mesh ${variant}`,
-      code: `${material?.code ?? ""}\n${meshSource(surfaceWGSL, plugin, lights?.wgsl, motion, variant, indirect?.wgsl, surfaceData, source?.(variant === "attributes"), irradiance?.wgsl)}`,
+      code: `${material?.code ?? ""}\n${functions}\n${meshSource(body, plugin, lights?.wgsl, motion, variant, indirect?.wgsl, surfaceData, source?.(variant === "attributes"), irradiance?.wgsl)}`,
     });
+  };
   const sky = device.createShaderModule({
     label: "Sky",
     code: skySource(skyWGSL, motion, provider?.wgsl),

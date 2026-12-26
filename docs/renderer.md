@@ -364,3 +364,22 @@ fn surfaceNormal(rg: vec2f) -> vec3f {
 如果自己编排图，可在启用 `sampleDepth`、`surfaceData` 或 `motion` 的渲染器上调用 `renderer.renderLayers(encoder, target, { ...frame, msaa: false })`。它与 `render` 共享剔除、间接绘制和实例缓冲。返回值是可选的一次性绘制函数。先执行需要不透明深度的全屏效果，然后在同一编码器、同一目标上调用 `drawForeground?.()`，最后解析时域和调色。此时绘制标注 `transparent: "foreground"` 的实例及 `overlay`，后者始终在末尾。重复调用、编码新帧后再调用或销毁后调用都会报错。
 
 普通 `render` 会将这些批次视作常规透明材质，并保留一次绘制和 MSAA 的使用方式。使用 `SceneView` 可[让视图自动编排](view.md#雾前的透明标记)。
+
+### 分材质布局编写表面程序
+
+`surfaceWGSL` 除了代码字符串，也接受 `SurfaceProgram`。它只在创建对应着色模块时接收布局名。返回的 `functions` 是可选的模块级 WGSL，`body` 在 `surface: "custom"` 的表面分支内执行。布局 `plain` 没有 PBR 贴图绑定，`maps` 有贴图绑定，`attributes` 还包含切线与独立顶点透明度。同一个视图中的程序可按布局决定是否生成依赖贴图的代码。
+
+```ts
+import { worldNoiseWGSL, type SurfaceProgram } from "@crystal/renderer";
+
+const paint: SurfaceProgram = (variant) => ({
+  functions: worldNoiseWGSL,
+  body: `
+    let erosion = worldNoise(f.world.xz * .84);
+    s.albedo *= .8 + .4 * erosion;
+    ${variant === "plain" ? "" : "s.roughness = max(s.roughness, .4);"}
+  `,
+});
+```
+
+`worldNoise` 用带符号的整数网格定位四角，再将网格值平滑插值。适合世界坐标与高频材质组合。它仍受单精度坐标本身的分辨率限制。多尺度纹理可用 `worldDx`、`worldDy` 读取表面分支之前计算的世界坐标导数，将其与同样的投影和比例一起传给 `textureSampleGrad`。

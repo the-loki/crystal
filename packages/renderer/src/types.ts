@@ -1,5 +1,6 @@
 import type { Optional } from "@crystal/core";
 import type { Memory } from "@crystal/resources";
+import type { Variant } from "./pbr.ts";
 export type Vec3 = readonly [number, number, number];
 export interface MeshData {
   vertices: Float32Array;
@@ -207,6 +208,8 @@ export interface IndirectLight {
   bindings(): readonly GPUBindGroupEntry[];
 }
 
+export type SurfaceProgram = (variant: Variant) => { functions?: string; body: string };
+
 export interface RendererOptions {
   surfaceData?: boolean;
   indirect?: IndirectLight;
@@ -220,6 +223,6 @@ export interface RendererOptions {
   material?: MaterialBinding;
   memory?: Memory;
   shadowSize?: number;
-  surfaceWGSL?: string;
+  surfaceWGSL?: string | SurfaceProgram;
   skyWGSL?: string;
 }
