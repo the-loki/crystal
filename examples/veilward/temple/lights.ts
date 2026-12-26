@@ -88,27 +88,37 @@ function haze(site: Site, spots: Float32Array[]): Update {
   };
 }
 
+function layout() {
+  const posts: { base: Vec3; glass: Vec3; height: number }[] = [];
+  function post(base: Vec3, height: number) {
+    const [x, y, z] = base;
+    posts.push({ base, height, glass: [x, y + height * 1.817, z] });
+  }
+  for (const side of [-1, 1])
+    for (const z of [-26.851, -21.033, 22.194, 27.853])
+      post([side * 6.492, 0, z], z < 0 ? 1.128 : 0.974);
+  for (const { r, z } of courts)
+    for (let i = 0; i < 12; i++) {
+      const p = radial(r + 0.532, 0, ((i + 0.5) * tau) / 12, z);
+      if (Math.abs(p[0]) > 7.13) post(p, 0.906);
+    }
+  return posts;
+}
+export const lanternPosts: Readonly<ReturnType<typeof layout>> = layout();
+
 export function lamps(site: Site) {
   const posts: Float32Array[] = [],
     spots: Float32Array[] = [];
   function light(p: Vec3, size: number) {
     spots.push(transform(p, [Math.PI / 2, 0, 0], [size, 1, size]));
   }
-  function post([x, y, z]: Vec3, h: number) {
-    posts.push(transform([x, y, z], zero, [1, h, 1]));
-    light([x, y + h * 1.819, z], 3.334);
+  for (const { base, height, glass } of lanternPosts) {
+    posts.push(transform(base, zero, [1, height, 1]));
+    light(glass, 3.334);
   }
   for (const side of [-1, 1]) {
-    for (const z of [-26.851, -21.033, 22.194, 27.853])
-      post([side * 6.492, 0, z], z < 0 ? 1.128 : 0.974);
     for (const [z, h] of gates) light([span * side, 9.797 * h, z], 6.412);
     light([17.496 * side, 16.092, 74.193], 7.72);
-  }
-  for (const { r, z } of courts) {
-    for (let i = 0; i < 12; i++) {
-      const p = radial(r + 0.532, 0, ((i + 0.5) * tau) / 12, z);
-      if (Math.abs(p[0]) > 7.13) post(p, 0.906);
-    }
   }
   site.add("bronze", lamp(), posts);
   return haze(site, spots);
