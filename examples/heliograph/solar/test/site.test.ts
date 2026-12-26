@@ -122,3 +122,26 @@ test("An elevated transfer gallery spans the forks above a clear northbound serv
   assert.ok(Math.max(east, west) > 644 && Math.abs(east - west) > 43);
   station.destroy();
 });
+
+test("The shutter leaves withdraw from the optical path and deploy in sequence at totality", () => {
+  const { renderer } = lab(),
+    station = createSolar(renderer, () => 180);
+  const leaves = station
+    .update(approach, 42, 1, 0)
+    .find(
+      (row) => row.instances.length === 18 && row.instances.every(({ model }) => model[13] > 393),
+    );
+  assert.ok(leaves);
+  const radii = () =>
+    leaves.instances.map(({ model: m }) => Math.hypot(m[12] - 1200, m[13] - 548, m[14] + 8750));
+  const open = radii();
+  station.update(approach, 42, 1, 0.8);
+  const mid = radii();
+  station.update(approach, 42, 1, 1);
+  const closed = radii();
+  assert.ok(Math.max(...mid) - Math.min(...mid) > 7);
+  assert.ok(closed.every((r, i) => r + 15 < open[i] && r > 84));
+  station.update(approach, 42, 1, 0);
+  assert.deepEqual(radii(), open);
+  station.destroy();
+});

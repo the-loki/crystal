@@ -3,6 +3,7 @@ if(materialVariant()==1400u){
  let code=round(f.color.a*10.);
  let grain=noise(p*1.31);
  let wear=noise(p*.079+.28*grain);
+ s.emission=vec3f(0.);
  s.occlusion=.96;
  s.albedo*=.836+.18*wear+.082*grain;
  s.roughness=.38+grain*.081;
