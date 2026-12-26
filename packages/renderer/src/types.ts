@@ -41,6 +41,7 @@ export const surfaceIds = {
 };
 export type SurfaceKind = keyof typeof surfaceIds;
 export interface MaterialOptions {
+  sampler?: GPUSampler;
   variant?: number;
   normalMap?: GPUTextureView;
   normalScale?: number;

@@ -740,4 +740,5 @@ export {
   checkPBRStandardShadow,
   checkPBRVariant,
   checkSurfaceData,
+  materialSampler,
 } from "./material.ts";

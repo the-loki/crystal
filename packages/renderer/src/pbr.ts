@@ -20,10 +20,11 @@ struct MapFactors {
 @group(2) @binding(11) var radianceMap:texture_2d<f32>;
 @group(2) @binding(12) var coverageMap:texture_2d<f32>;
 @group(2) @binding(13) var<uniform> maps:MapFactors;
+@group(2) @binding(14) var materialSampler:sampler;
 
 fn covered(uv:vec2f,alpha:f32) -> bool {
   var value=alpha*maps.controls.z;
-  if((u32(maps.controls.w)&8u)!=0u){value*=textureSample(coverageMap,mapSampler,uv).r;}
+  if((u32(maps.controls.w)&8u)!=0u){value*=textureSample(coverageMap,materialSampler,uv).r;}
   return value>=maps.emissionCutoff.w;
 }
 
@@ -36,7 +37,7 @@ struct MaskVertex {
   return MaskVertex(casterPosition(v,i),v.uv,${attributes ? "v.opacity" : "1.0"});
 }
 @fragment fn coverage(f:MaskVertex){
-  if(!covered(f.uv,textureSample(albedoMap,mapSampler,f.uv).a*f.opacity)){discard;}
+  if(!covered(f.uv,textureSample(albedoMap,materialSampler,f.uv).a*f.opacity)){discard;}
 }
 
 fn tangentNormal(f:Fragment,n:vec3f,local:vec3f) -> vec3f {
@@ -68,16 +69,16 @@ fn applyMaps(f:Fragment,input:Surface)->Surface {
   var s=input;
   let flags=u32(maps.controls.w);
   var orm=vec3f(1.0);
-  if((flags&1u)!=0u){orm=textureSample(packedMap,mapSampler,f.uv).rgb;}
-  if((flags&2u)!=0u){orm.r=textureSample(bakedOcclusion,mapSampler,f.uv).r;}
+  if((flags&1u)!=0u){orm=textureSample(packedMap,materialSampler,f.uv).rgb;}
+  if((flags&2u)!=0u){orm.r=textureSample(bakedOcclusion,materialSampler,f.uv).r;}
   s.occlusion*=mix(1.0,orm.r,maps.controls.y);
   s.roughness*=orm.g;
   s.metallic*=orm.b;
   var emitted=maps.emissionCutoff.rgb;
-  if((flags&4u)!=0u){emitted*=textureSample(radianceMap,mapSampler,f.uv).rgb;}
+  if((flags&4u)!=0u){emitted*=textureSample(radianceMap,materialSampler,f.uv).rgb;}
   s.emission+=emitted;
   if(maps.controls.x!=0.0){
-    let local=2.0*textureSample(tangentMap,mapSampler,f.uv).rgb-1.0;
+    let local=2.0*textureSample(tangentMap,materialSampler,f.uv).rgb-1.0;
     let gain=vec3f(maps.controls.xx,1.0)/max(1.0,abs(maps.controls.x));
     s.normal=tangentNormal(f,s.normal,local*gain);
   }

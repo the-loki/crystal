@@ -395,3 +395,49 @@ export async function checkSurfaceData(device: GPUDevice) {
     }
   }
 }
+
+export async function materialSampler(device: GPUDevice) {
+  const { renderer, batch, draw, dispose } = setup(
+    device,
+    "s.emission=s.albedo+vec3f(0.,0.,s.roughness);",
+  );
+  const image = device.createTexture({
+    size: [2, 1],
+    format: "rgba8unorm",
+    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+  });
+  device.queue.writeTexture(
+    { texture: image },
+    new Uint8Array([255, 0, 32, 255, 0, 255, 64, 255]),
+    {},
+    [2, 1],
+  );
+  const map = image.createView();
+  try {
+    const mesh = renderer.createMesh({
+      ...quad,
+      vertices: quad.vertices.map((v, i) => (i % 12 === 6 ? 1.25 : v)),
+    });
+    const repeated = batch({
+      sampler: device.createSampler({ addressModeU: "repeat" }),
+      ormMap: map,
+    });
+    const clamped = batch({ ormMap: map });
+    for (const group of [clamped, repeated]) {
+      group.mesh = mesh;
+      group.surface = "custom";
+      group.albedoMap = map;
+    }
+    const a = await draw([repeated]);
+    close(a[0], 1);
+    close(a[1], 0);
+    close(a[2], 32 / 255);
+    const b = await draw([clamped]);
+    close(b[0], 0);
+    close(b[1], 1);
+    close(b[2], 64 / 255 + 0.5);
+  } finally {
+    image.destroy();
+    await dispose();
+  }
+}

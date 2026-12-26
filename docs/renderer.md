@@ -325,3 +325,5 @@ fn surfaceNormal(rg: vec2f) -> vec3f {
 ```
 
 例如，遮蔽可见度为 `visibility` 时，在雾和时域重建前将主颜色减去 `indirect.rgb * (1.0 - visibility)`。此操作只影响环境间接光，保留太阳直射、局部灯光和发光。分辨率改变、下一次渲染或视图释放后需重新取得输入。
+
+`renderer.createMaterial({ sampler })` 可为表面贴图单独设置重复寻址或各向异性过滤。上传和生成缩小层级见 [PBR 纹理](textures.md)。

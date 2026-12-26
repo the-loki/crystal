@@ -821,6 +821,21 @@ importers:
         specifier: workspace:*
         version: link:../geometry
 
+  packages/textures:
+    dependencies:
+      '@crystal/core':
+        specifier: workspace:*
+        version: link:../core
+      '@crystal/gpu':
+        specifier: workspace:*
+        version: link:../gpu
+      '@crystal/graph':
+        specifier: workspace:*
+        version: link:../graph
+      '@crystal/resources':
+        specifier: workspace:*
+        version: link:../resources
+
   packages/ui:
     dependencies:
       '@crystal/2d':

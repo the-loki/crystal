@@ -10,7 +10,7 @@ function textureSlot(binding: number): GPUBindGroupLayoutEntry {
   return { binding, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: "float" } };
 }
 
-function extended(maps: Maps, white: GPUTextureView): GPUBindGroupEntry[] {
+function extended(maps: Maps, white: GPUTextureView, sampler: GPUSampler): GPUBindGroupEntry[] {
   const { normalMap, ormMap, occlusionMap, emissiveMap, maskMap, controls } = maps;
   return [
     { binding: 8, resource: normalMap ?? white },
@@ -19,6 +19,7 @@ function extended(maps: Maps, white: GPUTextureView): GPUBindGroupEntry[] {
     { binding: 11, resource: emissiveMap ?? white },
     { binding: 12, resource: maskMap ?? white },
     { binding: 13, resource: { buffer: controls } },
+    { binding: 14, resource: maps.sampler ?? sampler },
   ];
 }
 
@@ -67,6 +68,7 @@ export function lightmaps(
         ...entries,
         ...[8, 9, 10, 11, 12].map(textureSlot),
         { binding: 13, visibility: GPUShaderStage.FRAGMENT, buffer: { type: "uniform" } },
+        { binding: 14, visibility: GPUShaderStage.FRAGMENT, sampler: { type: "filtering" } },
       ],
     });
     return detailed;
@@ -118,7 +120,7 @@ export function lightmaps(
           { binding: 2, resource: albedo },
           ...extras,
           ...bounced,
-          ...(key ? extended(key, white) : []),
+          ...(key ? extended(key, white, sampler) : []),
         ],
       });
       cache.set(view, group);
