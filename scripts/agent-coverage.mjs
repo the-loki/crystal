@@ -1,0 +1,339 @@
+import assert from "node:assert/strict";
+import { fileURLToPath } from "node:url";
+import { call, session } from "./agent-session.mjs";
+import { scenes } from "./examples.mjs";
+
+const size = (value) => Buffer.byteLength(JSON.stringify(value));
+const root = fileURLToPath(new URL("../", import.meta.url));
+
+function client({ send }) {
+  let sequence = 0;
+  return async (tool, args, error) => {
+    const reply = await send(call(++sequence, tool, args));
+    const result = reply.structuredContent;
+    const label = `${tool} ${args.id ?? args.query ?? ""}`;
+    assert.equal(reply.isError, !result.ok, label);
+    assert.equal(result.ok, !error, `${label} ${result.error?.code ?? ""}`);
+    if (error) assert.equal(result.error.code, error, label);
+    return result.value;
+  };
+}
+
+async function measure(ask, bytes) {
+  const start = bytes();
+  const page = await ask("search", { query: "game.status", limit: 1 });
+  const searchBytes = bytes() - start;
+  const id = page.items[0].id;
+  assert.equal(id, "game.status");
+  const { revision } = await ask("describe", { id });
+  const describeBytes = bytes() - start - searchBytes;
+  const first = await ask("invoke", { id, revision });
+  const firstBytes = bytes() - start;
+  const invokeBytes = firstBytes - searchBytes - describeBytes;
+  const again = await ask("invoke", { id, revision });
+  assert.deepEqual(first, again);
+  assert.equal(first.tick, 0);
+  assert.equal(first.paused, true);
+  const repeatBytes = bytes() - start - firstBytes;
+  const previous = bytes();
+  await ask("search", {});
+  return {
+    firstPageBytes: bytes() - previous,
+    searchBytes,
+    describeBytes,
+    invokeBytes,
+    firstBytes,
+    repeatBytes,
+  };
+}
+
+async function discover(ask, query) {
+  const entries = new Map();
+  let discovered = 0;
+  let cursor, revision;
+  do {
+    const result = await ask("search", { limit: 3, cursor, query });
+    revision ??= result.revision;
+    assert.equal(result.revision, revision);
+    assert.ok(result.items.length > 0 && result.items.length <= 3);
+    discovered += result.items.length;
+    for (const item of result.items) {
+      const { id } = item;
+      assert.ok(!entries.has(id), `Duplicate operation ${id}`);
+      const detail = await ask("describe", { id });
+      const { input, ...summary } = detail;
+      assert.deepEqual(summary, { ...item, revision });
+      assert.equal(input.type, "object", id);
+      assert.equal(input.additionalProperties, false, id);
+      entries.set(id, detail);
+    }
+    cursor = result.nextCursor;
+  } while (cursor);
+  return { entries, discovered };
+}
+
+async function restricted(ask, entries, flags, query) {
+  const { entries: visible } = await discover(ask, query);
+  const allowed = [...entries].filter(
+    ([, op]) => op.permission === "read" || flags.includes(`--${op.permission}`),
+  );
+  assert.deepEqual([...visible], allowed);
+  for (const id of entries.keys()) {
+    if (visible.has(id)) continue;
+    await ask("describe", { id }, "NOT_FOUND");
+    await ask("invoke", { id }, "NOT_FOUND");
+  }
+  return visible;
+}
+
+function actions(ask, entries, exercised) {
+  function invoke(permission) {
+    return async (id, args = {}) => {
+      const detail = entries.get(id);
+      assert.equal(detail?.permission, permission, `Missing or misclassified ${id}`);
+      const value = await ask("invoke", { id, args, revision: detail.revision });
+      exercised.add(id);
+      return value;
+    };
+  }
+  return { read: invoke("read"), write: invoke("write"), debug: invoke("debug") };
+}
+
+async function record(name, { write, read }) {
+  const header = await write("replay.start");
+  assert.equal(header.scene, `${name}/v1`);
+  assert.equal((await write("game.step", { count: 2 })).tick, 2);
+  let state;
+  switch (name) {
+    case "tidelight":
+      state = "tide.status";
+      await write("tide.aim", { x: 355, y: 140 });
+      break;
+    case "pinball":
+      state = "pinball.state";
+      await write("pinball.input", { key: "launch", down: true });
+      break;
+    case "momiji":
+      state = "garden.state";
+      await write("garden.focus", { site: 1 });
+      await write("garden.occlusion", { enabled: true });
+      break;
+    default:
+      throw Error(`Missing scene acceptance case for ${name}`);
+  }
+  assert.equal((await write("game.step", { count: 14 })).tick, 16);
+  const tape = await write("replay.finish");
+  assert.equal(tape.scene, header.scene);
+  assert.equal(tape.endTick, 16);
+  assert.deepEqual(
+    tape.events.map((row) => row.tick),
+    [3],
+  );
+  return { tape, state, value: await read(state) };
+}
+
+async function replay({ tape, state, value }, { write, read }, ask) {
+  const bad = { ...tape, events: [{ tick: 1, inputs: [{ type: "not-approved" }] }] };
+  await ask("invoke", { id: "replay.play", args: { tape: bad } }, "INVALID_ARGUMENT");
+  assert.equal((await read("game.status")).tick, 0);
+  const end = await write("replay.play", { tape });
+  assert.equal(end.tick, 16);
+  assert.equal(end.paused, true);
+  assert.deepEqual(await read(state), value);
+}
+
+async function play(name, { write, read, debug }) {
+  const step = (count = 1) => write("game.step", { count });
+  if (name === "pinball") {
+    assert.ok((await read("pinball.state")).power > 0);
+    await write("pinball.input", { key: "launch", down: false });
+    await step(18);
+    assert.equal((await read("pinball.state")).phase, "playing");
+  } else if (name === "tidelight") {
+    await step(66);
+    assert.equal((await read("tide.status")).collected, 1);
+    await write("tide.swim", { x: 1, y: 0 });
+    await write("tide.dash");
+    await step();
+    const { player } = await read("tide.status");
+    assert.ok(!player.following && player.cooldown > 0);
+    await write("tide.pause");
+    await step();
+    assert.equal((await read("tide.status")).mode, "paused");
+    await write("tide.restart");
+    await step();
+    assert.equal((await read("tide.status")).collected, 0);
+  } else {
+    const state = () => read("garden.state");
+    assert.equal((await state()).selected, 1);
+    assert.ok((await state()).occlusion);
+    await write("garden.hold", { active: true });
+    await write("garden.orbit", { yaw: 0.2, pitch: 0, zoom: 0 });
+    await write("garden.lanterns", { strength: 2 });
+    await write("garden.photo");
+    await write("garden.time");
+    await step(27);
+    const view = await state();
+    assert.ok(view.photo && view.night && view.held);
+    assert.equal(view.yaw, 0.2);
+    assert.equal(view.strength, 2);
+    await write("garden.hold", { active: false });
+    await step();
+    assert.ok((await state()).lit[1]);
+    assert.ok((await debug("garden.stats")).visible > 0);
+    assert.equal((await debug("garden.pages")).tiles.failed, 0);
+    assert.equal((await write("garden.refresh")).scheduled, true);
+    await write("garden.overview");
+    await step();
+    assert.equal((await state()).selected, -1);
+    await write("garden.reset");
+    await step();
+    assert.deepEqual((await state()).lit, [false, false, false]);
+  }
+}
+
+async function diagnostics({ read, write, debug }, mode) {
+  const { entities } = await read("world.entities", { limit: 1 });
+  assert.equal(entities.length, 1);
+  assert.ok((await read("resources.status")).vram.used > 0);
+  assert.ok((await debug("resources.list", { limit: 1 })).items[0].label);
+  const sample = await debug("gpu.sample", { x: 0, y: 0 });
+  assert.equal(sample.rgba.length, 4);
+  const image = await debug("gpu.preview", { maxWidth: 64, maxHeight: 64 });
+  assert.equal(image.mimeType, "image/png");
+  assert.ok(image.width <= 64 && image.height <= 64);
+  const gpu = await debug("gpu.inspect");
+  assert.deepEqual(gpu.issues, []);
+  assert.equal(gpu.lost, false);
+  const { items } = await debug("trace.frames");
+  const step = items.find((row) => row.tick === 16 && row.source === "step");
+  assert.ok(step);
+  const frame = await debug("trace.frame", { sequence: step.sequence });
+  assert.ok(frame.systems.length && frame.draws.length);
+  if (mode === "available") {
+    assert.equal(frame.summary.gpu.status, "ready");
+    assert.ok(frame.gpuPasses.some((p) => p.name === "2d sprites" && typeof p.ms === "number"));
+  } else {
+    assert.equal(mode, "unsupported");
+    assert.equal(frame.summary.gpu.status, mode);
+  }
+  assert.equal((await debug("trace.configure", { enabled: false })).enabled, false);
+  assert.ok(
+    (await debug("debug.history")).some((row) => row.id === "gpu.inspect" && row.code === "OK"),
+  );
+  assert.equal((await read("game.status")).tick, 16);
+  assert.equal((await write("resources.trim")).errors, 0);
+  return frame.gpuPasses.length;
+}
+
+async function audit(name, manifest, shared) {
+  const exercised = new Set();
+  const full = await session(name, ["--debug", "--write", "--gpu-timing"], async (rpc) => {
+    const ask = client(rpc);
+    const costs = await measure(ask, rpc.bytes);
+    const { entries, discovered } = await discover(ask);
+    // Each scene supplies its own input union for replay.play.
+    for (const { revision: _revision, ...contract } of entries.values()) {
+      if (contract.id === "replay.play") continue;
+      if (shared.has(contract.id)) assert.deepEqual(contract, shared.get(contract.id), contract.id);
+      else shared.set(contract.id, contract);
+    }
+    const api = actions(ask, entries, exercised);
+    await ask("invoke", { id: "game.step", revision: 0 }, "STALE_REVISION");
+    await ask("invoke", { id: "game.step", args: { count: 0 } }, "INVALID_ARGUMENT");
+    const mode = await api.debug("trace.configure", { enabled: true, gpu: true });
+    const recording = await record(name, api);
+    const gpuPasses = await diagnostics(api, mode.gpu);
+    await play(name, api);
+    assert.equal((await api.write("game.resume")).paused, false);
+    assert.equal((await api.write("game.pause")).paused, true);
+    if (manifest) assert.deepEqual(rpc.tools, manifest);
+    return { tools: rpc.tools, entries, discovered, recording, costs, gpu: mode.gpu, gpuPasses };
+  });
+  const { entries, tools, costs, gpu, gpuPasses } = full;
+  let denied = 0;
+  for (const flags of [[], ["--debug"], ["--write"]]) {
+    await session(name, flags, async (rpc) => {
+      assert.deepEqual(rpc.tools, tools);
+      const ask = client(rpc);
+      const visible = await restricted(ask, entries, flags);
+      denied += entries.size - visible.size;
+      const api = actions(ask, visible, exercised);
+      assert.equal((await api.read("game.status")).tick, 0);
+      if (flags.includes("--write")) await replay(full.recording, api, ask);
+    });
+  }
+  const missing = [...entries.keys()].filter((id) => !exercised.has(id));
+  assert.deepEqual(missing, [], `Unverified operations in ${name}`);
+  const count = (permission) =>
+    [...entries.values()].filter((op) => op.permission === permission).length;
+  const report = {
+    scene: name,
+    read: count("read"),
+    write: count("write"),
+    debug: count("debug"),
+    discovered: full.discovered,
+    described: entries.size,
+    exercised: exercised.size,
+    denied,
+    gpu,
+    gpuPasses,
+    ...costs,
+    fullDetailsBytes: size([...entries.values()]),
+  };
+  return { tools, report };
+}
+
+async function temporal(tools) {
+  const query = "garden.taa.";
+  const exercised = new Set();
+  const { entries, discovered } = await session(
+    "momiji",
+    ["--taa", "--debug", "--write"],
+    async (rpc) => {
+      assert.deepEqual(rpc.tools, tools);
+      const ask = client(rpc);
+      const catalog = await discover(ask, query);
+      const { read, debug, write } = actions(ask, catalog.entries, exercised);
+      const before = await read("garden.taa.stats");
+      assert.ok(before.valid && before.historyBytes > 0);
+      const pixel = await debug("garden.taa.sample", { x: 76, y: 19 });
+      assert.equal(pixel.frame, before.frames);
+      assert.ok(pixel.color.every(Number.isFinite));
+      assert.equal((await write("garden.taa.reset")).valid, false);
+      assert.equal((await read("garden.taa.stats")).lastReset, "manual");
+      return catalog;
+    },
+  );
+  let denied = 0;
+  for (const flags of [[], ["--debug"], ["--write"]]) {
+    await session("momiji", ["--taa", ...flags], async (rpc) => {
+      assert.deepEqual(rpc.tools, tools);
+      const visible = await restricted(client(rpc), entries, flags, query);
+      denied += entries.size - visible.size;
+    });
+  }
+  return { discovered, described: entries.size, exercised: exercised.size, denied };
+}
+
+export async function coverage() {
+  let tools;
+  const shared = new Map();
+  const reports = [];
+  for (const scene of scenes(root)) {
+    const row = await audit(scene, tools, shared);
+    tools ??= row.tools;
+    reports.push(row.report);
+  }
+  assert.ok(tools);
+  return { toolBytes: size(tools), scenes: reports, taa: await temporal(tools) };
+}
+
+if (import.meta.main) {
+  try {
+    console.log(JSON.stringify(await coverage(), null, 2));
+  } catch (error) {
+    console.error(error.message.slice(0, 1024));
+    process.exitCode = 1;
+  }
+}
