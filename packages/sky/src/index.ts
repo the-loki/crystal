@@ -38,6 +38,7 @@ export class Atmosphere implements Sky {
   private updates = 0;
   private atmosphereUpdates = 0;
   private noiseBuilds = 0;
+  private metersPerUnit = 1;
   private readonly recorded = new WeakSet<GPUCommandEncoder>();
 
   constructor(device: GPUDevice, options: AtmosphereOptions = {}) {
@@ -90,12 +91,14 @@ export class Atmosphere implements Sky {
     const panorama =
       scatter || this.changed(16, 19) || this.changed(32, 44) || this.changed(49, 52);
     if (!panorama && !this.changed(23, 32)) {
+      this.metersPerUnit = options.metersPerUnit ?? 1;
       this.recorded.add(encoder);
       return;
     }
     if (this.recorded.has(encoder))
       throw Error("A shared panorama must use one atmosphere per submission");
     this.refreshClouds(encoder);
+    this.metersPerUnit = options.metersPerUnit ?? 1;
     this.recorded.add(encoder);
     onFrameAbort(encoder, this.invalidate);
     this.device.queue.writeBuffer(this.images.params, 0, this.staged);
@@ -110,6 +113,11 @@ export class Atmosphere implements Sky {
     }
     this.data.set(this.staged);
     this.valid = true;
+  }
+
+  cloudInputs(): Optional<{ entries: readonly GPUBindGroupEntry[]; metersPerUnit: number }> {
+    this.check();
+    if (this.volume) return { entries: this.volume.entries, metersPerUnit: this.metersPerUnit };
   }
 
   texture() {

@@ -14,6 +14,11 @@
       "crystal": "./src/agent.ts",
       "types": "./dist/agent.d.ts",
       "default": "./dist/agent.js"
+    },
+    "./aerial": {
+      "crystal": "./src/aerial.ts",
+      "types": "./dist/aerial.d.ts",
+      "default": "./dist/aerial.js"
     }
   },
   "files": [
@@ -24,19 +29,24 @@
     "@crystal/core": "workspace:*",
     "@crystal/resources": "workspace:*",
     "@crystal/graph": "workspace:*",
-    "@crystal/gpu": "workspace:*"
+    "@crystal/gpu": "workspace:*",
+    "@crystal/geometry": "workspace:*"
   },
   "devDependencies": {
     "@crystal/agent": "workspace:*",
-    "@crystal/geometry": "workspace:*",
     "@crystal/fog": "workspace:*",
-    "@crystal/post": "workspace:*"
+    "@crystal/post": "workspace:*",
+    "@crystal/view": "workspace:*"
   },
   "peerDependencies": {
-    "@crystal/agent": "workspace:*"
+    "@crystal/agent": "workspace:*",
+    "@crystal/view": "workspace:*"
   },
   "peerDependenciesMeta": {
     "@crystal/agent": {
+      "optional": true
+    },
+    "@crystal/view": {
       "optional": true
     }
   }

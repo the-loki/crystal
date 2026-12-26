@@ -107,11 +107,10 @@ fn radiance(d:vec3f,p:vec3f,density:f32)->vec3f{
   return mix(light+bounce,beam+multiple,lift);
 }
 
-fn march(d:vec3f,bg:vec3f,seed:f32,limit:f32)->vec4f{
+fn march(d:vec3f,bg:vec3f,seed:f32,limit:f32,steps:u32)->vec4f{
   let range=segment(d.y);
   let stop=min(range.y,limit);
   if(weather.layer.z==0.||stop<=range.x){return vec4f(bg,1.);}
-  let steps=u32(weather.cloudLight.w);
   let len=range.y-range.x;
   let curvature=smoothstep(2.,14.,len)*.88;
   // Near or inside the layer, anchor the depth samples to the camera.
@@ -167,15 +166,7 @@ fn march(d:vec3f,bg:vec3f,seed:f32,limit:f32)->vec4f{
 ${cirrus}
 `;
 
-export function panorama(clouds: boolean) {
-  return (
-    medium +
-    /* wgsl */ `
-@group(0) @binding(0) var<uniform> weather:Weather;
-@group(0) @binding(1) var output:texture_storage_2d<rgba16float,write>;
-@group(0) @binding(2) var clearSky:texture_2d<f32>;
-@group(0) @binding(3) var linear:sampler;
-${clouds ? cloudy : ""}
+export const skyBackground = /* wgsl */ `
 fn background(uv:vec2f,y:f32)->vec3f{
   if(weather.profile.x>0.){
     return textureSampleLevel(clearSky,linear,vec2f(uv.x,atmosphereV(y,weather.tint.w)),0.).rgb;
@@ -186,6 +177,18 @@ fn background(uv:vec2f,y:f32)->vec3f{
   return mix(air,ground,smoothstep(0.,.095,-y));
 }
 
+`;
+
+export function panorama(clouds: boolean) {
+  return (
+    medium +
+    /* wgsl */ `
+@group(0) @binding(0) var<uniform> weather:Weather;
+@group(0) @binding(1) var output:texture_storage_2d<rgba16float,write>;
+@group(0) @binding(2) var clearSky:texture_2d<f32>;
+@group(0) @binding(3) var linear:sampler;
+${clouds ? cloudy : ""}
+${skyBackground}
 @compute @workgroup_size(8,8)
 fn build(@builtin(global_invocation_id) id:vec3u){
   let size=textureDimensions(output);
@@ -196,7 +199,7 @@ fn build(@builtin(global_invocation_id) id:vec3u){
   let f=fract(vec3f(id.xyx)*vec3f(.1031,.1030,.0973));
   let v=f+dot(f,f.yzx+33.33);
   let seed=fract((v.x+v.y)*v.z);
-  let value=${clouds ? "layered(d,bg,.37+.26*seed,weather.profile.y)" : "vec4f(bg,1.)"};
+  let value=${clouds ? "layered(d,bg,.37+.26*seed,weather.profile.y,u32(weather.cloudLight.w))" : "vec4f(bg,1.)"};
   textureStore(output,id.xy,clamp(value,vec4f(0.),vec4f(65504.)));
 }
 `
