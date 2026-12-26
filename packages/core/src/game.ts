@@ -65,7 +65,7 @@ export class Game<Input = never> {
   paused = false;
   readonly seed: number;
   #random: () => number;
-  #recording: Optional<(inputs: Input[]) => Optional<() => void>>;
+  #recording: Optional<(inputs: Input[]) => Optional<(completed: boolean) => void>>;
   #tick = 0;
   #started = false;
   #lastEvents: { name: string; count: number }[] = [];
@@ -197,8 +197,8 @@ export class Game<Input = never> {
       const tick = this.#tick + 1;
       const overflow = tick > maxTicks || inputs.length > remaining;
       const batch = !overflow && inputs.length ? structuredClone(inputs) : undefined;
-      return () => {
-        if (overflow || (batch && !allowed(batch))) {
+      return (completed: boolean) => {
+        if (!completed || overflow || (batch && !allowed(batch))) {
           tape.truncated = true;
           return;
         }
@@ -283,11 +283,12 @@ export class Game<Input = never> {
           }
         } catch (error) {
           events.close();
+          commit?.(false);
           throw error;
         }
         this.#tick = frame.tick;
         this.#lastEvents = events.close();
-        commit?.();
+        commit?.(true);
       }
     } catch (error) {
       this.paused = true;

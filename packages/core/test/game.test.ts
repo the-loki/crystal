@@ -408,3 +408,31 @@ test("A first failed tick can mutate the world and no longer qualifies as a repl
     /fresh/,
   );
 });
+
+test("Retrying after a partial system failure cannot extend the last reproducible prefix", async () => {
+  const game = new Game<string>().use({
+    name: "spawn",
+    systems: [
+      {
+        phase: "update",
+        run({ world, inputs }) {
+          world.create();
+          if (inputs.includes("fail")) throw Error("Only partly committed");
+        },
+      },
+    ],
+  });
+  const finish = game.record();
+  game.send("ok");
+  await game.step();
+  game.send("fail");
+  await assert.rejects(game.step(), /partly/);
+  game.send("retry");
+  await game.step();
+  assert.equal(game.tick, 2);
+  assert.equal(game.world.inspect().total, 3);
+  const tape = finish();
+  assert.equal(tape.endTick, 1);
+  assert.equal(tape.truncated, true);
+  assert.deepEqual(tape.events, [{ tick: 1, inputs: ["ok"] }]);
+});
