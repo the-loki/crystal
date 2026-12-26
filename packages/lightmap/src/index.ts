@@ -97,7 +97,10 @@ function bilinear(pixels: Float16Array, width: number, height: number, u: number
   return [channel(0), channel(1), channel(2)];
 }
 
-export function uploadLightmap(device: GPUDevice, { width, height, pixels }: Lightmap): GPUTexture {
+export function uploadLightmap(
+  device: GPUDevice,
+  { width, height, pixels }: Pick<Lightmap, "width" | "height" | "pixels">,
+): GPUTexture {
   if (
     ![width, height].every(
       (n) => Number.isInteger(n) && n > 0 && n <= device.limits.maxTextureDimension2D,

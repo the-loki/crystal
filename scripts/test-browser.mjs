@@ -1,6 +1,8 @@
+import { verifyJobs } from "../packages/jobs/test/browser.mjs";
 import { verifyPhysicsWorker } from "../packages/physics/test/browser.mjs";
 import { withBrowser } from "./browser.mjs";
 
 await import("./test-gpu.mjs");
+await withBrowser(verifyJobs);
 await withBrowser(verifyPhysicsWorker);
 console.log("PASS Jolt Workers");
