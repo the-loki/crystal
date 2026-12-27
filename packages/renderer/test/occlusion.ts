@@ -111,6 +111,40 @@ function scene(device: GPUDevice, motion = false, memory = new Memory(), sampleD
   return { renderer, mesh, paint, compare, destroy };
 }
 
+export async function checkRelativeOcclusion(device: GPUDevice) {
+  const { mesh, compare, destroy } = scene(device);
+  try {
+    for (const x of [0, 10_000_000]) {
+      const viewProjection = new Float32Array([
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        -1,
+        -x,
+        0,
+        0.125,
+        0,
+      ]);
+      const camera = { position: [x, 0, 0] as const, viewProjection, eyeDepth: 0.125 };
+      const cover = wall(mesh, 0.08, x, -0.5);
+      const subject = batch(mesh, x, 0.47, -1);
+      subject.instances[0].model[5] = 0.03;
+      const { stats } = await compare([cover, subject], { camera });
+      check(stats.visible === 2, "An offset collapsed the wider subject behind a narrow occluder");
+    }
+  } finally {
+    await destroy();
+  }
+}
+
 export async function checkOcclusion(device: GPUDevice) {
   const { mesh, compare, destroy } = scene(device);
   const candidates = batch(mesh);

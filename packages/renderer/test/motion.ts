@@ -277,6 +277,11 @@ export async function checkMotionValidation(device: GPUDevice) {
   try {
     rejects(() => renderer.temporalInputs(), /temporal frame/);
     rejects(() => draw([], { msaa: true }), /single sampling/);
+    for (const eyeDepth of [0, -1, NaN, 1e48, 1e-55])
+      rejects(
+        () => draw([], { camera: { ...perspective(0, 0), eyeDepth } }),
+        /depth at the camera/,
+      );
     rejects(() => draw([], { jitter: [0.51, 0] }), /jitter/);
     rejects(() => draw([], { jitter: [0, NaN] }), /jitter/);
     rejects(() => draw([], { environment: { exposure: 0 } }), /exposure/);
@@ -298,14 +303,50 @@ export async function checkMotionValidation(device: GPUDevice) {
   rejects(() => renderer.temporalInputs(), /destroyed/);
 }
 
+export async function checkRelativeMotion(device: GPUDevice) {
+  const { mesh, read, destroy } = stage(device);
+  const item = { model: matrix(0, 0, -1) };
+  const batches = [{ mesh, instances: [item] }];
+  try {
+    for (const x of [0, 14354.138, 14354.498, -13263.76, 65506.215, 1e6]) {
+      const y = x * 0.7061;
+      item.model.set(matrix(x, y, -1));
+      const camera = perspective(x, y);
+      camera.viewProjection[0] = 1.3679;
+      camera.viewProjection[5] = 2.27;
+      camera.viewProjection[12] = -x * 1.3679;
+      camera.viewProjection[13] = -y * 2.27;
+      const inputs = await read(batches, {
+        camera: { ...camera, eyeDepth: 0.75 },
+        jitter: [x > 10 ? 0.31 : -0.21, 0.17],
+      });
+      inputs.pixel(32, 32, 0.25, 0, 0);
+      inputs.pixel(23, 24, 0.25, 0, 0);
+    }
+    item.model.set(matrix(0, 0, -1));
+    const custom = perspective(0, 0);
+    custom.viewProjection[0] = 1.3679;
+    custom.viewProjection[5] = 2.27;
+    const near = await read(batches, { camera: custom });
+    near.pixel(32, 32, 0.25, 0, 0);
+    const translated = { ...perspective(0, 0), position: [8, 1, 3] as const, eyeDepth: 0.75 };
+    translated.viewProjection.set([-8, -1, -0.75, 3], 12);
+    await read([{ mesh, instances: [{ model: matrix(8, 1, 2) }] }], { camera: translated });
+    const next = await read(batches, { camera: perspective(0, 0) });
+    next.pixel(32, 32, 0.25, 0, 0);
+  } finally {
+    await destroy();
+  }
+}
+
 export async function checkMotionBudget(device: GPUDevice) {
   const memory = new Memory({ ram: 1024, vram: 128 * 1024 });
   const { draw, mesh, read, destroy } = stage(device, memory);
   const batch = { mesh, instances: [{ model: matrix(0, 0, 0.25) }], revision: 1 };
   try {
     draw([batch]);
-    check(memory.status().ram.used === 480, "Motion uniforms or history missing from RAM");
-    check(memory.status().vram.used === 34608, "Motion or depth missing from VRAM");
+    check(memory.status().ram.used === 512, "Motion uniforms or history missing from RAM");
+    check(memory.status().vram.used === 34624, "Motion or depth missing from VRAM");
     const pressure = memory.reserve("Scene load", { ram: 460 });
     try {
       const staticFrame = await read([batch], { jitter: [0.125, -0.25] });
@@ -322,7 +363,7 @@ export async function checkMotionBudget(device: GPUDevice) {
     batch.instances[0].model[12] = 0.125;
     const recovered = await read([batch]);
     recovered.pixel(36, 32, 0.25, -4, 0);
-    check(memory.status().ram.used === 480, "Failed frame retained an extra history");
+    check(memory.status().ram.used === 512, "Failed frame retained an extra history");
   } finally {
     await destroy();
   }

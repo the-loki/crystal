@@ -279,4 +279,5 @@ export {
   checkClusterOcclusion,
   checkClusterOcclusionEdges,
   checkHiddenClusterDemand,
+  checkRelativePages,
 } from "./visibility.ts";

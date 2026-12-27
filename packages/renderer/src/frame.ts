@@ -37,6 +37,10 @@ export function writeFrame(
   out.set(env.skyTop, 32);
   out[35] = baked;
   out.set(env.skyHorizon, 36);
+  const depth = frame.camera.eyeDepth;
+  if (depth !== undefined && !(Math.fround(depth) > 0 && Number.isFinite(Math.fround(depth))))
+    throw RangeError("Invalid depth at the camera origin");
+  out[39] = depth ?? 0;
   out.set([...env.fogColor, env.fogDensity], 40);
   lightProjection(out, env);
   // Keep stationary receivers on the same shadow samples as the camera tracks a subject.
