@@ -4,7 +4,7 @@ import { recorder } from "../../cascade/test/recorder.ts";
 import { heightAt } from "../../cascade/test/terrain.ts";
 import { createOasis } from "../index.ts";
 import { createWetland } from "../placement.ts";
-import { oasisColliders, springs } from "../springs.ts";
+import { springHulls, springs } from "../springs.ts";
 import { tufa } from "../tufa.ts";
 import { waterGeometry } from "../water.ts";
 
@@ -47,7 +47,7 @@ test("spring stacks anchor below the height field and frame both sides of the lo
 test("solid spring stacks have fitted static boxes with a clean flight envelope", () => {
   const wet = createWetland(heightAt);
   try {
-    const shapes = oasisColliders(wet);
+    const shapes = springHulls(wet);
     assert.ok(shapes.length > 55 && shapes.length <= 250, `${shapes.length} colliders`);
     for (const {
       center: [x, y, z],
@@ -73,7 +73,7 @@ test("solid spring stacks have fitted static boxes with a clean flight envelope"
   }
   const desert = createWetland(() => 350);
   try {
-    assert.deepEqual(oasisColliders(desert), []);
+    assert.deepEqual(springHulls(desert), []);
   } finally {
     desert.destroy();
   }
@@ -151,7 +151,7 @@ test("gravel shelves tint water around spring mouths without moving its depth co
 test("a wing clearing the crown of a tall stack avoids the wide base collider", () => {
   const wet = createWetland(heightAt);
   try {
-    const boxes = oasisColliders(wet);
+    const boxes = springHulls(wet);
     for (const {
       foot: [x, y, z],
       size: [w, h],

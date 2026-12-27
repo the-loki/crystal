@@ -5,10 +5,10 @@ import { createPhysics, physicsSystem, pose, type Vec3 } from "@crystal/physics"
 import { Memory } from "@crystal/resources";
 import { heightAt } from "../../cascade/test/terrain.ts";
 import { createFlight, flight, pilot } from "../../flight/index.ts";
+import { oasisColliders } from "../index.ts";
 import { createWetland } from "../placement.ts";
-import { oasisColliders } from "../springs.ts";
 
-test("HR-07 skims the lagoon at boost, hits a spring column and resets in clear water", async (t) => {
+test("HR-07 skims the lagoon at boost, hits a spring column and a tall palm and resets in clear water", async (t) => {
   const game = new Game();
   const { world } = game,
     memory = new Memory();
@@ -48,4 +48,8 @@ test("HR-07 skims the lagoon at boost, hits a spring column and resets in clear 
   await game.step();
   assert.ok(!state.crashed && state.speed === 0);
   assert.deepEqual(position(), spawn);
+  await launch([5015, 77, 11018], Math.PI);
+  for (let i = 0; i < 260 && !state.crashed; i++) await game.step();
+  assert.ok(state.crashed && state.impact > 33);
+  assert.ok(position()[2] > 11183 && position()[2] < 11199);
 });

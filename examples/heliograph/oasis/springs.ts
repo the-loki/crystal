@@ -110,7 +110,7 @@ export function springs(wet: Wetland) {
   return result;
 }
 
-export function oasisColliders(wet: Wetland): readonly Collider[] {
+export function springHulls(wet: Wetland): readonly Collider[] {
   const boxes: Collider[] = [];
   for (const {
     foot: [x, y, z],

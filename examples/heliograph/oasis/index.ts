@@ -1,15 +1,19 @@
 import { transform } from "@crystal/geometry";
 import type { Batch, Renderer, Vec3 } from "@crystal/renderer";
 import { type Memory, ResourceScope } from "@crystal/resources";
+import { canopy } from "./canopy.ts";
+import { palmHulls } from "./grove.ts";
 import { lakes, type Wetland } from "./placement.ts";
+import { springHulls } from "./springs.ts";
 import { chimneys } from "./tufa.ts";
 import { waterGeometry } from "./water.ts";
-
-export { oasisColliders } from "./springs.ts";
+export function oasisColliders(wetland: Wetland) {
+  return [...springHulls(wetland), ...palmHulls(wetland)];
+}
 export { oasisSurfaceWGSL } from "./surface.ts";
 
 type Port = Pick<Renderer, "createMesh" | "createDynamicMesh" | "createMaterial">;
-export function createOasis(renderer: Port, wetland: Wetland, _memory?: Memory) {
+export function createOasis(renderer: Port, wetland: Wetland, memory?: Memory) {
   return ResourceScope.build((scope) => {
     const pbr = scope.own(renderer.createMaterial({ variant: 2500 }));
     const substrate = scope.own(renderer.createMaterial({ variant: 2501 }));
@@ -33,6 +37,7 @@ export function createOasis(renderer: Port, wetland: Wetland, _memory?: Memory) 
       };
     });
     const stacks = chimneys(renderer, scope, wetland);
+    const palms = canopy(renderer, scope, wetland, memory);
     const batches: Batch[] = [];
     let active = true;
     scope.defer(() => {
@@ -59,6 +64,7 @@ export function createOasis(renderer: Port, wetland: Wetland, _memory?: Memory) 
         pool.instances[0].roughness = Math.max(0.04, Math.min(1, wind));
         batches.push(pool);
       }
+      palms(batches, eye, time, Math.max(0, Math.min(1, wind)));
       return batches;
     }
     return { update };

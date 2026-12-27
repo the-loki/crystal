@@ -1,6 +1,40 @@
 export const oasisSurfaceWGSL = /* wgsl */ `
 {
  let kind=materialVariant();
+ if(kind==2503u){
+    let section=u32(round(f.color.a*10.));
+    let lodFade=1.-smoothstep(.041,.351,max(uvWidth.x,uvWidth.y));
+    if(section==1u){
+       s.occlusion=.891;
+       let bark=worldNoise(uv*vec2f(37.,15.));
+       let thread=worldNoise(uv*vec2f(178.,41.)+.914*bark);
+       let scars=.5+.5*cos(275.8*uv.y+1.363*cos(uv.x*31.416)+3.42*bark);
+       let pattern=lodFade*(.41*(thread-.5)+.281*(scars-.5));
+       let peat=.728+.272*smoothstep(.06,.74,uv.y);
+       s.albedo=base*(.819+.494*bark+pattern)*peat;
+       s.normal=unit(s.normal+vec3f(0.,pattern,0.));
+       s.roughness=.864;
+       return s;
+    }
+    let view=unit(frame.eye.xyz-f.world);
+    let normal=select(s.normal,-s.normal,dot(s.normal,view)<0.);
+    let grain=worldNoise(uv*vec2f(18.6,4.1)+.29*p);
+    let vein=1.-smoothstep(.028,.14,abs(uv.x-.5));
+    let light=saturate(-dot(normal,frame.sun.xyz));
+    let rim=1.-saturate(dot(normal,view));
+    let wax=select(.48,1.,section==2u);
+    let filament=worldNoise(uv*vec2f(29.,6.32)+grain*2.31);
+    let fibre=.5+.5*cos(uv.x*46.1+uv.y*2.73+.746*grain);
+    let veins=.342*(grain-.5)+.234*(filament-.5)+.152*vein+.156*(fibre-.5);
+    s.occlusion=.857;
+    let leaf=base*(.957+lodFade*veins);
+    s.albedo=leaf;
+    s.normal=unit(normal+vec3f(.07,.389,0.));
+    s.emission=leaf*frame.radiance.rgb*(.089*light+.036*rim*rim)*wax;
+    s.roughness=.741-.167*wax+.102*grain;
+    s.metallic=0.;
+    return s;
+ }
  if(kind==2502u){
     let a=f.world;
     let up=saturate(s.normal.y);
