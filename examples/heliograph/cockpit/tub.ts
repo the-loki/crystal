@@ -1,6 +1,7 @@
 import { type Color, surface, type Vec3 } from "@crystal/geometry";
 import { type Frame, tau } from "../solar/frame.ts";
 import { alloy, basalt, carbon, gasket, porcelain, sides } from "./case.ts";
+import { platform } from "./platform.ts";
 
 function wall(t: number, h: number, k: number): Vec3 {
   const a = Math.sin(t),
@@ -11,9 +12,12 @@ function wall(t: number, h: number, k: number): Vec3 {
   const line = -0.343 - 0.097 * Math.max(0, b) ** 2 + 0.068 * Math.max(0, -b);
   return [1.107 * k * x, line + h, 1.214 * k * z];
 }
-function moulding(f: Frame, height: number, offset: number, r: number, color: Color) {
+function moulding(f: Frame, height: number, offset: number, r: number, color: Color, setback = 0) {
   f.pipe(
-    Array.from({ length: 97 }, (_, i) => wall((i / 96) * tau, height, offset)),
+    Array.from({ length: 97 }, (_, i) => {
+      const t = (i / 96) * tau;
+      return wall(t, height, offset + setback * Math.max(0, Math.cos(t)));
+    }),
     r,
     color,
     8,
@@ -47,11 +51,11 @@ export function tub(f: Frame) {
       (_, v) => (v > 0.72 ? [0.075, 0.097, 0.109, 0.2] : carbon),
     ),
   );
-  f.block([0, -1.198, 0], [0.96, 0.23, 0.97], carbon);
+  platform(f);
   moulding(f, -0.012, 0.956, 0.022, gasket);
   moulding(f, -0.029, 0.922, 0.013, alloy);
   moulding(f, -0.083, 0.899, 0.012, gasket);
-  moulding(f, -0.152, 0.872, 0.013, porcelain);
+  moulding(f, -0.152, 0.872, 0.013, porcelain, 0.076);
   moulding(f, -0.303, 0.77, 0.022, gasket);
   for (const s of sides) {
     for (const t of [1.01, 1.29, 1.67, 2.23, 2.71]) {

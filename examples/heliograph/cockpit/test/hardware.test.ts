@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { invert, transform, transformPoint } from "@crystal/geometry";
 import { Frame } from "../../solar/frame.ts";
 import { canopy } from "../canopy.ts";
 import { alloy, housing, rim, softPanel } from "../case.ts";
 import { coaming } from "../coaming.ts";
 import { finish } from "../finish.ts";
+import { retainer } from "../hardware.ts";
 import { legend } from "../placards.ts";
 
 test("Instrument lips are open and face the observer around every chamfer", () => {
@@ -100,4 +102,77 @@ test("The instrument brow seals across the centre without opposing end caps", ()
       "buried centre cap",
     );
   }
+});
+
+test("The tub trim runs behind the air outlets, clear of the lower vanes", () => {
+  const { vertices: v } = canopy();
+  for (const side of [-1, 1]) {
+    const local = invert(transform([side * 0.79, -0.48, -0.917], [-0.174, -side * 0.506, 0]));
+    for (let i = 0; i < v.length; i += 12) {
+      if (Math.round(v[i + 11] * 10) !== 9) continue;
+      const [x, y, z] = transformPoint(local, [v[i], v[i + 1], v[i + 2]]);
+      if (Math.abs(x) < 0.078 && Math.abs(y) < 0.078)
+        assert.ok(z < -0.003, `air outlet obstructed at ${x},${y},${z}`);
+    }
+  }
+});
+
+test("Both canopy releases carry a separate, legible lock plate", () => {
+  const v = canopy().vertices;
+  const counts = [0, 0];
+  for (let i = 0; i < v.length; i += 12) {
+    if (
+      v[i + 11] !== Math.fround(0.4) ||
+      v[i + 1] < -0.403 ||
+      v[i + 1] > -0.285 ||
+      v[i + 2] > -0.747
+    )
+      continue;
+    if (Math.abs(v[i]) > 0.839) counts[Number(v[i] > 0)]++;
+  }
+  assert.deepEqual(counts, [4, 4]);
+});
+
+test("The dial surrounds have distinct metal finishes and preserve the glass aperture", () => {
+  for (const side of [-1, 1]) {
+    const f = new Frame();
+    retainer(f, side);
+    const v = f.finish().vertices;
+    let colored = 0;
+    for (let i = 0; i < v.length; i += 12) {
+      if (v[i + 2] < 0.066) continue;
+      const r = Math.hypot(v[i], v[i + 1]);
+      assert.ok(r >= 0.094);
+      if (r < 0.116 && side * (v[i + 10] - v[i + 8]) > 0.088) colored++;
+    }
+    assert.ok(colored > 50);
+  }
+});
+
+test("The warm thrust gauge and cool approach display give the casting separate light spill", () => {
+  function spill(x: number, y: number, z: number) {
+    const f = new Frame();
+    f.add(softPanel(0.012, 0.012, alloy), [x, y, z]);
+    const mesh = f.finish();
+    finish(mesh);
+    const packed = mesh.vertices[11];
+    assert.equal(Math.round(packed * 10), 8);
+    return packed - 0.8;
+  }
+  assert.ok(spill(-0.557, -0.493, -1.013) < -0.021);
+  assert.ok(spill(0.557, -0.493, -1.013) > 0.021);
+  assert.ok(spill(0, -0.813, -0.776) > 0.021);
+  assert.ok(Math.abs(spill(0.68, 0.53, 0.81)) < 0.001);
+});
+
+test("Spill fades continuously across the mullion between warm and cool displays", () => {
+  const f = new Frame();
+  for (let i = 0; i <= 180; i++)
+    f.add(softPanel(0.001, 0.001, alloy), [-0.54 + i * 0.001, -0.503, -1.026]);
+  const m = f.finish();
+  finish(m);
+  const v = m.vertices;
+  const panelStride = 4 * 12;
+  for (let i = 11 + panelStride; i < v.length; i += panelStride)
+    assert.ok(Math.abs(v[i] - v[i - panelStride]) < 0.002);
 });
