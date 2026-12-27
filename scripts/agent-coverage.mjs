@@ -251,9 +251,9 @@ async function play(name, { write, read, debug }) {
     const tools = { read, write, debug };
     assert.equal((await read("survey.state")).phase, "flight");
     assert.equal((await read("survey.chart")).length, 6);
-    assert.equal((await read("survey.trials")).length, 4);
+    assert.equal((await read("survey.trials")).length, 8);
     const views = await read("survey.views");
-    assert.ok(views.length >= 14);
+    assert.equal(views.length, 19);
     const lens = await read("survey.views", { id: "scree", progress: 0.5 });
     assert.equal(lens.frame, lens.frames / 2);
     assert.ok((await read("survey.ui")).sprites > 0);
@@ -274,6 +274,14 @@ async function play(name, { write, read, debug }) {
     assert.ok((await read("survey.state")).practice);
     assert.ok((await debug("survey.stats")).map.triangles > 0);
     await stage(tools);
+    await write("survey.input", { action: { type: "restart" } });
+    await step();
+    await write("survey.input", { action: { type: "track", site: "convoy" } });
+    await step(4);
+    const job = await read("survey.state");
+    assert.equal(job.journal.selected, 6);
+    assert.equal(job.phase, "roam");
+    assert.ok(job.journal.subject);
   } else if (name === "veilward") {
     const { hero, phase } = await read("ward.state");
     assert.equal(phase, "play");

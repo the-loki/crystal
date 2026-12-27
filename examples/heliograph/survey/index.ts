@@ -25,7 +25,7 @@ export {
   surveyEvent,
 } from "./state.ts";
 
-import { beside, contracts, receiver, sampleTrial } from "./trials.ts";
+import { contracts, sampleTrial, sensorLock } from "./trials.ts";
 
 type Emit = (event: "gate" | "lock" | "lost" | "link" | "depart" | "totality" | "report") => void;
 
@@ -85,7 +85,7 @@ function transition(s: Mission, emit: Emit) {
   }
 }
 
-function after({ world, events }: Step<SurveyInput>) {
+function after({ world, events, tick, dt }: Step<SurveyInput>) {
   const s = world.singleton(survey);
   const f = world.require(s.pilot, flight);
   const at = world.require(s.pilot, pose).position;
@@ -103,11 +103,7 @@ function after({ world, events }: Step<SurveyInput>) {
   if (s.phase === "roam") {
     const j = s.journal;
     const task = contracts[j.selected];
-    s.locked =
-      !f.crashed &&
-      !j.seals[j.selected] &&
-      ((task?.id === "beacon" && receiver(at, f.speed)) ||
-        (task?.id === "leviathan" && j.stage === "hold" && s.director && beside(at)));
+    s.locked = sensorLock(j, f, at, s.director, tick * dt, s.locked);
     if (!s.locked) s.scanning = false;
     if (sampleTrial(j, f, from, at, s.scanning)) {
       if (task.id === "leviathan") s.director = false;

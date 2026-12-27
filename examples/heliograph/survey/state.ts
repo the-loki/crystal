@@ -3,6 +3,7 @@ import { pose, type Vec3 } from "@crystal/physics";
 import { flight, type Warp } from "../flight/index.ts";
 import type { Tour, TourInput } from "../tour/control.ts";
 import type { Choice } from "../weather/cycle.ts";
+import { instrument } from "./instrument.ts";
 import { aim, bearing, distance, gates, itinerary, routeLength } from "./route.ts";
 import type { ScopeAction } from "./scope.ts";
 import { type Journal, logbook, type Site } from "./trials.ts";
@@ -29,6 +30,7 @@ export type SurveyInput =
         | "assist"
         | "hud"
         | "map"
+        | "jobs"
         | "camera"
         | "skip"
         | "zoomIn"
@@ -170,6 +172,8 @@ export function score(s: Mission) {
 export function progress(world: World) {
   const s = world.singleton(survey);
   const at = world.require(s.pilot, pose).position;
+  const aircraft = world.require(s.pilot, flight);
+  const field = instrument(s.journal, aircraft, at, s.locked);
   const current = itinerary[s.leg];
   const node = aim(s.leg, s.node);
   const remaining = distance(at, node) + routeLength(s.leg, s.node + 1);
@@ -181,7 +185,8 @@ export function progress(world: World) {
     ...(tour && { tour: { ...tour } }),
     stationData,
     position: at,
-    flight: world.require(s.pilot, flight),
+    flight: aircraft,
+    ...(field && { field }),
     waypoint: { position: node, heading: bearing(at, node), range: distance(at, node) },
     target: {
       station: current.key,

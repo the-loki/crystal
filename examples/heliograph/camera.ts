@@ -3,7 +3,7 @@ import { type Flight, wrap } from "./flight/state.ts";
 import type { Landscape } from "./flight/terrain.ts";
 import { bearing, itinerary } from "./survey/route.ts";
 import type { Mission } from "./survey/state.ts";
-import { contracts } from "./survey/trials.ts";
+import { contracts, selectedTrial } from "./survey/trials.ts";
 
 interface Shot {
   position: Vec3;
@@ -82,11 +82,40 @@ function eclipse(s: Mission, aspect: number): Shot {
 }
 function frameSite(s: Mission, f: Flight, at: Vec3) {
   if (s.phase !== "roam" || s.camera !== 0) return;
+  const framing = surveyLens(s, f, at);
+  if (framing) return framing;
   for (const t of contracts) {
-    if (t.id === "windgate") continue;
+    if (t.id !== "leviathan" && t.id !== "beacon" && t.id !== "eastport") continue;
     const view = frameTarget(t, f, at);
     if (view) return view;
   }
+}
+function surveyLens(s: Mission, f: Flight, at: Vec3) {
+  const task = selectedTrial(s.journal);
+  if (task?.id !== "prism" && task?.id !== "convoy") return;
+  const rail = task.id === "convoy";
+  const subject = rail ? s.journal.subject : task.position;
+  if (!subject) return;
+  const d = Math.hypot(at[0] - task.approach[0], at[2] - task.approach[2]);
+  const above = at[1] - task.approach[1];
+  const weight =
+    ease((135 - d) / 82) *
+    ease((104 - above) / 83) *
+    ease((above + (rail ? 105 : 210)) / 66) *
+    ease((70 - f.speed) / 64);
+  if (!weight) return;
+  const r = Math.hypot(subject[0] - at[0], subject[2] - at[2]);
+  const line = Math.atan2(subject[1] - at[1], r);
+  const fov = rail ? 0.462 : 0.927;
+  // Preserve the pilot's horizontal aim as the subject moves through the landscape.
+  return {
+    weight,
+    yaw: 0,
+    tilt: line - fov * (rail ? 0.32 : 0.35),
+    lift: fov * (rail ? 0.196 : 0.18),
+    radius: rail ? 43 : 26,
+    fov,
+  };
 }
 function frameTarget(t: (typeof contracts)[number], f: Flight, at: Vec3) {
   const ship = t.id === "leviathan",

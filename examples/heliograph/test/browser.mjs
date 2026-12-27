@@ -462,7 +462,7 @@ async function verifyAssignments(page, call) {
   const trials = await call("survey.trials");
   assert.deepEqual(
     trials.map((t) => t.id),
-    ["leviathan", "windgate", "eastport", "beacon"],
+    ["leviathan", "windgate", "eastport", "beacon", "transect", "spillway", "convoy", "prism"],
   );
   await click("map");
   await click("roam");
@@ -476,7 +476,16 @@ async function verifyAssignments(page, call) {
   assert.ok((await call("survey.stats")).wake.scan > 0);
   await tick(100);
   await page.keyboard.up("Space");
-  assert.deepEqual((await status()).journal.seals, [false, false, false, true]);
+  assert.deepEqual((await status()).journal.seals, [
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false,
+    false,
+  ]);
   await page.keyboard.press("3");
   await tick(2720);
   const s = await status();
@@ -487,14 +496,23 @@ async function verifyAssignments(page, call) {
   await page.keyboard.up("q");
   const landed = await status();
   assert.ok(landed.flight.grounded);
-  assert.deepEqual(landed.journal.seals, [false, false, true, true]);
+  assert.deepEqual(landed.journal.seals, [false, false, true, true, false, false, false, false]);
   await click("map");
   await click("windgate");
   await tick(2904);
   await page.keyboard.down("Shift");
   await tick(274);
   await page.keyboard.up("Shift");
-  assert.deepEqual((await status()).journal.seals, [false, true, true, true]);
+  assert.deepEqual((await status()).journal.seals, [
+    false,
+    true,
+    true,
+    true,
+    false,
+    false,
+    false,
+    false,
+  ]);
   await tick(157);
   await page.keyboard.press("1");
   await tick(2482);
@@ -503,8 +521,78 @@ async function verifyAssignments(page, call) {
   await tick(838);
   await page.keyboard.up("Space");
   const result = await status();
-  assert.deepEqual(result.journal.seals, [true, true, true, true]);
+  assert.deepEqual(result.journal.seals, [true, true, true, true, false, false, false, false]);
   assert.equal(result.practice, false);
   assert.equal(result.recoveries, 0);
   console.log("PASS HELIOGRAPH · airspace assignments", result.journal.seals);
+  await verifyFieldwork(page, { tick, click, status, ui, call });
+}
+
+async function verifyFieldwork(page, { tick, click, status, ui, call }) {
+  const hold = async (key, count) => {
+    await page.keyboard.down(key);
+    await tick(count);
+    await page.keyboard.up(key);
+  };
+  const wait = async (id) => {
+    for (let n = 0; n < 15; n++) {
+      await tick(526);
+      const { journal, flight, field, position } = await status();
+      assert.ok(!flight.crashed, JSON.stringify({ id, position }));
+      if (journal.stage === "hold") {
+        assert.equal(field?.id, id);
+        return field;
+      }
+    }
+    assert.fail(`No pilot handover at ${id}`);
+  };
+  await click("map");
+  await click("jobs");
+  const available = async () => (await ui()).targets.map((x) => x.action);
+  assert.ok((await available()).includes("transect"));
+  assert.ok(!(await available()).includes("windgate"));
+  await page.keyboard.press("z");
+  await tick(1);
+  assert.ok((await available()).includes("windgate"));
+  await page.keyboard.press("z");
+  await tick(1);
+  await click("transect");
+  assert.equal((await wait("transect")).cue, "boost");
+  await hold("Shift", 307);
+  assert.ok((await status()).journal.seals[4]);
+  await page.keyboard.press("6");
+  assert.equal((await wait("spillway")).cue, "thrust");
+  await hold("w", 489);
+  assert.equal((await status()).field.cue, "brake");
+  await hold("s", 198);
+  assert.ok((await status()).journal.seals[5]);
+  await call("survey.input", { action: { type: "track", site: "convoy" } });
+  let field = await wait("convoy");
+  for (let i = 0; field.cue !== "scan" && i < 4; i++) {
+    await hold(field.turn > 0 ? "d" : "a", Math.max(1, Math.round(Math.abs(field.turn) / 0.033)));
+    await tick(2);
+    field = (await status()).field;
+  }
+  assert.equal(field.cue, "scan");
+  await hold("Space", 111);
+  assert.ok((await status()).journal.seals[6]);
+  await page.keyboard.press("8");
+  assert.equal((await wait("prism")).cue, "scan");
+  for (const height of [149, 95, 41]) {
+    const { field } = await status();
+    assert.equal(field.cue, "scan");
+    assert.equal(field.level, height);
+    await hold("Space", 49);
+    await tick(1);
+    if (height === 41) break;
+    assert.equal((await status()).field.cue, "descend");
+    await hold("q", 90);
+    assert.equal((await status()).field.cue, "level");
+    await tick(62);
+  }
+  const result = await status();
+  assert.deepEqual(result.journal.seals, Array(8).fill(true));
+  assert.equal(result.recoveries, 0);
+  assert.ok(!result.practice && !result.flight.crashed && !result.field);
+  console.log("PASS HELIOGRAPH · eight assignments in one continuous flight", result.journal.seals);
 }

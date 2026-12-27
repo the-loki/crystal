@@ -13,14 +13,13 @@ import { ids, shotAt, viewOf, views } from "./tour/views.ts";
 import { skies, times } from "./weather/cycle.ts";
 
 const actions = [
-  ...scopeActions,
-  ...tourActions,
   "launch",
   "guide",
   "recover",
   "restart",
   "assist",
   "map",
+  "jobs",
   "hud",
   "camera",
   "skip",
@@ -34,6 +33,8 @@ const coordinate = s.number({ minimum: -limit, maximum: limit });
 const angle = s.number({ minimum: -Math.PI, maximum: Math.PI });
 export const surveyCommand = s.anyOf([
   s.object({ type: s.enum(actions) }),
+  s.object({ type: s.enum(scopeActions) }),
+  s.object({ type: s.enum(tourActions) }),
   s.object({
     type: s.enum(["view"]),
     id: s.enum(ids),
@@ -95,7 +96,7 @@ export function surveyOperations(
       id: "survey.trials",
       permission: "read",
       summary:
-        "Discover the four free-flight assignments and their staging poses. Queue track with the site id to fly from the apron, report or free flight.",
+        "Discover free-flight assignments and staging poses. Queue track with a site id from the apron, report or free flight.",
       input: s.object({}),
       run: () => contracts,
     }),

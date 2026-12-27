@@ -1,3 +1,4 @@
+import { exposureTicks } from "../survey/fieldwork.ts";
 import type { Mission } from "../survey/state.ts";
 import { selectedTrial } from "../survey/trials.ts";
 import { accent, aqua, black, honey, muted, type Pen, tint, white } from "./ink.ts";
@@ -80,7 +81,10 @@ export function readoutSlot(v: View) {
 }
 
 export function scanProgress({ session: s, links }: Pick<Screen, "session" | "links">) {
-  return s.phase === "roam" ? s.journal.progress : links[s.leg].signal;
+  if (s.phase !== "roam") return links[s.leg].signal;
+  return selectedTrial(s.journal)?.id === "prism"
+    ? s.journal.entry / exposureTicks
+    : s.journal.progress;
 }
 export function readings(
   p: Pick<Pen, "rect" | "code">,

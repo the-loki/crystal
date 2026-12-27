@@ -8,6 +8,7 @@ export function destination(s: Mission, heightAt: HeightAt) {
   const task = selectedTrial(s.journal);
   if (task) {
     if (s.journal.stage !== "hold") return task.approach;
+    if (task.id === "convoy" && s.journal.subject) return s.journal.subject;
     if (task.id === "eastport") return [8224, 104, -2016] as const;
     return task.position;
   }

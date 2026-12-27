@@ -48,6 +48,9 @@ function animate(s: Mission, input: SurveyInput) {
       s.scope = false;
       s.map = !s.map;
       break;
+    case "jobs":
+      if (s.map && s.phase === "roam") s.journal.page = 1 - s.journal.page;
+      break;
     case "zoomIn":
     case "zoomOut":
       if (s.map) s.zoom = Math.max(0, Math.min(4, s.zoom + (input.type === "zoomIn" ? 1 : -1)));

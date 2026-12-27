@@ -6,8 +6,11 @@ import { viewpoint } from "../camera.ts";
 import { airframe } from "../flight/attitude.ts";
 import { initial } from "../flight/state.ts";
 import { landscape } from "../flight/terrain.ts";
-import { itinerary, stand } from "../survey/route.ts";
+import { trainAt } from "../rail/traffic.ts";
+import { convoy, gauge, prism } from "../survey/fieldwork.ts";
+import { bearing, itinerary, stand } from "../survey/route.ts";
 import { start } from "../survey/state.ts";
+import { enter } from "../survey/trials.ts";
 
 const aspects = [
   9 / 21,
@@ -200,4 +203,36 @@ test("A new job on the east deck does not change the view until the aircraft act
   s.journal.stage = "departure";
   const next = viewpoint(s, f, at, 16 / 9);
   assert.deepEqual(first, next);
+});
+
+test("The survey optics frame a moving car and every exposure from the pilot's actual heading", () => {
+  const s = create();
+  s.phase = "roam";
+  for (const task of [convoy, prism]) {
+    enter(s.journal, task.id, stand);
+    s.journal.stage = "hold";
+    for (const value of task.id === "prism" ? gauge : [6, 45, 166, 301]) {
+      const [east, alt, south] = task.approach;
+      const p: Vec3 = [east, task.id === "prism" ? value : alt, south];
+      const subject = task.id === "prism" ? prism.position : trainAt(value, 12).position;
+      s.journal.subject = subject;
+      const heading = bearing(p, subject);
+      const v = { ...f, heading };
+      for (const aspect of aspects) {
+        const shot = viewpoint(s, v, p, aspect);
+        const m = camera(shot).viewProjection;
+        const [a, b, c] = subject;
+        const center = (r: number) => m[r] * a + m[r + 4] * b + m[r + 8] * c + m[r + 12];
+        const y = center(1) / center(3);
+        assert.ok(y > 0.025 && y < 0.6, JSON.stringify({ y, aspect, task: task.id, value }));
+        const clip = multiply(m, transform(p, airframe(heading, 0, 0)));
+        for (const [x, y] of craftEdges(clip))
+          assert.ok(
+            Math.abs(x) < 0.972 && Math.abs(y) < 0.91,
+            JSON.stringify({ x, y, aspect, value }),
+          );
+        if (task.id === "convoy" && aspect > 1.65) assert.ok(shot.fovY < 0.54);
+      }
+    }
+  }
 });
