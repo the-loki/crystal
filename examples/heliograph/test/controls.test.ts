@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { validate } from "@crystal/agent";
+import { Game } from "@crystal/core";
 import { surveyCommand } from "../commands.ts";
-import { flightBindings, lookAt } from "../controls.ts";
-import { rest, type SurveyInput } from "../survey/state.ts";
+import { bindChart, flightBindings, lookAt } from "../controls.ts";
+import { stand } from "../survey/route.ts";
+import { rest, type SurveyInput, start } from "../survey/state.ts";
 import { allowsRock } from "../terrain/rocks.ts";
 
 test("Keyboard, touch and gamepad share axes and the scan needs a release", () => {
@@ -124,4 +126,100 @@ test("The map, a digit and the agent select the same eight survey approaches and
     assert.deepEqual(sent.slice(-2), [item, item]);
   }
   assert.ok(validate(surveyCommand, { type: "track", site: "north" }));
+});
+
+test("Only the free-flight chart gives the pad four contracts per page", () => {
+  const s = start(new Game().world.create(), [], stand);
+  const seen: SurveyInput[] = [];
+  const menu = { paused: false, touch: false, pad: false };
+  const map = flightBindings(
+    (input) => seen.push(input),
+    () => {
+      menu.paused = !menu.paused;
+    },
+    menu,
+  );
+  const tap = (i: number) => {
+    map.press(`button:${i}`);
+    map.release(`button:${i}`);
+  };
+  s.map = true;
+  s.phase = "flight";
+  bindChart(map, s);
+  tap(2);
+  assert.deepEqual(seen.pop(), { type: "recover" });
+  s.phase = "roam";
+  for (const page of [0, 1]) {
+    s.journal.page = page;
+    bindChart(map, s);
+    for (const i of [0, 1, 2, 3, 4, 5, 8]) tap(i);
+  }
+  assert.deepEqual(seen, [
+    ...["leviathan", "windgate", "eastport", "beacon"].map((site) => ({ type: "track", site })),
+    { type: "jobs" },
+    { type: "jobs" },
+    { type: "map" },
+    ...["transect", "spillway", "convoy", "prism"].map((site) => ({ type: "track", site })),
+    { type: "jobs" },
+    { type: "jobs" },
+    { type: "map" },
+  ]);
+  assert.ok(menu.pad);
+  tap(9);
+  tap(0);
+  assert.deepEqual(
+    seen.at(-1),
+    { type: "scan", down: false },
+    "Pause must hide the contract bindings",
+  );
+  map.press("key:KeyM");
+  assert.ok(!menu.pad);
+});
+
+test("Chart transitions and lost focus require a fresh pad press", () => {
+  const s = start(new Game().world.create(), [], stand);
+  s.phase = "roam";
+  const seen: SurveyInput[] = [];
+  const map = flightBindings(
+    (input) => seen.push(input),
+    () => {},
+  );
+  let tick = 0;
+  function pad(button: number) {
+    map.sample(++tick, [
+      {
+        index: 0,
+        axes: [],
+        buttons: Array.from({ length: 6 }, (_, i) => ({ pressed: button === i })),
+      },
+    ]);
+  }
+  pad(0);
+  s.map = true;
+  bindChart(map, s);
+  pad(0);
+  assert.deepEqual(seen.splice(0), [
+    { type: "scan", down: true },
+    { type: "scan", down: false },
+  ]);
+  pad(5);
+  s.journal.page = 1;
+  bindChart(map, s);
+  pad(5);
+  map.cancel();
+  pad(5);
+  assert.deepEqual(seen.splice(0), [{ type: "jobs" }]);
+  pad(1);
+  s.map = false;
+  bindChart(map, s);
+  pad(1);
+  assert.deepEqual(seen.splice(0), [{ type: "track", site: "spillway" }]);
+  pad(-1);
+  pad(1);
+  map.cancel();
+  pad(1);
+  assert.deepEqual(seen, [
+    { type: "axes", ...rest(), boost: true },
+    { type: "axes", ...rest() },
+  ]);
 });
