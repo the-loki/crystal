@@ -15,6 +15,7 @@ import {
   windowpane,
 } from "../solar/frame.ts";
 import { local, mount, type Port, signs } from "./site.ts";
+import { terminal } from "./terminal.ts";
 
 export const tower = [-43, -51] as const;
 const red: Color = [1, 0.037, 0.002, 0.1];
@@ -140,7 +141,7 @@ function mast() {
     );
     d.beam([-1.821, 9.539, 5.741 * s], [0.252, 19.126, 4.311 * s], 0.116, 0.226, amber);
     d.beam([3.376, 10.728, 2.181 * s], [3.969, 18.9, 1.866 * s], 0.571, 0.469, iron);
-    d.beam([-6.002, 9.816, 3.737 * s], [-4.771, 18.141, 2.562 * s], 0.154, 0.19, steel);
+    d.beam([-6.002, 9.816, 3.737 * s], [-3.52, 18.141, 2.35 * s], 0.154, 0.19, steel);
   }
   d.hull(
     [
@@ -249,6 +250,7 @@ export function trafficControl(port: Port) {
   const base = [mount(x, 0, z)];
   port.add(control(), base);
   port.add(mast(), base);
+  port.add(terminal(), base, { range: 647 });
   port.add(railing(), base, { range: 982 });
   const head = mount(x - 0.771, 29.11, z);
   port.add(radar(), [head], { moving: true });
