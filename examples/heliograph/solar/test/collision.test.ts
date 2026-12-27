@@ -43,6 +43,27 @@ test("A seven-metre hull can cross the 100 m sightline and skim the southern ser
   }
 });
 
+test("The service ramps and optical gantry retain a clear seven metre passage under the span", () => {
+  for (const [x, y, z] of [
+    [-198, 2, 389],
+    [183, 3, 353],
+    [-258, 5, 456],
+    [-138, 24, 456],
+    [-198, 30, 456],
+    [-166, 14, 456],
+    [241, 7, 428],
+    [125, 7, 448],
+  ])
+    assert.equal(distance([1200 + x, 180 + y, z - 8750]), 0, `Missed (${x}, ${y}, ${z})`);
+  // The lower ends of the ramps must not retain the full threshold height.
+  assert.ok(distance([1002, 183, -8335]) > 1.6);
+  assert.ok(distance([1383, 183, -8368]) > 1.6);
+  for (let z = 420; z < 584; z += 3) {
+    assert.ok(distance([1002, 192, z - 8750]) > 7);
+    assert.ok(distance([1383, 192, z - 8750]) > 7);
+  }
+});
+
 test("Towers, galleries, slit domes, support buildings, pier arms and all three mirror belts intercept flight", () => {
   for (const [x, y, z] of [
     [0, 132, -12],

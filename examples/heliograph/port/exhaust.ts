@@ -12,7 +12,7 @@ function grates() {
   const d = new Frame();
   for (const s of signs) {
     const x = s * 1.618;
-    d.block([x, 0.002, 3.761], [1.246, 0.018, 1.962], iron, 0.008);
+    d.block([x, -0.0075, 3.761], [1.246, 0.037, 1.962], iron, 0.008);
     d.block([x, 0.012, 3.761], [1.083, 0.016, 1.843], coal, 0.007);
     for (const e of signs) {
       const side = x + e * 0.579;
@@ -22,7 +22,7 @@ function grates() {
     }
     d.block([x, 0.018, 4.712], [0.988, 0.026, 0.047], orange);
   }
-  d.add(sign("07", 0.872, split), [0, 0.009, 5.343], [-Math.PI / 2, 0, 0]);
+  d.add(sign("07", 0.872, split), [0, -0.002, 5.343], [-Math.PI / 2, 0, 0]);
   for (const s of signs) {
     for (let i = 0; i < 4; i++) {
       const a = (i * 0.057 + 0.238) * s;
@@ -47,7 +47,7 @@ function approach() {
     const a = (i * tau) / 48;
     d.block(radial(a, 6.836, -0.003), [0.596, 0.027, 0.091], lamp, 0, [0, a, 0]);
     if (i % 12 === 6) {
-      d.add(sign("HR-07", 0.516, ivory), radial(a, 5.271, 0.013), [-Math.PI / 2, a, 0]);
+      d.add(sign("HR-07", 0.516, ivory), radial(a, 5.271, -0.004), [-Math.PI / 2, a, 0]);
     }
   }
   return d.finish();

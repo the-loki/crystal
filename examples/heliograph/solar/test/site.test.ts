@@ -371,6 +371,52 @@ test("The station name and paired bearing numbers are suspended over the approac
   station.destroy();
 });
 
+test("Both service courts slope from their building thresholds to the service road", () => {
+  const { renderer, inspect } = lab();
+  const station = createSolar(renderer, () => 180);
+  try {
+    const rows = station.update(approach, 0, 0, 0);
+    for (const [center, threshold, height] of [
+      [1002, -8370.5, 183.565],
+      [1383, -8404, 184.5],
+    ]) {
+      const sides = new Set<number>();
+      let runout = 0;
+      for (const row of rows)
+        inspect(row, ([x, y, z]) => {
+          const edge = Math.abs(x - center);
+          if (edge < 75 || edge > 84) return;
+          if (Math.abs(z - threshold) < 0.02 && Math.abs(y - height) < 0.02)
+            sides.add(Math.sign(x - center));
+          if (z > threshold + 120 && z < threshold + 155 && y > 180.2 && y < 180.4) runout++;
+        });
+      assert.equal(sides.size, 2);
+      assert.ok(runout >= 2);
+    }
+  } finally {
+    station.destroy();
+  }
+});
+
+test("The gantry holds a spare optic beside the central opening", () => {
+  const { renderer, inspect } = lab();
+  const station = createSolar(renderer, () => 180);
+  try {
+    let headroom = Infinity,
+      diameter = 0;
+    for (const row of station.update(approach, 0, 0, 0))
+      inspect(row, ([x, y, z]) => {
+        if (Math.abs(z + 8294) > 8 || y < 181) return;
+        if (Math.abs(x - 1002) < 12) headroom = Math.min(headroom, y - 180);
+        if (Math.abs(x - 1034) < 12 && y < 204) diameter = Math.max(diameter, y - 180);
+      });
+    assert.ok(headroom > 22 && headroom < 32);
+    assert.ok(diameter > 19);
+  } finally {
+    station.destroy();
+  }
+});
+
 test("Shared tugs sit on the hangar apron inside their service bays", () => {
   const { renderer, inspect } = lab();
   const station = createSolar(renderer, () => 180);
@@ -487,6 +533,16 @@ test("The night watch follows the tilted rim, lights nearby work areas and power
   const brightest = (lights: typeof total) => Math.max(...lights.map((p) => p.intensity));
   assert.ok(brightest(total) > brightest(asleep) * 2);
   assert.ok(total.some(({ position: [x, y, z] }) => y > 600 && x > 980 && x < 1430 && z > -8750));
+  for (const p of [
+    [1034, 192, -8294],
+    [1441, 190, -8322],
+  ] as const) {
+    const service = shot(p, 1, 1);
+    assert.ok(service.length <= 30);
+    assert.ok(
+      service.some(({ position: [x, y, z] }) => Math.hypot(x - p[0], y - p[1], z - p[2]) < 23),
+    );
+  }
   const close = shot(solarSite, 1, 1);
   assert.ok(close.some(({ position: [x, y, z] }) => Math.hypot(x - 1200, y - 252, z + 8360) < 38));
   assert.equal(shot([-5000, 400, 5460], 1, 1).length, 0);

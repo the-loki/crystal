@@ -165,3 +165,22 @@ test("geometry has finite normals, durable motion identifiers and a falling subm
   assert.ok(near > mid && mid > far && none === 0);
   port.destroy();
 });
+
+test("flush service vents follow the turntable without entering the sliding arm tracks", () => {
+  const render = recorder();
+  const port = createPort(render, ground);
+  function vents(eyeX: number) {
+    const rows = port.update([eyeX, y + 3, z], 0, 0, craft, 0);
+    const quadrants = new Set<number>();
+    points(rows, render.meshes, portSite, (x, y, z) => {
+      const r = Math.hypot(x, z);
+      if (r < 7.14 || r > 8.59 || Math.abs(z) < 3.42 || y < 0.001) return;
+      assert.ok(y < 0.05, "raised lip above maintenance plate");
+      quadrants.add(Math.sign(x) + 2 * Math.sign(z));
+    });
+    return quadrants.size;
+  }
+  assert.equal(vents(x), 4);
+  assert.equal(vents(x + 900), 0);
+  port.destroy();
+});

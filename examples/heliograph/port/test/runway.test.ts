@@ -66,3 +66,24 @@ test("the west traffic tower sweeps its search radar above a protected observati
   assert.ok(covered(initial[12] - portSite[0], 23, initial[14] - portSite[2]));
   port.destroy();
 });
+
+test("tower parapet protects the upper terrace and stays inside the projecting cornice", () => {
+  const render = recorder();
+  const port = createPort(render, terrain);
+  const rows = port.update(portSite, 5, 0, portSite, 0);
+  let parapet = 0;
+  const sides = new Set<string>();
+  points(rows, render.meshes, portSite, (x, y, z) => {
+    const east = x + 43,
+      front = z + 51;
+    if (y < 6.5 || y > 6.94 || Math.abs(east) > 18 || Math.abs(front) > 15) return;
+    if (Math.abs(east) < 12.62 && Math.abs(front) < 10) return;
+    assert.ok(Math.abs(east) < 14.05 && Math.abs(front) < 11.2);
+    if (Math.abs(east) > 12.62) sides.add(east > 0 ? "E" : "W");
+    if (Math.abs(front) > 10) sides.add(front > 0 ? "S" : "N");
+    parapet = Math.max(parapet, y - 5.621);
+  });
+  assert.ok(parapet > 1.02 && parapet < 1.3);
+  assert.equal(sides.size, 4);
+  port.destroy();
+});

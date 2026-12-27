@@ -1,6 +1,6 @@
-import { type Color, lathe, type Vec3 } from "@crystal/geometry";
+import { type Color, lathe, transform, type Vec3 } from "@crystal/geometry";
 import { ceramic, coal, concrete, Frame, iron, ivory, orange, steel, tau } from "../solar/frame.ts";
-import type { Port } from "./site.ts";
+import { local, type Port, signs } from "./site.ts";
 
 function rim(d: Frame, inner: number, outer: number, y: number, paint: Color) {
   d.add(
@@ -43,6 +43,36 @@ function disc() {
   }
   return d.finish();
 }
+// The intake frame seats in the steel band. The louvres are shallow enough
+// to walk over while leaving an open gap below each leading edge.
+function intake() {
+  const d = new Frame();
+  d.hull(
+    [
+      [-0.046, 0, 0, 0.866, 0.501],
+      [-0.001, 0, 0, 0.841, 0.476],
+    ],
+    iron,
+  );
+  d.hull(
+    [
+      [-0.031, 0, 0, 0.744, 0.414],
+      [0.008, 0, 0, 0.728, 0.399],
+    ],
+    coal,
+  );
+  for (let i = 0; i < 12; i++)
+    d.block([(i - 5.5) * 0.112, 0.016, 0], [0.053, 0.038, 0.742], steel, 0, [0, 0, 0.387]);
+  for (const s of signs) {
+    for (const k of signs) {
+      const anchor = [s * 0.771, 0.001, k * 0.269] as const;
+      d.drum(anchor, 0.046, 0.026, coal, 0.056, 12);
+      d.drum([anchor[0], 0.015, anchor[2]], 0.026, 0.019, ceramic, 0.023, 6);
+    }
+    d.block([s * 0.775, 0.009, 0], [0.067, 0.039, 0.223], orange);
+  }
+  return d.finish();
+}
 export function deck(port: Port) {
   const d = new Frame();
   const base = Math.min(-0.42, port.ground(0, 0) - 0.16);
@@ -56,4 +86,11 @@ export function deck(port: Port) {
   );
   port.add(d.finish(), undefined, { variant: 1601, shadow: false });
   port.add(disc(), undefined, { variant: 1602, shadow: false });
+  const ring = [];
+  for (let i = 0; i < 16; i++) {
+    const angle = ((i + 0.5) * tau) / 16;
+    const [x, y, z] = radial(angle, 7.874, 0);
+    if (Math.abs(z) > 3.6) ring.push({ model: transform(local(x, y, z), [0, angle, 0]) });
+  }
+  port.add(intake(), ring, { range: 224, shadow: false });
 }

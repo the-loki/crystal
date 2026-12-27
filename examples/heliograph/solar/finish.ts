@@ -31,6 +31,40 @@ if(materialVariant()==1400u || materialVariant()==1404u || materialVariant()==14
    s.albedo=mix(s.albedo,vec3f(.209,.124,.091),stain*.34);
    s.metallic=.047;
    s.roughness=.718;
+ }else if(code==2.){
+   let d=abs(uv.x);
+   let radius=clamp(max(uvWidth.x,uvWidth.y)*.6,.075,1.4);
+   let tiles=uv/9.;
+   let seam=abs(fract(tiles)-.5);
+   let joint=1.-smoothstep(.04,.09+radius,(.5-max(seam.x,seam.y))*9.);
+   let track=abs(fract((uv.x+28.)/56.)-.5)*56.;
+   let stain=1.-smoothstep(.68,2.4,abs(track-3.45));
+   let stripe=1.-smoothstep(.3,.63+radius,abs(track-16.));
+   let chevron=abs(fract((uv.y+uv.x)*.117)-.5);
+   let barrier=step(72.,d)*step(d,79.)*smoothstep(.19,.25,chevron);
+   let edge=1.-smoothstep(.37,.69+radius,abs(d-70.));
+   var amber=stripe*step(uv.y,39.)+barrier;
+   var white=edge;
+   if(f.color.r>.1 && uv.y>39.){
+     let offset=uv-vec2f(0.,92.);
+     let r=length(offset);
+     let spoke=min(abs(offset.x),abs(offset.y));
+     let dial=abs(fract(atan2(offset.x,offset.y)*3.8197186)-.5);
+     white+=1.-smoothstep(.62,1.+radius,min(abs(r-38.),abs(r-13.5)));
+     white+=step(17.,r)*step(r,35.)*(1.-smoothstep(.54,1.23+radius,spoke));
+     amber+=step(40.,r)*step(r,45.)*(1.-smoothstep(.29,.389,dial));
+   }else{
+     let left=1.-smoothstep(.22,.49+radius,track);
+     white+=step(.32,fract(uv.y/11.))*left;
+     amber+=step(39.,uv.y)*step(uv.y,131.)*(1.-smoothstep(.34,.78+radius,abs(d-53.)));
+     white+=step(d,70.)*step(.43,chevron)*(1.-smoothstep(2.3,2.62+radius,abs(uv.y-134.)));
+   }
+   let paint=.92-.44*wear-.23*grain;
+   s.albedo*=.86+.19*hash(floor(tiles))-.29*stain-.28*joint*min(1.,.15/radius);
+   s.albedo=mix(s.albedo,vec3f(.914,.748,.575),saturate(white)*paint);
+   s.albedo=mix(s.albedo,vec3f(1.,.393,.029),saturate(amber)*paint);
+   s.roughness=.78+.092*grain;
+   s.metallic=.02;
  }else if(code==3.){
    let facing=abs(s.normal.y);
    let rib=1.-smoothstep(.1,.38,abs(fract(f.world.y*.711)-.5));
@@ -116,7 +150,8 @@ if(materialVariant()==1400u || materialVariant()==1404u || materialVariant()==14
  }else if(f.color.a>.6){
    let slab=q/13.5;
    let seam=abs(fract(slab)-.5);
-   let divider=1.-smoothstep(.002,.012,.5-max(seam.x,seam.y));
+   let spread=clamp(distance*.000051,.012,.21);
+   let divider=(1.-smoothstep(.002,spread,.5-max(seam.x,seam.y)))*.012/spread;
    let panel=hash(floor(slab));
    s.albedo=f.color.rgb*(.48+.22*pigment+.14*grit+.15*panel-.42*fine*divider);
  }else{

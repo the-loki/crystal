@@ -1,4 +1,5 @@
 import { type MeshData, surface, transform, type Vec3 } from "@crystal/geometry";
+import { courts, runout } from "./apron.ts";
 import { receiver } from "./field.ts";
 import {
   amber,
@@ -58,6 +59,11 @@ function roads(f: Frame) {
         (r + d) * Math.cos(tau * v),
       ]),
     );
+  }
+  for (const { x, z } of courts) {
+    const start = z + runout;
+    const length = Math.sqrt(628 ** 2 - x ** 2) - start;
+    f.add(road(length, 1, 0.196, (d, v) => [x - d, 0, start + v * length]));
   }
   for (let i = 0; i < 12; i++) {
     const a = (tau * i) / 12;
