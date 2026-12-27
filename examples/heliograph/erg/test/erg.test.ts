@@ -76,7 +76,10 @@ test("both banks of sounding tubes retain their suspension points as the wind sh
       .update(ergSite, t, active, ergSite, 0)
       .find((b) => String(b.instances[0].motionId).includes("/chime/"));
     assert.ok(row && !row.castShadow && row.instances.length >= 16);
-    return row.instances.map(({ model, emissive }) => ({ m: model.slice(), light: emissive ?? 0 }));
+    return row.instances.map(({ model, parameter }) => ({
+      m: model.slice(),
+      light: parameter ?? 0,
+    }));
   }
   const a = ring(0.19, 0),
     b = ring(9.814, 1);

@@ -66,7 +66,7 @@ test("dust separates from the foot after contact and fades where the foot last l
     const spray = rows.find((b) => String(b.instances[0].motionId).includes("/footfall/"));
     assert.ok(spray?.transparent && !spray.castShadow);
     const p = spray.instances[0];
-    return { m: p.model.slice(), density: p.emissive ?? 0 };
+    return { m: p.model.slice(), density: p.parameter ?? 0 };
   }
   const impact = stamp(0.141),
     tail = stamp(2.67);

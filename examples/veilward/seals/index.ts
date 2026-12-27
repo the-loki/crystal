@@ -13,10 +13,10 @@ type Row = Batch & { instances: Instance[]; revision: number; triangles: number 
 function mechanism(z: number) {
   const arms = [-1, 1].map((side) => ({
     model: transform([0, 0, z], [0, 0, 0], [side, 1, -1]),
-    emissive: 0,
+    parameter: 0,
   }));
-  const key = { model: transform([0, height, z - 0.284]), emissive: 0 };
-  const light = { model: transform([0, 0, z]), emissive: 0 };
+  const key = { model: transform([0, height, z - 0.284]), parameter: 0 };
+  const light = { model: transform([0, 0, z]), parameter: 0 };
   const chips = Array.from({ length: count }, () => ({ model: transform() }));
   return { z, arms, key, light, chips };
 }
@@ -103,7 +103,7 @@ export function createSeals(renderer: Factory, { memory }: { memory?: Memory } =
         if (advance < 1)
           for (const arm of pair) {
             arm.model[12] = arm.model[0] * reach * advance;
-            arm.emissive = p;
+            arm.parameter = p;
             arms.instances.push(arm);
           }
         const scale = 1 - ease(0.16, 0.49, p);
@@ -115,10 +115,10 @@ export function createSeals(renderer: Factory, { memory }: { memory?: Memory } =
           m[4] = -m[1];
           m[10] = -scale;
           m[13] = height + ease(0.063, 0.53, p) * 0.81;
-          key.emissive = p;
+          key.parameter = p;
           hub.instances.push(key);
         }
-        light.emissive = p;
+        light.parameter = p;
         barrier.instances.push(light);
         scatter(eye, z, p, time, chips, gold.instances);
       }

@@ -64,7 +64,7 @@ export function createLagoon(renderer: Port, heightAt: HeightAt): Lagoon {
       instance.tint = [0.5 + x / 131072, 0.5 + z / 131072, strength];
       instance.roughness = heading;
       instance.metallic = wind;
-      instance.emissive = active;
+      instance.parameter = active;
       advance(time, active);
       batches.length = count;
       fly(batches, eye, time, craft);

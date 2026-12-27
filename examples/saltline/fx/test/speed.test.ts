@@ -242,7 +242,7 @@ test("Gate bursts replay deterministically, and finish paper clears without cove
     assert.ok(paper);
     assert.equal(!!paper.transparent, false, "Overlapping confetti needs per-pixel depth");
     assert.equal(paper.castShadow, false);
-    assert.ok(paper.instances.every((item) => item.emissive === 1));
+    assert.ok(paper.instances.every((item) => item.parameter === 1));
     await game.step(163);
     view();
     assert.ok(fx.stats.paper > 0);

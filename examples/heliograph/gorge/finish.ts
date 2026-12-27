@@ -2,7 +2,7 @@ export const gorgeSurfaceWGSL = /* wgsl */ `
 if(materialVariant()==1707u){
  let u=dot(f.world.xz-vec2f(-7768.,6392.),vec2f(.46947156,.88294759));
  let progress=(u+720.)/1440.;
- let state=smoothstep(-.013,.013,f.material.z-progress);
+ let state=smoothstep(-.013,.013,f.parameter-progress);
  let wave=fract(progress-time*.32);
  let strobe=1.-smoothstep(.03,.16,wave);
  let guide=mix(vec3f(1.,.196,.023),vec3f(.026,.516,1.),state);
@@ -36,7 +36,7 @@ if(materialVariant()==1703u){
  s.albedo=mix(s.albedo,vec3f(.795,.793,.74),saturate(trim+tick+mark));
  s.albedo*=.59+.17*grit+.35*wear-.29*groove/(1.+width);
  let ring=1.-smoothstep(.52,.76+width,abs(radius-35.));
- let sweep=step(uv.x,clamp(f.material.z,0.,1.));
+ let sweep=step(uv.x,clamp(f.parameter,0.,1.));
  let light=mix(vec3f(1.,.261,.027),vec3f(.054,.941,1.),sweep);
  s.emission=light*(ring*(.37+.86*step(.08,seam))+core*1.13+mark*.42);
  s.roughness=.503+.17*grit;
@@ -61,7 +61,7 @@ if(materialVariant()==1701u||materialVariant()==1702u||materialVariant()==1704u|
   s.roughness=.107;
   if(code==4.){s.emission=vec3f(.293,.176,.073)*(.67+.439*noise(uv*vec2f(9.,3.)));}
  }
- if(code==5.){s.emission=f.color.rgb*select(3.14,.029+6.35*f.material.z,materialVariant()==1704u);}
+ if(code==5.){s.emission=f.color.rgb*select(3.14,.029+6.35*f.parameter,materialVariant()==1704u);}
  return s;
 }
 if(materialVariant()==1700u){

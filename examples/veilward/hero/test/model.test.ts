@@ -192,15 +192,15 @@ test("the lifted blade carries the wave from the guard to the point and resets o
   const actor = { position: [0, 0, 0] as Vec3, yaw: 0, time: 0 };
   function lit(phase: number) {
     hero.update({ ...actor, action: "victory", phase });
-    const pieces = hero.batches.flatMap((b) => b.instances).filter((i) => i.emissive);
+    const pieces = hero.batches.flatMap((b) => b.instances).filter((i) => i.parameter);
     assert.equal(pieces.length, 1);
     assert.match(String(pieces[0].motionId), /blade/);
-    return pieces[0].emissive;
+    return pieces[0].parameter;
   }
   assert.equal(lit(0.4), 0.4);
   assert.equal(lit(0.97), 0.97);
   hero.update(actor);
-  assert.ok(hero.batches.every((b) => b.instances.every((i) => !i.emissive)));
+  assert.ok(hero.batches.every((b) => b.instances.every((i) => !i.parameter)));
   hero.destroy();
 });
 

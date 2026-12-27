@@ -203,3 +203,5 @@
 47. 在盐湖西部加入[主闸](../../docs/images/heliograph-floodgate.webp)、[空中街区](../../docs/images/heliograph-skywalk.webp)和拆船码头。保留岸边反射与开阔水面两个机位，分别确认局部建筑和两三角形水面的探针。
 48. 让[重载车组](../../docs/images/heliograph-carriages.webp)在采矿和换热站往返，加入装矿、卸料、沿线信号与[日食装车灯](../../docs/images/heliograph-ore-loading.webp)。用行驶中机车的物理姿态验证禁止重叠传送。
 49. 在西峡与盐湖加入跌水、分叉急流、雾滴与彩池。水花和岩壁共用主场景的光照与遮挡。对照夜间探针和屏幕反射，移除误作发光值传入的材质标记。
+50. 用独立的[实例参数](../../docs/renderer.md)驱动扫描、翼片、粒子密度与机械动作，保留真实灯具的发光强度。对比同一处峡谷站的[原画面](../../docs/images/heliograph-vanes-before.webp)和[修正后的金属表面](../../docs/images/heliograph-vanes-after.webp)，再从上空检查[扫描光圈](../../docs/images/heliograph-vanes-live.webp)。实例仍占 96 字节。
+51. 从水面到山坡拍摄九个住区机位，加入[拱街](../../docs/images/heliograph-ward-arches.webp)和[跨沟坡台](../../docs/images/heliograph-ward-steps.webp)，对照[日光下的百叶与外廊](../../docs/images/heliograph-ward-facade.webp)和[夜间分户灯光](../../docs/images/heliograph-ward-facadenight.webp)。

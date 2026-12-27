@@ -81,9 +81,9 @@ export function shutter(site: Site, axis: Float32Array) {
       const closed = ramp(coverage, 0.56 + i * 0.016, 0.715 + i * 0.016);
       const seat = polar(111 - 21 * closed, a, 39.6);
       model.set(multiply(axis, transform(seat, [0, 0, a - Math.PI / 2])));
-      blades.instances[i].emissive = 8 * closed;
+      blades.instances[i].parameter = 8 * closed;
     }
-    cage.instances[0].emissive = 4 * coverage;
+    cage.instances[0].parameter = 4 * coverage;
     blades.revision++;
     cage.revision++;
   };

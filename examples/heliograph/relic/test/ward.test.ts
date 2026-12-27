@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { relicColliders, relicSites } from "../index.ts";
 import { world } from "../yard.ts";
-import { gap, heightAt } from "./field.ts";
+import { field, gap, heightAt } from "./field.ts";
 
 test("the transfer station separates the incline and the crown above the high street", () => {
   const hulls = relicColliders(heightAt);
@@ -46,4 +46,31 @@ test("stripped upper floors leave their stair cores standing and outer corner op
 test("the water tanks on the amber tower obstruct an approach above the roof", () => {
   const hulls = relicColliders(heightAt);
   assert.equal(gap(hulls, world(800, 493, -320)), 0);
+});
+
+test("the upper street streams recessed dwellings and projecting shades on both banks", () => {
+  const { city, meshes, paints } = field();
+  try {
+    const eye = relicSites[2].position;
+    const rows = city.update(eye, 12, 1, eye, 0);
+    const shades = rows.filter((row) => row.pbr && paints.get(row.pbr) === 2111);
+    assert.ok(shades.length > 0);
+    const banks = new Set<number>();
+    for (const row of shades) {
+      const mesh = meshes.get(row.mesh);
+      assert.ok(mesh);
+      for (const { model } of row.instances) {
+        banks.add(Math.sign(model[10]));
+        for (let i = 0; i < mesh.vertices.length; i += 12) {
+          const depth = mesh.vertices[i + 2];
+          assert.ok(depth < 6, "awnings overhang the nearby lane");
+        }
+      }
+    }
+    assert.equal(banks.size, 2);
+    city.update(world(3860, 520, -510), 13, 1, eye, 1);
+    for (const row of shades) assert.ok(!meshes.has(row.mesh));
+  } finally {
+    city.destroy();
+  }
 });

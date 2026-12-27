@@ -54,6 +54,7 @@ function makeScene(
 - `MeshData` 是三角形列表。`indices` 为 Uint32Array，`vertices` 为 Float32Array，每个顶点依次为位置 3、法线 3、UV 2、线性 RGBA 4。A 控制间接光遮蔽，1 表示无遮挡。当前路径支持双面不透明表面、二值裁切和有序半透明。
 - `model` 与 `camera.viewProjection` 是列主序的 16 元素 Float32Array，前者使用仿射变换。右手世界以 Y 为上，主视图深度由近至远从 1 降至 0。`camera.position` 是世界坐标，`time` 以秒计。
 - 一个批次共用网格、表面类型和可选灯光贴图。实例的 `tint` 是线性 RGB 乘数，`roughness` 和 `metallic` 是 0 到 1 的标量，`emissive` 按底色倍数加光。
+- 为动态标线、时钟或机械开度传值时，用实例上的 `parameter`。WGSL 自定义表面通过 `f.parameter` 读取这个有限的单精度数，默认为 0。它占用原 96 字节记录的最后 4 字节，局部反射探针不会拿它给物体加光。修改静态实例后要同步更新批次 `revision`。同一帧中所有实例共用的值仍放在 `frame.surfaceParams`。
 - 省略 `revision` 每帧重新上传。静态批次应保持同一对象、非空批次顺序和版本，改动实例时递增版本。即便跳过上传，GPU 仍按当帧相机重新剔除。超出单个存储绑定或调度上限时须拆批。
 - `mesh.destroy()` 释放单个网格。`renderer.destroy()` 一并释放余下网格、批次缓冲和内部目标，两者均可重复调用。设备、目标视图和外部灯光贴图由宿主维护。设备丢失后应重建渲染器和网格。
 

@@ -4,6 +4,7 @@ import type { Material, Renderer } from "@crystal/renderer";
 import { ResourceScope } from "@crystal/resources";
 import type { HeightAt } from "../flight/terrain.ts";
 import type { Row } from "../solar/frame.ts";
+import { porches, supports } from "./bays.ts";
 import { cargo } from "./cargo.ts";
 import { carrier } from "./carrier.ts";
 import { collapse } from "./collapse.ts";
@@ -13,6 +14,7 @@ import { hall } from "./hall.ts";
 import { fixture, localLights } from "./lamps.ts";
 import { ledger } from "./ledger.ts";
 import { braces, skyline } from "./lift.ts";
+import { promenade } from "./promenade.ts";
 import { pressure } from "./pump.ts";
 import { unloader } from "./quay.ts";
 import { quayside } from "./quayside.ts";
@@ -73,6 +75,7 @@ export function createRelic(renderer: Factory, heightAt: HeightAt) {
     layer(7590, pressure),
     layer(5540, draft),
     layer(3780, transit),
+    layer(4830, promenade),
     layer(5720, carrier),
     layer(6590, unloader),
     layer(8130, rupture),
@@ -87,6 +90,8 @@ export function createRelic(renderer: Factory, heightAt: HeightAt) {
     layer(7900, gear),
     layer(5610, headworks),
     layer(4030, terraces),
+    layer(3300, supports),
+    layer(1810, porches),
   ];
   const rows: Row[] = [];
   const lamps = localLights();

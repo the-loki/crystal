@@ -185,8 +185,8 @@ export function weather(yard: Yard) {
   );
   return (active: number) => {
     const panel = top.instances[0];
-    if (panel.emissive === active) return;
-    panel.emissive = active;
+    if (panel.parameter === active) return;
+    panel.parameter = active;
     top.revision++;
   };
 }

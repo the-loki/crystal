@@ -103,7 +103,7 @@ if(materialVariant()==2012u){
  return s;
 }
 if(materialVariant()==2014u){
- let age=(uv.y+f.material.z)/3.;
+ let age=(uv.y+f.parameter)/3.;
  let drift=age*42.-time*21.;
  let flow=noise(vec2f(sin(uv.x*6.283)*1.37,drift));
  let view=unit(frame.eye.xyz-f.world);
@@ -198,7 +198,7 @@ if(materialVariant()>=2001u&&materialVariant()<=2016u){
   }
   if(materialVariant()==2016u){
    let pulse=.5+.5*cos(time*4.17+dot(f.world.xz,vec2f(.01,.03)));
-   gain=1.19+3.62*pulse+6.37*f.material.z;
+   gain=1.19+3.62*pulse+6.37*f.parameter;
   }
   s.emission=f.color.rgb*gain;
  }

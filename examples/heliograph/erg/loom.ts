@@ -190,9 +190,9 @@ export function loom(site: Yard) {
   site.add(spine.finish(), undefined, { range });
   site.add(detail.finish(), undefined, { range: 2030, shadow: false });
   skyline(site, range);
-  const bells = anchors.map(() => ({ ...mount(), emissive: 0 }));
+  const bells = anchors.map(() => ({ ...mount(), parameter: 0 }));
   site.add(bell(), bells, { motion: "chime", variant: 1954, range: 2340 });
-  const distant = bells.map(({ model }) => ({ model, emissive: 0 }));
+  const distant = bells.map(({ model }) => ({ model, parameter: 0 }));
   site.add(windpipe(), distant, { motion: "chime", variant: 1954, beyond: 2340, range: 9000 });
   return (time: number, active: number) => {
     for (const [i, item] of bells.entries()) {
@@ -204,7 +204,8 @@ export function loom(site: Yard) {
         0.131 * active * Math.sin(time * 0.628 - i);
       joint(item.model, anchors[i], 0, angle);
       for (let j = 4; j < 7; j++) item.model[j] *= height;
-      distant[i].emissive = item.emissive = active * (0.7 + 0.29 * Math.sin(time * 3.5 - i * 0.59));
+      distant[i].parameter = item.parameter =
+        active * (0.7 + 0.29 * Math.sin(time * 3.5 - i * 0.59));
     }
   };
 }

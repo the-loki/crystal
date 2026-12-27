@@ -53,7 +53,7 @@ test("Shared meshes retain independent enemy visibility, hit intensity and stabl
   assert.ok(
     foes.batches.some(
       (b) =>
-        b.instances.some((s) => s.emissive === 0.84) && b.instances.some((s) => s.emissive === 0),
+        b.instances.some((s) => s.parameter === 0.84) && b.instances.some((s) => s.parameter === 0),
     ),
   );
   for (const batch of foes.batches)
@@ -182,12 +182,12 @@ test("contact light stays concentrated on the struck parts of each rig", () => {
     target.position = [37, 1.6, -14];
     target.hit = 0.8;
     foes.update(states);
-    const flash = foes.batches.flatMap((b) => b.instances.map((i) => i.emissive ?? 0));
+    const flash = foes.batches.flatMap((b) => b.instances.map((i) => i.parameter ?? 0));
     assert.equal(Math.max(...flash), target.hit);
     assert.ok(Math.min(...flash) < 0.25, String(slot));
     target.hit = 0;
     foes.update(states);
-    assert.ok(foes.batches.every((b) => b.instances.every((i) => !i.emissive)));
+    assert.ok(foes.batches.every((b) => b.instances.every((i) => !i.parameter)));
   }
   foes.destroy();
 });

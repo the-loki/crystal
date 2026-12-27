@@ -80,7 +80,7 @@ export function createHero(
         for (const [joint, instance] of joints) {
           instance.model = bones[joint];
           if (joint === "blade")
-            instance.emissive = input.action === "victory" ? (input.phase ?? 0) : 0;
+            instance.parameter = input.action === "victory" ? (input.phase ?? 0) : 0;
         }
         drape.write(animate(input, jacket));
         return sockets;

@@ -238,7 +238,8 @@ test("wind reuses the water batch and preserves the current flight when rejected
     const surface = lagoon.update(eye, 0.1, 0.82, eye, 0.36);
     assert.equal(surface, batches);
     assert.equal(tile.metallic, 0.36);
-    assert.equal(tile.emissive, 0.82);
+    assert.equal(tile.parameter, 0.82);
+    assert.equal(tile.emissive ?? 0, 0);
     for (const invalid of [-0.05, 1.1, Number.NaN]) {
       assert.throws(() => lagoon.update(eye, 1, 0, eye, invalid), RangeError);
       assert.equal(tile.metallic, 0.36);

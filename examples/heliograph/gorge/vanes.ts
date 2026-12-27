@@ -92,7 +92,7 @@ export function vanes(yard: Yard) {
       const t = ramp(active, start, start + 0.4);
       const move = transform(zero, [1.494 - 2.683 * t, 0, 0]);
       item.model.set(multiply(sockets[i], move));
-      item.emissive = t;
+      item.parameter = t;
     }
     row.revision++;
   };

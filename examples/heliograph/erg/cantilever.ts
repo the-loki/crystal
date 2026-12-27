@@ -113,19 +113,19 @@ export function cantilever(site: Yard) {
   site.add(plinth());
   const pad = new Frame();
   pad.drum([0, -0.316, 0], 34, 0.632, ivory, 34, 32);
-  const survey = { ...mount(), emissive: 0 };
+  const survey = { ...mount(), parameter: 0 };
   site.add(pad.finish(), [survey], { variant: 1952, motion: "survey" });
   site.add(gantry(site));
   site.add(causeway(), undefined, { range: 2610 });
-  const path = { ...mount(), emissive: 0 };
+  const path = { ...mount(), parameter: 0 };
   site.add(lamps(), [path], { motion: "approach", variant: 1953, range: 3340 });
   return (craft: Vec3, active: number) => {
-    survey.emissive = active;
+    survey.parameter = active;
     const distance = Math.hypot(
       craft[0] - ergSite[0],
       craft[1] - ergSite[1],
       craft[2] - ergSite[2],
     );
-    path.emissive = 1 - ramp(distance, 125, 461);
+    path.parameter = 1 - ramp(distance, 125, 461);
   };
 }

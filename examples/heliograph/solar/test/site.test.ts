@@ -319,10 +319,11 @@ test("Calibration lights respond to the scan without changing the certified land
     radius = Math.max(radius, Math.hypot(x - solarSite[0], z - solarSite[2]));
   });
   assert.ok(radius > 31 && radius <= 34);
-  assert.equal(pad.instances[0].emissive, 0);
+  assert.equal(pad.instances[0].parameter, 0);
   const matrix = pad.instances[0].model.slice();
   station.update(solarSite, 1, 1, 0);
-  assert.equal(pad.instances[0].emissive, 1);
+  assert.equal(pad.instances[0].parameter, 1);
+  assert.equal(pad.instances[0].emissive ?? 0, 0);
   const version = pad.revision;
   station.update(solarSite, 2, 1, 0);
   assert.equal(pad.revision, version);
@@ -425,11 +426,11 @@ test("Steam starts above the fans, takes no shadow pages, and follows thermal lo
   assert.ok(steam && fans);
   assert.ok(steam.transparent && !steam.castShadow);
   assert.equal(steam.instances.length, fans.instances.length);
-  const cold = steam.instances[0].emissive ?? 0;
+  const cold = steam.instances[0].parameter ?? 0;
   station.update(approach, 2, 1, 0);
-  for (const [i, { model: m, emissive }] of steam.instances.entries()) {
+  for (const [i, { model: m, parameter }] of steam.instances.entries()) {
     const fan = fans.instances[i].model;
-    assert.ok((emissive ?? 0) > cold + 0.6);
+    assert.ok((parameter ?? 0) > cold + 0.6);
     assert.ok(Math.abs(m[12] - fan[12]) < 40 && Math.abs(m[14] - fan[14]) < 0.1);
     assert.ok(m[13] - m[5] * 88 > fan[13]);
   }

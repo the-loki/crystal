@@ -28,6 +28,8 @@ export interface Instance {
   roughness?: number;
   metallic?: number;
   emissive?: number;
+  /** Finite scalar for the custom surface, independent of emitted light. */
+  parameter?: number;
 }
 
 export const surfaceIds = {

@@ -164,7 +164,7 @@ export function markers(yard: Landing) {
           ],
         ),
       );
-      floats.instances[j].emissive = sweep;
+      floats.instances[j].parameter = sweep;
     }
     floats.revision++;
   };

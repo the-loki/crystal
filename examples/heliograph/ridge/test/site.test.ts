@@ -198,9 +198,10 @@ test("partial lock crosses the azimuth seam continuously and the pad reports sca
     previous = current;
   }
   const deck = ring.instances[0];
-  assert.equal(deck.emissive, 0.5);
+  assert.equal(deck.parameter, 0.5);
   site.update(ridgeSite, 19, 1, ridgeSite, 1);
-  assert.equal(deck.emissive, 1);
+  assert.equal(deck.parameter, 1);
+  assert.equal(deck.emissive ?? 0, 0);
   site.destroy();
 });
 

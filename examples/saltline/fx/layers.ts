@@ -33,13 +33,13 @@ function layer(
   scope.defer(() => {
     storage.length = instances.length = 0;
   });
-  function draw(tint: Vec3, emissive: number) {
+  function draw(tint: Vec3, parameter: number) {
     const i = instances.length;
     if (i >= capacity) throw Error("Speed effect instance capacity exceeded");
     storage[i] ??= { model: transform() };
     const item = storage[i];
     item.tint = tint;
-    item.emissive = emissive;
+    item.parameter = parameter;
     instances.push(item);
     return item.model;
   }

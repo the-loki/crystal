@@ -1,3 +1,4 @@
+import { panes } from "./panes.ts";
 import { yaw } from "./yard.ts";
 
 export const relicSurfaceWGSL = /* wgsl */ `
@@ -117,31 +118,7 @@ if(materialVariant()>=2100u&&materialVariant()<2200u){
    s.metallic=.59;
    s.normal=unit(s.normal+along*ridge*.41);
  }
- if(tag==6.){
-   let pane=q/vec2f(2.93,5.24);
-   let view=fract(pane);
-   let room=floor(pane)+floor(tile.y*.1);
-   let lamp=hash(room);
-   let seed=hash(room*1.31+2.751);
-   let film=1.-smoothstep(.47,2.17,w);
-   let frame=(1.-smoothstep(.015,.021+.21*w,min(view.x,1.-view.x)))*detail;
-   let bar=(1.-smoothstep(.004,.013+.1*w,abs(view.y-.66)))*detail;
-   let glazing=vec3f(.013,.043,.052)*(.36+2.64*seed);
-   let boards=vec3f(.364,.17,.044)*(.12+.86*drip+.28*grain);
-   let repair=smoothstep(.811,.96,lamp+.184*broad-.06);
-   let cracked=smoothstep(.68,.81,seed+.42*(crust-.53)+.24*(salt-.48));
-   let missing=saturate((seed-.51)*3.1)*(1.-repair);
-   let shade=mix(.73,1.-smoothstep(.25+seed*.45,.28+seed*.45,view.y),detail);
-   let roomLight=vec3f(.089,.067,.044)*shade*smoothstep(.33,.61,lamp);
-   let glass=mix(glazing+roomLight,vec3f(.002),cracked);
-   let sash=vec3f(.162,.159,.123)*(.71+.36*stain);
-   s.albedo=mix(vec3f(.035,.043,.038),mix(glass,boards,repair),film);
-   s.albedo=mix(s.albedo,sash,saturate(frame+bar));
-   s.roughness=.131+.264*stain+.197*cracked+.208*repair;
-   s.metallic=.72-.31*cracked-.17*repair;
-   s.occlusion=.84-.63*missing;
-   s.emission=vec3f(.87,.36,.178)*(.009+.02*lamp)*(1.-missing);
- }
+ ${panes}
  if(tag==5.){
    s.emission=f.color.rgb*select(4.,f.material.z,materialVariant()==2107u);
  }

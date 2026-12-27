@@ -132,8 +132,8 @@ export function markers(yard: Yard) {
   row.castShadow = false;
   return (progress: number) => {
     const signal = row.instances[0];
-    if (signal.emissive === progress) return;
-    signal.emissive = progress;
+    if (signal.parameter === progress) return;
+    signal.parameter = progress;
     row.revision++;
   };
 }

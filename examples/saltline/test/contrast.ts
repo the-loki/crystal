@@ -49,7 +49,7 @@ export async function gateContrast(gpu: GPU, view: SceneView) {
                     pbr,
                     transparent: "foreground",
                     surface: "custom",
-                    instances: [{ model: transform(), emissive: 1 }],
+                    instances: [{ model: transform(), parameter: 1 }],
                   },
                 ],
               }),

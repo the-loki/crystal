@@ -1,7 +1,7 @@
 // Reserved variants share the same bind group and mesh vertex layout.
 export const heroSurfaceWGSL = /* wgsl */ `
 if (materialVariant() >= 400u && materialVariant() < 500u) {
-  let rise=f.material.z;
+  let rise=f.parameter;
   s.emission=vec3f(0.);
   let finish=i32(round(f.color.a*10.));
   let viewDir=unit(frame.eye.xyz-f.world);

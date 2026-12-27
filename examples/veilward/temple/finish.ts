@@ -73,8 +73,8 @@ if(materialVariant()>=700u && materialVariant()<750u){
     s.metallic=.23;s.roughness=.22;
     let lit=select(2.31,4.68,code==6.);
     s.emission=f.color.rgb*lit*(.921+.083*sin(time*4.41+p.x*1.09));
-    if(f.material.z>0.){
-      let charge=saturate(f.material.z);
+    if(f.parameter>0.){
+      let charge=saturate(f.parameter);
       let discharge=4.*charge*(1.-charge);
       let cold=select(vec3f(.16,.39,1.),vec3f(.38,.068,.74),code==6.);
       s.albedo=mix(s.albedo,s.albedo*cold,charge);
