@@ -97,6 +97,37 @@ const remove = view.graph.use("water", (passes) => [
 
 这里的 `drawReflection` 由应用实现，使用 `ctx.encoder` 和 `ctx.scene`。后者含内部尺寸和实际渲染设置。用 `ctx.output` 可取得显示尺寸和原始场景数据。HUD 放在 `view.render` 之后。卸载扩展时调用 `remove()`。
 
+## 用同一帧检查表面
+
+标准视图内已有表面附件。自定义视图需在启动前启用 `surfaceData: true`。从单独的入口安装检查通道，设备与显示格式应和视图一致。
+
+```ts
+import { SurfaceInspector } from "@crystal/view/inspection";
+import { inspectionOperations } from "@crystal/view/agent";
+
+const inspection = new SurfaceInspector(device, format, view, { memory });
+inspection.configure({ mode: "depth", split: 0.5, range: 20000 });
+engine.use({
+  name: "island.surfaces",
+  systems: [],
+  operations: inspectionOperations(inspection, "island.inspect"),
+  dispose: () => inspection.destroy(),
+});
+```
+
+左边保留调色结果，右边直接按内部渲染像素取样。把 `split` 设为 0 可全屏观察，设为 1 会保留原画面。通道在调色之后、游戏 HUD 之前绘制，所以调色和辉光不会改变读数。深度为零的天空显示为深蓝灰。透明层不会得到独立的材质附件。
+
+| `mode`      | 观察内容                                                                                               |
+| ----------- | ------------------------------------------------------------------------------------------------------ |
+| `depth`     | 根据反向 Z 和逆视图投影矩阵恢复与相机的距离。深蓝、青、橙分别对应零、对数中点和 `range`，单位同场景。  |
+| `normal`    | 将世界空间法线的 X、Y、Z 从 −1 至 1 映射到红、绿、蓝。                                                 |
+| `roughness` | 粗糙度，黑色光滑，白色粗糙。                                                                           |
+| `fresnel`   | 正入射时的反射率 F₀ 亮度。常见电介质约为 0.04。                                                        |
+| `indirect`  | 主通道保存的间接光。除去预曝光，使用 `gain` 缩放并压缩到可显示范围。                                   |
+| `motion`    | 从当前像素指向上一帧的位移。红色偏右、绿色偏左下、蓝色偏左上。亮度随位移和 `gain` 增大。需要时域附件。 |
+
+通过 `island.inspect.stats` 查询状态，使用 `island.inspect.set` 修改参数。读权限不包含修改。检查仅在开启时安装渲染图通道，增加 112 字节的常驻 CPU 数组和 112 字节的 GPU 参数缓冲，复用已有的表面纹理。首次开启和关闭会改变图的修订，切换检查内容和调整分界线会保留时域历史。设置 `mode: "off"` 可卸下通道并释放缓冲。手动管理时先销毁检查器，再销毁视图。
+
 ## 通过智能体调整
 
 上例可搜索 `island.graph` 获取配置、预览和切换操作。先取图的当前 `revision` 再提交 `selection`，如 `{ fog: "volume", exposure: "auto" }`。绘制后用 `island.fog.sample` 检查格点或 `island.exposure.histogram` 检查直方图。具体参数和权限随启用的扩展从目录读取。没有注册智能体适配器时，视图本身不暴露远程操作。配置只影响呈现，不更改玩法世界和输入回放。

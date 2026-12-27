@@ -1249,6 +1249,9 @@ importers:
       '@crystal/fog':
         specifier: workspace:*
         version: link:../fog
+      '@crystal/geometry':
+        specifier: workspace:*
+        version: link:../geometry
       '@crystal/gpu':
         specifier: workspace:*
         version: link:../gpu
@@ -1271,9 +1274,6 @@ importers:
       '@crystal/agent':
         specifier: workspace:*
         version: link:../agent
-      '@crystal/geometry':
-        specifier: workspace:*
-        version: link:../geometry
 
   packages/virtual-texture:
     dependencies:
