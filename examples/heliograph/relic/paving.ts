@@ -1,3 +1,4 @@
+import { flags } from "./flags.ts";
 import { cedar, greywood } from "./kiosk.ts";
 import { pots, seafront } from "./seafront.ts";
 import { teaStop } from "./tea.ts";
@@ -146,6 +147,7 @@ function gutter(f: Frame, x: number) {
 export function pavingDetails(yard: Yard) {
   seafront(yard);
   const f = new Frame();
+  flags(yard, f);
   for (const [j, x] of seats.entries()) seat(f, x, j === 3 || j === 7);
   for (let i = 0; i < 30; i++) gutter(f, 624 + i * 8.81);
   for (const x of cabinets) {

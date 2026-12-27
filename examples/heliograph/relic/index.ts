@@ -128,13 +128,14 @@ export function createRelic(renderer: Factory, heightAt: HeightAt) {
     active: number,
     craft: Vec3,
     darkness: number,
+    wind = 0.34,
   ): readonly Row[] {
     if (closed) throw Error("Relic city released");
     if (
       !eye.every(Number.isFinite) ||
       !craft.every(Number.isFinite) ||
       !Number.isFinite(time) ||
-      !(active >= 0 && active <= 1 && darkness >= 0 && darkness <= 1)
+      !(active >= 0 && active <= 1 && darkness >= 0 && darkness <= 1 && wind >= 0 && wind <= 1)
     )
       throw RangeError("Invalid relic view");
     rows.length = 0;
@@ -145,7 +146,7 @@ export function createRelic(renderer: Factory, heightAt: HeightAt) {
         const distance = (eye[0] - x) ** 2 + (eye[1] - y) ** 2 + (eye[2] - z) ** 2;
         if (distance < level.range ** 2 && distance >= level.near ** 2) {
           level.resident ??= load(renderer, heightAt, level.make);
-          for (const tick of level.resident.ticks) tick(time, active, craft, darkness);
+          for (const tick of level.resident.ticks) tick(time, active, craft, darkness, wind);
           lamps.collect(level.resident.fixtures, eye);
           rows.push(...level.resident.rows);
         } else if (
