@@ -40,6 +40,8 @@ export function digits(
   return output;
 }
 
+class AtlasFull extends RangeError {}
+
 export class TextAtlas {
   #ram: Optional<Reservation>;
   #vram: Optional<Reservation>;
@@ -99,7 +101,7 @@ export class TextAtlas {
     const x = wrap ? 0 : this.#x;
     const y = wrap ? this.#y + this.#row : this.#y;
     if (width > size || y + height > size)
-      throw new RangeError(
+      throw new AtlasFull(
         "Text atlas is full. Clear it between frames or allocate a larger atlas.",
       );
     this.#row = Math.max(wrap ? 0 : this.#row, height);
@@ -158,6 +160,18 @@ export class TextAtlas {
       source: { ...source },
       color: style.color ?? [1, 1, 1, 1],
     };
+  }
+
+  /** Build all labels for one frame. The synchronous builder may run twice before submission. */
+  compose<T>(build: () => T): T {
+    if (this.#cache.size === 0) return build();
+    try {
+      return build();
+    } catch (error) {
+      if (!(error instanceof AtlasFull)) throw error;
+      this.clear();
+      return build();
+    }
   }
 
   clear() {

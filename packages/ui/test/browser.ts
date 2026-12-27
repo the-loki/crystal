@@ -136,6 +136,50 @@ export async function checkUI(device: GPUDevice) {
   atlas.destroy();
 }
 
+function checkComposition(atlas: TextAtlas) {
+  const single = (id: number) => atlas.label(id.toString().padStart(4, "0"), 0, 0, { size: 12 });
+  for (let id = 0; id < 100; ++id) {
+    try {
+      single(id);
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error;
+      break;
+    }
+  }
+  let calls = 0;
+  const pair = atlas.compose(() => {
+    calls++;
+    return [single(1234), single(5678)];
+  });
+  if (calls !== 2 || pair[0].source?.x !== 0 || atlas.entries !== 2)
+    throw Error("Evicted text survived recomposition");
+  atlas.compose(() => {
+    calls++;
+    single(5678);
+  });
+  if (Number(calls) !== 3) throw Error("Cache hit retried composition");
+  const failure = RangeError("Unrelated failure");
+  try {
+    atlas.compose(() => {
+      throw failure;
+    });
+    throw Error("Unrelated exception swallowed");
+  } catch (error) {
+    if (error !== failure || atlas.entries !== 2)
+      throw Error("Unrelated failure cleared the atlas");
+  }
+  let retries = 0;
+  try {
+    atlas.compose(() => {
+      retries++;
+      for (let id = 0; id < 100; ++id) single(id);
+    });
+    throw Error("Oversized frame silently replaced its earlier labels");
+  } catch (error) {
+    if (!(error instanceof RangeError) || retries !== 2) throw error;
+  }
+}
+
 export async function checkTextAtlas(device: GPUDevice) {
   const atlas = new TextAtlas(device, 64, 1);
   atlas.label("a", 0, 0, { size: 12 });
@@ -150,6 +194,7 @@ export async function checkTextAtlas(device: GPUDevice) {
   const replacement = atlas.label("b", 20, 20, { size: 12, align: "right" });
   if (replacement.x + replacement.width !== 20 || replacement.source?.x !== 0)
     throw Error("Text alignment or reset is incorrect.");
+  checkComposition(atlas);
   atlas.destroy();
   try {
     atlas.label("c", 0, 0);
