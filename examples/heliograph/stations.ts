@@ -5,6 +5,8 @@ import { createErg, ergColliders, ergSurfaceWGSL } from "./erg/index.ts";
 import type { HeightAt } from "./flight/terrain.ts";
 import { createGorge, gorgeColliders, gorgeSurfaceWGSL } from "./gorge/index.ts";
 import { createLagoon, lagoonColliders, lagoonSurfaceWGSL } from "./lagoon/index.ts";
+import { createOasis, oasisColliders, oasisSurfaceWGSL } from "./oasis/index.ts";
+import type { Wetland } from "./oasis/placement.ts";
 import { createPort, portColliders, portSurfaceWGSL } from "./port/index.ts";
 import { createQuarry, quarryColliders, quarrySurfaceWGSL } from "./quarry/index.ts";
 import { createRail, railColliders, railSurfaceWGSL } from "./rail/index.ts";
@@ -26,9 +28,10 @@ export const stationMaterials = [
   relicSurfaceWGSL,
   railSurfaceWGSL,
   cascadeSurfaceWGSL,
+  oasisSurfaceWGSL,
 ];
 export type Readings = Partial<Record<(typeof itinerary)[number]["key"], number>>;
-export function stationHulls(heightAt: HeightAt) {
+export function stationHulls(heightAt: HeightAt, wetland?: Wetland) {
   return [
     ...quarryColliders(),
     ...lagoonColliders(),
@@ -41,6 +44,7 @@ export function stationHulls(heightAt: HeightAt) {
     ...relicColliders(heightAt),
     ...railColliders(heightAt),
     ...cascadeColliders(heightAt),
+    ...(wetland ? oasisColliders(wetland) : []),
   ];
 }
 interface Activity {
@@ -54,7 +58,8 @@ interface Activity {
   throttle: number;
   readings: Readings;
 }
-export function createStations(renderer: Renderer, heightAt: HeightAt, memory: Memory) {
+export function createStations(renderer: Renderer, wetland: Wetland, memory: Memory) {
+  const { terrain: heightAt } = wetland;
   return ResourceScope.build((scope) => {
     const lagoon = scope.own(createLagoon(renderer, heightAt));
     const solar = scope.own(createSolar(renderer, heightAt));
@@ -67,6 +72,7 @@ export function createStations(renderer: Renderer, heightAt: HeightAt, memory: M
     const rail = scope.own(createRail(renderer, heightAt));
     const cascade = scope.own(createCascade(renderer, heightAt, memory));
     const ridge = scope.own(createRidge(renderer, heightAt));
+    const oasis = scope.own(createOasis(renderer, wetland, memory));
     let visible: Record<string, readonly Batch[]> = {};
     function inspect() {
       return Object.fromEntries(
@@ -95,6 +101,7 @@ export function createStations(renderer: Renderer, heightAt: HeightAt, memory: M
         quarry: quarry.update(eye, time, readings.quarry ?? active),
         lagoon: lagoon.update(eye, time, readings.lagoon ?? active, craft, wind),
         cascade: cascade.update(eye, time, craft),
+        oasis: oasis.update(eye, time, craft, wind, darkness),
         rail: rail.update(eye, time, darkness),
         gorge: gorge.update(eye, time, readings.gorge ?? active, craft),
         relic: relic.update(eye, time, active, craft, darkness),

@@ -35,7 +35,13 @@ fn shade(texel:vec4f,uv:vec2f,tint:vec4f,data:vec4f)->vec4f{
 }
 `;
 export type Relief = ReturnType<typeof createRelief>;
-export function createRelief(device: GPUDevice, memory: Memory, batch: SpriteBatch, at: HeightAt) {
+export function createRelief(
+  device: GPUDevice,
+  memory: Memory,
+  batch: SpriteBatch,
+  at: HeightAt,
+  reliefAt: HeightAt,
+) {
   return ResourceScope.build((scope) => {
     const width = 2048;
     const size = { width, height: width };
@@ -52,7 +58,7 @@ export function createRelief(device: GPUDevice, memory: Memory, batch: SpriteBat
     );
     const scratch = memory.reserve("Survey relief staging", { ram: bytes });
     try {
-      const values = heights(width, at);
+      const values = heights(width, reliefAt);
       device.queue.writeTexture({ texture }, values.buffer, { bytesPerRow: width * 2 }, size);
     } finally {
       scratch.release();

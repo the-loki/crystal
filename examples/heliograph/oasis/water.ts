@@ -1,0 +1,127 @@
+import type { MeshData } from "@crystal/renderer";
+import { cover } from "./fringe.ts";
+import { lakes, step, type Wetland } from "./placement.ts";
+import { springTint } from "./springs.ts";
+
+// Coordinates are positive integral metres inside this corner of the basin.
+const stride = 16384;
+const across = step,
+  down = step * stride;
+const corners = [0, across, down, down + across];
+const dye = [
+  [0.009, 0.148, 0.117],
+  [0.219, 0.093, 0.036],
+  [0.012, 0.117, 0.161],
+  [0.312, 0.081, 0.083],
+  [0.384, 0.132, 0.047],
+  [0.078, 0.138, 0.059],
+] as const;
+
+type Writer = (vertices: Float32Array, offset: number, key: number) => void;
+function grid(tiles: Set<number>, write: Writer): MeshData {
+  const ids = new Map<number, number>();
+  for (const key of tiles)
+    for (const off of corners) if (!ids.has(key + off)) ids.set(key + off, ids.size);
+  const vertices = new Float32Array(ids.size * 12);
+  const indices = new Uint32Array(tiles.size * 6);
+  for (const [key, id] of ids) write(vertices, id * 12, key);
+  function vertex(key: number) {
+    const id = ids.get(key);
+    if (id === undefined) throw Error("Disconnected wetland vertex");
+    return id;
+  }
+  let cursor = 0;
+  for (const key of tiles) {
+    const a = vertex(key),
+      b = vertex(key + down),
+      c = vertex(key + down + across),
+      d = vertex(key + across);
+    const along = Math.abs(vertices[a * 12 + 11] - vertices[c * 12 + 11]);
+    const cross = Math.abs(vertices[b * 12 + 11] - vertices[d * 12 + 11]);
+    indices.set(along < cross ? [a, b, c, a, c, d] : [a, b, d, b, c, d], cursor);
+    cursor += 6;
+  }
+  return { vertices, indices };
+}
+
+function surface(wetland: Wetland, index: number, tiles: Set<number>) {
+  const lake = lakes[index],
+    ground = wetland.terrain;
+  const bank = new Set<number>();
+  const tint = springTint(index);
+  const [red, green, blue] = dye[index];
+  const mesh = grid(tiles, (vertices, i, key) => {
+    const x = key % stride,
+      z = Math.floor(key / stride);
+    const dx = (ground(x - step, z) - ground(x + step, z)) / (step * 2);
+    const dz = (ground(x, z - step) - ground(x, z + step)) / (step * 2);
+    const depth = Math.max(-12, lake.level - ground(x, z));
+    const shade = tint(x, z);
+    vertices.set(
+      [
+        x,
+        lake.level,
+        z,
+        0,
+        1,
+        0,
+        dx,
+        dz,
+        red * shade,
+        green * shade,
+        blue * shade,
+        (depth + 12) / 48,
+      ],
+      i,
+    );
+    if (depth > 0) return;
+    for (let u = -3; u < 3; u++) for (let v = -3; v < 3; v++) bank.add(key + u * across + v * down);
+  });
+  const shore = grid(bank, (vertices, i, key) => {
+    const x = key % stride,
+      z = Math.floor(key / stride);
+    const h = ground(x, z);
+    const edge = corners.some((k) => !bank.has(key - k));
+    const ridge =
+      0.47 * Math.sin(x * 0.361 + z * 0.214) +
+      0.34 * Math.cos(z * 0.431) +
+      0.19 * Math.sin((x - z) * 0.329);
+    const sediment = 0.127 + 0.061 * ridge;
+    const relief = edge
+      ? -0.48
+      : h < lake.level
+        ? Math.min(0.086, (lake.level - h) * 0.62)
+        : sediment;
+    const y = h + relief;
+    const dx = (ground(x - step, z) - ground(x + step, z)) / (step * 2);
+    const dz = (ground(x, z - step) - ground(x, z + step)) / (step * 2);
+    const inv = 1 / Math.hypot(dx, 1, dz);
+    vertices.set(
+      [
+        x,
+        y,
+        z,
+        dx * inv,
+        inv,
+        dz * inv,
+        y - lake.level,
+        inv,
+        lake.salt,
+        0.48 + 0.42 * ridge,
+        edge ? 0 : 1,
+        edge ? 0 : cover(x, z, h - lake.level, inv, lake.salt),
+      ],
+      i,
+    );
+  });
+  return { index, mesh, shore };
+}
+
+export function waterGeometry(wetland: Wetland) {
+  const groups = lakes.map(() => new Set<number>());
+  wetland.visit((index, x, z) => {
+    const key = x + z * stride;
+    for (const offset of corners) groups[index].add(key - offset);
+  });
+  return groups.flatMap((tiles, index) => (tiles.size ? [surface(wetland, index, tiles)] : []));
+}

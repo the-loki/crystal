@@ -1,32 +1,23 @@
-import type { Vec3 } from "@crystal/geometry";
-import { aim, bearing, distance, itinerary, routeLength } from "../survey/route.ts";
-import { contracts, type Journal, selectedTrial } from "../survey/trials.ts";
+import { destination } from "../survey/destination.ts";
+import { bearing, distance, itinerary, routeLength } from "../survey/route.ts";
+import { selectedTrial } from "../survey/trials.ts";
+import { onboard } from "./cockpit.ts";
 import { accent, aqua, black, full, honey, muted, night, type Pen, tint, white } from "./ink.ts";
 import type { Screen, View } from "./layout.ts";
 import { azimuth, locator, rangeText, two } from "./navigation.ts";
 import type { Relief } from "./relief.ts";
 
-export function goal(j: Journal): Vec3 {
-  const c = contracts[j.selected];
-  if (j.stage !== "hold") return c.approach;
-  if (c.id === "eastport") return [8224, 104, -2016];
-  return c.position;
-}
 export function target(v: View, screen: Screen, relief: Relief) {
   const { session: s, view, position: pos } = screen;
   const t = itinerary[s.leg];
   const custom = s.phase === "roam" && s.marker;
   const task = selectedTrial(s.journal);
-  if (s.phase === "roam" && !custom && !task) return;
-  const point: Vec3 = task
-    ? goal(s.journal)
-    : custom
-      ? [custom.x, Math.max(0, relief.at(custom.x, custom.z)) + 32, custom.z]
-      : aim(s.leg, s.node);
+  const point = destination(s, relief.at);
+  if (!point) return;
   const rest = distance(pos, point);
   const total = rest + (custom || task ? 0 : routeLength(s.leg, s.node + 1));
   return {
-    ...locator(v, view.viewProjection, point),
+    ...locator(v, view.viewProjection, point, onboard(s)),
     code: task?.code ?? (custom ? "PIN" : t.code),
     range: rest,
     total,

@@ -1,5 +1,7 @@
-import { type Color, surface, type Vec3 } from "@crystal/geometry";
+import { type Color, surface, transform, type Vec3 } from "@crystal/geometry";
 import type { Collider } from "../flight/terrain.ts";
+import { trade } from "./goods.ts";
+import { storefront } from "./kiosk.ts";
 import { ice, pearl, warm } from "./lamps.ts";
 import {
   amber,
@@ -9,7 +11,6 @@ import {
   iron,
   jade,
   melt,
-  model,
   ochre,
   ore,
   rust,
@@ -53,11 +54,31 @@ function point([x, w, y, tilt]: Sheet, u: number, v: number): Vec3 {
   ];
 }
 
-const stalls = [624, 655, 683, 697, 709, 725, 754, 767, 799, 811, 826, 855, 881];
+// Trade, street position, setback and the two dimensions reclaimed between poles.
+const stalls = [
+  [0, 627.43, -182.36, 0.98, 1.04],
+  [1, 656.88, -182.1, 1.18, 0.87],
+  [2, 683.02, -182.16, 1.04, 0.959],
+  [0, 695.73, -182.39, 1.15, 1.13],
+  [1, 706.71, -182.97, 0.85, 0.88],
+  [2, 731.12, -182.77, 1.1, 1.16],
+  [0, 752.52, -182.09, 0.91, 0.938],
+  [1, 770.36, -182.52, 0.97, 1.07],
+  [0, 789.62, -182.68, 1.19, 0.92],
+  [2, 806.17, -182.25, 0.93, 1.07],
+  [1, 827.83, -182.61, 1.26, 1.11],
+  [2, 851.55, -182.08, 1.02, 0.916],
+  [0, 878.34, -182.91, 1.13, 1.04],
+] as const;
 
 export function marketHulls(hulls: Collider[]) {
-  for (const x of stalls)
-    hulls.push({ center: world(x, 254.51, -182), size: [9.61, 5.42, 6.61], yaw });
+  for (const [, x, z, w, h] of stalls) {
+    hulls.push({
+      center: world(x, 252 + 2.58 * h, z + 0.84),
+      size: [10.15 * w, 5.32 * h, 8.98],
+      yaw,
+    });
+  }
   for (const sheet of sheets) {
     const [x, w] = sheet;
     for (const i of [0, 1])
@@ -106,7 +127,7 @@ function pavilion(f: Frame, sheet: Sheet) {
   }
 }
 
-function counter(style: number) {
+function counter(style: number, fine: boolean) {
   const f = new Frame(),
     col = [rust, jade, ochre][style];
   f.block([0, 0.19, 0], [9.81, 0.51, 6.84], slate);
@@ -117,6 +138,10 @@ function counter(style: number) {
     f.block([s * 4.42, 2.21, 0.34], [0.31, 4.11, 5.01], col);
     f.block([s * 4.47, 2.16, 3.12], [0.26, 3.99, 0.26], ore);
     f.block([s * 3.66, 3.87, 3.81], [0.83, 0.51, 0.2], bone);
+  }
+  if (fine) {
+    storefront(f, style);
+    trade(f, style);
   }
   if (style === 1) {
     f.block([0, 2.27, 2.71], [8.67, 3.93, 0.42], [0.27, 0.24, 0.22, 0.4]);
@@ -205,8 +230,19 @@ export function market(yard: Yard) {
   for (const sheet of sheets) pavilion(f, sheet);
   lanterns(yard, f, true);
   yard.add(f.finish(), undefined, 2112);
+}
+
+export function counters(yard: Yard, fine = true) {
   for (let i = 0; i < 3; i++) {
-    const poses = stalls.filter((_, j) => j % 3 === i).map((x) => model(x, 252, -182));
-    yard.add(counter(i), poses);
+    const shops = stalls.filter(([style]) => style === i);
+    const poses = shops.map(([, x, z, w, h]) =>
+      transform(world(x, 252, z), [0, yaw, 0], [w, h, 1]),
+    );
+    yard.add(counter(i, fine), poses, fine ? 2115 : 2100);
+    if (fine && i !== 1) {
+      for (const [, x, z, w, h] of shops) {
+        yard.lamp([x - 0.94 * w, 252 + 2.79 * h, z + 5.39], i ? pearl : [0.432, 0.827, 1], 7.11);
+      }
+    }
   }
 }

@@ -8,7 +8,7 @@ import {
   cross,
   delta,
   type Edge,
-  type HeightAt,
+  type Ground,
   interpolate,
   kind,
   ramp,
@@ -96,7 +96,7 @@ function ribbons(sheet: Sheet, eye: Vec3, samples: Sample[], now: Sample, state:
   }
 }
 
-export function history(pool: ParticlePool, heightAt: HeightAt) {
+export function history(pool: ParticlePool, ground: Ground) {
   const joints = rig();
   const samples: Sample[] = [];
   let previous: Optional<Sample>;
@@ -120,7 +120,7 @@ export function history(pool: ParticlePool, heightAt: HeightAt) {
       for (let k = Math.floor(previous.at * 60 + 1e-8) + 1; k <= tick; k++) {
         pool.update(1 / 60);
         const s = between(previous, now, k / 60);
-        wash(pool, heightAt, s, k);
+        wash(pool, ground, s, k);
         samples.push(s);
         if (samples.length > steps) samples.shift();
       }

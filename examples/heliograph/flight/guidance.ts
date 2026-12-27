@@ -72,9 +72,8 @@ function autopilot(s: Flight, land: Landscape, at: Vec3, speed: number, climb: n
   return { speed: Math.max(s.speed - 155 * dt, flightPath), climb: accelerated };
 }
 
-function settle(s: Flight, level: number, y: number, lift: number) {
-  const clearance = y - level;
-  const floor = level === 0 ? 3.4 : gearClearance;
+function settle(s: Flight, clearance: number, lift: number, solid: boolean) {
+  const floor = solid ? gearClearance : 3.4;
   const dy = clearance - floor;
   if (dy < 0.012 && lift <= 0) return clamp(-dy / dt, -1, 9);
   const rate = lift * 36;
@@ -86,25 +85,26 @@ function flightPath(s: Flight, input: Pilot, at: Vec3, land: Landscape) {
   let speed = engine(s, input);
   const [x, y, z] = at;
   const level = land.floor(at);
+  const solid = land.solid(at, level);
   const low = speed < 4.6 && (input.hover || (!input.boost && input.throttle < 0.02));
   const target = Math.sin(input.pitch * 0.91) * speed + input.lift * (36 + 0.18 * speed);
   let climb = approach(s.climb, clamp(target, -188, 188), 72);
-  if (low) climb = settle(s, level, y, input.lift);
+  if (low) climb = settle(s, y - level, input.lift, solid);
   else if (input.assist) ({ speed, climb } = autopilot(s, land, at, speed, climb));
   const maxClimb = clamp((ceiling - y) * 2, 0, 202);
   climb = Math.min(climb, maxClimb);
   speed = Math.min(speed, Math.sqrt(Math.max(0, 310 ** 2 - climb ** 2)));
   const dx = clamp(Math.sin(s.heading) * speed, -(x + limit) * 2, (limit - x) * 2);
   const dz = clamp(-Math.cos(s.heading) * speed, -(z + limit) * 2, (limit - z) * 2);
-  return { velocity: [dx, climb, dz] as Vec3, speed };
+  return { velocity: [dx, climb, dz] as Vec3, speed, solid };
 }
 
 export function guide(s: Flight, input: Pilot, at: Vec3, land: Landscape): Vec3 {
   bank(s, input, at);
-  const { velocity, speed } = flightPath(s, input, at, land);
+  const { velocity, speed, solid } = flightPath(s, input, at, land);
   const nose = Math.atan2(velocity[1], Math.max(speed, 38)) * clamp(speed / 32, 0, 1);
   s.pitch += dt * 5.8 * (clamp(nose, -0.91, 0.91) - s.pitch);
-  const lower = speed < 22 && s.clearance < 23;
+  const lower = solid && speed < 22 && s.clearance < 23;
   s.gear = approach(s.gear, lower ? 1 : 0, 1.76);
   return velocity;
 }

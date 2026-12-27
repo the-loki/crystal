@@ -10,6 +10,7 @@ import type { Landscape } from "./flight/terrain.ts";
 import { boatAt, samplerHulls } from "./lagoon/index.ts";
 import { navigable } from "./lagoon/patrol.ts";
 import { railTraffic } from "./rail/index.ts";
+import { destination } from "./survey/destination.ts";
 import { type SurveyInput, startSurvey, station, survey } from "./survey/index.ts";
 import { itinerary } from "./survey/route.ts";
 import { shotAt } from "./tour/views.ts";
@@ -65,7 +66,10 @@ function observation(engine: Engine<SurveyInput>, basin: Basin, sight: Landscape
     };
     const resetHistory =
       history !== s.cut || hidden !== shot.hide || Math.abs(seconds - time) > 0.125;
+    const inside = s.camera === 2 && shot.hide && (s.phase === "roam" || s.phase === "flight");
+    const target = inside && destination(s, basin.heightAt);
     basin.render(frame, {
+      ...(inside && { cockpit: { flight: aircraft, ...(target && { target }) } }),
       camera: view,
       active,
       ...(!guided && { craft, readings }),
@@ -120,6 +124,7 @@ export async function installScene(engine: Engine<SurveyInput>, screen: Screen) 
   const { id, plugin, physics, canWarp, sight, moving } = createFlight<SurveyInput>(world, {
     memory,
     heightAt,
+    levelAt: basin.levelAt,
     colliders: basin.boxes,
     moving: [
       ...railTraffic,
@@ -155,5 +160,5 @@ export async function installScene(engine: Engine<SurveyInput>, screen: Screen) 
   });
   engine.use(basin.partition);
   progress(0.94);
-  return { draw: observation(engine, basin, sight), heightAt };
+  return { draw: observation(engine, basin, sight), heightAt, reliefAt: basin.reliefAt };
 }

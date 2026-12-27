@@ -13,14 +13,24 @@ export function rangeText(meters: number) {
   return `${(meters / 1000).toFixed(n < 10000 ? 2 : 1)} KM`;
 }
 
-export function locator(v: View, m: Float32Array, [x, y, z]: Vec3) {
+export function locator(v: View, m: Float32Array, [x, y, z]: Vec3, onboard = false) {
   const row = (n: number) => x * m[n] + y * m[n + 4] + z * m[n + 8] + m[n + 12];
   const x0 = v.w * 0.5,
     y0 = v.h * 0.5;
   const depth = row(3);
-  const left = x0 - (v.portrait ? 38 : 67);
-  const top = v.portrait ? 131 : v.compact ? 86 : 115;
-  const base = v.touch ? 169 : v.compact ? 93 : 142;
+  const left = x0 - (v.portrait ? 38 : onboard && v.touch ? 155 : 67);
+  const top = onboard
+    ? v.portrait
+      ? 175
+      : v.compact
+        ? 108
+        : 132
+    : v.portrait
+      ? 131
+      : v.compact
+        ? 86
+        : 115;
+  const base = Math.max(v.touch ? 169 : v.compact ? 93 : 142, onboard ? v.h * 0.346 : 0);
   let dx = row(0) * x0,
     dy = -row(1) * y0;
   if (depth <= 0 && Math.hypot(dx, dy) < 1e-3) {

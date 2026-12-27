@@ -3,10 +3,10 @@ import type { Optional } from "@crystal/core";
 import type { FlightAction } from "../controls.ts";
 import type { Display } from "../scene.ts";
 import type { Mission } from "../survey/index.ts";
-
 import { selectors } from "../survey/scope.ts";
 import { contracts } from "../survey/trials.ts";
 import { mapBox } from "./chart.ts";
+import { onboard, scanLine, sideControls } from "./cockpit.ts";
 export type Screen = Display & { paused: boolean; touch: boolean };
 export type Key = FlightAction;
 export interface Button extends Rect {
@@ -184,8 +184,16 @@ export function buttons(v: View, s: Mission, paused: boolean): Button[] {
   if (s.phase === "link" || s.phase === "totality") return [box("skip", w - 142, h - 65, 112, 43)];
   const chart = box("map", w - (compact || portrait ? 117 : 141), 16, 46, 46);
   const scope = box("scope", chart.x - 55, 16, 46, 46);
-  if (touch) return [pause, chart, scope, ...touchPanel(v)];
-  return [pause, chart, scope, ...(s.locked ? [box("scan", w * 0.5 - 125, h - 127, 250, 52)] : [])];
+  if (touch)
+    return [pause, chart, scope, ...(onboard(s) ? sideControls(v, touchPanel(v)) : touchPanel(v))];
+  return [
+    pause,
+    chart,
+    scope,
+    ...(s.locked
+      ? [box("scan", w * 0.5 - 125, onboard(s) ? scanLine(v) - 26 : h - 127, 250, 52)]
+      : []),
+  ];
 }
 export function hit(targets: Button[], px: number, py: number, scale: number): Optional<Key> {
   const x = px / scale,

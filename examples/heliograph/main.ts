@@ -8,13 +8,14 @@ import type { SurveyInput } from "./survey/index.ts";
 
 async function install(engine: Engine<SurveyInput>, screen: Screen) {
   const scene = await installScene(engine, screen);
-  const audio = createFlightAudio(engine, scene.heightAt);
+  const audio = createFlightAudio(engine, scene.reliefAt);
   engine.use(audio);
   const hud = createHud(
     engine.surface.device,
     engine.surface.format,
     engine.resources,
     scene.heightAt,
+    scene.reliefAt,
   );
   const menu = { paused: false, touch: matchMedia("(pointer: coarse)").matches };
   const link = document.querySelector("a");

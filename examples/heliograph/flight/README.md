@@ -7,6 +7,7 @@
 ```ts
 const { id, physics, plugin, canWarp } = createFlight<Input>(engine.world, {
   heightAt,
+  levelAt,
   colliders,
   memory: engine.resources,
 });
@@ -43,7 +44,7 @@ const state = engine.world.require(id, flight);
 
 机身使用连续碰撞检测的动态盒，着陆高度由起落架展开量的机械尺寸确定。飞行是易操控的速度控制模型，未模拟完整空气动力学。高速接触可能截短单步位移，轻擦和坠毁由 Jolt 解算后的剩余速度区分。坠毁后失去推力，刚体继续落地，直到重置或传送。辅助预测覆盖地形和水面，玩家仍需避让建筑。动态吊具等细小部件由各站点选择是否提供近似静态盒。
 
-地形碰撞只保留以飞机为中心的九块 128 米方形地块。分块越界保留 8 米缓冲。每块从原始 8 米采样网格开始，中心与对角线高度相差达到 17 厘米时增加中心点，外边不引入新的顶点。海拔低于零的区域按水面处理。场站盒随相同的地块迁入或迁出。使用 `staticBody` 的碰撞体无需在每帧 Worker 快照中传输。
+地形碰撞只保留以飞机为中心的九块 128 米方形地块。分块越界保留 8 米缓冲。每块从原始 8 米采样网格开始，中心与对角线高度相差达到 17 厘米时增加中心点，外边不引入新的顶点。默认水位为零。若飞越内陆湖泊，`heightAt` 返回地形与当地湖面的较高值，`levelAt` 提供当地水位，旱地返回 0。持续下降时水上保持 3.4 米净空，平台顶面高于水位时仍可着陆。场站盒随相同的地块迁入或迁出。使用 `staticBody` 的碰撞体无需在每帧 Worker 快照中传输。
 
 ```sh
 node --conditions=crystal --test 'examples/heliograph/flight/test/*.test.ts'

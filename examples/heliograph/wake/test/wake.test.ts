@@ -88,6 +88,39 @@ test("one transparent mesh follows both rotating nozzles during hover and bankin
   assert.equal(renderer.live(), 0);
 });
 
+test("Spray and wake crests ride an elevated water table", () => {
+  const renderer = port(),
+    wake = createWake(
+      renderer,
+      () => 68,
+      undefined,
+      () => 68,
+    );
+  try {
+    const camera: Vec3 = [12500, 84, 9240];
+    for (let i = 0; i < 40; i++) wake.update(camera, i / 60, pose(i / 60, 74));
+    const { spray, dust, ripples } = wake.inspect();
+    assert.ok(spray > 3 && ripples > 3, JSON.stringify({ spray, dust, ripples }));
+    assert.equal(dust, 0);
+    const batches = wake.update(camera, 1, pose(1, 74, 0), true);
+    const verts = renderer.vertices();
+    let rings = 0;
+    for (let j = 0; j < wake.inspect().quads * 48; j += 48) {
+      if (verts[j + 10] !== kind.ripple) continue;
+      rings++;
+      const y = transformPoint(batches[0].instances[0].model, [
+        verts[j],
+        verts[j + 1],
+        verts[j + 2],
+      ])[1];
+      assert.ok(Math.abs(y - 68.058) < 0.02);
+    }
+    assert.ok(rings > 0);
+  } finally {
+    wake.destroy();
+  }
+});
+
 test("actual travel leaves paired vortices, salt spray and persistent surface ripples", () => {
   const renderer = port(),
     memory = new Memory();

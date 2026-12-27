@@ -84,6 +84,8 @@ export async function verify(page) {
   const step = (count) => call("game.step", { count });
   const state = () => call("survey.state");
   assert.equal((await state()).phase, "dock");
+  const pool = await call("survey.ground", { x: 5272, z: 10872 });
+  assert.ok(pool.elevation < 68 && pool.surface === 68 && pool.water === 68);
   const chart = await call("survey.chart");
   assert.equal(chart.length, 6);
   const volumes = await call("volumes.stats");
@@ -161,10 +163,21 @@ export async function verify(page) {
   await call("survey.input", { action: { type: "camera" } });
   await step(1);
   assert.equal((await state()).camera, 1);
+  assert.ok(!("cockpit" in (await call("survey.stats"))));
   await page.keyboard.press("c");
   await step(1);
   assert.equal((await state()).camera, 2);
-  assert.equal((await call("survey.stats")).wake.quads, 0);
+  const inside = await call("survey.stats");
+  assert.equal(inside.wake.quads, 0);
+  assert.ok(inside.cockpit.visible && inside.cockpit.meshes === 10);
+  assert.ok(inside.cockpit.bytes > 3e6 && inside.cockpit.triangles > 60000);
+  for (let i = 0; i < 3; i++) {
+    await page.keyboard.press("c");
+    await step(1);
+    const { cockpit } = await call("survey.stats");
+    assert.equal(cockpit.visible, i === 2);
+    assert.equal(cockpit.bytes, inside.cockpit.bytes);
+  }
   await page.keyboard.press("x");
   await step(3);
   assert.equal((await state()).phase, "dock");

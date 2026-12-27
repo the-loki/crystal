@@ -1,4 +1,5 @@
 import { panes } from "./panes.ts";
+import { paving } from "./paving.ts";
 import { yaw } from "./yard.ts";
 
 export const relicSurfaceWGSL = /* wgsl */ `
@@ -136,6 +137,7 @@ if(materialVariant()>=2100u&&materialVariant()<2200u){
    s.metallic=.012;
    s.occlusion=.947;
  }
+ ${paving}
  ${panes}
  if(tag==5.){
    s.emission=f.color.rgb*select(4.,f.material.z,materialVariant()==2107u);

@@ -96,10 +96,12 @@ function geology(cell: Cell, sample: HeightAt, put: (box: Collider) => void) {
   }
 }
 
-export function outcrops(sample: HeightAt) {
+export function outcrops(sample: HeightAt, dry?: typeof allowsRock) {
   const ledger: Collider[] = [];
   for (const cell of cells) geology(cell, sample, (box) => ledger.push(box));
-  return ledger;
+  return dry
+    ? ledger.filter(({ center: [x, , z], size: [length] }) => dry(x, z, length * 0.78))
+    : ledger;
 }
 
 function boulders(cell: Cell, sample: HeightAt) {
@@ -255,8 +257,14 @@ function nearest(items: Stone[], limit: number) {
   return items;
 }
 
-export function createScree(world: World, memory: Memory, sample: HeightAt) {
-  const boxes = outcrops(sample);
+export function createScree(
+  world: World,
+  memory: Memory,
+  sample: HeightAt,
+  dry?: typeof allowsRock,
+) {
+  const boxes = outcrops(sample, dry);
+  const stoneHeight = dry ? (x: number, z: number) => (dry(x, z, 1) ? sample(x, z) : -1) : sample;
   const byCell = cells.map((): Collider[] => []);
   for (const box of boxes) {
     const index = address(Math.floor(box.center[0] / edge), Math.floor(box.center[2] / edge));
@@ -292,9 +300,9 @@ export function createScree(world: World, memory: Memory, sample: HeightAt) {
       chips: Stone[] = [];
     current.each((_, row) => {
       strata(cliffs, eye, row);
-      debris(large, chips, eye, row, sample);
+      debris(large, chips, eye, row, stoneHeight);
     });
-    breakage(chips, eye, sample, large);
+    breakage(chips, eye, stoneHeight, large);
     return [nearest(cliffs, 128), nearest(large, 192), nearest(chips, 384)];
   }
   function destroy() {
