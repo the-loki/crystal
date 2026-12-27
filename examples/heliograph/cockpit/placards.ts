@@ -26,6 +26,7 @@ const legends = [
   "RX",
   "TX",
   "NAV",
+  "LOCK",
 ] as const;
 type Mark = (typeof legends)[number];
 export function mark(name: Mark, height: number): MeshData {

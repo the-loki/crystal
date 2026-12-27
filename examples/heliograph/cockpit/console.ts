@@ -28,7 +28,7 @@ function base(s: number) {
     stud(f, side * 0.115, 0.18, 0.016, 0.012);
     stud(f, side * 0.115, -0.18, 0.016, 0.012);
   }
-  f.add(mark(s < 0 ? "PWR" : "SCAN", 0.021), [0, 0.172, 0.009]);
+  if (s > 0) f.add(mark("SCAN", 0.021), [0, 0.172, 0.009]);
   f.pipe(
     [
       [-0.118, -0.135, 0.02],
@@ -71,8 +71,10 @@ export function handle() {
   f.drum([0, 0, 0.151], 0.037, 0.141, carbon, 0.037, 24, across);
   for (let i = -4; i <= 4; i++)
     f.drum([i * 0.014, 0, 0.151], 0.039, 0.008, gasket, 0.039, 20, across);
-  f.block([0, 0, 0.188], [0.127, 0.026, 0.017], lacquer, 0.005);
-  f.block([0, 0, 0.198], [0.061, 0.005, 0.005], porcelain);
+  f.block([0, 0, 0.188], [0.127, 0.032, 0.017], lacquer, 0.005);
+  f.block([0, 0, 0.197], [0.063, 0.023, 0.008], gasket, 0.003);
+  f.add(mark("PWR", 0.015), [0, 0, 0.203]);
+  for (const s of sides) f.block([s * 0.047, 0, 0.198], [0.021, 0.005, 0.006], porcelain);
   return f.finish();
 }
 
