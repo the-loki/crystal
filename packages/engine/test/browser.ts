@@ -1071,3 +1071,81 @@ export async function checkTimestampDeviceLoss() {
     await engine.dispose();
   }
 }
+
+export async function checkSteppedPreview() {
+  const engine = await createEngine(new OffscreenCanvas(81, 54));
+  const client = engine.connect(["read", "debug", "write"]);
+  const draws: number[] = [];
+  engine.use({
+    name: "counter",
+    systems: [],
+    draw: ({ encoder, view, tick }) => {
+      draws.push(tick);
+      const clearValue: GPUColor = draws.length === 1 ? [0, 1, 0, 1] : [1, 0, 0, 1];
+      encoder
+        .beginRenderPass({
+          colorAttachments: [{ view, clearValue, loadOp: "clear", storeOp: "store" }],
+        })
+        .end();
+    },
+  });
+  try {
+    for (const grants of [["write"], ["debug"], ["debug", "read"]] as const) {
+      const agent = engine.connect(grants);
+      expect(
+        !agent.describe("game.stepPreview").ok,
+        "A single permission exposed a mutating screenshot",
+      );
+      expect(!(await agent.invoke("game.stepPreview")).ok, "A single permission advanced the game");
+    }
+    expect(
+      !(await client.invoke("game.stepPreview", { maxWidth: 0 })).ok,
+      "Invalid preview width accepted",
+    );
+    expect(!engine.tick && draws.length === 0, "Rejected request ticked");
+    const reply = await client.invoke("game.stepPreview", {
+      count: 3,
+      maxWidth: 36,
+      maxHeight: 48,
+    });
+    expect(reply.ok, "Failed to record the stepped frame");
+    const picture = reply.value as {
+      width: number;
+      height: number;
+      tick: number;
+      frame: number;
+      data: string;
+    };
+    expect(
+      picture.tick === 3 && picture.frame === 1 && picture.width === 36 && picture.height === 24,
+      "Wrong stepped frame",
+    );
+    expect(draws.join(",") === "3" && engine.inspect().paused, "A preview drew a second time");
+    const bytes = Uint8Array.from(atob(picture.data), (ch) => ch.charCodeAt(0));
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+    try {
+      const paint = new OffscreenCanvas(1, 1).getContext("2d");
+      expect(paint, "Missing preview readback");
+      paint.drawImage(bitmap, 0, 0);
+      expect(
+        paint.getImageData(0, 0, 1, 1).data.join(",") === "0,255,0,255",
+        "Preview includes an unintended repaint",
+      );
+    } finally {
+      bitmap.close();
+    }
+    expect(engine.resources.status().count === 0, "A stepped preview was cached after delivery");
+  } finally {
+    await engine.dispose();
+  }
+  const poor = await createEngine(new OffscreenCanvas(64, 64), { memory: { vram: 4 } });
+  try {
+    const denied = await poor.connect(["write", "debug"]).invoke("game.stepPreview");
+    expect(
+      !denied.ok && poor.tick === 0 && poor.resources.status().denied === 1,
+      "Capture reservation failure consumed game input",
+    );
+  } finally {
+    await poor.dispose();
+  }
+}

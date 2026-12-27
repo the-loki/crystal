@@ -254,14 +254,35 @@ export class Engine<Input = never> {
     return result;
   }
 
+  async #advance(count: number) {
+    await this.#game.step(count, this.#trace.current?.system);
+    this.#alpha = 0;
+  }
+
+  stepPreview(count = 1, maxWidth?: number, maxHeight?: number) {
+    this.#stop();
+    const replaying = this.#game.replaying;
+    return this.#queue(async () => {
+      if (replaying && !this.#game.replaying) throw Error("The queued replay has already finished");
+      const picture = await preview(
+        this.surface,
+        this.#draw,
+        this.resources,
+        maxWidth,
+        maxHeight,
+        () => this.#advance(count),
+      );
+      return { ...picture, tick: this.tick, frame: this.surface.inspect().frame };
+    }, "step");
+  }
+
   step(count = 1) {
     this.#stop();
     const replaying = this.#game.replaying;
     return this.#queue(async () => {
       // A previous queued step may already have completed this tape.
       if (replaying && !this.#game.replaying) return this.#game.inspect();
-      await this.#game.step(count, this.#trace.current?.system);
-      this.#alpha = 0;
+      await this.#advance(count);
       this.surface.frame(this.#draw);
       return this.#game.inspect();
     }, "step");

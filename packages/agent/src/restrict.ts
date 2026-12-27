@@ -1,10 +1,11 @@
-import type { Operation, Permission } from "./catalog.ts";
+import { authorized, type Operation, type Permission } from "./catalog.ts";
 import type { McpAgent } from "./mcp.ts";
 import { failure, success } from "./result.ts";
 
 export function restrict(agent: McpAgent, grants: readonly Permission[]): McpAgent {
   const allowed = new Set(grants);
-  const permitted = (entry: Pick<Operation, "permission">) => allowed.has(entry.permission);
+  const permitted = (entry: Pick<Operation, "permission" | "requires">) =>
+    authorized(allowed, entry);
   async function describe(id: string) {
     const result = await agent.describe(id);
     if (!result.ok) return result;
@@ -20,7 +21,7 @@ export function restrict(agent: McpAgent, grants: readonly Permission[]): McpAge
   }
   async function search(input: Parameters<McpAgent["search"]>[0] = {}) {
     const limit = input.limit ?? 10;
-    const items: Pick<Operation, "id" | "summary" | "permission">[] = [];
+    const items: Pick<Operation, "id" | "summary" | "permission" | "requires">[] = [];
     let options = input;
     while (true) {
       const result = await agent.search(options);

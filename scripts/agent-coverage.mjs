@@ -75,8 +75,10 @@ async function discover(ask, query) {
 
 async function restricted(ask, entries, flags, query) {
   const { entries: visible } = await discover(ask, query);
-  const allowed = [...entries].filter(
-    ([, op]) => op.permission === "read" || flags.includes(`--${op.permission}`),
+  const allowed = [...entries].filter(([, op]) =>
+    [op.permission, ...(op.requires ?? [])].every(
+      (grant) => grant === "read" || flags.includes(`--${grant}`),
+    ),
   );
   assert.deepEqual([...visible], allowed);
   for (const id of entries.keys()) {
@@ -494,6 +496,11 @@ async function diagnostics({ read, write, debug }, mode) {
     (await debug("debug.history")).some((row) => row.id === "gpu.inspect" && row.code === "OK"),
   );
   assert.equal((await read("game.status")).tick, 16);
+  const next = await write("game.stepPreview", { count: 2, maxWidth: 96, maxHeight: 72 });
+  assert.ok(
+    next.mimeType === "image/png" && next.tick === 18 && next.width <= 96 && next.height <= 72,
+  );
+  assert.equal((await debug("gpu.inspect")).frame, next.frame);
   assert.equal((await write("resources.trim")).errors, 0);
   return frame.gpuPasses.length;
 }
@@ -546,6 +553,10 @@ async function audit(name, manifest, shared) {
     read: count("read"),
     write: count("write"),
     debug: count("debug"),
+    paired: [...entries.values()].filter((op) => {
+      const grants = [op.permission, ...(op.requires ?? [])];
+      return grants.includes("debug") && grants.includes("write");
+    }).length,
     discovered: full.discovered,
     described: entries.size,
     exercised: exercised.size,

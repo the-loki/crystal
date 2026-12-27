@@ -129,7 +129,8 @@ test("Every scene operation is discoverable, authorized and exercised, including
   for (const row of report.scenes) {
     assert.equal(row.discovered, row.described);
     assert.equal(row.described, row.exercised);
-    assert.equal(row.denied, 2 * (row.debug + row.write));
+    assert.ok(row.paired >= 1);
+    assert.equal(row.denied, 2 * (row.debug + row.write) + row.paired);
     assert.equal(row.playbackTicks, 16);
     assert.ok(row.firstBytes > row.repeatBytes && row.repeatBytes > 0);
   }

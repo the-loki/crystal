@@ -34,6 +34,7 @@ unload();
 
 - `install` 将一组操作一次性发布。ID 用英文字母开头，后续允许英文字母、数字和 `._:/-`，总长至多 128。摘要至多 512 个 UTF-16 码元。重名、无效描述或不支持的参数结构会在发布前抛错。卸载函数可重复调用，已开始的处理器仍会执行完毕。
 - `connect` 拷贝权限列表。按需分别授予 `read`、`write`、`debug`、`external`，各项独立。只把连接交给调用者。未授权操作与未注册操作统一返回 `NOT_FOUND`。本包信任宿主安装的代码，无法隔离同一进程内的第三方脚本。宿主负责身份、场景和对象授权、敏感操作确认、限流以及结果脱敏。
+- 需要多种授权的操作保留主要的 `permission` 并声明 `requires`。例如 `permission: "write", requires: ["debug"]` 表示两者都要有。搜索、描述和执行都采用同一个判断，包括本地目录、开发连接和权限受限的页面桥。附加权限不能重复，安装后修改原数组不会改变目录。
 - `search({ query, limit, cursor })` 对 ID 和摘要进行不区分大小写的子串匹配，按 ID 排序。无参数即可遍历，默认每页 10 项，上限 50。后续请求重复查询，将 `value.nextCursor` 原样传入 `cursor`。遇到 `STALE_CURSOR` 从首页重查。
 - `describe(id)` 返回摘要、权限、输入结构和目录版本。建议传入该版本执行 `invoke(id, args, revision)`，避免热替换后调用同名处理器。遇到 `STALE_REVISION` 先重新查看契约。目录版本只反映模块注册变化，场景的并发编辑条件由操作自身校验。
 
@@ -195,6 +196,16 @@ node --conditions=crystal scripts/agent.mjs tidelight
 `createMcpHandler` 和 `serveStdio` 也接受异步的 `McpAgent` 实现。PNG 结果使用 [MCP 图像内容块](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#image-content)。图片数据只出现在 `content` 内 `type: "image"` 的块中。文本块和 `structuredContent` 都保留尺寸、类型和 MIME 信息，避免重复传输 Base64。
 
 从仓库根目录运行 `node --conditions=crystal --test scripts/agent.browser.mjs` 可验证真实子进程、独立权限、PNG 尺寸、模拟步和退出清理。
+
+### 检查一次真实的运动
+
+连续调用 `game.step` 和 `gpu.preview` 会绘制两次。同一时刻重绘时，物体在前后两帧可能已没有位移。如果要比较运动矢量、抖动或时域历史，给同一连接授予 `write` 和 `debug`，调用 `crystal.invoke` 并传入以下内容。
+
+```json
+{ "id": "game.stepPreview", "args": { "count": 1, "maxWidth": 960, "maxHeight": 540 } }
+```
+
+引擎暂停实时循环，推进输入的固定步数，再从这一次绘制中返回 PNG、模拟步 `tick` 和呈现帧号 `frame`。步数范围为 1 至 600，默认一步。宽高上限各 1 至 1,024，默认均为 640，保持纵横比且不放大。可以从代码调用 `await engine.stepPreview(1, 960, 540)`。采集预算在推进前预留。如果模拟已经执行，后面的绘制或编码失败不会回滚世界。失败后先通过 `game.status` 核对进度。
 
 ## 让智能体录制和重放
 

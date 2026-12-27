@@ -9,6 +9,8 @@ interface Summary {
   id: string;
   summary: string;
   permission: Permission;
+  /** Extra grants needed in addition to the primary permission. */
+  requires?: readonly Permission[];
 }
 
 export interface Operation<T extends object = object> extends Summary {
@@ -18,6 +20,17 @@ export interface Operation<T extends object = object> extends Summary {
 
 export function operation<T extends object>(spec: Operation<T>): Operation {
   return spec;
+}
+
+export function authorized(
+  grants: ReadonlySet<Permission>,
+  { permission, requires }: Pick<Operation, "permission" | "requires">,
+) {
+  if (!grants.has(permission)) return false;
+  if (requires === undefined) return true;
+  if (!Array.isArray(requires)) return false;
+  for (const extra of requires) if (!grants.has(extra)) return false;
+  return true;
 }
 
 function checked(entry: Operation): Operation {
@@ -41,8 +54,17 @@ function missing() {
   return failure("NOT_FOUND", "Operation unavailable.");
 }
 
-function summary({ id, summary, permission }: Operation): Summary {
-  return { id, summary, permission };
+function summary({ id, summary, permission, requires }: Operation): Summary {
+  if (requires === undefined) return { id, summary, permission };
+  if (!Array.isArray(requires) || requires.length >= permissions.length)
+    throw TypeError("Invalid additional permissions");
+  const extra = [...requires];
+  if (
+    new Set([permission, ...extra]).size !== extra.length + 1 ||
+    !extra.every((p) => permissions.includes(p))
+  )
+    throw TypeError("Invalid additional permissions");
+  return { id, summary, permission, requires: extra };
 }
 
 interface Search {
@@ -83,7 +105,7 @@ function search(
   const items: Summary[] = [];
   for (let index = start; index < entries.length; index++) {
     const entry = entries[index];
-    if (!permissions.has(entry.permission)) continue;
+    if (!authorized(permissions, entry)) continue;
     if (!`${entry.id} ${entry.summary}`.toLowerCase().includes(term)) continue;
     if (items.length === limit) return success({ revision, items, nextCursor: key(index) });
     items.push(summary(entry));
@@ -186,7 +208,7 @@ export class Catalog {
 
   connect(grants: readonly Permission[] = []) {
     const permissions = new Set(grants);
-    const accessible = (entry: Operation) => permissions.has(entry.permission);
+    const accessible = (entry: Operation) => authorized(permissions, entry);
     const lookup = (id: string) => {
       const entry = this.#operations.get(id);
       return entry && accessible(entry) ? entry : undefined;

@@ -340,3 +340,53 @@ test("A command list accepts only complete, independently checked schema variant
     /Invalid/,
   );
 });
+
+test("A combined operation is hidden at every boundary unless all grants are present", async () => {
+  const { restrict } = await import("../src/restrict.ts");
+  const catalog = new Catalog();
+  let runs = 0;
+  const grants = ["debug"] as "debug"[];
+  const action = operation({
+    id: "viewport.advance",
+    summary: "Return the new view",
+    permission: "write",
+    requires: grants,
+    input: s.object({}),
+    run: () => ++runs,
+  });
+  catalog.install([action]);
+  grants.length = 0;
+  const admin = catalog.connect(["read", "write", "debug"]);
+  const result = admin.describe(action.id);
+  assert.ok(result.ok);
+  assert.deepEqual(result.value.requires, ["debug"]);
+  (result.value.requires as string[]).length = 0;
+  const found = admin.search();
+  assert.ok(found.ok);
+  assert.deepEqual(found.value.items[0].requires, ["debug"]);
+  for (const permissions of [["debug"], ["read", "write"], ["read", "debug"], []] as const) {
+    for (const client of [catalog.connect(permissions), restrict(admin, permissions)]) {
+      const search = await client.search();
+      assert.ok(search.ok && !search.value.items.length);
+      assert.ok(!(await client.describe(action.id)).ok);
+      assert.ok(!(await client.invoke(action.id)).ok);
+    }
+  }
+  assert.equal(runs, 0);
+  assert.ok((await restrict(admin, ["write", "debug"]).invoke(action.id)).ok);
+  assert.equal(runs, 1);
+});
+
+test("Malformed secondary grants fail during installation", () => {
+  for (const requires of [["debug", "debug"], ["write"], ["nobody"], "write", null]) {
+    const catalog = new Catalog();
+    const op = operation({
+      id: "invalid",
+      summary: "Invalid permission",
+      permission: "write",
+      input: s.object({}),
+      run: () => true,
+    });
+    assert.throws(() => catalog.install([Object.assign(op, { requires })]), TypeError);
+  }
+});
