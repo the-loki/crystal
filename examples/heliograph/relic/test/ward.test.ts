@@ -1,8 +1,35 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { assertDistinctFaces } from "../../test/faces.ts";
 import { relicColliders, relicSites } from "../index.ts";
+import { blocks } from "../plots.ts";
 import { world } from "../yard.ts";
 import { field, gap, heightAt } from "./field.ts";
+
+test("adjoining high street parcels leave clearance between the projecting floor slabs", () => {
+  const lots = blocks(heightAt);
+  for (const [i, a] of lots.entries())
+    for (const b of lots.slice(0, i)) {
+      const dx = Math.abs(a.u - b.u) - (a.w + b.w) * 0.5;
+      const dz = Math.abs(a.v - b.v) - (a.d + b.d) * 0.5;
+      assert.ok(Math.max(dx, dz) > 5, `intersecting lots at ${a.u}, ${a.v} and ${b.u}, ${b.v}`);
+    }
+});
+test("front and side glazing return at different heights", () => {
+  const { city, meshes, paints } = field();
+  try {
+    const eye = relicSites[2].position;
+    const storey = city
+      .update(eye, 12, 1, eye, 0)
+      .find((r) => r.pbr && paints.get(r.pbr) === 2103 && r.instances.length > 500);
+    assert.ok(storey);
+    const mesh = meshes.get(storey.mesh);
+    assert.ok(mesh);
+    assertDistinctFaces(mesh, 1, "all");
+  } finally {
+    city.destroy();
+  }
+});
 
 test("the transfer station separates the incline and the crown above the high street", () => {
   const hulls = relicColliders(heightAt);

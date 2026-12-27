@@ -65,7 +65,7 @@ function pier(p: Parts, s: number) {
     );
   }
   for (let i = 0; i <= 18; i++) {
-    p.block([s * (91 + 5 * i), 49.9, 127.4], [0.31, 4.4, 0.41], ochre);
+    p.block([s * (91 + 5 * i), 49.9, 127.4], [0.31, 4.31, 0.41], ochre);
   }
   for (const y of [49.3, 51.97])
     p.line(

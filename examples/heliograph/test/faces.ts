@@ -53,8 +53,12 @@ function area(a: Face, b: Face) {
   return sum / 2;
 }
 
-/** Check differently painted triangles in one local mesh, measured in square metres. */
-export function assertDistinctFaces({ vertices: v, indices }: MeshData, minimumArea = 1) {
+/** Measure overlap in square metres. Repeated paint can also be checked on a single prop. */
+export function assertDistinctFaces(
+  { vertices: v, indices }: MeshData,
+  minimumArea = 1,
+  paint: "different" | "all" = "different",
+) {
   const faces: Face[] = [];
   const at = (k: number): Vec3 => [v[k], v[k + 1], v[k + 2]];
   for (let i = 0; i < indices.length; i += 3) {
@@ -81,7 +85,8 @@ export function assertDistinctFaces({ vertices: v, indices }: MeshData, minimumA
       if (b.right + tolerance < a.left) continue;
       active[count++] = b;
       if (dot(a.normal, b.normal) < 0.99999998) continue;
-      if (a.color.every((x, k) => Math.abs(x - b.color[k]) < 0.01)) continue;
+      if (paint === "different" && a.color.every((x, k) => Math.abs(x - b.color[k]) < 0.01))
+        continue;
       if (b.points.some((p) => Math.abs(dot(a.normal, delta(p, a.points[0]))) > tolerance))
         continue;
       const overlap = area(a, b);

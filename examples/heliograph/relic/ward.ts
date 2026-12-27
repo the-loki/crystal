@@ -58,7 +58,7 @@ export function settlement(heightAt: HeightAt, add: Build) {
 function floor() {
   const f = new Frame();
   f.block([0, 2.8, 0], [55, 2.87, 37.42], blackglass);
-  f.block([0, 2.8, 0], [65.3, 2.87, 28], blackglass);
+  f.block([0, 2.8, 0], [65.3, 2.55, 28], blackglass);
   f.block([0, 0.33, 0], [65.5, 0.5, 38.3], cement);
   return f.finish();
 }
