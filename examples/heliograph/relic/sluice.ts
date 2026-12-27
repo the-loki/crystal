@@ -159,7 +159,8 @@ function trafficLights(yard: Yard) {
   const f = new Frame();
   f.block([0, 0, 0], [20, 5, 2.31], iron);
   for (const x of [-7, 7]) f.block([x, -1.2, 4.91], [2.7, 3.2, 9], ash);
-  for (const i of [-1, 0, 1]) f.block([i * 6, 0, 0], [4.21, 2.15, 2.76], melt);
+  const glass = new Frame();
+  for (const i of [-1, 0, 1]) glass.block([i * 6, 0, 0], [4.21, 2.15, 2.76], melt);
   const markers = [];
   for (const x of [-103, -43, 13, 77, 138, 202, 245]) {
     for (const d of sides) {
@@ -169,12 +170,14 @@ function trafficLights(yard: Yard) {
   }
   for (const x of [-77, 13, 103, 193])
     for (const d of sides) yard.lamp([x, 110, 73 + d * 27], warm, 105);
-  const row = yard.add(f.finish(), markers, 2107);
+  yard.add(f.finish(), markers).castShadow = false;
+  const row = yard.add(glass.finish(), markers, 2107);
   row.castShadow = false;
   yard.animate((time, active, _craft, darkness) => {
     for (const [i, item] of row.instances.entries()) {
       const t = Math.floor(i * 0.5) * 1.45;
-      item.emissive = darkness * 0.18 + active * (0.43 + 0.33 * Math.sin(time * 3 + t));
+      item.emissive =
+        0.37 + 5.32 * (darkness * 0.18 + active * (0.43 + 0.33 * Math.sin(time * 3 + t)));
     }
     row.revision++;
   });

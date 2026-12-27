@@ -50,3 +50,24 @@ test("the flood gates guide a night flight and relinquish their local light budg
   }
   assert.equal(city.lights().length, 0);
 });
+test("local reflection capture sees only backlit enamel and marker glass as emissive", () => {
+  const { city, meshes } = field();
+  try {
+    const p = relicSites[1].position;
+    let fixtures = 0;
+    for (const row of city.update(p, 14.88, 0.91, p, 1)) {
+      const count = row.instances.filter((i) => (i.emissive ?? 0) > 0).length;
+      if (!count) continue;
+      fixtures += count;
+      const v = meshes.get(row.mesh)?.vertices;
+      assert.ok(v);
+      for (let i = 11; i < v.length; i += 12) {
+        const tag = Math.round(10 * v[i]);
+        assert.ok(tag === 3 || tag === 5, "non-emissive housing entered a probe as a lamp");
+      }
+    }
+    assert.ok(fixtures > 20);
+  } finally {
+    city.destroy();
+  }
+});

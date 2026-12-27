@@ -143,7 +143,7 @@ if(materialVariant()>=2100u&&materialVariant()<2200u){
    s.emission=vec3f(.87,.36,.178)*(.009+.02*lamp)*(1.-missing);
  }
  if(tag==5.){
-   s.emission=f.color.rgb*select(4.,.37+5.32*f.material.z,materialVariant()==2107u);
+   s.emission=f.color.rgb*select(4.,f.material.z,materialVariant()==2107u);
  }
  return s;
 }

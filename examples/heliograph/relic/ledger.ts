@@ -50,7 +50,8 @@ const station = [
 ];
 const number = [lettering[0], lettering[4]];
 
-function stencil(f: Frame, lines: number[][][], x: number, y: number, k: number) {
+function stencil(lines: number[][][], x: number, y: number, k: number) {
+  const f = new Frame();
   let index = 0;
   for (const [n, glyph] of lines.entries()) {
     const origin = ((lines.length - 1) * 4.7 + 3 - n * 9.4) * k;
@@ -73,6 +74,7 @@ function stencil(f: Frame, lines: number[][][], x: number, y: number, k: number)
       }
     }
   }
+  return f.finish();
 }
 
 export function signs(add: Build) {
@@ -91,7 +93,6 @@ function name() {
     for (const z of [101, 109, 117])
       f.beam([8, -11, d * (z + 1)], [8, 11, d * (z - 5)], 3.11, 3.62, ochre);
   }
-  stencil(f, station, 7.26, 0, 2.31);
   return f.finish();
 }
 function plaque() {
@@ -100,7 +101,6 @@ function plaque() {
   f.block([4.62, 29, 0], [1.67, 10, 56], ore);
   f.block([4.62, -27, 0], [1.71, 12, 57], jade);
   for (const z of [-13, -5, 3, 11]) f.beam([5.6, -33, z], [5.6, -22, z + 5], 1.22, 4, ochre);
-  stencil(f, number, 4.91, 2, 3.13);
   return f.finish();
 }
 function plate() {
@@ -111,7 +111,6 @@ function plate() {
     for (const z of [17, 23]) {
       f.beam([2.34, -8, d * (z + 3)], [2.34, 8, d * (z - 2)], 2.2, 3.12, ochre);
     }
-  stencil(f, number, 2.95, 0, 1.67);
   return f.finish();
 }
 
@@ -127,10 +126,16 @@ export function ledger(yard: Yard) {
     yard.lamp([x + 62 * d, 591, -30], ice, 139);
     yard.lamp([x - 35 * d, 507, 0], pearl, 127);
   }
+  const names = [model(217, 615, 10), model(-105, 615, 10, Math.PI)];
+  const plates = [model(235, 151, 73), model(-128, 151, 73, Math.PI)];
+  // Reflection capture applies emissive gain to an entire instance.
+  yard.add(name(), names);
+  yard.add(plaque(), tags);
+  yard.add(plate(), plates);
   const rows = [
-    yard.add(name(), [model(217, 615, 10), model(-105, 615, 10, Math.PI)], 2108),
-    yard.add(plaque(), tags, 2108),
-    yard.add(plate(), [model(235, 151, 73), model(-128, 151, 73, Math.PI)], 2108),
+    yard.add(stencil(station, 7.26, 0, 2.31), names, 2108),
+    yard.add(stencil(number, 4.91, 2, 3.13), tags, 2108),
+    yard.add(stencil(number, 2.95, 0, 1.67), plates, 2108),
   ];
   yard.animate((_time, active, _craft, darkness) => {
     const light = 0.027 + darkness * (0.087 + 0.145 * active);
