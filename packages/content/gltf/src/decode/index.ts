@@ -1,7 +1,7 @@
 import { Memory } from "@crystal/resources";
+import { check } from "../check.ts";
 import { playback } from "./animation.ts";
 import {
-  check,
   type Document,
   entry,
   list,

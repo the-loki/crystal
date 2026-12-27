@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { loadGLB, parseGLB } from "@crystal/gltf";
+import type { DynamicMesh, MeshData } from "@crystal/renderer";
 import { Memory } from "@crystal/resources";
-import { parseGLB } from "../src/index.ts";
 import { rig } from "./rig.ts";
 
 test("Skin palettes use joint world transforms in bind order and omit the mesh node transform", () => {
@@ -129,9 +130,6 @@ test("Malformed rigs and weights release decoded data and reject invalid hierarc
   }
 });
 
-import type { DynamicMesh, MeshData } from "@crystal/renderer";
-import { loadGLB } from "../src/index.ts";
-
 function upload(memory: Memory) {
   let vertices = new Float32Array(),
     writes = 0,
@@ -189,6 +187,38 @@ test("CPU skinning moves weighted vertices exactly once, shares shaded instances
   assert.equal(memory.status().ram.used, used);
   model.destroy();
   model.destroy();
+  assert.equal(state().destroyed, 1);
+  assert.equal(memory.status().count, 0);
+});
+
+test("A custom skin backend receives changed poses and releases its shared mesh once", async () => {
+  const memory = new Memory();
+  const { options, state } = upload(memory);
+  const f = rig();
+  f.primitives.push({ ...f.primitives[0] });
+  const offsets: number[] = [];
+  const model = await loadGLB(f.build(), {
+    ...options,
+    skinning(bind, { rig }, { createMesh }) {
+      const mesh = createMesh(bind);
+      return {
+        mesh,
+        update() {
+          offsets.push(rig.palette[28]);
+        },
+        destroy: () => mesh.destroy(),
+      };
+    },
+  });
+  model.sample(0, 1);
+  model.sample(0, 1);
+  model.reset();
+  assert.equal(offsets.length, 2);
+  assert.ok(Math.abs(offsets[0] - 0.8) < 1e-6);
+  assert.equal(offsets[1], 0);
+  model.destroy();
+  model.destroy();
+  assert.equal(state().creates, 1);
   assert.equal(state().destroyed, 1);
   assert.equal(memory.status().count, 0);
 });

@@ -1,10 +1,10 @@
 import type { Optional } from "@crystal/core";
 import type { DynamicMesh, MeshData } from "@crystal/renderer";
+import { check } from "../check.ts";
+import type { Rig, SkinData } from "../decode/skin.ts";
+import type { SkinBackend } from "./backend.ts";
 import { jointBounds, poseBounds } from "./bounds.ts";
-import type { SkinBackend } from "./deform.ts";
-import { check } from "./document.ts";
 import { pipeline } from "./shader.ts";
-import type { Rig, SkinData } from "./skin.ts";
 
 function pack(source: GPUBuffer, { vertices, tangents }: MeshData, { joints, weights }: SkinData) {
   const mapped = source.getMappedRange();

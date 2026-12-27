@@ -1,14 +1,7 @@
 import type { Optional } from "@crystal/core";
+import { check } from "../check.ts";
 import { accessor } from "./accessor.ts";
-import {
-  check,
-  type Document,
-  entry,
-  index,
-  list,
-  type RecordData,
-  type Storage,
-} from "./document.ts";
+import { type Document, entry, index, list, type RecordData, type Storage } from "./document.ts";
 import type { Tree } from "./nodes.ts";
 
 export interface Rig {

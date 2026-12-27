@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { transform } from "@crystal/geometry";
-import { jointBounds, poseBounds } from "../src/bounds.ts";
-import { deform } from "../src/deform.ts";
-import { parseGLB } from "../src/index.ts";
+import { parseGLB } from "@crystal/gltf";
+import { jointBounds, poseBounds } from "../src/skinning/bounds.ts";
+import { deform } from "../src/skinning/cpu.ts";
 import { rig } from "./rig.ts";
 
 test("Per-joint bounds contain every weighted vertex under shear, mirrored scale and large translations", () => {

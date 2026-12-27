@@ -1,7 +1,7 @@
 import type { Optional } from "@crystal/core";
 import { multiply, type Quat, transform, type Vec3 } from "@crystal/math";
+import { check } from "../check.ts";
 import {
-  check,
   type Document,
   entry,
   index,

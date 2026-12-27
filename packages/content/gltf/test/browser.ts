@@ -1,8 +1,8 @@
 /// <reference lib="es2025.float16" />
 import { lookAt, multiply, orthographic } from "@crystal/geometry";
+import { loadGLB } from "@crystal/gltf";
 import { Renderer } from "@crystal/renderer";
 import { Memory } from "@crystal/resources";
-import { loadGLB } from "../src/index.ts";
 import { fixture } from "./fixture.ts";
 
 function verify(ok: unknown, label: string): asserts ok {

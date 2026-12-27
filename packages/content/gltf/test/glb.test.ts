@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { parseGLB } from "@crystal/gltf";
 import { BudgetError, Memory } from "@crystal/resources";
-import { parseGLB } from "../src/index.ts";
 import { fixture } from "./fixture.ts";
 
 test("Shared interleaved primitives preserve normalized colors, UVs, material and node transforms", () => {

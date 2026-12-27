@@ -1,8 +1,8 @@
 import type { Optional } from "@crystal/core";
 import type { MeshData } from "@crystal/renderer";
+import { check } from "../check.ts";
 import { accessor } from "./accessor.ts";
 import {
-  check,
   type Document,
   object,
   optional,
