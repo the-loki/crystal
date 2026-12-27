@@ -589,3 +589,44 @@ export async function checkCustomFootprint(device: GPUDevice) {
     await dispose();
   }
 }
+
+export async function transparentOrder(device: GPUDevice) {
+  const { renderer, draw, batch, mesh, dispose } = setup(
+    device,
+    "s.emission=s.albedo;s.opacity=.5;",
+  );
+  const blocker = batch({});
+  blocker.occluder = true;
+  blocker.instances = [{ model: model(0, 0.85) }];
+  try {
+    for (const count of [
+      2048, 33, 63, 64, 65, 96, 97, 128, 129, 255, 256, 257, 511, 513, 8193, 16387, 1,
+    ]) {
+      const row: Batch = { mesh, transparent: true, surface: "custom", instances: [], revision: 0 };
+      const layers = [];
+      const expected = [0, 0, 0];
+      for (let i = 0; i < count; i++) {
+        const clip = i % 6 === 4 || (count > 4096 && i < count - 1000 && i % 47 !== 1);
+        const tint: [number, number, number] = [0, 0, 0];
+        tint[(i * 13 + Math.floor(i / 127)) % 3] = 1;
+        layers.push({ model: model(clip ? 5 : 0, 0.64 - (i / count) * 0.24), tint });
+        if (!clip) for (let j = 0; j < 3; j++) expected[j] = (expected[j] + tint[j]) * 0.5;
+      }
+      row.instances = layers;
+      const drawn = layers.filter((l) => l.model[12] === 0).length;
+      for (const useHierarchy of [true, false]) {
+        row.transparent = useHierarchy ? "foreground" : true;
+        const batches = useHierarchy ? [row, blocker] : [row];
+        for (let n = 0; n < 3; n++) {
+          const result = await draw(batches);
+          const stats = await renderer.readStats();
+          check(stats.occlusionLevels > 0 === useHierarchy, "Unexpected transparent culling pass");
+          check(stats.visibleByBatch[0] === drawn, "Transparent compaction lost a visible surface");
+          for (let j = 0; j < 3; j++) close(result[j], expected[j], 0.003);
+        }
+      }
+    }
+  } finally {
+    await dispose();
+  }
+}

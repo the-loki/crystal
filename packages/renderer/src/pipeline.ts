@@ -206,11 +206,20 @@ export function pipelines(
   lights?: LightPass,
 ) {
   const compute = computeLayout(device);
+  const layout = device.createPipelineLayout({ bindGroupLayouts: [compute] });
+  const module = device.createShaderModule({ label: "Cull", code: cullSource() });
   const cull = device.createComputePipeline({
     label: "Frustum culling",
-    layout: device.createPipelineLayout({ bindGroupLayouts: [compute] }),
-    compute: { module: device.createShaderModule({ label: "Cull", code: cullSource() }) },
+    layout,
+    compute: { module, entryPoint: "cull" },
   });
+  let ordered: Optional<GPUComputePipeline>;
+  const expand = () =>
+    (ordered ??= device.createComputePipeline({
+      label: "Compact transparent instances",
+      layout,
+      compute: { module, entryPoint: "expand" },
+    }));
   const mesh = (variant: Variant, source?: IndirectMesh["pull"], program = surfaceWGSL) => {
     const { functions = "", body } =
       typeof program === "function" ? program(variant) : { body: program };
@@ -317,6 +326,7 @@ export function pipelines(
     occlusion,
     motion,
     cull,
+    expand,
     surfaces,
     shadowSize: shadow.resolution ?? (shadowSize || 2048),
     shaders,

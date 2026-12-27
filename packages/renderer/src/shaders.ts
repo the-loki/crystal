@@ -1,3 +1,4 @@
+import { expandVisibility, orderedCamera, orderedVisibility } from "./ordered.ts";
 import { mappedSurface, mappedVertex, type Variant } from "./pbr.ts";
 import { surfaces } from "./surfaces.ts";
 import type { ShadowMap } from "./types.ts";
@@ -41,7 +42,7 @@ struct Draw {
 }
 struct Bounds {
   center: vec4f, // .w stores the number of active instances.
-  extent: vec4f, // .w selects both (0), camera only (-1) or sun only (1).
+  extent: vec4f, // Both (0), camera (-1), ordered camera (-2), sun (1).
 }
 @group(0) @binding(2) var<storage, read_write> visible: array<u32>;
 struct Commands {
@@ -64,15 +65,25 @@ fn inside(clip: mat4x4f) -> bool {
     && intersects(m[2]) && intersects(m[3]-m[2]);
 }
 
+fn cameraVisible(index:u32)->bool {
+  let model=instances[index].model;
+  return inside(frame.camera*model)${test ? " && survives(model)" : ""};
+}
+${orderedVisibility}
+${test ? "" : expandVisibility}
 @compute @workgroup_size(64)
 fn cull(@builtin(global_invocation_id) id: vec3u) {
-  if (id.x >= u32(bounds.center.w)) { return; }
+  let count=u32(bounds.center.w);
+  if(bounds.extent.w == ${orderedCamera}.) {
+    retain(id.x,count);
+    return;
+  }
+  if(id.x>=count){return;}
   // Even slots feed the camera. Odd slots keep off-camera shadow casters.
-  let model=instances[id.x].model;
-  if (bounds.extent.w <= 0.0 && inside(frame.camera * model)${test ? " && survives(model)" : ""}) {
+  if (bounds.extent.w <= 0.0 && cameraVisible(id.x)) {
     visible[2u*atomicAdd(&commands.draw[0].count,1u)] = id.x;
   }
-  if (frame.sun.w>0.0 && bounds.extent.w >= 0.0 && inside(frame.light*model)) {
+  if (frame.sun.w>0.0 && bounds.extent.w >= 0.0 && inside(frame.light*instances[id.x].model)) {
     visible[2u*atomicAdd(&commands.draw[1].count,1u)+1u] = id.x;
   }
 }
