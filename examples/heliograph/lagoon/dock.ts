@@ -112,12 +112,12 @@ export function bridge(place: Place, id: string, x: number, z: number, start: nu
   const unit = (start + span * 0.5) / length;
   const kit = new Parts();
   kit.block([0, 3.97, 0], [11, 2.34, span], carbon, "alloy", origin, 0.42);
-  kit.block([0, 5.12, 0], [10.3, 0.32, span], ivory);
+  kit.block([0, 5.12, 0], [10.3, 0.32, span - 0.16], ivory);
   for (const side of [-1, 1]) {
-    kit.block([side * 4.95, 5.49, 0], [0.36, 0.55, span], vermilion);
+    kit.block([side * 4.95, 5.49, 0], [0.36, 0.55, span - 0.48], vermilion);
     for (const y of [6, 6.63]) kit.block([side * 4.95, y, 0], [0.12, 0.12, span], steel, "alloy");
     kit.block([side * 5.63, 4.49, 0], [0.74, 0.74, span], copper, "alloy");
-    for (let i = -span * 0.5; i < span * 0.5; i += 3.25)
+    for (let i = -span * 0.5 + 0.3; i < span * 0.5 - 0.3; i += 3.25)
       kit.block([side * 4.95, 6, i], [0.11, 1.37, 0.11], carbon, "alloy");
   }
   for (let i = -span * 0.5 + 10; i < span * 0.5; i += 22) {

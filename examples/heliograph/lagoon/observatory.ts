@@ -68,7 +68,7 @@ function stationHouse(hub: Parts) {
     }
   }
   for (const s of [-1, 1]) {
-    hub.drum([s * 39, 3, 0], 14, 11, steel, "alloy", 12, 48);
+    hub.drum([s * 39, 3, 0], 14, 10.6, steel, "alloy", 12, 48);
     hub.drum([s * 39, 8.5, 0], 12.5, 2.7, vermilion, "enamel", 13, 48);
     hub.ring([s * 39, 9.96, 0], 11.8, 0.26, cyan, "lamp");
   }

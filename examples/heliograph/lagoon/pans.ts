@@ -93,7 +93,8 @@ function cell(
     if (i === 0 || i === 3) {
       const pipe = Array.from({ length: 8 }, (_, index) => lane(index / 7, 2.74));
       pans.line(pipe, 0.47, copper);
-      for (const j of [0, 3, 6]) {
+      // The preceding cell already owns the support at a shared corner.
+      for (let j = i === 0 && !left ? 3 : 0; j <= 6; j += 3) {
         const [x, , z] = pipe[j];
         pans.block([x, 2.91, z], [2.4, 1.62, 2.3], steel, "alloy");
         pans.block([x, 3.79, z], [2.5, 0.28, 2.44], ochre);

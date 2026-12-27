@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { transformPoint } from "@crystal/geometry";
-import type { MaterialOptions, Mesh, MeshData } from "@crystal/renderer";
+import { type MeshPart, merge, transformPoint } from "@crystal/geometry";
+import type { Instance, MaterialOptions, Mesh, MeshData } from "@crystal/renderer";
+import { assertDistinctFaces } from "../../test/faces.ts";
 import { createLagoon, lagoonSite } from "../index.ts";
 
 function recorder(failAt = Infinity) {
@@ -34,6 +35,26 @@ function recorder(failAt = Infinity) {
 }
 const water = () => -24;
 const eye = [4560, 60, 3040] as const;
+
+test("The lagoon keeps the observation dome, wheel blades and works glazing at distinct depths", () => {
+  const port = recorder(),
+    lagoon = createLagoon(port, water);
+  try {
+    const structures = new Map<Instance["model"], MeshPart[]>();
+    for (const { mesh, instances } of lagoon.update(eye, 2, 0, eye)) {
+      if (mesh === lagoon.water.mesh) continue;
+      const data = port.meshes.get(mesh);
+      assert.ok(data);
+      const { model } = instances[0];
+      const parts = structures.get(model) ?? [];
+      parts.push({ mesh: data });
+      structures.set(model, parts);
+    }
+    for (const parts of structures.values()) assertDistinctFaces(merge(parts), 0.1);
+  } finally {
+    lagoon.destroy();
+  }
+});
 
 test("the tide observatory leaves a clear flight cylinder over the receiver", () => {
   const port = recorder(),
