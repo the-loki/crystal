@@ -124,6 +124,12 @@ function foot(height: HeightAt, x: number, z: number, w: number, d: number, yaw:
   return bottom - 15;
 }
 
+function inChannel(x: number, z: number, radius: number) {
+  const across = c * (x - 4610) - s * (z - 5020);
+  const along = s * (x - 4610) + c * (z - 5020);
+  return Math.abs(across) < 65 + radius * 1.6 && Math.abs(along) < 330 + radius;
+}
+
 function outliers(heightAt: HeightAt) {
   const random = randomStream(0x43617370);
   const result: Stack[] = [];
@@ -139,7 +145,9 @@ function outliers(heightAt: HeightAt) {
       const top = bed + (y - bed) * (j < 3 ? 0.25 + random() * 0.39 : 0.037 + random() * 0.16);
       if (top < heightAt(a, b) + 3) continue;
       const scale = 0.12 + 0.28 * random();
-      result.push([a, b, top, w * scale, d * scale, yaw + 0.51 * (random() - 0.5)]);
+      const turn = yaw + 0.51 * (random() - 0.5);
+      if (!inChannel(a, b, Math.max(w, d) * scale))
+        result.push([a, b, top, w * scale, d * scale, turn]);
     }
   }
   return result;
@@ -160,8 +168,7 @@ function tideLine(heightAt: HeightAt) {
         const v = Math.sin(a) * d * reach + span * (random() - 0.5) * 2;
         const x = cx + Math.cos(yaw) * u + Math.sin(yaw) * v;
         const z = cz + Math.cos(yaw) * v - Math.sin(yaw) * u;
-        const across = c * (x - 4610) - s * (z - 5020);
-        if (Math.abs(across) < 65 + scale * 1.6 && Math.abs(z - 5020) < 445) continue;
+        if (inChannel(x, z, scale)) continue;
         if (heightAt(x, z) > 0 || scale < 1.5) continue;
         pieces.push({
           x,

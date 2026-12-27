@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { transformPoint } from "@crystal/geometry";
 import { stationHulls } from "../stations.ts";
-import { arch, formations, sandstoneHulls, shoals } from "../terrain/sandstone.ts";
+import { arch, formations, heading, sandstoneHulls, shoals } from "../terrain/sandstone.ts";
 import { heightAt } from "../traffic/test/field.ts";
 
 test("shoals surround the stone feet and preserve the channel and distant elevations", () => {
@@ -35,6 +35,25 @@ test("the rock arch leaves a flyable passage between two solid shores", () => {
     for (let v = -330; v <= 330; v += 10)
       for (const y of [8, 65, 105]) assert.ok(!solid(u, y, v), `${u} ${y} ${v}`);
   assert.ok(solid(-208, 64, 0) && solid(208, 64, 0) && solid(0, 208, 0));
+});
+
+test("the visible passage has wingtip clearance beside the collision corridor", () => {
+  for (const { mesh, instances } of formations(heightAt)) {
+    const v = mesh.vertices;
+    for (const { model } of instances) {
+      if (Math.hypot(model[12] - 4610, model[14] - 5020) > 710) continue;
+      for (let i = 0; i < v.length; i += 12) {
+        const [x, y, z] = transformPoint(model, [v[i], v[i + 1], v[i + 2]]);
+        if (y < 0 || y > 109) continue;
+        const dx = x - 4610,
+          dz = z - 5020;
+        const u = Math.cos(heading) * dx - Math.sin(heading) * dz;
+        const along = Math.sin(heading) * dx + Math.cos(heading) * dz;
+        if (Math.abs(along) < 330 && Math.abs(u) < 64)
+          assert.fail(`channel encroachment at ${[u, y, along]}`);
+      }
+    }
+  }
 });
 
 test("all open sandstone rims sit inside the terrain or below water", () => {
