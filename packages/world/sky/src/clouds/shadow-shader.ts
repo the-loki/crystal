@@ -1,5 +1,6 @@
-import { medium } from "../atmosphere/medium.ts";
-import { cloudy } from "./panorama.ts";
+import { weather } from "../atmosphere/weather.ts";
+import { cloudDensity, cloudField } from "./density.ts";
+import { stormShape } from "./storm.ts";
 
 const projection = /* wgsl */ `
 struct CloudProjection {
@@ -10,8 +11,10 @@ struct CloudProjection {
 `;
 
 export const integrateShadows =
-  medium +
-  cloudy +
+  weather +
+  cloudField +
+  stormShape +
+  cloudDensity +
   projection +
   /* wgsl */ `
 @group(0) @binding(0) var<uniform> weather:Weather;

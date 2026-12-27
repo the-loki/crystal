@@ -73,11 +73,21 @@ test("Standalone cloud layers omit the solar corona and atmospheric scattering p
   );
   for (const path of programs) assert.ok(base.sources.includes(path), path);
   assert.ok(!base.sources.includes(`${folder}/src/clouds/shadows.ts`));
+  const density = `${folder}/src/clouds/density.ts`;
+  assert.ok(base.sources.includes(density));
   for (const [entry, symbol] of [
     ["/shadows", "CloudShadows"],
     ["/aerial", "AerialClouds"],
   ]) {
     const layer = await sky(entry, symbol);
+    assert.ok(layer.sources.includes(density), symbol);
+    if (entry === "/shadows") {
+      for (const part of ["clouds/panorama", "clouds/cirrus", "atmosphere/medium"])
+        assert.ok(
+          !layer.sources.includes(`${folder}/src/${part}.ts`),
+          `${symbol} includes ${part}`,
+        );
+    }
     for (const path of programs)
       assert.ok(!layer.sources.includes(path), `${symbol} includes ${path}`);
   }
