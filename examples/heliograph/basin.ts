@@ -26,6 +26,7 @@ import { inspectionOperations } from "@crystal/view/agent";
 import { virtualTextureOperations } from "@crystal/virtual-texture/agent";
 import { rainRipplesWGSL, waterWGSL } from "@crystal/water";
 import { clear } from "./atmosphere.ts";
+import { createCockpit, type Instruments } from "./cockpit/index.ts";
 import { type Controls, craftSurfaceWGSL, createCraft } from "./craft/index.ts";
 import { createFlora, floraSurfaceWGSL } from "./flora/index.ts";
 import { grid, indirect } from "./lighting.ts";
@@ -56,6 +57,7 @@ export interface Observation extends Pick<Frame, "camera" | "resetHistory"> {
   sky?: SkyOptions;
   craft?: Surveyor;
   onboard?: boolean;
+  cockpit?: Pick<Instruments, "flight" | "target">;
 }
 interface Options {
   world: World;
@@ -275,6 +277,8 @@ export function createBasin(
       operations,
     } = await loadBasin(surface, memory, options, scope);
     const { heightAt } = ground;
+    let cockpit: Optional<ReturnType<typeof createCockpit>>;
+    let seated = false;
     let displayed: readonly Batch[] = [];
     let observer: Optional<{
       position: Vec3;
@@ -308,6 +312,8 @@ export function createBasin(
         readings: shot.readings ?? {},
         wind: waveWind(region, time),
       });
+      if (shot.cockpit && !cockpit) cockpit = scope.own(createCockpit(renderer));
+      seated = !!shot.cockpit;
       const batches = [
         ...ground.update(frame, eye),
         ...rocks.update(eye),
@@ -316,6 +322,15 @@ export function createBasin(
         ...(bolts?.update(eye, time, region.rain) ?? []),
         ...wake.update(eye, time, shot.onboard ? undefined : pose, shot.resetHistory),
         ...(pose && !shot.onboard ? craft.batches : []),
+        ...(cockpit && shot.cockpit
+          ? cockpit.update({
+              ...shot.cockpit,
+              eye,
+              time,
+              scan: active,
+              darkness: Math.max(eclipse, darkness),
+            })
+          : []),
         ...(rain?.update(frame, eye, time, region.rain, pose?.velocity) ?? []),
       ];
       const flash = bolts?.cloud();
@@ -388,6 +403,7 @@ export function createBasin(
         clouds: clouds.inspect(),
         ...(stage.cloudShadows && { skyShadow: stage.cloudShadows.inspect() }),
         lights: stage.lights.count,
+        ...(cockpit && { cockpit: { ...cockpit.inspect(), visible: seated } }),
       };
     }
     return {

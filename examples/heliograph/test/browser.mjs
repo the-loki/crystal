@@ -161,10 +161,21 @@ export async function verify(page) {
   await call("survey.input", { action: { type: "camera" } });
   await step(1);
   assert.equal((await state()).camera, 1);
+  assert.ok(!("cockpit" in (await call("survey.stats"))));
   await page.keyboard.press("c");
   await step(1);
   assert.equal((await state()).camera, 2);
-  assert.equal((await call("survey.stats")).wake.quads, 0);
+  const inside = await call("survey.stats");
+  assert.equal(inside.wake.quads, 0);
+  assert.ok(inside.cockpit.visible && inside.cockpit.meshes === 10);
+  assert.ok(inside.cockpit.bytes > 3e6 && inside.cockpit.triangles > 60000);
+  for (let i = 0; i < 3; i++) {
+    await page.keyboard.press("c");
+    await step(1);
+    const { cockpit } = await call("survey.stats");
+    assert.equal(cockpit.visible, i === 2);
+    assert.equal(cockpit.bytes, inside.cockpit.bytes);
+  }
   await page.keyboard.press("x");
   await step(3);
   assert.equal((await state()).phase, "dock");
