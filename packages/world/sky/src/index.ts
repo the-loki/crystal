@@ -2,12 +2,12 @@ import type { Optional } from "@crystal/core";
 import { onFrameAbort } from "@crystal/gpu";
 import type { Sky } from "@crystal/renderer";
 import type { Memory } from "@crystal/resources";
-import { skyShader } from "./air.ts";
+import { skyShader } from "./atmosphere/air.ts";
 import { cloudPrograms, diffusePrograms, diffuseTable, images, volume } from "./gpu.ts";
 import { sample } from "./readback.ts";
 import { environment, pack, parameterBytes, type SkyOptions } from "./settings.ts";
 
-export type { EclipseTransit } from "./eclipse.ts";
+export type { EclipseTransit } from "./atmosphere/eclipse.ts";
 export { type CloudOptions, daylight, night, type SkyOptions, sunset } from "./settings.ts";
 
 /** A linear HDR texture covering the upper hemisphere, sampled from zenith to horizon.

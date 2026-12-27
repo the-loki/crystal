@@ -1,6 +1,6 @@
 import type { Vec3 } from "@crystal/renderer";
-import { type EclipseTransit, obscuration, transit } from "./eclipse.ts";
-import { diffuseLight, illuminate } from "./sunlight.ts";
+import { type EclipseTransit, obscuration, transit } from "./atmosphere/eclipse.ts";
+import { diffuseLight, illuminate } from "./atmosphere/sunlight.ts";
 
 export interface CloudOptions {
   distance?: number;

@@ -3,9 +3,9 @@ import { onFrameAbort } from "@crystal/gpu";
 import { timedPass } from "@crystal/graph";
 import { type Memory, ResourceScope, textureBytes } from "@crystal/resources";
 import { prepareMipmaps } from "@crystal/textures";
+import type { SkyLayer } from "../index.ts";
+import { bounded, type SkyOptions } from "../settings.ts";
 import { curtainShader, fluxShader } from "./curtain.ts";
-import type { SkyLayer } from "./index.ts";
-import { bounded, type SkyOptions } from "./settings.ts";
 
 export interface AuroraOptions {
   /** Clockwise from north (-Z), in radians. */

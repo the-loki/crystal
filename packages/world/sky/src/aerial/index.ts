@@ -2,6 +2,7 @@ import type { Optional } from "@crystal/core";
 import { onFrameAbort } from "@crystal/gpu";
 import type { Memory } from "@crystal/resources";
 import type { SceneView } from "@crystal/view";
+import type { Atmosphere } from "../index.ts";
 import {
   type AerialInputs,
   allocate,
@@ -9,17 +10,16 @@ import {
   programs,
   relativeMatrix,
   validate,
-} from "./aerial-gpu.ts";
-import { type AerialOptions, aerialSettings } from "./aerial-settings.ts";
-import type { Atmosphere } from "./index.ts";
+} from "./gpu.ts";
+import { type AerialOptions, aerialSettings } from "./settings.ts";
 
-export type { AerialInputs } from "./aerial-gpu.ts";
+export type { AerialInputs } from "./gpu.ts";
 export {
   type AerialMode,
   type AerialOptions,
   aerialSettings,
   aerialSize,
-} from "./aerial-settings.ts";
+} from "./settings.ts";
 
 export class AerialClouds {
   private readonly device: GPUDevice;

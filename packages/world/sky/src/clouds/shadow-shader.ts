@@ -1,5 +1,5 @@
-import { medium } from "./air.ts";
-import { cloudy } from "./clouds.ts";
+import { medium } from "../atmosphere/medium.ts";
+import { cloudy } from "./panorama.ts";
 
 const projection = /* wgsl */ `
 struct CloudProjection {

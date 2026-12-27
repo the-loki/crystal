@@ -1,9 +1,9 @@
 import { operation, schema as s } from "@crystal/agent";
-import type { AerialClouds } from "./aerial.ts";
-import type { Aurora } from "./aurora.ts";
+import type { AerialClouds } from "./aerial/index.ts";
+import type { Aurora } from "./aurora/index.ts";
+import type { CloudShadows } from "./clouds/shadows.ts";
 import type { Atmosphere, SkyOptions } from "./index.ts";
 import { pack, parameterBytes } from "./settings.ts";
-import type { CloudShadows } from "./shadows.ts";
 
 const direction = s.vector(3, { minimum: -1, maximum: 1 });
 const intensity = s.number({ minimum: 0, maximum: 256 });

@@ -1,5 +1,5 @@
-import { medium } from "./air.ts";
-import { cloudy, skyBackground, upperSky } from "./clouds.ts";
+import { medium } from "../atmosphere/medium.ts";
+import { cloudy, skyBackground, upperSky } from "../clouds/panorama.ts";
 
 const single = /* wgsl */ `
 @group(0) @binding(6) var depth:texture_depth_2d;

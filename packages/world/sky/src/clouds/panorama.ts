@@ -1,7 +1,6 @@
-import { medium } from "./air.ts";
+import { medium, opticalCoefficients } from "../atmosphere/medium.ts";
 import { cirrus } from "./cirrus.ts";
 import { storm } from "./storm.ts";
-import { opticalCoefficients } from "./transport.ts";
 
 export const cloudy = /* wgsl */ `
 @group(0) @binding(4) var volumes:texture_3d<f32>;

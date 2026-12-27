@@ -3,8 +3,8 @@ import { timedPass } from "@crystal/graph";
 import { invert } from "@crystal/math";
 import type { ScreenInputs } from "@crystal/renderer";
 import type { Memory } from "@crystal/resources";
-import { type AerialMode, aerialSize } from "./aerial-settings.ts";
-import { aerialShader } from "./aerial-shader.ts";
+import { type AerialMode, aerialSize } from "./settings.ts";
+import { aerialShader } from "./shader.ts";
 
 export type AerialInputs = Pick<ScreenInputs, "depth" | "camera" | "preExposure">;
 

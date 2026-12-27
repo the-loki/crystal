@@ -3,8 +3,8 @@ import { onFrameAbort } from "@crystal/gpu";
 import { timedPass } from "@crystal/graph";
 import type { SunFilter } from "@crystal/renderer";
 import { type Memory, ResourceScope } from "@crystal/resources";
-import { integrateShadows, shadowSampling } from "./cloud-shadow-shader.ts";
-import type { Atmosphere } from "./index.ts";
+import type { Atmosphere } from "../index.ts";
+import { integrateShadows, shadowSampling } from "./shadow-shader.ts";
 export interface CloudShadowOptions {
   memory?: Memory;
   size?: number;
