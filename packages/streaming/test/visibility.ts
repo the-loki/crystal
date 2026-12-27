@@ -89,6 +89,41 @@ async function scene(device: GPUDevice, source = poster()) {
   }
   return { mesh, wall, subject, paint, compare, destroy };
 }
+export async function checkRelativePages(device: GPUDevice) {
+  const { mesh, paint, subject, destroy } = await scene(device);
+  try {
+    for (const x of [0, 10_000_000.42]) {
+      const viewProjection = new Float32Array([
+        3,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        -1,
+        -3 * x,
+        0,
+        0.125,
+        0,
+      ]);
+      const camera = { position: [x, 0, 0] as const, viewProjection, eyeDepth: 0.125 };
+      subject.instances = [{ model: transform(x, -1.5, 0.18, 0.225) }];
+      const settings = { camera, batches: [subject] };
+      await paint(settings);
+      await mesh.idle();
+      const { stats, cut } = await paint(settings);
+      check(stats.visible === 1, "Page owner missing");
+      check(cut.camera.pages === 2, "Page cut disagrees with the instance frustum");
+    }
+  } finally {
+    await destroy();
+  }
+}
 export async function checkClusterOcclusion(device: GPUDevice) {
   const { mesh, paint, compare, wall, destroy } = await scene(device);
   try {

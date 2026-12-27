@@ -9,7 +9,7 @@ fn visibleBounds(model:mat4x4f,minimum:vec3f,maximum:vec3f)->bool {
   for(var i=0u;i<8u;i++){
     let side=vec3u(i,i>>1u,i>>2u)&vec3u(1);
     let local=select(minimum,maximum,side!=vec3u(0));
-    let clip=frame.camera*(model*vec4f(local,1));
+    let clip=relativeClip(frame.camera,observer(),model,local);
     // Do not project clipped boxes, especially those crossing the eye or near plane.
     if(clip.w<=1e-5 || clip.z<=1e-5 || clip.z>=clip.w || any(abs(clip.xy)>=vec2f(clip.w))){
       return true;

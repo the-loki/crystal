@@ -59,15 +59,15 @@ export class Snapshot {
 
   static next(batches: readonly DrawBatch[], previous: Optional<Snapshot>, memory?: Memory) {
     const count = batches.reduce((sum, b) => sum + b.count, 1);
-    if (previous?.matrices.length === count * 16 && batches.every((b) => b.historyMatches))
+    if (previous?.matrices.length === count * 16 + 4 && batches.every((b) => b.historyMatches))
       return previous;
     return new Snapshot(count, memory);
   }
 
   private constructor(count: number, memory?: Memory) {
-    this.reservation = memory?.reserve("Motion history", { ram: count * 64 });
+    this.reservation = memory?.reserve("Motion history", { ram: count * 64 + 16 });
     try {
-      this.matrices = new Float32Array(count * 16);
+      this.matrices = new Float32Array(count * 16 + 4);
     } catch (error) {
       this.destroy();
       throw error;
@@ -86,8 +86,13 @@ export class Snapshot {
       previous?.width !== frame.width ||
       previous.height !== frame.height;
     const prior = this.reset ? undefined : previous;
-    if (prior) uniforms.set(prior.matrices.subarray(0, 16), 64);
-    else uniforms.fill(0, 64, 80);
+    if (prior) {
+      uniforms.set(prior.matrices.subarray(0, 16), 64);
+      uniforms.set(prior.matrices.subarray(-4), 84);
+    } else {
+      uniforms.fill(0, 64, 80);
+      uniforms.fill(0, 84, 88);
+    }
     if (previous === this) return 0;
     let offset = 16;
     let uploaded = 0;
@@ -149,6 +154,10 @@ export class Snapshot {
     this.jitter = frame.jitter ? [...frame.jitter] : [0, 0];
     this.preExposure = frame.environment?.exposure ?? 1;
     this.matrices.set(frame.camera.viewProjection);
+    this.matrices.set(
+      [...frame.camera.position, frame.camera.eyeDepth ?? 0],
+      this.matrices.length - 4,
+    );
     for (const batch of this.stationary) batch.historyMatches = true;
     this.stationary.length = 0;
   }

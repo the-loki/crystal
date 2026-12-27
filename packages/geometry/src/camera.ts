@@ -83,6 +83,11 @@ export interface CameraOptions {
   far?: number;
 }
 
+export interface CameraTransform {
+  position: Vec3;
+  viewProjection: Float32Array<ArrayBuffer>;
+  eyeDepth?: number;
+}
 export function camera({
   position,
   target,
@@ -91,10 +96,12 @@ export function camera({
   fovY = Math.PI / 3,
   near = 0.1,
   far = 1000,
-}: CameraOptions) {
+}: CameraOptions): CameraTransform {
   const view = lookAt(position, target, up);
+  const projection = perspective(fovY, aspect, near, far);
   return {
     position,
-    viewProjection: multiply(perspective(fovY, aspect, near, far), view),
+    viewProjection: multiply(projection, view),
+    eyeDepth: projection[14],
   };
 }

@@ -59,7 +59,7 @@ fn emit(p:Page,id:u32,instance:u32,side:u32,base:u32,missing:bool){
 fn cut(id:vec3u,side:u32,projection:mat4x4f,pixels:vec2f){
   if(id.x>=arrayLength(&pages)){return;}
   let item=visible[id.y*2u+side];
-  let m=transpose(projection*instances[item].model);
+  let m=transpose(instanceClip(projection,instances[item].model,side==0u));
   let p=pages[id.x];
   if(!inside(p,m)){return;}
   let scale=max(length(m[0].xyz)*pixels.x,length(m[1].xyz)*pixels.y);

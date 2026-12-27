@@ -354,7 +354,7 @@ export class Renderer {
     const depth = options.shadow
       ? 0
       : textureBytes({ width: size, height: size, format: "depth32float" });
-    const constantFloats = (options.motion ? 84 : 64) + 4;
+    const constantFloats = (options.motion ? 88 : 64) + 4;
     const constantBytes = constantFloats * Float32Array.BYTES_PER_ELEMENT;
     this.allocation = new Allocation(
       device,
