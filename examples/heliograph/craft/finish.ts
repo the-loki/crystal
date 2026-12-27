@@ -1,7 +1,8 @@
 import { wetFlight } from "../weather/wet.ts";
+import { bearingWGSL } from "./bearing.ts";
 import { engraving } from "./engraving.ts";
 import { fuselage, underside } from "./hull.ts";
-import { coating, nacelle, rudder, wingPanels } from "./panels.ts";
+import { coating, lowerWing, nacelle, petal, rudder, wingPanels } from "./panels.ts";
 export const finish = {
   hull: [1200, 0.295, 0.16, 0],
   wing: [1201, 0.313, 0.14, 0],
@@ -17,6 +18,8 @@ export const finish = {
   belly: [1211, 0.463, 0.37, 0],
   beacon: [1212, 0.219, 0.143, 0.35],
   petal: [1213, 0.266, 0.78, 0],
+  lowerWing: [1214, 0.372, 0.38, 0],
+  bearing: [1215, 0.311, 0.72, 0],
 } as const;
 export type Kind = keyof typeof finish;
 
@@ -38,6 +41,12 @@ export const craftSurfaceWGSL = /* wgsl */ `
    if(id==1201u){
      ${wingPanels}
    }
+   if(id==1215u){
+     ${bearingWGSL}
+   }
+   if(id==1214u){
+     ${lowerWing}
+   }
    if(id==1205u||id==1210u){
      let nv=abs(dot(s.normal,unit(frame.eye.xyz-f.world)));
      let glancing=1.-saturate(nv);
@@ -48,7 +57,7 @@ export const craftSurfaceWGSL = /* wgsl */ `
      }else{
        let radius=cos(3.14159*(uv.y-.5));
        let aperture=smoothstep(.35,.411,radius);
-       let rings=.53+.47*cos(86.*radius);
+       let rings=.53+.47*cos(86.*radius)*(1.-smoothstep(.004,.018,uvWidth.y));
        let flare=.5+.5*sin(glancing*13.+radius*4.);
        let inner=mix(vec3f(.017,.21,.245),vec3f(.166,.073,.291),flare);
        s.albedo=mix(vec3f(.004,.006,.015),inner*(.53+.4*rings),aperture);
@@ -62,14 +71,17 @@ export const craftSurfaceWGSL = /* wgsl */ `
      ${rudder}
    }
    if(id==1213u){
-     let hot=pow(uv.y,6.)*(.91-.51*abs(uv.x-.5));
-     let oxide=pow(uv.y,3.);
-     s.emission=vec3f(.078,.553,.784)*f.material.z*hot;
-     s.albedo*=mix(vec3f(1.),vec3f(.881,.935,1.13),oxide);
+     ${petal}
    }
    ${coating}
    ${engraving}
    ${wetFlight}
+   // Broaden the reflective lobe as a curved trim or a grazing face falls below a pixel.
+   let span=max(dot(worldDx,worldDx),dot(worldDy,worldDy));
+   let grazing=smoothstep(.000096,.0018,span);
+   let narrow=select(0.,smoothstep(.014,.092,max(uvWidth.x,uvWidth.y)),id==1204u||id==1203u);
+   s.roughness=max(s.roughness,.194+.116*grazing+.204*narrow);
+   s.coatRoughness=max(s.coatRoughness,.086+.193*grazing);
    return s;
  }
 }

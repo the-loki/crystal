@@ -77,13 +77,42 @@ export function pods(kit: Kit) {
   heatShields(kit);
 }
 
+function socket(side: number) {
+  // A fluted locking collar catches the light without thin raised bolt decals.
+  const section = [
+    [0.048, 0.668],
+    [0.071, 0.688],
+    [0.088, 0.7],
+    [0.122, 0.694],
+    [0.134, 0.688],
+    [0.144, 0.678],
+    [0.152, 0.65],
+  ];
+  const [x, y, z] = gimbal;
+  const last = section.length - 1;
+  return surface(
+    48,
+    last,
+    (u, v) => {
+      const [r, s] = section[Math.round(v * last)];
+      const a = -tau * u * side;
+      const cut = Math.max(0, Math.cos(6 * a)) ** 2 * (v > 0.22 && v < 0.74 ? 0.019 : 0);
+      return [x + side * (s - cut), y + r * Math.cos(a), z + r * Math.sin(a)];
+    },
+    (u, v) => {
+      if (v < 0.24 || (v < 0.74 && Math.cos(tau * u * 6) > 0.59)) return carbon;
+      return v > 0.59 ? titanium : [0.352, 0.311, 0.263];
+    },
+  );
+}
+
 function trunnions(kit: Kit) {
   const [x, y, z] = gimbal;
   for (const side of [-1, 1]) {
     const head = (offset: number) => transform([x + offset * side, y, z], [0, 0, half]);
     kit.add("graphite", cylinder(0.216, 0.216, 0.178, 36), black, head(0.577));
     kit.add("alloy", torus(0.175, 0.024, 36, 8), silver, head(0.654));
-    kit.add("alloy", cylinder(0.137, 0.137, 0.058, 32), titanium, head(0.658));
+    kit.add("alloy", socket(side), [1, 1, 1]);
     kit.add("alloy", cylinder(0.077, 0.077, 0.027, 8), [0.37, 0.284, 0.171], head(0.691));
     kit.add("graphite", cylinder(0.043, 0.043, 0.015, 6), black, head(0.704));
     for (const x0 of [0.164, 0.331]) {

@@ -53,12 +53,24 @@ export const wingPanels = /* wgsl */ `
     let head=(1.-smoothstep(.017-aa,.017+aa,latch))*min(1.,.017/aa);
     s.albedo=mix(s.albedo,vec3f(.092,.106,.11),head);
   }
+  let flap=x+.19*(z+2.);
+  let split=min(abs(flap-3.051),abs(flap-4.064));
+  let slot=abs(tail-1.989);
+  let hingeEdge=min(split,slot);
+  let separator=(1.-smoothstep(.01-aa,.01+aa,hingeEdge))*min(1.,.01/aa);
+  let fillet=(1.-smoothstep(.015-aa,.015+aa,abs(hingeEdge-.026)))*min(1.,.015/aa);
+  let cuffMetal=smoothstep(1.89-aa,1.89+aa,tail)*(1.-smoothstep(1.985-aa,1.985+aa,tail));
+  let control=trail*(1.-smoothstep(4.68-aa,4.68+aa,x));
+  s.albedo=mix(s.albedo,vec3f(.168,.179,.182),control*(.18*fillet+.31*cuffMetal));
+  s.albedo*=1.-.68*separator*control;
+  s.metallic+=.26*control;
+  exposureEdge=max(exposureEdge,control*fillet);
   let reveal=(1.-smoothstep(.023-aa,.023+aa,joint))*min(1.,.023/aa);
   let gap=(1.-smoothstep(.005-aa,.005+aa,joint))*min(1.,.005/aa);
   s.albedo*=1.-.14*reveal-.754*gap;
   s.occlusion*=1.-.368*gap;
   s.roughness+=.098*gap;
-  exposureEdge=max(reveal,max(hub*.71,keel*.64));
+  exposureEdge=max(exposureEdge,max(reveal,max(hub*.71,keel*.64)));
   let hazard=sweep+z*.024;
   let bands=abs(fract(hazard*11.8+.5)-.5);
   let stripe=smoothstep(.197,.323,bands);
@@ -88,6 +100,16 @@ export const rudder = /* wgsl */ `
   s.metallic+=.53*cap;
   s.roughness+=.118*flap+.14*gap;
   exposureEdge=max(max(cap,flap*.51),1.-smoothstep(.018,.068,line));
+  let segment=abs(uv.y-.568)-.172;
+  let relief=abs(vec2f(hinge,segment*1.416));
+  let flange=max(max(relief.x-.035,relief.y-.082),(relief.x+relief.y-.096)*.707);
+  let knuckle=(1.-smoothstep(-aa,aa,flange))*min(1.,.035/aa);
+  let cotter=1.-smoothstep(.041-aa,.041+aa,relief.y);
+  let box=mix(vec3f(.047,.061,.086),vec3f(.413,.393,.357),cotter);
+  s.albedo=mix(s.albedo,box,knuckle);
+  s.metallic=mix(s.metallic,.61,knuckle);
+  let rub=1.-smoothstep(.015,.053,abs(axis-.344));
+  exposureEdge=max(exposureEdge,rub*.72);
   // A yellow rescue tab and a three-line inspection form sit below the serial.
   let q=vec2f(chord*section+.042,(uv.y-.347)*1.416);
   let tab=max(abs(q.x+.217)-.093,abs(q.y)-.037);
@@ -100,7 +122,7 @@ export const rudder = /* wgsl */ `
 
 // Frequencies use local coordinates so the grain stays fixed to a moving part.
 export const coating = /* wgsl */ `
-  if(id<=1204u||id==1208u||id==1209u||id==1211u||id==1213u){
+  if(id<=1204u||id==1208u||id==1209u||id==1211u||(id>=1213u&&id<=1215u)){
     var factor=vec2f(1.);
     if(id==1200u||id==1211u){factor=vec2f(3.49,10.6);}
     if(id==1208u){factor=vec2f(4.172,4.67);}
@@ -110,19 +132,21 @@ export const coating = /* wgsl */ `
     let close=1.-smoothstep(.003,.016,aa);
     let fleck=(noise(local*86.9)-.5)*close;
     let powder=(noise(local*23.7)-.5)*(1.-smoothstep(.012,.046,aa));
-    let haze=noise(local*3.21)-.5;
+    let haze=(noise(local*3.21)-.5)*(1.-smoothstep(.071,.225,aa));
     let brush=(noise(local*vec2f(159.,4.37))-.5)*(1.-smoothstep(.002,.012,uvWidth.x*factor.x));
     let chipped=smoothstep(.166,.446,.65*fleck+.59*powder+.37*haze)*exposureEdge;
     let scuffed=smoothstep(.26,.473,brush+.184*haze)*exposureEdge;
-    let metal=id==1204u||id==1213u;
-    let glaze=.074*haze+.099*powder+.106*fleck;
+    let metal=id==1204u||id==1213u||id==1215u;
+    let glaze=.095*haze+.117*powder+.107*fleck;
     let grit=select(.017,.145,metal)*brush;
-    let worn=saturate(chipped+scuffed*.63);
+    let strike=smoothstep(.203,.451,powder+.57*haze)*exposureEdge;
+    let worn=saturate(chipped+scuffed*.63+.19*strike);
     s.albedo*=1.+glaze+grit-.058*exposureEdge;
+    s.albedo+=vec3f(.057,.039,.019)*strike;
     s.albedo=mix(s.albedo,vec3f(.182,.193,.198),worn);
     s.coat*=1.-worn;
     s.metallic=mix(s.metallic,.69,worn);
-    s.coatRoughness+=.041*fleck+.019*powder+.013*haze;
+    s.coatRoughness+=.041*fleck+.052*powder+.035*haze;
     s.roughness+=.054*fleck+.041*powder+.048*haze+grit+.051*exposureEdge;
   }
 `;
@@ -155,4 +179,73 @@ export const nacelle = /* wgsl */ `
   let vent=1.-smoothstep(-aa,aa,max(latch.x-.242,latch.y-.187));
   s.albedo*=1.-.821*louvers*vent;
   exposureEdge=1.-smoothstep(.008,.036,face);
+`;
+
+export const lowerWing = /* wgsl */ `
+  let x=abs(uv.x);
+  let z=uv.y;
+  let aa=max(.0005,.58*max(uvWidth.x,uvWidth.y));
+  let duct=length(vec2f(x-3.512,z+.26));
+  let ring=1.-smoothstep(1.218-aa,1.218+aa,duct);
+  let pin=smoothstep(4.628-aa,4.628+aa,x)*(1.-smoothstep(5.057-aa,5.057+aa,x));
+  let sweep=x-.23*z;
+  let rail=x+.28*z-4.985;
+  let inset=abs(vec2f(rail+.226,z+1.97));
+  let hatch=max(max(inset.x-.142,inset.y-.416),.707*(inset.x+inset.y-.468));
+  let lid=1.-smoothstep(-aa,aa,hatch);
+  let shoe=smoothstep(6.45-aa,6.45+aa,sweep);
+  let band=1.-smoothstep(.036-aa,.036+aa,abs(rail-.044));
+  let mask=smoothstep(5.48-aa,5.48+aa,sweep)*(1.-shoe);
+  let paint=mask*smoothstep(.108-aa,.108+aa,rail);
+  let stripe=mask*band*min(1.,.036/aa);
+  let fastener=length(inset-vec2f(.099,.306));
+  let head=(1.-smoothstep(.017-aa,.017+aa,fastener))*min(1.,.017/aa);
+  let identifier=abs(vec2f(rail+.208,z+2.109));
+  let tick=abs(identifier.y-.085);
+  let lock=max(abs(identifier.x-.048)-.009,tick-.074);
+  let witness=max(identifier.x-.064,abs(z+1.839)-.043);
+  let recess=(1.-smoothstep(-aa,aa,lock))*min(1.,.01/aa);
+  let tag=(1.-smoothstep(-aa,aa,witness))*min(1.,.043/aa);
+  let channel=min(abs(duct-1.218),min(abs(hatch),min(abs(x-5.057),abs(sweep-6.45))));
+  let line=(1.-smoothstep(.008-aa,.008+aa,channel))*min(1.,.008/aa);
+  let oxide=vec3f(.128,.151,.171);
+  s.albedo=mix(dark,oxide,.45*pin+.82*ring);
+  s.albedo=mix(s.albedo,vec3f(.077,.094,.11),lid);
+  s.albedo*=1.-.77*recess;
+  s.albedo=mix(s.albedo,vec3f(.89,.372,.029),.83*tag);
+  s.albedo=mix(s.albedo,orange,paint);
+  s.albedo=mix(s.albedo,vec3f(.731,.702,.623),max(stripe,.59*head));
+  s.albedo*=1.-.77*line;
+  s.occlusion*=1.-.54*line;
+  s.metallic=mix(.47+.26*max(pin,ring),.14,max(stripe,paint));
+  s.coat=.41*max(paint,stripe);
+  s.coatRoughness=.235;
+  exposureEdge=max(1.-smoothstep(.015,.047,channel),.56*shoe);
+`;
+
+export const petal = /* wgsl */ `
+  let q=vec2f(abs(uv.x),uv.y);
+  let aa=max(.0005,.54*max(uvWidth.x,uvWidth.y));
+  let root=1.-smoothstep(.139,.173,q.y);
+  let throat=smoothstep(.36,.713,q.y);
+  let collar=abs(q.y-.157);
+  let pin=length(q-vec2f(.0,.088));
+  let washer=(1.-smoothstep(.031-aa,.031+aa,pin))*min(1.,.031/aa);
+  let stud=(1.-smoothstep(.017-aa,.017+aa,pin))*min(1.,.017/aa);
+  let relief=max(abs(q.x-.036)-.006,abs(q.y-.469)-.174);
+  let split=min(min(collar-.006,.105-q.x),relief);
+  let recess=(1.-smoothstep(-aa,aa,split))*min(1.,.009/aa);
+  let temper=.76+.48*(noise(uv*vec2f(41.,14.))-.5)*(1.-smoothstep(.009,.027,aa));
+  let heatRing=1.-smoothstep(.033,.117,abs(q.y-.598)+.046*temper);
+  let oxide=mix(vec3f(.752,.823,1.18),vec3f(1.24,.95,.732),heatRing);
+  let brushed=smoothstep(.014,.029,q.x)*(1.-smoothstep(.074,.084,q.x));
+  s.albedo*=mix(vec3f(1.),oxide,throat);
+  s.albedo*=1.-.72*recess-.174*washer;
+  s.albedo=mix(s.albedo,vec3f(.006,.011,.015),stud);
+  s.metallic=mix(.798,.542,stud);
+  s.roughness+=.068*throat+.077*recess+.051*root;
+  s.occlusion*=1.-.53*recess;
+  let hot=smoothstep(.437,.793,q.y)*(.83+.17*brushed);
+  s.emission=vec3f(.074,.378,.63)*f.material.z*hot;
+  exposureEdge=max(washer*.34,recess*.73);
 `;

@@ -1,5 +1,6 @@
 import { cylinder, lathe, surface, torus, transform, type Vec3 } from "@crystal/geometry";
-import { black, carbon, frost, half, type Kit, mix, path, silver, tau, titanium } from "./kit.ts";
+import { bearing } from "./bearing.ts";
+import { black, carbon, half, type Kit, mix, path, silver, tau, titanium } from "./kit.ts";
 
 function radial(a: number, r: number, s: number): Vec3 {
   return [r * Math.sin(a), r * Math.cos(a), -s];
@@ -12,7 +13,10 @@ const shingle = [
   [0.369, 0.559],
   [0.476, 0.574],
   [0.488, 0.562],
+  [0.561, 0.55],
+  [0.636, 0.539],
   [0.817, 0.51],
+  [0.957, 0.481],
   [1.035, 0.461],
   [1.092, 0.426],
   [1.075, 0.394],
@@ -20,10 +24,12 @@ const shingle = [
 function leaf(u: number, v: number, i: number): Vec3 {
   const [s, r] = shingle[Math.round(v * (shingle.length - 1))];
   const edge = Math.abs(u - 0.5) * 2;
-  const knee = Math.max(0, v - 0.58) * 2.38;
+  const knee = Math.max(0, s - 0.817) / 0.275;
+  const inset = Math.max(0, 1 - edge * 3.4);
+  const rib = 0.021 * inset * Math.max(0, Math.min(1, (s - 0.55) * 11, (1.035 - s) * 13));
   return radial(
     ((i + (u - 0.5) * 0.968) * tau) / 14,
-    r - 0.015 * edge ** 4,
+    r - 0.015 * edge ** 4 + rib,
     s + 0.036 * knee * (1 - edge),
   );
 }
@@ -31,28 +37,58 @@ function leaf(u: number, v: number, i: number): Vec3 {
 function shroud(kit: Kit) {
   for (let i = 0; i < 14; i++) {
     const tile = surface(
-      8,
-      7,
+      12,
+      shingle.length - 1,
       (u, v) => leaf(u, v, i),
       (u, v) => {
-        if (v > 0.86) return carbon;
-        if (v > 0.808 || u === 0) return [0.356, 0.329, 0.273];
-        if (v > 0.657) return [0.121, 0.158, 0.195];
-        if (v < 0.214) return silver;
-        return i % 2 === 0 ? titanium : [0.236, 0.248, 0.254];
+        if (v > 0.95) return carbon;
+        if (v > 0.88 || u === 0) return [0.324, 0.304, 0.266];
+        if (v > 0.752) return [0.115, 0.151, 0.197];
+        if (v < 0.238) return silver;
+        return i % 2 === 0 ? titanium : [0.206, 0.228, 0.243];
       },
     );
+    const v = tile.vertices;
+    for (let j = 0; j < v.length; j += 12) {
+      v[j + 6] = (v[j + 6] - 0.5) * 0.232;
+      v[j + 7] = Math.min(0.789, -v[j + 2] - 0.328);
+    }
     kit.add("petal", tile, [1, 1, 1]);
-    const a = (tau * i) / 14;
-    const bolt = radial(a, 0.574, 0.417);
-    kit.add("graphite", cylinder(0.02, 0.02, 0.018, 8), black, transform(bolt, [0, 0, -a]));
-    kit.line(
-      "alloy",
-      path(5, (t) => radial(a, 0.516 - 0.06 * t, 0.795 + 0.228 * t)),
-      0.009,
-      silver,
-      5,
+  }
+}
+
+// Short staggered flame tubes leave a dark interval between the hot jets.
+// The inner row is recessed so the nozzle reads as a cavity even at full thrust.
+function injectors(kit: Kit) {
+  for (let i = 0; i < 9; i++) {
+    const port = surface(
+      8,
+      6,
+      (u, v) => {
+        const phase = ((i + 0.61 * u + 0.215 * v) * tau) / 9;
+        const width = Math.sin(Math.PI * v);
+        const cap = Math.min(1, 5 * u, 5 * (1 - u));
+        return radial(phase, 0.347 - 0.086 * v, 0.882 + 0.082 * width * cap);
+      },
+      (u, v) => {
+        const surge = Math.sin(Math.PI * v) ** 4 * Math.min(1, 4 * u, 4 * (1 - u));
+        return [0.004 + 0.047 * surge, 0.014 + 0.342 * surge, 0.022 + 0.723 * surge];
+      },
     );
+    kit.add("core", port, [1, 1, 1]);
+    const igniter = surface(
+      6,
+      4,
+      (u, v) => {
+        const phase = ((i + 0.804 * u - 0.31 * v + 0.426) * tau) / 9;
+        return radial(phase, 0.23 - 0.105 * v, 0.766 + 0.049 * Math.sin(Math.PI * v));
+      },
+      (u, v) => {
+        const hot = Math.sin(Math.PI * v) ** 4 * Math.min(1, 4 * u, 4 * (1 - u));
+        return [0.014 + 0.275 * hot, 0.04 + 0.523 * hot, 0.058 + 0.661 * hot];
+      },
+    );
+    kit.add("core", igniter, [1, 1, 1]);
   }
 }
 
@@ -74,8 +110,7 @@ function burner(kit: Kit) {
   kit.add("alloy", torus(0.531, 0.027, 64, 8), silver, axle(0.282));
   kit.add("alloy", torus(0.374, 0.014, 64, 8), titanium, axle(1.106));
   kit.add("graphite", cylinder(0.343, 0.343, 0.086, 48), black, axle(0.635));
-  kit.add("core", torus(0.303, 0.032, 64, 9), frost, axle(0.938));
-  kit.add("core", torus(0.178, 0.022, 48, 8), [0.38, 0.878, 1], axle(0.738));
+  injectors(kit);
   kit.add(
     "alloy",
     lathe(
@@ -91,7 +126,7 @@ function burner(kit: Kit) {
     [0.311, 0.203, 0.116],
     axle(),
   );
-  kit.add("core", torus(0.041, 0.008, 32, 6), [1, 0.462, 0.119], axle(0.894));
+  kit.add("core", cylinder(0.045, 0.038, 0.051, 24), [0.347, 0.093, 0.046], axle(0.892));
   for (let i = 0; i < 18; i++) {
     kit.add(
       "alloy",
@@ -112,6 +147,7 @@ function burner(kit: Kit) {
 }
 
 export function nozzle(kit: Kit) {
+  bearing(kit);
   burner(kit);
   shroud(kit);
 }
