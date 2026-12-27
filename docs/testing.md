@@ -43,7 +43,8 @@ CHROMIUM_HEADED=1 pnpm test:examples heliograph
 
 ## 模块与包体
 
-- `pnpm size` 测量工作区中每个主入口和游戏的独立 ESM 包。加 `--json` 取得机器可读结果。使用和示例相同的 ES2023 目标、压缩与 `crystal` 源码条件，按实际留下的代码统计模块，报告原始字节和 gzip 字节。每行独立打包，不能将多行相加推算最终大小。
+- [包目录](../packages/README.md)按领域分组。构建、离线 API 检索、包体报告和 GPU 测试从同一份[工作区清单](../scripts/workspace.mjs)发现包。单测和 GPU 测试递归查找每个包的 `test/`，包括可选模块的子目录。
+- `pnpm size` 分别测量各包的浏览器入口、可独立导入的子入口和游戏，跳过只供 Node 使用的标准输入输出传输。加 `--json` 取得机器可读结果。使用和示例相同的 ES2023 目标、压缩与 `crystal` 源码条件，按实际留下的代码统计模块，报告原始字节和 gzip 字节。每行独立打包，不能将多行相加推算最终大小。
 - 引擎主入口不引入 2D、3D、声音或物理模块。玩法核心可独立运行。对《潮光》和基础 3D 渲染器另有依赖边界测试。动态加载的 Jolt 文件与物理 Worker 分开记录。《宵祭》打包单线程版 Jolt。示例的 `main.js` 统计不含网页、图片、Worker 和 WASM。
 - `pnpm check` 最后执行 `pnpm test:consumer`。它把各包的清单、ESM 与类型声明放到隔离的临时项目中，以严格 NodeNext 模式检查所有导出，不使用仓库源码、开发条件、隐式类型或 `skipLibCheck`。再用 Node 实际导入普通入口。专用 Worker 的运行由浏览器测试验证。
 

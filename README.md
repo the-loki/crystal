@@ -78,7 +78,7 @@ node --conditions=crystal scripts/agent.mjs tidelight --write --debug
 
 ## 构建自己的游戏
 
-当前通过 pnpm 工作区使用。应用按需用 `workspace:*` 声明所用的 `@crystal/*` 模块。开发条件 `crystal` 直接解析 TypeScript 源码，普通 ESM 导入前执行 `pnpm build`。仓库没有发布 npm 包。推荐从 [ECS 与相机组成的最小 3D 示例](docs/spatial.md)或[绘制第一批 2D 精灵](docs/2d.md)开始。
+先查[包目录与导入迁移表](packages/README.md)，再按功能选择入口。当前通过 pnpm 工作区使用。应用按需用 `workspace:*` 声明所用的 `@crystal/*` 模块。开发条件 `crystal` 直接解析 TypeScript 源码，普通 ESM 导入前执行 `pnpm build`。仓库没有发布 npm 包。推荐从 [ECS 与相机组成的最小 3D 示例](docs/spatial.md)或[绘制第一批 2D 精灵](docs/2d.md)开始。
 
 | 需要做的事     | 入口                                                                                                                                                                    |
 | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
