@@ -11,7 +11,7 @@
 | 手动驾驶   | W 推进，S 减速悬停，A、D 转向，Q 降低，E 上升，方向键上、下控制俯仰，Shift 加速 |
 | 交还领航   | F，手动输入会再次接管。G 单独切换飞行辅助                                       |
 | 看路和取景 | C 切换机位，拖动环视，H 隐藏仪表，V 开关声音                                    |
-| 全域巡览   | 机坪或结算时按 J，逗号和句号切换镜头，空格定格或继续，再按 J 返回                      |
+| 全域巡览   | 机坪或结算时按 J，逗号和句号切换镜头，空格定格或继续，再按 J 返回               |
 | 机载分析   | K 打开或关闭[实时对照](#机载分析)，方括号切换通道，反斜杠调节分屏比例           |
 | 时段与气象 | N 轮换日落、午夜、晨曦、正午、昼夜循环与午后。B 轮换晴、雨、雾、沙尘与分区天气  |
 | 标记地点   | M 展开实测地形航图，点选位置，滚轮或加减键缩放，Home 清除标记                   |
@@ -41,11 +41,11 @@
 - 按 H 隐去界面，或按 K 直接分析正在看的区域。N 可覆盖分镜时段，B 可改变天气。手动时段影响后续镜头，重新进入巡览恢复预设。日食镜头需要预设时段。
 - 巡览期间，地形与分区流送、气象观察会跟随镜头，飞行器保留原位置。返回机坪后可正常起飞，巡览不会代替飞行完成勘测。
 
-| [机坪入口](../../docs/images/heliograph-tour-menu.webp)与西岸 | [移动列车](../../docs/images/heliograph-tour-freight.webp)与山脊 |
-| ---- | ---- |
+| [机坪入口](../../docs/images/heliograph-tour-menu.webp)与西岸   | [移动列车](../../docs/images/heliograph-tour-freight.webp)与山脊    |
+| --------------------------------------------------------------- | ------------------------------------------------------------------- |
 | ![码头与泄洪城](../../docs/images/heliograph-tour-harbour.webp) | ![探空气球和雷达站](../../docs/images/heliograph-tour-weather.webp) |
-| ![灯市](../../docs/images/heliograph-tour-market.webp) | ![泄洪道](../../docs/images/heliograph-tour-lock.webp) |
-| ![日食](../../docs/images/heliograph-tour-umbra.webp) | ![极光](../../docs/images/heliograph-tour-curtain.webp) |
+| ![灯市](../../docs/images/heliograph-tour-market.webp)          | ![泄洪道](../../docs/images/heliograph-tour-lock.webp)              |
+| ![日食](../../docs/images/heliograph-tour-umbra.webp)           | ![极光](../../docs/images/heliograph-tour-curtain.webp)             |
 
 ## 三条支线景观
 
@@ -93,7 +93,7 @@
 | 操作                               | 用途                                                                                                  |
 | ---------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | `survey.weather`、`volumes.sample` | 查询研究机位置或指定世界坐标的天气强度、局部雾区和体积权重                                            |
-| `survey.views`                     | 列出镜头名称、时长、时段和对应特性。传入 `id` 和 `progress` 可预览该机位的构图参数       |
+| `survey.views`                     | 列出镜头名称、时长、时段和对应特性。传入 `id` 和 `progress` 可预览该机位的构图参数                    |
 | `survey.chart`、`survey.trials`    | 读取六段航程和四项委托                                                                                |
 | `survey.input`                     | 传入 `{"action":{"type":"launch"}}` 起飞。委托可用 `{"action":{"type":"track","site":"beacon"}}`      |
 | `game.step`、`survey.state`        | 每次推进 1 至 600 步。锁定后发送 `{"action":{"type":"scan","down":true}}`，连接后再发送 `down: false` |

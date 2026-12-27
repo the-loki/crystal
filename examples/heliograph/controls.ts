@@ -114,7 +114,7 @@ export function flightBindings(send: (input: SurveyInput) => void, pause: () => 
       case "lastView":
       case "nextView":
       case "tour":
-        if(down)send({type:action});
+        if (down) send({ type: action });
         break;
       case "scan":
         send({ type: "scan", down });
