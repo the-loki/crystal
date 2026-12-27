@@ -1,4 +1,4 @@
-export const storm = /* wgsl */ `
+export const stormShape = /* wgsl */ `
 // Shear grows above the updraft. Keep the storm base at the published
 // offset while the upper ice spreads downwind.
 fn anvilWind(h:f32,strength:f32)->vec3f{
@@ -24,7 +24,9 @@ fn thunderhead(h:f32,coverage:f32,field:vec4f,lobes:vec4f)->vec2f{
   let density=mix(wall,ice-.53,canopy*.79)-.39*(1.-shape);
   return vec2f(shape,density);
 }
+`;
 
+export const stormLight = /* wgsl */ `
 // Light trapped in the core loses direction faster than the light
 // transmitted by the icy canopy. Keep a skylight floor in the darkest rain.
 fn stormLight(h:f32,tau:f32,phase:f32,mu:f32,diffusion:f32,powder:f32)->vec3f{
