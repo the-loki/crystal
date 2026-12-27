@@ -4,7 +4,7 @@
 
 ## 加入高空发光层
 
-[极光](../packages/sky/src/aurora.ts)从独立入口引入。没有 `layer` 的场景不加载其着色器或纹理。可直接用已有 `SkyLayer` 实现，或给出只含 `view` 的静态贴图。宿主拥有图层和它的生命周期。
+[极光](../packages/world/sky/src/aurora.ts)从独立入口引入。没有 `layer` 的场景不加载其着色器或纹理。可直接用已有 `SkyLayer` 实现，或给出只含 `view` 的静态贴图。宿主拥有图层和它的生命周期。
 
 ```ts
 import { Atmosphere, night } from "@crystal/sky";

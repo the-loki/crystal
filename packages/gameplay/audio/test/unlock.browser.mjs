@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { build } from "esbuild";
-import { withBrowser } from "../../../scripts/browser.mjs";
+import { withBrowser } from "../../../../scripts/browser.mjs";
 
 test("A trusted click opens the dormant mixer and its output stream has one audio track", async () => {
   const bundle = await build({
-    entryPoints: ["packages/audio/src/index.ts"],
+    entryPoints: ["packages/gameplay/audio/src/index.ts"],
     format: "esm",
     bundle: true,
     conditions: ["crystal"],

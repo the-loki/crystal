@@ -7,7 +7,7 @@ const files = new Map();
 const { outputFiles } = await build({
   entryPoints: {
     check: "examples/heliograph/flight/test/worker.ts",
-    worker: "packages/physics/src/worker.ts",
+    worker: "packages/gameplay/physics/src/worker.ts",
   },
   bundle: true,
   conditions: ["crystal"],
@@ -19,7 +19,7 @@ for (const file of outputFiles) files.set(`/${basename(file.path)}`, Buffer.from
 const compat = "jolt-physics.wasm-compat.js";
 files.set(
   `/${compat}`,
-  await readFile(`packages/physics/node_modules/jolt-physics/dist/${compat}`),
+  await readFile(`packages/gameplay/physics/node_modules/jolt-physics/dist/${compat}`),
 );
 files.set("/basin.bin.gz", await readFile("examples/heliograph/assets/basin.bin.gz"));
 

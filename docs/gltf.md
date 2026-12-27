@@ -100,4 +100,4 @@ export async function installModel<Input>(engine: Engine<Input>, bytes: Uint8Arr
 - 选定场景至多 4,096 个图元、65,536 个图元实例，动画合计至多 4,096 条通道。几何与压缩图片暂存、节点和动画常驻数据两组分别限 192 MiB。
 - 最多 128 张被引用的图片。每张压缩数据不超过 16 MiB，每边不超过 4,096 像素，总像素不超过 33,554,432。还受设备纹理尺寸限制。解码使用浏览器的 `createImageBitmap`，不接受动画 PNG。
 
-`node --conditions=crystal --test 'packages/gltf/test/*.test.ts'` 使用自制字节验证数据、异常路径、动画与共享。执行 `pnpm test:gpu` 运行 Chromium 的真实上传和像素读回。测试自行生成 PNG 和 JPEG，并核对重复引用、预算失败与销毁后的资源计数。
+`node --conditions=crystal --test 'packages/content/gltf/test/*.test.ts'` 使用自制字节验证数据、异常路径、动画与共享。执行 `pnpm test:gpu` 运行 Chromium 的真实上传和像素读回。测试自行生成 PNG 和 JPEG，并核对重复引用、预算失败与销毁后的资源计数。

@@ -28,7 +28,7 @@ export {createRaceAudio} from "./audio/index.ts";
     if (url.pathname === "/jolt-physics.wasm-compat.js")
       return route.fulfill({
         contentType: "text/javascript",
-        path: "packages/physics/node_modules/jolt-physics/dist/jolt-physics.wasm-compat.js",
+        path: "packages/gameplay/physics/node_modules/jolt-physics/dist/jolt-physics.wasm-compat.js",
       });
     if (url.pathname === "/main.js")
       return route.fulfill({ contentType: "text/javascript", body: source.outputFiles[0].text });

@@ -1,15 +1,16 @@
 import assert from "node:assert/strict";
-import { globSync, readFileSync } from "node:fs";
+import { basename } from "node:path";
 import { test } from "node:test";
+import { workspacePackages } from "./workspace.mjs";
 
 test("Workspace packages install in dependency order, including peers and test tools", () => {
   const graph = new Map();
-  for (const file of globSync("packages/*/package.json")) {
-    const spec = JSON.parse(readFileSync(file, "utf8"));
+  for (const { dir, manifest: spec } of workspacePackages()) {
+    assert.equal(spec.name, `@crystal/${basename(dir)}`, dir);
     const deps = { ...spec.dependencies, ...spec.peerDependencies, ...spec.devDependencies };
     const local = Object.keys(deps).filter((id) => id.startsWith("@crystal/"));
-    for (const id of local) assert.equal(deps[id], "workspace:*", file);
-    assert.ok(!graph.has(spec.name), file);
+    for (const id of local) assert.equal(deps[id], "workspace:*", dir);
+    assert.ok(!graph.has(spec.name), dir);
     graph.set(spec.name, local);
   }
   assert.ok(graph.has("@crystal/engine"));

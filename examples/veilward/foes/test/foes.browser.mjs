@@ -11,7 +11,7 @@ test("the warden cannot fill the view from inside his own axe", async () => {
  export {frameCamera} from "./camera.ts";
  export {encounter} from "./combat/world.ts";
  export {Renderer} from "@crystal/renderer";
- export {openGPU,readPixels} from "../../packages/gpu/src/index.ts";
+ export {openGPU,readPixels} from "../../packages/render/gpu/src/index.ts";
  `,
       resolveDir: "examples/veilward",
     },

@@ -2,7 +2,7 @@ import { loadGLB, type SkinBackend } from "@crystal/gltf";
 import { gpuSkin } from "@crystal/gltf/gpu";
 import { Renderer } from "@crystal/renderer";
 import { Memory } from "@crystal/resources";
-import { rig } from "../../gltf/test/rig.ts";
+import { rig } from "../../../content/gltf/test/rig.ts";
 
 function workload(count: number) {
   const f = rig();

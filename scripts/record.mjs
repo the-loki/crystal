@@ -320,7 +320,7 @@ async function main(args, signal) {
   try {
     await buildExamples(site, { root, names: [name] });
     await build({
-      entryPoints: [join(root, "packages/gpu/src/readback.ts")],
+      entryPoints: [join(root, "packages/render/gpu/src/readback.ts")],
       outfile: join(site, name, "readback.js"),
       format: "esm",
     });

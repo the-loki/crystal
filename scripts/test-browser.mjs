@@ -1,6 +1,6 @@
 import { verifyBasin } from "../examples/heliograph/test/basin.browser.mjs";
-import { verifyJobs } from "../packages/jobs/test/browser.mjs";
-import { verifyPhysicsWorker } from "../packages/physics/test/browser.mjs";
+import { verifyPhysicsWorker } from "../packages/gameplay/physics/test/browser.mjs";
+import { verifyJobs } from "../packages/runtime/jobs/test/browser.mjs";
 import { withBrowser } from "./browser.mjs";
 import { verifyScenery } from "./scenery.browser.mjs";
 

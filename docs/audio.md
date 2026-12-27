@@ -97,4 +97,4 @@ if (context && "createMediaStreamDestination" in context) {
 
 操作不接受外部地址、PCM 数据或录制输出，不解锁设备。这些直接混音操作不会进入玩法输入录像。需要可回放的音效时，应让玩法输入驱动 ECS 事件。
 
-`pnpm check` 验证确定性、权限与类型。`pnpm test:browser` 用真实离线上下文采样检查声像、距离、衰减、分组、复音、步内事件与回收。`node --test packages/audio/test/unlock.browser.mjs` 在 Chromium 中另测可信手势和输出分流。
+`pnpm check` 验证确定性、权限与类型。`pnpm test:browser` 用真实离线上下文采样检查声像、距离、衰减、分组、复音、步内事件与回收。`node --test packages/gameplay/audio/test/unlock.browser.mjs` 在 Chromium 中另测可信手势和输出分流。

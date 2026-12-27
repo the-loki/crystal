@@ -1,6 +1,6 @@
 # 在 GPU 上生成几何绘制指令
 
-常规网格使用渲染器内置的 GPU 实例剔除与索引间接绘制。自行生成顶点的模块可实现 `IndirectMesh`，放到同一组 `Batch.mesh` 中。渲染器继续负责实例上传、视锥与遮挡剔除、材质、阴影及运动向量。最小实现见[间接绘制实测](../packages/renderer/test/pull.ts)。
+常规网格使用渲染器内置的 GPU 实例剔除与索引间接绘制。自行生成顶点的模块可实现 `IndirectMesh`，放到同一组 `Batch.mesh` 中。渲染器继续负责实例上传、视锥与遮挡剔除、材质、阴影及运动向量。最小实现见[间接绘制实测](../packages/render/renderer/test/pull.ts)。
 
 ## 从剔除到绘制
 

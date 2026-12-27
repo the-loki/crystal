@@ -20,8 +20,8 @@ async function stage(dir, temp) {
     stdin: {
       resolveDir: import.meta.dirname,
       contents: `
-    export {openBlocks} from "../packages/streaming/src/archive/blocks.ts";
-    export {Memory} from "../packages/resources/src/index.ts";
+    export {openBlocks} from "../packages/content/streaming/src/archive/blocks.ts";
+    export {Memory} from "../packages/runtime/resources/src/index.ts";
   `,
     },
     bundle: true,

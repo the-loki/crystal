@@ -6,5 +6,5 @@
     "declaration": true,
     "noEmitOnError": true
   },
-  "include": ["packages/*/src/**/*.ts"]
+  "include": ["packages/*/*/src/**/*.ts"]
 }

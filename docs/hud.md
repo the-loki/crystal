@@ -135,4 +135,4 @@ engine.use({
 - `ui.activate({ id: "boost" })` 要求 `write`。只有配置了动作才注册此操作。执行前再次检查节点可见、可交互且未禁用。可见性按布局裁剪判定，模态界面应禁用底层控件。操作返回 `activated`，未授权给该 ID 的动作、失效控件以及回调返回 `false` 或 `{ queued: false }` 时均为假。成功排队的输入在后续游戏步处理。
 - 使用[已有的三个 Agent 入口](agent.md)查找、描述和调用操作。通过 `await engine.unuse("hud-controls")` 卸载。仅需本地查询时，用 `ui.entries()` 和 `ui.canActivate(id)`。
 
-[仪表测试](../packages/2d/test/ui/instruments.ts)和[静态路径](../packages/2d/test/ui/engraving.ts)展示 2560 × 1440 的排版、曲线、发光换挡灯和分段转速表。运行 `pnpm test:gpu` 会在真实设备上用合成车速读回像素并检查绘制批次和资源回收。测试不测车辆物理或游戏帧率。
+[仪表测试](../packages/render/2d/test/ui/instruments.ts)和[静态路径](../packages/render/2d/test/ui/engraving.ts)展示 2560 × 1440 的排版、曲线、发光换挡灯和分段转速表。运行 `pnpm test:gpu` 会在真实设备上用合成车速读回像素并检查绘制批次和资源回收。测试不测车辆物理或游戏帧率。

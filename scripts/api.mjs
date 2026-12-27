@@ -1,17 +1,15 @@
-import { globSync, readFileSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import ts from "typescript";
+import { workspacePackages } from "./workspace.mjs";
 
 function entrypoints(root) {
-  const files = globSync("packages/*/package.json", { cwd: root }).sort();
-  return files.flatMap((file) => {
-    const manifest = join(root, file);
-    const { name, exports } = JSON.parse(readFileSync(manifest, "utf8"));
+  return workspacePackages(root).flatMap(({ dir, manifest }) => {
+    const { name, exports } = manifest;
     return Object.entries(exports).map(([key, target]) => {
-      if (!target.crystal) throw Error(`Missing source entry in ${file} (${key})`);
-      return { from: name + key.slice(1), file: resolve(dirname(manifest), target.crystal) };
+      if (!target.crystal) throw Error(`Missing source entry in ${name} (${key})`);
+      return { from: name + key.slice(1), file: resolve(dir, target.crystal) };
     });
   });
 }

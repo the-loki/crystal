@@ -39,7 +39,7 @@ try {
 }
 ```
 
-用 `await createPhysics(options)` 可在本地运行相同场景。省去 Worker URL，初始化后 `step`、`raycast`、`inspect`、`dispose` 同步返回。两种入口的[类型定义](../packages/physics/src/types.ts)列出全部选项。
+用 `await createPhysics(options)` 可在本地运行相同场景。省去 Worker URL，初始化后 `step`、`raycast`、`inspect`、`dispose` 同步返回。两种入口的[类型定义](../packages/gameplay/physics/src/types.ts)列出全部选项。
 
 ## 世界与命令
 
@@ -87,7 +87,7 @@ try {
 
 ## 打包与部署
 
-把 `@crystal/physics/worker` 作为独立 ESM 入口输出为 `physics-worker.js`，开发时也可直接将 `packages/physics/src/worker.ts` 作为入口。主程序使用 `@crystal/physics`。将下表需要的文件从 `packages/physics/node_modules/jolt-physics/dist/` 复制到 Worker 脚本旁，保留原名，另随附上层目录的 `LICENSE`。这两种构建已内嵌 WASM。
+把 `@crystal/physics/worker` 作为独立 ESM 入口输出为 `physics-worker.js`，开发时也可直接将 `packages/gameplay/physics/src/worker.ts` 作为入口。主程序使用 `@crystal/physics`。将下表需要的文件从 `packages/gameplay/physics/node_modules/jolt-physics/dist/` 复制到 Worker 脚本旁，保留原名，另随附上层目录的 `LICENSE`。这两种构建已内嵌 WASM。
 
 | 配置                 | 相对物理加载模块的动态导入路径              |
 | -------------------- | ------------------------------------------- |
@@ -100,7 +100,7 @@ try {
 
 ## 验证
 
-`pnpm test` 运行真实 WASM 测试。[浏览器测试](../packages/physics/test/browser.mjs)导出 `verifyPhysicsWorker(context)`，接收 Playwright 浏览器上下文，在内存构建 ESM 并启动回环服务器，分别检查单线程、隔离多线程、超时、失败恢复、快照所有权及销毁。
+`pnpm test` 运行真实 WASM 测试。[浏览器测试](../packages/gameplay/physics/test/browser.mjs)导出 `verifyPhysicsWorker(context)`，接收 Playwright 浏览器上下文，在内存构建 ESM 并启动回环服务器，分别检查单线程、隔离多线程、超时、失败恢复、快照所有权及销毁。
 
 ## 接入 ECS
 
@@ -110,7 +110,7 @@ try {
 
 物理推进后的系统失败不会回滚 Jolt。重复尝试同一游戏步时，插件会在再次推进求解器之前报错。应从已知初始状态重建并回放有效输入。录制期间保持模块列表固定。
 
-在 `input` 或 `update` 阶段调用 `events.emit(force, {type:"impulse", id, impulse:[1,0,0]})`。物理阶段验证返回的模拟步序号后，将位置与四元数写入链接的组件，并把观测到的接触通过 `collision` 事件交给 `late` 阶段。未配置 `watchContacts` 的刚体对仍会解算碰撞。完整示例见[物理与 ECS 集成测试](../packages/physics/test/ecs.test.ts)。
+在 `input` 或 `update` 阶段调用 `events.emit(force, {type:"impulse", id, impulse:[1,0,0]})`。物理阶段验证返回的模拟步序号后，将位置与四元数写入链接的组件，并把观测到的接触通过 `collision` 事件交给 `late` 阶段。未配置 `watchContacts` 的刚体对仍会解算碰撞。完整示例见[物理与 ECS 集成测试](../packages/gameplay/physics/test/ecs.test.ts)。
 
 ## 运行时静态碰撞体
 
@@ -273,7 +273,7 @@ export async function installCar(engine: Engine<DriveCommand>) {
 | `steer`、`steerRate`、`steerFade`                   | 低速最大 0.55 弧度，归一化转向每秒最多变化 2.8。转向输入按 `1 / (1 + (speed / steerFade)²)` 缩小，默认每秒 10 米时减半。 |
 | `antiRoll`、`centerDrop`、`maxRoll`、`grip`         | 防倾杆刚度 3500，重心下移 0.46 米，俯仰与侧倾限制 0.5 弧度，轮胎抓地峰值 1.55，实际抓地还受路面摩擦影响。                |
 
-建议先以 60 Hz 和连续碰撞测试焊接后的低模道路，再按车重、坡度和弯道半径调整。默认值针对示例车身调校，车身过高或过窄仍可能失稳。最多 64 辆车，每辆绑定一个三维动态刚体，不能为传感器。每辆额外估算 4096 字节常驻 JS 载荷和每份快照 1024 字节轮组遥测，Jolt 内部约束开销在已有堆内。`inspect().vehicleCount` 返回车辆数量。卸载时先撤除输入模块，再卸载 `physics`，物理模块会剥离 `vehicleState` 并释放控制器，游戏负责删除自己创建的实体。参考[驾驶录像](../packages/physics/test/drive.test.ts)、[高速转向与护栏碰撞](../packages/physics/test/vehicle.test.ts)和[浏览器多车负载](../packages/physics/test/vehicle.mjs)。
+建议先以 60 Hz 和连续碰撞测试焊接后的低模道路，再按车重、坡度和弯道半径调整。默认值针对示例车身调校，车身过高或过窄仍可能失稳。最多 64 辆车，每辆绑定一个三维动态刚体，不能为传感器。每辆额外估算 4096 字节常驻 JS 载荷和每份快照 1024 字节轮组遥测，Jolt 内部约束开销在已有堆内。`inspect().vehicleCount` 返回车辆数量。卸载时先撤除输入模块，再卸载 `physics`，物理模块会剥离 `vehicleState` 并释放控制器，游戏负责删除自己创建的实体。参考[驾驶录像](../packages/gameplay/physics/test/drive.test.ts)、[高速转向与护栏碰撞](../packages/gameplay/physics/test/vehicle.test.ts)和[浏览器多车负载](../packages/gameplay/physics/test/vehicle.mjs)。
 
 ## 第三人称角色
 
@@ -335,4 +335,4 @@ export async function installCharacter(engine: Engine<WalkCommand>) {
 
 世界重力须沿 −Y。最多配置 64 个角色。每个角色占用一个内部运动学胶囊，半径比角色小 0.035 米，计入 `inspect().bodyCount` 和刚体预算，角色数量看 `inspect().characterCount`。内胶囊提供射线与刚体交互，`watchContacts` 同时观察角色主动接触。多个角色按配置顺序更新。地块使用 `staticBody` 时，支撑物增删会刷新接地状态。跨阶还需要前方和头顶的空间，跳跃、斜坡与高速移动应在最终碰撞几何上调试。
 
-角色只接受 `walk` 和 `teleport`。重生时传脚底目标位置与可选的绕 Y 轴四元数。传送清空运动和插值历史，持续按住的 `walker` 会在下一步重新发出输入。移除 `pose` 后下一步解除遥测关联。角色和车辆在创建求解器时定义，销毁 ECS 实体只解除链接，切换场景时卸载 `physics.controls` 与 `physics` 才会释放整个求解器。可参阅[坡面、跨阶和多角色测试](../packages/physics/test/character.test.ts)、[输入与回放](../packages/physics/test/walk.test.ts)和[角色推动车辆的浏览器测试](../packages/physics/test/character.mjs)。
+角色只接受 `walk` 和 `teleport`。重生时传脚底目标位置与可选的绕 Y 轴四元数。传送清空运动和插值历史，持续按住的 `walker` 会在下一步重新发出输入。移除 `pose` 后下一步解除遥测关联。角色和车辆在创建求解器时定义，销毁 ECS 实体只解除链接，切换场景时卸载 `physics.controls` 与 `physics` 才会释放整个求解器。可参阅[坡面、跨阶和多角色测试](../packages/gameplay/physics/test/character.test.ts)、[输入与回放](../packages/gameplay/physics/test/walk.test.ts)和[角色推动车辆的浏览器测试](../packages/gameplay/physics/test/character.mjs)。

@@ -16,7 +16,7 @@ export function findNullUnions(path, source) {
     if (ts.isUnionTypeNode(node) && node.types.some(nullish)) {
       const alias = node.parent;
       const shared =
-        path === "packages/core/src/types.ts" &&
+        path === "packages/runtime/core/src/types.ts" &&
         ts.isTypeAliasDeclaration(alias) &&
         ["Nullable", "Optional"].includes(alias.name.text) &&
         alias.typeParameters?.length === 1;

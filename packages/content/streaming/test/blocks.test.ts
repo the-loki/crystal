@@ -16,7 +16,7 @@ import { createPackedCache, openBlocks, withPackedBytes } from "@crystal/streami
 import { compileMesh } from "@crystal/streaming/compiler";
 import { pack } from "../../gltf/test/fixture.ts";
 
-const command = fileURLToPath(new URL("../../../scripts/pack-geometry.mjs", import.meta.url));
+const command = fileURLToPath(new URL("../../../../scripts/pack-geometry.mjs", import.meta.url));
 const options = { leafTriangles: 64, metric: "surface" as const };
 const hash = (data: Uint8Array) => createHash("sha256").update(data).digest("base64");
 

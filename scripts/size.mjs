@@ -1,8 +1,9 @@
 import { globSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { basename, dirname } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { build } from "esbuild";
+import { workspacePackages } from "./workspace.mjs";
 
 function sizes(code) {
   return { bytes: code.length, gzip: gzipSync(code).length };
@@ -32,26 +33,34 @@ export async function measureEntry(path) {
     if (source.includes("node_modules/")) vendor.push(source);
     else if (source.startsWith("packages/")) {
       sources.push(source);
-      modules.add(source.split("/")[1]);
+      modules.add(source.split("/")[2]);
     }
   }
   return { ...sizes(output), modules: [...modules].sort(), sources, vendor };
 }
 
 async function report() {
-  const entries = globSync(["packages/*/src/index.ts", "examples/*/main.ts"]).sort();
-  entries.push("packages/physics/src/worker.ts");
+  const entries = globSync("examples/*/main.ts")
+    .sort()
+    .map((path) => ({
+      name: `examples/${basename(dirname(path))}`,
+      path,
+    }));
+  for (const { dir, manifest } of workspacePackages()) {
+    for (const [key, target] of Object.entries(manifest.exports)) {
+      if (key.endsWith("/stdio")) continue;
+      entries.push({ name: basename(dir) + key.slice(1), path: join(dir, target.crystal) });
+    }
+  }
   const rows = await Promise.all(
-    entries.map(async (path) => {
-      const id = basename(dirname(path));
-      const entry = id === "src" ? basename(dirname(dirname(path))) : `examples/${id}`;
-      const name = path.endsWith("worker.ts") ? "physics/worker" : entry;
+    entries.map(async ({ name, path }) => {
       const { bytes, gzip, modules, vendor } = await measureEntry(path);
-      return { name, bytes, gzip, dependencies: modules.filter((item) => item !== name), vendor };
+      const own = name.split("/")[0];
+      return { name, bytes, gzip, dependencies: modules.filter((item) => item !== own), vendor };
     }),
   );
   for (const name of ["jolt-physics.wasm-compat.js", "jolt-physics.multithread.wasm-compat.js"]) {
-    const code = await readFile(`packages/physics/node_modules/jolt-physics/dist/${name}`);
+    const code = await readFile(`packages/gameplay/physics/node_modules/jolt-physics/dist/${name}`);
     rows.push({ name, ...sizes(code), dependencies: [], vendor: [name] });
   }
   return rows;

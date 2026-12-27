@@ -11,7 +11,7 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 test("New packages expose static factories and aliases without executing their source", async (t) => {
   const tmp = await mkdtemp(join(tmpdir(), "crystal-api-"));
   t.after(() => rm(tmp, { recursive: true, force: true }));
-  const folder = join(tmp, "packages/demo");
+  const folder = join(tmp, "packages/lighting/demo");
   await mkdir(folder, { recursive: true });
   await writeFile(join(tmp, "tsconfig.json"), '{"compilerOptions":{"types":[]}}');
   await writeFile(
@@ -50,7 +50,7 @@ test("Offline discovery follows source exports and finds public members through 
     assert.ok(entries.includes(entry), entry);
   assert.equal(
     api.entries.find((row) => row.from === "@crystal/physics/worker").source,
-    "packages/physics/src/worker.ts",
+    "packages/gameplay/physics/src/worker.ts",
   );
   const result = api.lookup("world.singleton", { from: "@crystal/engine" });
   assert.equal(result.total, 1);
@@ -59,7 +59,7 @@ test("Offline discovery follows source exports and finds public members through 
   assert.equal(hit.from, "@crystal/engine");
   assert.equal(hit.kind, "method");
   assert.match(hit.signature, /Component/);
-  assert.match(hit.source, /^packages\/core\/src\/world.ts:\d+$/);
+  assert.match(hit.source, /^packages\/runtime\/core\/src\/world.ts:\d+$/);
   assert.equal(api.lookup("World.#structuralEdit").total, 0);
   assert.equal(api.lookup("Renderer.prepare").total, 0);
   assert.equal(api.lookup("serveStdio").items[0].from, "@crystal/agent/stdio");

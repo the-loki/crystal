@@ -90,4 +90,4 @@ map.remove("menu");
 
 通过现有的 [inputCommand](agent.md#选择可查看的组件和可提交的输入) 注册授权的语义操作。例如把参数 `{ down: true }` 校验后转换为 `{ key: "dash", down: true }`。Agent 与玩家都走 `send`。菜单能否执行动作仍由玩法系统判断。设备之间的按住状态在映射器中合并，直接提交的 Agent 操作按正常队列顺序生效。
 
-录制只保留动作和消费步号。回放时新建相同配置和插件顺序的游戏，停用现场设备采样，执行 `await replay.replay(tape)`。需要保留设备插件名时给采样系统加回放开关。[动作回放测试](../packages/input/test/tape.test.ts)逐项对比键盘、手柄采样、触屏区域和授权操作的录制结果。[宵祭](../examples/pinball/controls.ts)展示了双指、摇杆、长按重开和结算上下文。
+录制只保留动作和消费步号。回放时新建相同配置和插件顺序的游戏，停用现场设备采样，执行 `await replay.replay(tape)`。需要保留设备插件名时给采样系统加回放开关。[动作回放测试](../packages/gameplay/input/test/tape.test.ts)逐项对比键盘、手柄采样、触屏区域和授权操作的录制结果。[宵祭](../examples/pinball/controls.ts)展示了双指、摇杆、长按重开和结算上下文。

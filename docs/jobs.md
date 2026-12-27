@@ -64,7 +64,7 @@ try {
 
 在引擎内直接使用 `engine.resources`。可将结果交给 `uploadLightmap(device, value)`，另行登记纹理预算，销毁纹理并等 GPU 用完后再释放。上述例子按每像素 8 字节预留输出 RAM，另按每个房间 8192 字节估算临时空间。需要跨帧保存时，把预留保留到所有读取者结束，或交给[资产注册表](assets.md)管理。
 
-运行 `pnpm test:browser` 可检查[双线程烘焙](../packages/jobs/test/bake-worker.ts)和[主线程校验](../packages/jobs/test/in-browser.ts)。测试让两个真实 Worker 在开工前相互确认，逐位对照同步烘焙结果并上传 WebGPU。同步确认只用于测试。宿主最终得到的并行度受硬件和浏览器调度影响。
+运行 `pnpm test:browser` 可检查[双线程烘焙](../packages/runtime/jobs/test/bake-worker.ts)和[主线程校验](../packages/runtime/jobs/test/in-browser.ts)。测试让两个真实 Worker 在开工前相互确认，逐位对照同步烘焙结果并上传 WebGPU。同步确认只用于测试。宿主最终得到的并行度受硬件和浏览器调度影响。
 
 ## 队列、快照与回收
 
@@ -88,7 +88,7 @@ try {
 
 ## ECS 和 Agent
 
-Worker 不接收世界、组件存储、渲染器或求解器。对影响玩法的运算，在异步系统里先收集同一步的输入，等待 `Promise.all` 后再按提交顺序写回世界。不要在各自的完成回调中抢先写状态。回放重建相同初始输入，按稳定的实体 ID 或请求顺序归并。任务编号只在当前池内有效。[回放测试](../packages/jobs/test/jobs.test.ts)让两次计算以相反顺序完成并检查最终组件值。仅供呈现的后台烘焙可放在资产加载器里，离开分区时传递已有的取消信号。
+Worker 不接收世界、组件存储、渲染器或求解器。对影响玩法的运算，在异步系统里先收集同一步的输入，等待 `Promise.all` 后再按提交顺序写回世界。不要在各自的完成回调中抢先写状态。回放重建相同初始输入，按稳定的实体 ID 或请求顺序归并。任务编号只在当前池内有效。[回放测试](../packages/runtime/jobs/test/jobs.test.ts)让两次计算以相反顺序完成并检查最终组件值。仅供呈现的后台烘焙可放在资产加载器里，离开分区时传递已有的取消信号。
 
 ```ts
 import { jobOperations } from "@crystal/jobs/agent";

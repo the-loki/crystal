@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { Catalog } from "@crystal/agent";
 import { Game } from "@crystal/core";
 import { parseGLB } from "@crystal/gltf";
-import { rig } from "../../gltf/test/rig.ts";
+import { rig } from "../../../content/gltf/test/rig.ts";
 import { animationOperations } from "../src/agent.ts";
 import {
   type AnimationInput,

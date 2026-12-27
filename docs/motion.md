@@ -61,7 +61,7 @@ engine.use({
 
 ## 采样策略与限制
 
-[渲染器的运动向量](../packages/renderer/src/shaders.ts) 是去抖动的当前像素到上帧对应位置的位移，格式为 `rg16float`。与 [TSR 重建](../packages/taa/src/reconstruct.ts) 相同，先按显示尺寸到渲染尺寸的比例定位，加上当前抖动采样深度与速度，再把位移按两轴分别换算回显示像素。相机移动、物体刚体变换及天空方向变化都由该速度缓冲提供。静态表面不需要额外的相机位移项。
+[渲染器的运动向量](../packages/render/renderer/src/shaders.ts) 是去抖动的当前像素到上帧对应位置的位移，格式为 `rg16float`。与 [TSR 重建](../packages/screen/taa/src/reconstruct.ts) 相同，先按显示尺寸到渲染尺寸的比例定位，加上当前抖动采样深度与速度，再把位移按两轴分别换算回显示像素。相机移动、物体刚体变换及天空方向变化都由该速度缓冲提供。静态表面不需要额外的相机位移项。
 
 1. 参考 [McGuire 等人的分块重建滤波](https://casual-effects.com/research/McGuire2012Blur/McGuire12Blur.pdf#page=4)，对 16×16 个速度像素归约出最长的完整向量。每组相邻输出共享一组 3×3 邻域候选。只在邻近物体可能划过静止背景时借用候选方向。
 2. 参考 [Guertin 等人对不同运动方向和细轮廓的分析](https://casual-effects.com/research/Guertin2013MotionBlurReport/Guertin2013MotionBlur-small.pdf#page=3)，优先沿当前像素速度双向分层采样。根据相对深度、方向、投影覆盖及路径间距加权。相机跟随的静止前景不会从后方高速路面取色。只有来自更近表面且运动路径可达的颜色才会向静止背景扩散。
@@ -73,4 +73,4 @@ engine.use({
 
 `motionSize(displayW, displayH, inputW, inputH, mode)` 计算模糊层、候选纹理与参数缓冲的字节数。2560×1440 原生输入下，半尺寸约占 7.14 MiB 显存，全尺寸约占 28.23 MiB 显存，另有 128 字节 CPU 数组。按需采样会短时申请每侧 8 或 12 字节。切换尺寸先申请新布局，预算不足时保留旧布局并拒绝本帧，可降低质量或关闭。已提交的分配在 GPU 队列完成后退还预算。
 
-运行 `node --conditions=crystal --test 'packages/view/test/motion/*.test.ts'` 验证设置、计时与尺寸，`pnpm test:gpu` 验证原生 TAA 和 TSR、双向深度、HDR 像素、透明遮罩、帧中止、预算、重配置、卸载与授权。速度诊断以及计时可用 `trace.frame` 的 `Motion tiles`、`Motion gather`、`Motion composite` 三条 GPU 记录。
+运行 `node --conditions=crystal --test 'packages/render/view/test/motion/*.test.ts'` 验证设置、计时与尺寸，`pnpm test:gpu` 验证原生 TAA 和 TSR、双向深度、HDR 像素、透明遮罩、帧中止、预算、重配置、卸载与授权。速度诊断以及计时可用 `trace.frame` 的 `Motion tiles`、`Motion gather`、`Motion composite` 三条 GPU 记录。

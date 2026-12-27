@@ -138,7 +138,7 @@ Node 专用子入口实现 [MCP 2025-11-25 的 stdio 传输](https://modelcontex
 
 工具返回结构化内容及兼容文本。无效 JSON、未知工具等产生协议错误。有效工具内的操作失败设置 `isError`，具体错误在 `structuredContent.error`。参见 [MCP 工具约定](https://modelcontextprotocol.io/specification/2025-11-25/server/tools)。
 
-在工作区执行 `node --conditions=crystal --test packages/agent/test/*.test.ts` 可检验权限、热卸载、输入校验、千项扩展下的固定工具列表及真实子进程通信。
+在工作区执行 `node --conditions=crystal --test packages/runtime/agent/test/*.test.ts` 可检验权限、热卸载、输入校验、千项扩展下的固定工具列表及真实子进程通信。
 
 ## 从 stdio 连接一个运行中的示例
 

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
@@ -20,14 +21,35 @@ async function consumer(t, folder) {
   };
 }
 
+test("The size report measures independently imported features and excludes Node transports", () => {
+  const rows = JSON.parse(execFileSync(process.execPath, ["scripts/size.mjs", "--json"]));
+  const names = new Set(rows.map((row) => row.name));
+  assert.equal(names.size, rows.length);
+  for (const name of [
+    "core",
+    "math",
+    "2d/ui",
+    "view/motion",
+    "view/reflections",
+    "terrain/shadows",
+    "resources/assets",
+    "lights/baked/volume",
+    "pages/texture",
+    "physics/worker",
+    "examples/tidelight",
+  ])
+    assert.ok(names.has(name), name);
+  assert.ok(!names.has("agent/stdio") && !names.has("agent/dev/stdio"));
+});
+
 test("Opt-in subpaths stay out of their host's browser bundle", async (t) => {
   for (const [folder, feature, symbol] of [
-    ["packages/2d", "ui", "UI"],
-    ["packages/resources", "assets", "Assets"],
-    ["packages/pages", "texture", "VirtualTexture"],
-    ["packages/view", "motion", "MotionBlur"],
-    ["packages/view", "reflections", "Reflections"],
-    ["packages/lights", "baked", "bakeLightmap"],
+    ["packages/render/2d", "ui", "UI"],
+    ["packages/runtime/resources", "assets", "Assets"],
+    ["packages/content/pages", "texture", "VirtualTexture"],
+    ["packages/render/view", "motion", "MotionBlur"],
+    ["packages/render/view", "reflections", "Reflections"],
+    ["packages/lighting/lights", "baked", "bakeLightmap"],
   ]) {
     const bundle = await consumer(t, folder);
     const addon = await bundle(`/${feature}`, symbol);
@@ -41,7 +63,7 @@ test("Opt-in subpaths stay out of their host's browser bundle", async (t) => {
 });
 
 test("A camera can be used without mesh generation or WebGPU", async (t) => {
-  for (const name of ["geometry", "math"]) {
+  for (const name of ["content/geometry", "runtime/math"]) {
     const bundle = await consumer(t, `packages/${name}`);
     const camera = await bundle("", "camera");
     assert.deepEqual(camera.modules, ["math"]);
@@ -50,7 +72,7 @@ test("A camera can be used without mesh generation or WebGPU", async (t) => {
 });
 
 test("A terrain application can omit mesh archives, virtual clusters and debug operations", async (t) => {
-  const terrain = await consumer(t, "packages/terrain");
+  const terrain = await consumer(t, "packages/world/terrain");
   for (const [entry, symbol] of [
     ["", "createClipmap"],
     ["/shadows", "createTerrainShadows"],
@@ -63,9 +85,9 @@ test("A terrain application can omit mesh archives, virtual clusters and debug o
 });
 
 test("Simulation runs independently and the standard engine leaves out optional game modules", async () => {
-  const core = await measureEntry("packages/core/src/index.ts");
+  const core = await measureEntry("packages/runtime/core/src/index.ts");
   assert.deepEqual(core.modules, ["core"]);
-  const engine = await measureEntry("packages/engine/src/index.ts");
+  const engine = await measureEntry("packages/runtime/engine/src/index.ts");
   assert.deepEqual(engine.modules, ["agent", "core", "engine", "gpu", "graph", "resources"]);
   for (const sample of [engine, core]) {
     assert.ok(sample.gzip > 0 && sample.gzip < sample.bytes);
@@ -77,7 +99,7 @@ test("The 2D game excludes 3D rendering, streaming, physics and vendor code", as
   const game = await measureEntry("examples/tidelight/main.ts");
   assert.deepEqual(game.vendor, []);
   assert.ok(game.modules.includes("2d"));
-  assert.ok(game.sources.some((source) => source.startsWith("packages/2d/src/ui/")));
+  assert.ok(game.sources.some((source) => source.startsWith("packages/render/2d/src/ui/")));
   for (const id of game.modules) {
     assert.ok(
       [
@@ -98,19 +120,19 @@ test("The 2D game excludes 3D rendering, streaming, physics and vendor code", as
 });
 
 test("A standard renderer can be bundled without optional lights, virtual pages, post or temporal providers", async () => {
-  const rendering = await measureEntry("packages/renderer/src/index.ts");
+  const rendering = await measureEntry("packages/render/renderer/src/index.ts");
   assert.deepEqual(rendering.modules, ["gpu", "graph", "renderer", "resources"]);
   assert.deepEqual(rendering.vendor, []);
 });
 
 test("The HDR view leaves fog, local lights, time history and remote operations in opt-in modules", async () => {
-  const view = await measureEntry("packages/view/src/index.ts");
+  const view = await measureEntry("packages/render/view/src/index.ts");
   assert.deepEqual(view.modules, ["gpu", "graph", "post", "renderer", "resources", "view"]);
   assert.deepEqual(view.vendor, []);
 });
 
 test("Composing a view from individual factories drops every unused screen effect", async (t) => {
-  const bundle = await consumer(t, "packages/view");
+  const bundle = await consumer(t, "packages/render/view");
   for (const [factory, keep] of [
     ["createView", []],
     ["createView,createFog", ["fog"]],

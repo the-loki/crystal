@@ -3,7 +3,7 @@ import { bake, box, lookAt, multiply, orthographic, transform } from "@crystal/g
 import { loadGLB } from "@crystal/gltf";
 import { type Batch, Renderer } from "@crystal/renderer";
 import { Memory } from "@crystal/resources";
-import { fixture } from "../../gltf/test/fixture.ts";
+import { fixture } from "../../../content/gltf/test/fixture.ts";
 import { Spatial, spawn } from "../src/index.ts";
 
 function verify(ok: unknown, label: string): asserts ok {

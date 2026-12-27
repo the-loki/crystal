@@ -9,7 +9,7 @@ test("native overlays render, hit, resize and release their atlas on budget fail
       contents: `
 export {createWardHud} from "./hud/index.ts";
 export {Memory} from "@crystal/resources";
-export {openGPU,readPixels} from "../../packages/gpu/src/index.ts";
+export {openGPU,readPixels} from "../../packages/render/gpu/src/index.ts";
 `,
       resolveDir: "examples/veilward",
     },

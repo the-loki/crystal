@@ -57,7 +57,7 @@ probe.configure({
 
 也可以实现 `IndirectLight`。在绑定组 2 使用 16–19 号槽位，`layout` 在管线创建前确定，`bindings()` 在绘制前提供绑定数组。资源改变时换数组以刷新缓存。`wgsl` 注册 `fn bounce(f: Fragment, s: Surface, v: vec3f, f0: vec3f, nv: f32, baked: vec3f) -> vec3f`，返回遮蔽后的线性间接亮度。烘焙值是辐照度。自定义 WGSL 只来自应用代码。
 
-[浏览器验收](../packages/environment/test/browser.ts)用带方向的全景检查六面朝向、材质粗糙度和墙面视差。白炉测试在均匀白色环境中对照不同粗糙度的白色金属和电介质输出，检查能量损失。还覆盖高亮输入、空探针、权限、预算拒绝、取消重算与释放。运行 `pnpm test:gpu` 复验。
+[浏览器验收](../packages/lighting/environment/test/browser.ts)用带方向的全景检查六面朝向、材质粗糙度和墙面视差。白炉测试在均匀白色环境中对照不同粗糙度的白色金属和电介质输出，检查能量损失。还覆盖高亮输入、空探针、权限、预算拒绝、取消重算与释放。运行 `pnpm test:gpu` 复验。
 
 ## 让屏幕外的物体映在车身上
 

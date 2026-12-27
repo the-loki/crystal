@@ -5,7 +5,7 @@ import { loadGLB, type SkinBackend } from "@crystal/gltf";
 import { type Batch, Renderer } from "@crystal/renderer";
 import { Memory } from "@crystal/resources";
 import { VirtualShadows } from "@crystal/shadows";
-import { rig } from "../../gltf/test/rig.ts";
+import { rig } from "../../../content/gltf/test/rig.ts";
 import { type AnimationInput, animation, animationSystem, player } from "../src/index.ts";
 
 function check(ok: unknown, label: string): asserts ok {
