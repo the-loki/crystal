@@ -61,7 +61,7 @@ test("GPU timing uses explicit debug access and links real scene passes without 
     [
       call("configure", "invoke", {
         id: "trace.configure",
-        args: { enabled: true, gpu: true, every: 2 },
+        args: { enabled: true, gpu: true, every: 2, gpuSlots: 16 },
       }),
       call("sample", "invoke", { id: "gpu.sample", args: { x: 0, y: 0 } }),
       call("write", "invoke", { id: "game.step" }),
@@ -70,7 +70,9 @@ test("GPU timing uses explicit debug access and links real scene passes without 
       call("disable", "invoke", { id: "trace.configure", args: { enabled: false } }),
     ],
   );
-  const mode = result.configure.structuredContent.value.gpu;
+  const { gpu: mode, gpuSlots } = result.configure.structuredContent.value;
+  assert.equal(gpuSlots, mode === "available" ? 16 : 0);
+  assert.equal(result.disable.structuredContent.value.gpuSlots, 0);
   assert.equal(result.write.structuredContent.error.code, "NOT_FOUND");
   assert.equal(result.disable.structuredContent.value.gpu, "disabled");
   const { summary, gpuPasses } = result.detail.structuredContent.value;

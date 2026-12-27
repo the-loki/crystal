@@ -136,7 +136,7 @@ export class FrameTrace {
     this.#memory = memory;
     this.#device.lost.then(() => {
       this.#capability = "lost";
-      if (this.#gpu !== "disabled") this.#configureGPU(true);
+      if (this.#gpu !== "disabled") this.#configureGPU("lost", 0);
     });
   }
 
@@ -163,7 +163,7 @@ export class FrameTrace {
     }
   }
 
-  configure({ enabled = false, every = 1, capacity = 60, gpu = false } = {}) {
+  configure({ enabled = false, every = 1, capacity = 60, gpu = false, gpuSlots = 3 } = {}) {
     this.enabled = enabled;
     this.current = undefined;
     this.#frames = [];
@@ -171,17 +171,16 @@ export class FrameTrace {
     this.#counter = 0;
     this.#capacity = capacity;
     this.#every = every;
-    this.#configureGPU(enabled && gpu);
-    return { enabled, every, capacity, gpu: this.#gpu };
+    this.#configureGPU(enabled && gpu ? this.#capability : "disabled", gpuSlots);
+    return { enabled, every, capacity, gpu: this.#gpu, gpuSlots: this.#timer?.limit ?? 0 };
   }
 
-  #configureGPU(enabled: boolean) {
-    this.#gpu = enabled ? this.#capability : "disabled";
-    if (this.#gpu === "available") this.#timer ??= new GPUTimer(this.#device, this.#memory);
-    else {
-      this.#timer?.dispose();
-      this.#timer = undefined;
-    }
+  #configureGPU(mode: TimingMode, limit: number) {
+    this.#gpu = mode;
+    if (this.#gpu === "available" && this.#timer?.limit === limit) return;
+    this.#timer?.dispose();
+    this.#timer =
+      this.#gpu === "available" ? new GPUTimer(this.#device, this.#memory, limit) : undefined;
   }
 
   frames({ after, limit = 8 }: { after?: number; limit?: number }) {
@@ -195,6 +194,7 @@ export class FrameTrace {
     return {
       enabled: this.enabled,
       gpu: this.#gpu,
+      gpuSlots: this.#timer?.limit ?? 0,
       capacity: this.#capacity,
       every: this.#every,
       count,
@@ -209,11 +209,12 @@ export class FrameTrace {
       operation({
         id: "trace.configure",
         summary:
-          "Reset trace. Sample CPU and optionally GPU timestamps (gpu: true requires gpuTiming at startup) every Nth frame, starting next frame",
+          "Reset trace. Sample CPU every Nth frame from next frame. GPU timestamps need gpuTiming at startup. gpuSlots limits pending readbacks (default 3)",
         permission: "debug",
         input: s.object({
           enabled: s.boolean(),
           gpu: s.optional(s.boolean()),
+          gpuSlots: s.optional(s.integer({ minimum: 1, maximum: 32 })),
           every: s.optional(s.integer({ minimum: 1, maximum: 600 })),
           capacity: s.optional(s.integer({ minimum: 1, maximum: 120 })),
         }),

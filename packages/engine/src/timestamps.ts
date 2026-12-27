@@ -144,8 +144,10 @@ export class GPUTimer {
   #slots: Slot[] = [];
   #device: GPUDevice;
   #memory: Memory;
+  readonly limit: number;
 
-  constructor(device: GPUDevice, memory: Memory) {
+  constructor(device: GPUDevice, memory: Memory, limit: number) {
+    this.limit = limit;
     this.#device = device;
     this.#memory = memory;
   }
@@ -153,7 +155,7 @@ export class GPUTimer {
   begin(frame: GPUFrame, summary: GPUSummary, passes: TimedPass[]) {
     let slot = this.#slots.find((s) => !s.busy);
     if (!slot) {
-      if (this.#slots.length === 3) {
+      if (this.#slots.length >= this.limit) {
         summary.status = "busy";
         return;
       }

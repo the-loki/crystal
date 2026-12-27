@@ -10,8 +10,7 @@ Object.assign(globalThis, {
 });
 
 // Hold mappings until the test chooses which submitted frame completes next.
-function fixture() {
-  const memory = new Memory();
+function fixture(limit = 3, memory = new Memory()) {
   const maps: { done: () => void; fail: () => void; values: BigUint64Array }[] = [];
   let resolve!: () => void;
   const promise = new Promise<void>((done) => {
@@ -35,7 +34,7 @@ function fixture() {
       };
     },
   } as unknown as GPUDevice;
-  const timer = new GPUTimer(device, memory);
+  const timer = new GPUTimer(device, memory, limit);
   function frame() {
     const summary: GPUSummary = { status: "no-frame", ms: null, passes: 0, skipped: 0 };
     const passes: TimedPass[] = [];
@@ -97,6 +96,47 @@ test("GPU readbacks never stall the fourth frame or confuse out-of-order samples
   maps[3].fail();
   retired.resolve();
   await retired.promise;
+  assert.equal(memory.status().count, 0);
+});
+
+test("An extended capture only allocates occupied slots and reuses the next available mapping", async () => {
+  const { frame, memory, maps, timer, retired } = fixture(16);
+  assert.equal(memory.status().count, 0);
+  const pool = Array.from({ length: 16 }, frame);
+  for (const entry of pool) entry.submit();
+  assert.equal(maps.length, 16);
+  assert.equal(memory.status().ram.used, 16 * 1040);
+  assert.equal(memory.status().vram.used, 16 * 3120);
+  assert.equal(frame().summary.status, "busy");
+  maps[12].done();
+  await Promise.resolve();
+  assert.equal(pool[12].summary.status, "ready");
+  assert.equal(pool[0].summary.status, "pending");
+  const extra = frame();
+  extra.clock?.cancel();
+  assert.equal(extra.summary.status, "failed");
+  frame().submit();
+  assert.equal(maps.length, 17);
+  assert.equal(memory.status().count, 16);
+  timer.dispose();
+  assert.equal(memory.status().vram.pending, 16 * 3120);
+  for (const mapping of maps) mapping.fail();
+  retired.resolve();
+  await retired.promise;
+  assert.equal(memory.status().count, 0);
+});
+
+test("An extended capture respects the shared budget and recovers after a failed mapping", async () => {
+  const { frame, memory, maps, timer } = fixture(16, new Memory({ vram: 3120 }));
+  frame().submit();
+  assert.equal(frame().summary.status, "budget");
+  assert.equal(memory.status().count, 1);
+  maps[0].fail();
+  await Promise.resolve();
+  const next = frame();
+  assert.ok(next.clock);
+  next.clock.cancel();
+  timer.dispose();
   assert.equal(memory.status().count, 0);
 });
 
