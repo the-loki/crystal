@@ -140,6 +140,20 @@ test("The 2D game excludes 3D rendering, streaming, physics and vendor code", as
   }
 });
 
+test("Registering a sky layer's controls omits the other layers' settings", async (t) => {
+  const sky = await consumer(t, "packages/world/sky");
+  const claimed = new Set();
+  for (const name of ["sky", "aurora", "aerial", "cloudShadow"]) {
+    const bundle = await sky("/agent", `${name}Operations`);
+    const files = bundle.sources.filter(
+      (path) => path.startsWith("packages/world/sky/src/") && path.endsWith("/agent.ts"),
+    );
+    assert.equal(files.length, 1, name);
+    assert.ok(!claimed.has(files[0]), `${name}Operations also contains ${files[0]}`);
+    claimed.add(files[0]);
+  }
+});
+
 test("Rain ripples and ocean waves can be used independently", async (t) => {
   const water = await consumer(t, "packages/world/water");
   const rain = await water("", "rainRipplesWGSL");
