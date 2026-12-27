@@ -40,10 +40,11 @@ export function createHud(
   format: GPUTextureFormat,
   memory: Memory,
   at: HeightAt,
+  reliefAt: HeightAt,
 ) {
   return ResourceScope.build((scope) => {
     const batch = scope.own(new SpriteBatch(device, format, "linear", memory));
-    const relief = scope.own(createRelief(device, memory, batch, at));
+    const relief = scope.own(createRelief(device, memory, batch, at, reliefAt));
     let chart: Optional<Chart>, fix: Fix;
     const images = scope.own(new SpriteTextures(device, memory));
     const text = scope.own(new TextAtlas(device, 1536, 2, memory));

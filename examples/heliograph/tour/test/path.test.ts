@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { World } from "@crystal/core";
 import { camera } from "@crystal/geometry";
 import { landscape } from "../../flight/terrain.ts";
+import { createWetland } from "../../oasis/placement.ts";
 import { period, trainAt } from "../../rail/traffic.ts";
 import { stationHulls } from "../../stations.ts";
 import { outcrops } from "../../terrain/rocks.ts";
@@ -10,7 +11,7 @@ import { heightAt } from "../../traffic/test/field.ts";
 import { shotAt, views } from "../views.ts";
 
 test("All tour cameras stay clear of the terrain and produce a finite origin at any aspect", () => {
-  assert.ok(views.length >= 15);
+  assert.ok(views.length >= 19);
   assert.ok(views.some((v) => v.id === "market"));
   assert.equal(new Set(views.map((v) => v.id)).size, views.length);
   for (const view of views) {
@@ -30,8 +31,16 @@ test("All tour cameras stay clear of the terrain and produce a finite origin at 
 });
 
 test("Tour paths are clear of the same buildings and cliffs as a chase camera", () => {
-  const colliders = [...stationHulls(heightAt), ...outcrops(heightAt)];
-  const terrain = landscape(new World(), { heightAt, colliders });
+  const wetland = createWetland(heightAt);
+  const colliders = [
+    ...stationHulls(heightAt, wetland),
+    ...outcrops(heightAt, wetland.allowsPlant),
+  ];
+  const terrain = landscape(new World(), {
+    heightAt: wetland.heightAt,
+    levelAt: wetland.levelAt,
+    colliders,
+  });
   try {
     for (const v of views) {
       let previous = shotAt(v.id, 0, 0, 1.8).position;
@@ -53,6 +62,7 @@ test("Tour paths are clear of the same buildings and cliffs as a chase camera", 
     }
   } finally {
     terrain.dispose();
+    wetland.destroy();
   }
 });
 

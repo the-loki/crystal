@@ -6,7 +6,7 @@ import {
   type Counts,
   cross,
   delta,
-  type HeightAt,
+  type Ground,
   kind,
   plus,
   ramp,
@@ -37,7 +37,11 @@ function pressure(ground: number, s: Sample) {
   return s.drive * (1 - ramp(3, 17, clearance)) * lift;
 }
 
-export function wash(pool: ParticlePool, heightAt: HeightAt, s: Sample, tick: number) {
+function wet(height: number, level: number) {
+  return height < 0 || (level > 0 && height <= level);
+}
+
+export function wash(pool: ParticlePool, { heightAt, levelAt }: Ground, s: Sample, tick: number) {
   const [x, y, z] = s.position;
   if (paved(x, y, z)) return;
   const ground = heightAt(x, z);
@@ -46,11 +50,12 @@ export function wash(pool: ParticlePool, heightAt: HeightAt, s: Sample, tick: nu
   const [dx, , dz] = s.velocity;
   const speed = Math.hypot(dx, dz);
   const moving = ramp(8, 48, speed);
-  const water = ground < 0;
+  const level = levelAt(x, z);
+  const water = wet(ground, level);
   if (water && moving > 0 && tick % 3 === 0) {
     pool.emit(
       {
-        origin: [x, 0.058, z],
+        origin: [x, level + 0.058, z],
         velocity: [0.54, 0, -0.19],
         color: [kind.ripple, Math.atan2(dx, -dz), speed],
         opacity: strength * moving,
@@ -69,8 +74,7 @@ export function wash(pool: ParticlePool, heightAt: HeightAt, s: Sample, tick: nu
   const radial: Vec3 = [Math.cos(angle) * side, 0, Math.sin(angle) * side];
   const [ox, , oz] = plus(s.position, radial, 1.8 + random() * 1.94);
   const top = heightAt(ox, oz);
-  const wet = top < 0;
-  if (wet !== water || top >= y) return;
+  if (wet(top, levelAt(ox, oz)) !== water || top >= y) return;
   const height = Math.max(0, top) + 0.42 + random() * 0.67;
   const rise = water ? 2.1 + random() * 4.2 : 1.4 + random() * 2.2;
   const push = 4 + random() * 3 + moving * 10;
@@ -141,7 +145,7 @@ function draw(sheet: Sheet, eye: Vec3, m: Mote) {
 function swash(
   sheet: Sheet,
   now: Sample,
-  heightAt: HeightAt,
+  { heightAt, levelAt }: Ground,
   state: Counts,
   eye: Vec3,
   fans: Float32Array[],
@@ -152,10 +156,11 @@ function swash(
   const slow = 1 - ramp(8, 48, Math.hypot(...now.velocity));
   const weight = pressure(ground, now) * slow;
   if (weight < 0.006) return;
-  if (ground >= 0) {
+  const level = levelAt(x, z);
+  if (!wet(ground, level)) {
     for (const [side, fan] of fans.entries()) {
       const floor = heightAt(fan[12], fan[14]);
-      if (floor < 0) continue;
+      if (wet(floor, levelAt(fan[12], fan[14]))) continue;
       const at: Vec3 = [fan[12], floor + 0.64, fan[14]];
       const axis = unit(cross(up, delta(eye, at)), [1, 0, 0]);
       sheet.card(at, scale(axis, 4.75), [0, 1.16, 0], weight, kind.rotor, side);
@@ -166,7 +171,7 @@ function swash(
   state.ripples++;
   const [a, b] = fans;
   const span = scale(unit([a[12] - b[12], 0, a[14] - b[14]], [1, 0, 0]), 9.6);
-  sheet.card([x, 0.058, z], span, [-span[2], 0, span[0]], weight, kind.ripple);
+  sheet.card([x, level + 0.058, z], span, [-span[2], 0, span[0]], weight, kind.ripple);
 }
 
 export function downwash(
@@ -176,11 +181,11 @@ export function downwash(
   partial: number,
   state: Counts,
   now: Sample,
-  heightAt: HeightAt,
+  ground: Ground,
   fans: Float32Array[],
 ) {
   const clouds: Mote[] = [];
-  swash(sheet, now, heightAt, state, eye, fans);
+  swash(sheet, now, ground, state, eye, fans);
   pool.each((p) => {
     const age = (p.age + partial) / p.life;
     if (age >= 1) return;
@@ -189,7 +194,8 @@ export function downwash(
     const d = Math.hypot(...delta(eye, center));
     const size = p.startSize + (p.endSize - p.startSize) * age;
     let weight = p.opacity * ramp(0, 0.08, age) * (1 - ramp(0.28, 1, age));
-    if (type === kind.spray) weight *= ramp(-0.4, 0.64, center[1]);
+    if (type === kind.spray)
+      weight *= ramp(-0.4, 0.64, center[1] - ground.levelAt(center[0], center[2]));
     if (type !== kind.ripple) weight *= ramp(size * 0.92, size * 2.32, d);
     if (weight < 0.003) return;
     if (type === kind.ripple) {

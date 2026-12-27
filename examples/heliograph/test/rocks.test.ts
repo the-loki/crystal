@@ -47,6 +47,31 @@ test("The outcrop ledger is reproducible, terrain-bound and clear of the approac
   );
 });
 
+test("Water masks outcrops and loose debris without reseeding the rest of the map", async () => {
+  const game = new Game(),
+    memory = new Memory();
+  const dry = (x: number, z: number, r: number) => Math.hypot(x - 1753, z - 7024) > 1300 + r;
+  const rocks = createScree(game.world, memory, h, dry);
+  game.use(rocks.partition);
+  try {
+    const ledger = outcrops(h);
+    assert.ok(ledger.length > rocks.boxes.length);
+    assert.deepEqual(
+      rocks.boxes,
+      ledger.filter(({ center: [x, , z], size: [length] }) => dry(x, z, length * 0.78)),
+    );
+    rocks.follow([1753, h(1753, 7024) + 3, 7024]);
+    await game.step(6);
+    const layers = rocks.select([1753, h(1753, 7024) + 3, 7024]);
+    for (const items of layers) {
+      for (const { model } of items) assert.ok(dry(model[12], model[14], 0));
+    }
+    assert.equal(layers[1].length + layers[2].length, 0);
+  } finally {
+    await game.dispose();
+  }
+});
+
 test("An ECS observer streams all three levels of stone without retaining evicted cells", async () => {
   const game = new Game();
   const memory = new Memory({ ram: 24 * 1024 ** 2 });

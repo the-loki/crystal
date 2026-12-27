@@ -46,6 +46,26 @@ async function sim(
   };
 }
 
+test("Elevated water supports a hover while a deck above it still permits landing", async (t) => {
+  for (const deck of [false, true]) {
+    const { game, state, input, position, signals } = await sim(t, {
+      spawn: [2048, 82, 8480],
+      heightAt: () => 68,
+      levelAt: () => 68,
+      colliders: deck ? [{ center: [2048, 72, 8480], size: [72, 2, 72] }] : [],
+    });
+    input.lift = -1;
+    await game.step(270);
+    assert.ok(
+      Math.abs(position()[1] - (deck ? 73 + gearClearance : 71.4)) < 0.025,
+      String(position()[1]),
+    );
+    assert.equal(state.grounded, deck);
+    assert.equal(state.gear, deck ? 1 : 0);
+    assert.equal(signals.includes("land"), deck);
+  }
+});
+
 test("idle gear rests on the actual flight deck and a lift-settle cycle returns to it", async (t) => {
   const { game, input, state, position, signals } = await sim(t);
   assert.ok(state.grounded);

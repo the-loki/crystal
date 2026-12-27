@@ -84,6 +84,14 @@ export function createWetland(terrain: HeightAt, memory?: Memory) {
       const level = line(x, z);
       return level > 0 && terrain(x, z) < level ? level : 0;
     }
+    // Dry samples keep their elevation. Submerged samples store signed depth
+    // relative to the local waterline, including lakes above the salt flat.
+    function reliefAt(x: number, z: number) {
+      check();
+      const floor = terrain(x, z),
+        level = line(x, z);
+      return floor < level ? floor - level : floor;
+    }
     function allowsPlant(x: number, z: number, r: number) {
       check();
       if (x + r < west || x - r > east || z + r < north || z - r > south) return true;
@@ -99,7 +107,7 @@ export function createWetland(terrain: HeightAt, memory?: Memory) {
       check();
       for (let i = 0; i < slots; i++) if (ids[i]) sample(ids[i] - 1, toX(i), toZ(i));
     }
-    return { heightAt, terrain, levelAt, allowsPlant, visit };
+    return { heightAt, terrain, levelAt, reliefAt, allowsPlant, visit };
   });
 }
 export type Wetland = ReturnType<typeof createWetland>;

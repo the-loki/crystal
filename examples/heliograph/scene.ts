@@ -124,6 +124,7 @@ export async function installScene(engine: Engine<SurveyInput>, screen: Screen) 
   const { id, plugin, physics, canWarp, sight, moving } = createFlight<SurveyInput>(world, {
     memory,
     heightAt,
+    levelAt: basin.levelAt,
     colliders: basin.boxes,
     moving: [
       ...railTraffic,
@@ -159,5 +160,5 @@ export async function installScene(engine: Engine<SurveyInput>, screen: Screen) 
   });
   engine.use(basin.partition);
   progress(0.94);
-  return { draw: observation(engine, basin, sight), heightAt };
+  return { draw: observation(engine, basin, sight), heightAt, reliefAt: basin.reliefAt };
 }

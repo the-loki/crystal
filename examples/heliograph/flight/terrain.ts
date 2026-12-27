@@ -20,6 +20,7 @@ export interface Warp {
 }
 export interface FlightOptions {
   heightAt: HeightAt;
+  levelAt?: HeightAt;
   colliders: readonly Collider[];
   moving?: readonly TrafficRoute[];
   memory?: Memory;
@@ -174,7 +175,10 @@ function stream(world: World, heightAt: HeightAt, cells: Map<number, Obstacle[]>
   return { move, clear };
 }
 
-export function landscape(world: World, { heightAt, colliders, memory, moving }: FlightOptions) {
+export function landscape(
+  world: World,
+  { heightAt, colliders, memory, moving, levelAt = () => 0 }: FlightOptions,
+) {
   const cells = stations(colliders);
   const live = stream(world, heightAt, cells);
   const ticket = memory?.reserve("HR-07 local collision tiles", {
@@ -248,6 +252,7 @@ export function landscape(world: World, { heightAt, colliders, memory, moving }:
   }
   return {
     heightAt,
+    solid: ([x, , z]: Vec3, floor: number) => floor > levelAt(x, z),
     traffic,
     move: live.move,
     floor,

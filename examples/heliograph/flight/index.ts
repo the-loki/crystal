@@ -30,7 +30,7 @@ const gravity = 9.81;
 
 function fresh(land: Landscape, { position, heading }: Warp) {
   const floor = land.floor(position);
-  return initial(heading, position[1] - floor, floor > 0);
+  return initial(heading, position[1] - floor, land.solid(position, floor));
 }
 
 function valid(p: Pilot) {
@@ -122,7 +122,10 @@ function after(step: Step<unknown>, id: number, land: Landscape) {
     report(step, "scrape", s, at);
   } else s.impact *= Math.exp(-6 * dt);
   const grounded =
-    floor > 0 && s.clearance < gearClearance + 0.078 && s.speed < 3 && Math.abs(dy) < 1.6;
+    land.solid(at, floor) &&
+    s.clearance < gearClearance + 0.078 &&
+    s.speed < 3 &&
+    Math.abs(dy) < 1.6;
   if (grounded !== s.grounded) report(step, grounded ? "land" : "takeoff", s, at);
   s.grounded = grounded;
 }

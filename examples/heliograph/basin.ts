@@ -30,6 +30,7 @@ import { createCockpit, type Instruments } from "./cockpit/index.ts";
 import { type Controls, craftSurfaceWGSL, createCraft } from "./craft/index.ts";
 import { createFlora, floraSurfaceWGSL } from "./flora/index.ts";
 import { grid, indirect } from "./lighting.ts";
+import { createWetland } from "./oasis/placement.ts";
 import { createStations, type Readings, stationHulls, stationMaterials } from "./stations.ts";
 import { telemetry } from "./telemetry.ts";
 import { desertMaterials, rockDirectory } from "./terrain/content.ts";
@@ -185,15 +186,17 @@ async function loadBasin(
   const ground = scope.own(await createGround(device, renderer, memory, scans.art));
   const { heightAt } = ground;
   const climate = scope.own(createClimate(options.world, memory, heightAt));
-  const districts = scope.own(createScree(options.world, memory, heightAt));
+  const wetland = scope.own(createWetland(heightAt, memory));
+  const districts = scope.own(createScree(options.world, memory, heightAt, wetland.allowsPlant));
   const rocks = rockBatches(scans.art, districts);
   options.progress?.(0.69);
-  const flora = scope.own(createFlora(renderer, heightAt, allowsRock, memory));
-  const stations = scope.own(createStations(renderer, heightAt, memory));
+  const dry: typeof allowsRock = (x, z, r) => allowsRock(x, z, r) && wetland.allowsPlant(x, z, r);
+  const flora = scope.own(createFlora(renderer, heightAt, dry, memory));
+  const stations = scope.own(createStations(renderer, wetland, memory));
   const rain = options.rain === false ? undefined : scope.own(shower(device, renderer, memory));
   const bolts =
     options.lightning === false ? undefined : scope.own(lightning(renderer, climate.front, memory));
-  const wake = scope.own(createWake(renderer, heightAt, memory));
+  const wake = scope.own(createWake(renderer, wetland.heightAt, memory, wetland.levelAt));
   const craft = scope.own(createCraft(renderer));
   const water = stage.local
     ? scope.own(renderer.createMesh(plane(132, 132, [0.061, 0.244, 0.31, 1])))
@@ -233,6 +236,7 @@ async function loadBasin(
     scans,
     instruments,
     ground,
+    wetland,
     climate,
     districts,
     rocks,
@@ -247,188 +251,220 @@ async function loadBasin(
   };
 }
 
+type Runtime = Awaited<ReturnType<typeof loadBasin>>;
+
+function inspectWorld(runtime: Runtime) {
+  const {
+    stage,
+    light,
+    ground,
+    districts,
+    stations,
+    rocks,
+    flora,
+    wake,
+    bolts,
+    rain,
+    aurora,
+    scans,
+    shadow,
+    relief,
+    clouds,
+  } = runtime;
+  return {
+    ...(stage.local && { local: stage.local.inspect() }),
+    ...(light && { irradiance: light.volume.inspect() }),
+    map: ground.map.stats(),
+    partition: districts.partition.stats(),
+    districts: stations.inspect(),
+    stones: rocks.counts(),
+    flora: flora.inspect(),
+    wake: wake.inspect(),
+    weather: {
+      ...(bolts?.inspect() ?? { energy: 0, lights: 0, segments: 0 }),
+      ...(rain && { rain: rain.inspect() }),
+      ...(aurora && { aurora: aurora.inspect() }),
+    },
+    scans: scans.inspect(),
+    shadows: shadow.stats(),
+    relief: relief.stats(),
+    clouds: clouds.inspect(),
+    ...(stage.cloudShadows && { skyShadow: stage.cloudShadows.inspect() }),
+    lights: stage.lights.count,
+  };
+}
+
+function presentation(runtime: Runtime, scope: ResourceScope) {
+  const {
+    stage,
+    shadow,
+    relief,
+    renderer,
+    aurora,
+    scans,
+    instruments,
+    ground,
+    climate,
+    rocks,
+    flora,
+    stations,
+    rain,
+    bolts,
+    wake,
+    craft,
+    reflection,
+  } = runtime;
+  let cockpit: Optional<ReturnType<typeof createCockpit>>;
+  let seated = false;
+  let displayed: readonly Batch[] = [];
+  let observer: Optional<{
+    position: Vec3;
+    viewProjection: number[];
+    time: number;
+    hour: number;
+    width: number;
+    height: number;
+    eclipse: number;
+    rain: number;
+    sand: number;
+  }>;
+  let pending: Promise<unknown> = Promise.resolve();
+  function render(frame: GPUFrame, shot: Observation) {
+    const { camera, time, active, craft: pose, transit } = shot;
+    const eye = camera.position;
+    if (pose) craft.update(pose.model, { ...pose, time });
+    relief.update();
+    const eclipse = transit === undefined ? 0 : 1 - Math.abs(2 * transit - 1);
+    const region = climate.sample(eye);
+    if (shot.hour !== undefined) region.hour = shot.hour;
+    const { darkness, ...weather } = forecast(region, eclipse, transit);
+    const structures = stations.update({
+      eye,
+      time,
+      active,
+      eclipse,
+      darkness: Math.max(eclipse, darkness),
+      craft: pose?.position ?? [0, 6000, 0],
+      throttle: pose?.throttle ?? 0,
+      readings: shot.readings ?? {},
+      wind: waveWind(region, time),
+    });
+    if (shot.cockpit && !cockpit) cockpit = scope.own(createCockpit(renderer));
+    seated = !!shot.cockpit;
+    const batches = [
+      ...ground.update(frame, eye),
+      ...rocks.update(eye),
+      ...flora.update(eye, time),
+      ...structures,
+      ...(bolts?.update(eye, time, region.rain) ?? []),
+      ...wake.update(eye, time, shot.onboard ? undefined : pose, shot.resetHistory),
+      ...(pose && !shot.onboard ? craft.batches : []),
+      ...(cockpit && shot.cockpit
+        ? cockpit.update({
+            ...shot.cockpit,
+            eye,
+            time,
+            scan: active,
+            darkness: Math.max(eclipse, darkness),
+          })
+        : []),
+      ...(rain?.update(frame, eye, time, region.rain, pose?.velocity) ?? []),
+    ];
+    const flash = bolts?.cloud();
+    displayed = batches;
+    stage.render(frame, {
+      time,
+      camera,
+      batches,
+      ...(stage.local && { reflection: reflection(pose?.position ?? eye, structures) }),
+      lights: [...stations.lights(), ...(bolts?.lights() ?? [])],
+      ...weather,
+      surfaceParams: surfaceWeather(region, bolts?.inspect().energy ?? 0, time),
+      sky: {
+        ...weather.sky,
+        ...(!aurora && { upper: 0 }),
+        ...(flash && { clouds: { ...weather.sky.clouds, flash } }),
+        ...shot.sky,
+      },
+      resetHistory: !!shot.resetHistory,
+      environment: {
+        bakedIntensity: 1 - 0.86 * darkness,
+        shadowCenter: [eye[0], 0, eye[2]],
+        shadowRadius: 16384,
+      },
+    });
+    const read = relief.capture(frame.encoder);
+    frame.afterSubmit(() => {
+      observer = {
+        position: [...eye],
+        viewProjection: Array.from(camera.viewProjection),
+        time,
+        hour: transit === undefined ? region.hour : 17,
+        width: frame.width,
+        height: frame.height,
+        eclipse,
+        rain: region.rain,
+        sand: region.sand,
+      };
+      pending = Promise.all([shadow.collect(), read()]);
+      pending.catch(() => {});
+    });
+  }
+  async function settle() {
+    await pending;
+    await Promise.all([relief.settle(), scans.settle()]);
+  }
+  async function stats() {
+    const { visibleByBatch, ...stats } = await renderer.readStats();
+    const geometry = await scans.measure(displayed, visibleByBatch);
+    return { ...inspect(), ...stats, geometry, ...(observer && { observer }) };
+  }
+  function inspect() {
+    return {
+      ...inspectWorld(runtime),
+      ...(cockpit && { cockpit: { ...cockpit.inspect(), visible: seated } }),
+    };
+  }
+  return {
+    render,
+    inspect,
+    stats,
+    settle,
+    readout(width: number, height: number) {
+      return instruments.read(
+        width,
+        height,
+        displayed.reduce((sum, b) => sum + b.instances.length, 0),
+      );
+    },
+  };
+}
+
 export function createBasin(
   surface: Pick<Surface, "device" | "format">,
   memory: Memory,
   options: Options,
 ) {
   return ResourceScope.load(async (scope) => {
-    const {
-      stage,
-      shadow,
-      relief,
-      light,
-      clouds,
-      renderer,
-      aurora,
-      scans,
-      instruments,
-      ground,
-      climate,
-      districts,
-      rocks,
-      flora,
-      stations,
-      rain,
-      bolts,
-      wake,
-      craft,
-      reflection,
-      operations,
-    } = await loadBasin(surface, memory, options, scope);
+    const runtime = await loadBasin(surface, memory, options, scope);
+    const { ground, wetland, operations, stage, climate, districts, instruments } = runtime;
     const { heightAt } = ground;
-    let cockpit: Optional<ReturnType<typeof createCockpit>>;
-    let seated = false;
-    let displayed: readonly Batch[] = [];
-    let observer: Optional<{
-      position: Vec3;
-      viewProjection: number[];
-      time: number;
-      hour: number;
-      width: number;
-      height: number;
-      eclipse: number;
-      rain: number;
-      sand: number;
-    }>;
-    let pending: Promise<unknown> = Promise.resolve();
-    function render(frame: GPUFrame, shot: Observation) {
-      const { camera, time, active, craft: pose, transit } = shot;
-      const eye = camera.position;
-      if (pose) craft.update(pose.model, { ...pose, time });
-      relief.update();
-      const eclipse = transit === undefined ? 0 : 1 - Math.abs(2 * transit - 1);
-      const region = climate.sample(eye);
-      if (shot.hour !== undefined) region.hour = shot.hour;
-      const { darkness, ...weather } = forecast(region, eclipse, transit);
-      const structures = stations.update({
-        eye,
-        time,
-        active,
-        eclipse,
-        darkness: Math.max(eclipse, darkness),
-        craft: pose?.position ?? [0, 6000, 0],
-        throttle: pose?.throttle ?? 0,
-        readings: shot.readings ?? {},
-        wind: waveWind(region, time),
-      });
-      if (shot.cockpit && !cockpit) cockpit = scope.own(createCockpit(renderer));
-      seated = !!shot.cockpit;
-      const batches = [
-        ...ground.update(frame, eye),
-        ...rocks.update(eye),
-        ...flora.update(eye, time),
-        ...structures,
-        ...(bolts?.update(eye, time, region.rain) ?? []),
-        ...wake.update(eye, time, shot.onboard ? undefined : pose, shot.resetHistory),
-        ...(pose && !shot.onboard ? craft.batches : []),
-        ...(cockpit && shot.cockpit
-          ? cockpit.update({
-              ...shot.cockpit,
-              eye,
-              time,
-              scan: active,
-              darkness: Math.max(eclipse, darkness),
-            })
-          : []),
-        ...(rain?.update(frame, eye, time, region.rain, pose?.velocity) ?? []),
-      ];
-      const flash = bolts?.cloud();
-      displayed = batches;
-      stage.render(frame, {
-        time,
-        camera,
-        batches,
-        ...(stage.local && { reflection: reflection(pose?.position ?? eye, structures) }),
-        lights: [...stations.lights(), ...(bolts?.lights() ?? [])],
-        ...weather,
-        surfaceParams: surfaceWeather(region, bolts?.inspect().energy ?? 0, time),
-        sky: {
-          ...weather.sky,
-          ...(!aurora && { upper: 0 }),
-          ...(flash && { clouds: { ...weather.sky.clouds, flash } }),
-          ...shot.sky,
-        },
-        resetHistory: !!shot.resetHistory,
-        environment: {
-          bakedIntensity: 1 - 0.86 * darkness,
-          shadowCenter: [eye[0], 0, eye[2]],
-          shadowRadius: 16384,
-        },
-      });
-      const read = relief.capture(frame.encoder);
-      frame.afterSubmit(() => {
-        observer = {
-          position: [...eye],
-          viewProjection: Array.from(camera.viewProjection),
-          time,
-          hour: transit === undefined ? region.hour : 17,
-          width: frame.width,
-          height: frame.height,
-          eclipse,
-          rain: region.rain,
-          sand: region.sand,
-        };
-        pending = Promise.all([shadow.collect(), read()]);
-        pending.catch(() => {});
-      });
-    }
-    async function settle() {
-      await pending;
-      await Promise.all([relief.settle(), scans.settle()]);
-    }
-    async function stats() {
-      const { visibleByBatch, ...stats } = await renderer.readStats();
-      const geometry = await scans.measure(displayed, visibleByBatch);
-      return { ...inspect(), ...stats, geometry, ...(observer && { observer }) };
-    }
-    function inspect() {
-      return {
-        ...(stage.local && { local: stage.local.inspect() }),
-        ...(light && { irradiance: light.volume.inspect() }),
-        map: ground.map.stats(),
-        partition: districts.partition.stats(),
-        districts: stations.inspect(),
-        stones: rocks.counts(),
-        flora: flora.inspect(),
-        wake: wake.inspect(),
-        weather: {
-          ...(bolts?.inspect() ?? { energy: 0, lights: 0, segments: 0 }),
-          ...(rain && { rain: rain.inspect() }),
-          ...(aurora && { aurora: aurora.inspect() }),
-        },
-        scans: scans.inspect(),
-        shadows: shadow.stats(),
-        relief: relief.stats(),
-        clouds: clouds.inspect(),
-        ...(stage.cloudShadows && { skyShadow: stage.cloudShadows.inspect() }),
-        lights: stage.lights.count,
-        ...(cockpit && { cockpit: { ...cockpit.inspect(), visible: seated } }),
-      };
-    }
     return {
       operations,
       stage,
       tune: instruments.tune,
-      readout(width: number, height: number) {
-        return instruments.read(
-          width,
-          height,
-          displayed.reduce((sum, b) => sum + b.instances.length, 0),
-        );
-      },
-      heightAt,
-      render,
-      settle,
-      inspect,
-      stats,
+      ...presentation(runtime, scope),
+      heightAt: wetland.heightAt,
+      levelAt: wetland.levelAt,
+      reliefAt: wetland.reliefAt,
+      terrain: heightAt,
       partition: districts.partition,
       climate,
       follow(position: Vec3) {
         districts.follow(position);
         climate.follow(position);
       },
-      boxes: [...districts.boxes, ...stationHulls(heightAt)],
+      boxes: [...districts.boxes, ...stationHulls(heightAt, wetland)],
     };
   });
 }

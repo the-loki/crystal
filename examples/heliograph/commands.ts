@@ -63,7 +63,7 @@ export const surveyCommand = s.anyOf([
 
 export function surveyOperations(
   engine: Engine<SurveyInput>,
-  basin: Pick<Basin, "stats" | "heightAt" | "climate">,
+  basin: Pick<Basin, "stats" | "terrain" | "heightAt" | "levelAt" | "climate">,
   canWarp: (warp: Warp) => boolean,
   moving: ReturnType<typeof createFlight>["moving"],
 ) {
@@ -151,8 +151,13 @@ export function surveyOperations(
       summary: "Sample terrain and water height in metres before planning a route.",
       input: s.object({ x: coordinate, z: coordinate }),
       run: ({ x, z }) => {
-        const elevation = basin.heightAt(x, z);
-        return { elevation, surface: Math.max(0, elevation) };
+        const elevation = basin.terrain(x, z);
+        const water = basin.levelAt(x, z);
+        return {
+          elevation,
+          surface: Math.max(0, basin.heightAt(x, z)),
+          ...(elevation < water && { water }),
+        };
       },
     }),
     operation({

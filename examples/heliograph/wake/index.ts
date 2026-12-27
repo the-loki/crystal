@@ -36,12 +36,18 @@ function signature(eye: Vec3, time: number, v: WakeVehicle) {
   return values;
 }
 
-export function createWake(renderer: Port, heightAt: HeightAt, memory?: Memory) {
+export function createWake(
+  renderer: Port,
+  heightAt: HeightAt,
+  memory?: Memory,
+  levelAt: HeightAt = () => 0,
+) {
   return ResourceScope.build((scope) => {
     const panel = scope.own(ribbon(renderer, "Wake vertices", maxQuads, { variant: 2050 }, memory));
     const { sheet, batches } = panel;
     const pool = scope.own(new ParticlePool(maxParticles, 137, memory));
-    const path = history(pool, heightAt);
+    const ground = { heightAt, levelAt };
+    const path = history(pool, ground);
     let state = counters(),
       closed = false;
     let last: number[] = [];
@@ -82,7 +88,7 @@ export function createWake(renderer: Port, heightAt: HeightAt, memory?: Memory) 
       const { now, partial } = path.advance(vehicle, time, reset);
       state = counters();
       sheet.begin(vehicle.position, 1 - ramp(245, 480, range));
-      downwash(sheet, pool, eye, partial, state, now, heightAt, path.frames.fan);
+      downwash(sheet, pool, eye, partial, state, now, ground, path.frames.fan);
       pulse(sheet, path.frames.scanner[0], vehicle.scan, heightAt, state);
       path.draw(sheet, eye, now, state);
       jets(sheet, eye, vehicle, path.frames.nozzle, heightAt, state);

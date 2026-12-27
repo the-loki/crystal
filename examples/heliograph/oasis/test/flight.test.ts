@@ -16,6 +16,7 @@ test("HR-07 skims the lagoon at boost, hits a spring column and a tall palm and 
   const spawn: Vec3 = [4912, 77, 11104];
   const { physics, plugin, id } = createFlight(world, {
     heightAt: wet.heightAt,
+    levelAt: wet.levelAt,
     colliders: oasisColliders(wet),
     spawn,
     memory,

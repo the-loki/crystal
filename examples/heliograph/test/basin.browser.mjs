@@ -63,6 +63,8 @@ async function checkFlight(page) {
       active: 1,
       hide: true,
     },
+    { eye: [5260, 83, 10803], look: [5180, 91, 10761], fov: 0.78, hide: true },
+    { eye: [6032, 72.7, 11869], look: [6020, 70.5, 11849], fov: 0.87, hide: true },
     { eye: [7120, 67.6, 7040], look: [7138, 64, 7010], fov: 1.017, hide: true },
     { eye: [12830, 1939, -1489], look: [12848, 1935, -1568], active: 0.6 },
     { eye: [12804, 1938, -1564], look: [12248, 1980, -2920], time: 9.75, hide: true },
@@ -116,6 +118,10 @@ async function checkFlight(page) {
       assert.ok(s.local.triangles > 0 && s.local.omitted === 0);
     }
     if (shot.fov === 1.14) assert.ok(s.districts.cascade.instances > 0);
+    if (shot.eye[0] === 5260 || shot.eye[0] === 6032) {
+      assert.ok(s.districts.oasis.instances > 800);
+      assert.ok(s.districts.oasis.batches >= 12);
+    }
     if (shot.eye[0] === -2016) {
       assert.ok(s.districts.relic.batches > 10);
       assert.ok(s.lights > 0, "Unlit floodgate");

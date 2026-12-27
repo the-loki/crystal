@@ -84,6 +84,8 @@ export async function verify(page) {
   const step = (count) => call("game.step", { count });
   const state = () => call("survey.state");
   assert.equal((await state()).phase, "dock");
+  const pool = await call("survey.ground", { x: 5272, z: 10872 });
+  assert.ok(pool.elevation < 68 && pool.surface === 68 && pool.water === 68);
   const chart = await call("survey.chart");
   assert.equal(chart.length, 6);
   const volumes = await call("volumes.stats");

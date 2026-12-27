@@ -20,6 +20,7 @@ test("a bounded fill reaches six separate basins without crossing the drainage d
       assert.ok(ground(x, z) < lake.level);
       assert.equal(marsh.levelAt(x, z), lake.level);
       assert.equal(marsh.heightAt(x, z), lake.level);
+      assert.equal(marsh.reliefAt(x, z), ground(x, z) - lake.level);
       assert.equal(marsh.allowsPlant(x, z, 1), false);
       for (let j = 1; j < route.length; j++) {
         const [a, , b] = route[j - 1],
@@ -59,6 +60,7 @@ test("shoreline physics follows the higher of the true terrain and the selected 
       [11712, 12544],
     ]) {
       assert.equal(marsh.heightAt(x, z), ground(x, z));
+      assert.equal(marsh.reliefAt(x, z), ground(x, z));
       assert.equal(marsh.levelAt(x, z), 0);
       assert.equal(marsh.allowsPlant(x, z, 2), true);
     }

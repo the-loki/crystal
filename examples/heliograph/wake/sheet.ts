@@ -11,6 +11,10 @@ export const kind = {
   scan: 7,
   rotor: 8,
 } as const;
+export interface Ground {
+  heightAt: HeightAt;
+  levelAt: HeightAt;
+}
 export type HeightAt = (x: number, z: number) => number;
 export type Edge = { center: Vec3; span: Vec3; v: number; energy: number };
 
