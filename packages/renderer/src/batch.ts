@@ -2,6 +2,7 @@ import type { Optional } from "@crystal/core";
 import type { Memory, Reservation } from "@crystal/resources";
 import { Allocation } from "./allocation.ts";
 import { type Drawable, type IndirectDraw, indirect } from "./indirect.ts";
+import { groupSize, orderedCamera } from "./ordered.ts";
 import type { Pipelines } from "./pipeline.ts";
 import { type Batch, type Instance, surfaceIds } from "./types.ts";
 
@@ -59,6 +60,12 @@ export class DrawBatch {
   private surface = 0;
   private meshRevision = 0;
   private visibility = 0;
+  get cullGroups() {
+    return Math.ceil(this.count / (this.visibility === orderedCamera ? groupSize : 64));
+  }
+  get needsExpansion() {
+    return this.visibility === orderedCamera && this.count > groupSize;
+  }
 
   constructor(
     device: GPUDevice,
@@ -181,9 +188,11 @@ export class DrawBatch {
     }
     const visibility = batch.shadowOnly
       ? 1
-      : batch.castShadow === false || batch.transparent
-        ? -1
-        : 0;
+      : batch.transparent && count > 1
+        ? orderedCamera
+        : batch.castShadow === false || batch.transparent
+          ? -1
+          : 0;
     if (resized || mesh.revision !== this.meshRevision || visibility !== this.visibility) {
       const bounds = new Float32Array(mesh.bounds);
       bounds[3] = count;

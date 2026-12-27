@@ -10,6 +10,7 @@ import { MappedMaterial } from "./material.ts";
 import { Geometry } from "./mesh.ts";
 import { project, Snapshot } from "./motion.ts";
 import type { Occlusion } from "./occlusion.ts";
+import { stripSize } from "./ordered.ts";
 import { type Pipelines, pipelines } from "./pipeline.ts";
 import { Targets } from "./targets.ts";
 import type {
@@ -97,7 +98,17 @@ function cull(
   for (const batch of batches) {
     if (phase !== "all" && batch.occluder !== (phase === "blockers")) continue;
     pass.setBindGroup(0, batch.compute);
-    pass.dispatchWorkgroups(Math.ceil(batch.count / 64));
+    pass.dispatchWorkgroups(batch.cullGroups);
+  }
+  if (phase !== "blockers") {
+    let expanding = false;
+    for (const batch of batches) {
+      if (!batch.needsExpansion) continue;
+      if (!expanding) pass.setPipeline(programs.expand());
+      expanding = true;
+      pass.setBindGroup(0, batch.compute);
+      pass.dispatchWorkgroups(Math.ceil(batch.count / stripSize));
+    }
   }
   pass.end();
 }

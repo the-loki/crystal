@@ -828,3 +828,4 @@ export async function checkWorldNoiseSurface(device: GPUDevice) {
     target.destroy();
   }
 }
+export { transparentOrder } from "./material.ts";
