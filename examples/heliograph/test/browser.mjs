@@ -203,7 +203,7 @@ async function verifyTour(page, call) {
   const step = (count = 1) => call("game.step", { count });
   const queue = (action) => call("survey.input", { action });
   const all = await call("survey.views");
-  assert.ok(all.length >= 14);
+  assert.equal(all.length, 22);
   const item = await call("survey.views", { id: "scree", progress: 0.5 });
   assert.equal(item.frame, item.frames / 2);
   assert.ok(item.position[1] > 520);
@@ -227,7 +227,14 @@ async function verifyTour(page, call) {
   await step(30);
   assert.deepEqual((await state()).tour, here);
   await queue({ type: "view", id: "scree", progress: 0.5, playing: false });
-  await step(8);
+  await step();
+  const firstWall = (await call("survey.stats")).stones;
+  assert.ok(
+    firstWall.every((n) => n > 0),
+    "Cliff missing on the first frame of the cut",
+  );
+  await step(7);
+  assert.deepEqual((await call("survey.stats")).stones, firstWall);
   await page.keyboard.press("k");
   await page.keyboard.press("[");
   await step(6);
