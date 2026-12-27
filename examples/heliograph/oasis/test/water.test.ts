@@ -4,6 +4,24 @@ import { heightAt } from "../../cascade/test/terrain.ts";
 import { createWetland, lakes } from "../placement.ts";
 import { waterGeometry } from "../water.ts";
 
+test("Neighbouring lakes never paint two different shorelines on the same terrain cell", () => {
+  const wetland = createWetland(heightAt);
+  try {
+    const used = new Set<number>();
+    for (const { shore } of waterGeometry(wetland)) {
+      const { vertices, indices } = shore;
+      for (let i = 0; i < indices.length; i += 6) {
+        const a = indices[i] * 12;
+        const tile = vertices[a] + 16384 * vertices[a + 2];
+        assert.ok(!used.has(tile), `Overlapping shore at ${vertices[a]},${vertices[a + 2]}`);
+        used.add(tile);
+      }
+    }
+  } finally {
+    wetland.destroy();
+  }
+});
+
 test("the surface covers every flooded sample and terminates on dry ground", () => {
   const wetland = createWetland(heightAt);
   try {

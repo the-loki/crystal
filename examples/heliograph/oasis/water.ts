@@ -80,7 +80,12 @@ function surface(wetland: Wetland, index: number, tiles: Set<number>) {
     if (depth > 0) return;
     for (let u = -3; u < 3; u++) for (let v = -3; v < 3; v++) bank.add(key + u * across + v * down);
   });
-  const shore = grid(bank, 7, (vertices, i, key) => {
+  return { index, mesh, bank };
+}
+
+function shoreline(ground: Wetland["terrain"], index: number, bank: Set<number>) {
+  const lake = lakes[index];
+  return grid(bank, 7, (vertices, i, key) => {
     const x = key % stride,
       z = Math.floor(key / stride);
     const h = ground(x, z);
@@ -117,7 +122,6 @@ function surface(wetland: Wetland, index: number, tiles: Set<number>) {
       i,
     );
   });
-  return { index, mesh, shore };
 }
 
 export function waterGeometry(wetland: Wetland) {
@@ -126,5 +130,18 @@ export function waterGeometry(wetland: Wetland) {
     const key = x + z * stride;
     for (const offset of corners) groups[index].add(key - offset);
   });
-  return groups.flatMap((tiles, index) => (tiles.size ? [surface(wetland, index, tiles)] : []));
+  const pools = groups.flatMap((tiles, index) =>
+    tiles.size ? [surface(wetland, index, tiles)] : [],
+  );
+  // Keep the bank bordering the water when two dry fringes reach the same cell.
+  const owners = new Map<number, number>();
+  for (const { index, bank } of pools) {
+    for (const cell of bank) {
+      if (!owners.has(cell) || groups[index].has(cell)) owners.set(cell, index);
+    }
+  }
+  return pools.map(({ index, mesh, bank }) => {
+    for (const cell of bank) if (owners.get(cell) !== index) bank.delete(cell);
+    return { index, mesh, shore: shoreline(wetland.terrain, index, bank) };
+  });
 }
