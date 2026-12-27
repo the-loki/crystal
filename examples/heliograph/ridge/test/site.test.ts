@@ -7,6 +7,7 @@ import type { MaterialOptions, Mesh, MeshData, Vec3 } from "@crystal/renderer";
 import { heightmap } from "@crystal/terrain";
 import { decodeRelief } from "../../terrain/codec.ts";
 import { plateau, side } from "../../terrain/layout.ts";
+import { assertDistinctFaces } from "../../test/faces.ts";
 import { createRidge, ridgeColliders, ridgeSite } from "../index.ts";
 
 const bytes = gunzipSync(readFileSync(new URL("../../assets/basin.bin.gz", import.meta.url)));
@@ -40,6 +41,16 @@ function recorder(fail = Infinity) {
     },
   };
 }
+
+test("The summit approach keeps steel landings and safety markings at distinct depths", () => {
+  const port = recorder(),
+    site = createRidge(port, heightAt);
+  try {
+    for (const mesh of port.meshes.values()) assertDistinctFaces(mesh, 0.2);
+  } finally {
+    site.destroy();
+  }
+});
 
 test("the scan deck stands clear of the cliff with two open approaches and a summit instrument", () => {
   const port = recorder(),

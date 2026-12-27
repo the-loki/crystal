@@ -17,7 +17,7 @@ import { base, bulb, type Mount, offset, platform, red, slate, yellow } from "./
 function entrance(f: Frame) {
   for (let step = 0; step < 9; step++) {
     f.block([38.33 + step * 0.466, 0.1 + 0.193 * step, 0], [0.48, 0.27, 17], steel);
-    f.block([38.16 + step * 0.466, 0.234 + 0.193 * step, 0], [0.14, 0.057, 16.94], yellow);
+    f.block([38.13 + step * 0.466, 0.234 + 0.193 * step, 0], [0.14, 0.057, 16.94], yellow);
   }
   f.block([51.14, 5.76, 0], [2.45, 7.9, 38], iron);
   f.block([49.44, 8.77, 0], [2.46, 1.16, 34.92], ceramic, 0.11);
@@ -27,7 +27,7 @@ function entrance(f: Frame) {
   f.block([49.92, 5.22, 0], [0.28, 6.83, 12.16], slate);
   for (let i = 0; i < 17; i++) f.block([49.68, 2.03 + i * 0.33, 0], [0.23, 0.24, 11.94], steel);
   for (const s of [-1, 1]) {
-    f.block([49.08, 5.32, s * 6.43], [1.96, 7.02, 1.01], red, 0.19);
+    f.block([49.08, 5.32, s * 6.43], [2.12, 7.16, 1.01], red, 0.19);
     f.block([48.03, 4.55, s * 6.41], [0.21, 4.36, 0.24], amber);
     f.block([49.78, 4.09, s * 9.1], [0.73, 4.52, 3.83], ceramic, 0.2);
     f.block([49.35, 3.86, s * 9.1], [0.22, 3.86, 2.76], slate);
@@ -153,7 +153,7 @@ function lines(f: Frame) {
   f.block([62, 13.42, -50], [6.94, 0.62, 46], ivory);
   f.block([58.35, 9.56, -50], [0.26, 0.61, 42], amber);
   f.block([108, 7.86, 0], [28, 5.52, 9.98], slate);
-  f.block([108, 10.94, 0], [28, 0.76, 10.5], ceramic);
+  f.block([108, 10.94, 0], [28.48, 0.76, 10.5], ceramic);
   for (const z of [-5, 5]) f.block([108, 8.63, z], [27.98, 0.45, 0.4], frost);
 }
 
