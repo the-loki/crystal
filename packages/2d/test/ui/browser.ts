@@ -1,6 +1,6 @@
 import { SpriteBatch } from "@crystal/2d";
+import { digits, TextAtlas, UI } from "@crystal/2d/ui";
 import { BudgetError, Memory } from "@crystal/resources";
-import { digits, TextAtlas, UI } from "@crystal/ui";
 import { instrumentPanel } from "./instruments.ts";
 
 export async function checkInstruments(device: GPUDevice) {

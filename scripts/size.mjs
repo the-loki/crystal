@@ -23,15 +23,19 @@ export async function measureEntry(path) {
   });
   const output = result.outputFiles[0].contents;
   const [meta] = Object.values(result.metafile.outputs);
+  const sources = [];
   const modules = new Set();
   const vendor = [];
   for (const [input, { bytesInOutput }] of Object.entries(meta.inputs)) {
     if (!bytesInOutput) continue;
     const source = input.replaceAll("\\", "/");
     if (source.includes("node_modules/")) vendor.push(source);
-    else if (source.startsWith("packages/")) modules.add(source.split("/")[1]);
+    else if (source.startsWith("packages/")) {
+      sources.push(source);
+      modules.add(source.split("/")[1]);
+    }
   }
-  return { ...sizes(output), modules: [...modules].sort(), vendor };
+  return { ...sizes(output), modules: [...modules].sort(), sources, vendor };
 }
 
 async function report() {

@@ -281,9 +281,6 @@ importers:
       '@crystal/streaming':
         specifier: workspace:*
         version: link:../../packages/streaming
-      '@crystal/ui':
-        specifier: workspace:*
-        version: link:../../packages/ui
       '@crystal/view':
         specifier: workspace:*
         version: link:../../packages/view
@@ -338,9 +335,6 @@ importers:
       '@crystal/taa':
         specifier: workspace:*
         version: link:../../packages/taa
-      '@crystal/ui':
-        specifier: workspace:*
-        version: link:../../packages/ui
       '@crystal/view':
         specifier: workspace:*
         version: link:../../packages/view
@@ -377,9 +371,6 @@ importers:
       '@crystal/renderer':
         specifier: workspace:*
         version: link:../../packages/renderer
-      '@crystal/ui':
-        specifier: workspace:*
-        version: link:../../packages/ui
 
   examples/saltline:
     dependencies:
@@ -455,9 +446,6 @@ importers:
       '@crystal/textures':
         specifier: workspace:*
         version: link:../../packages/textures
-      '@crystal/ui':
-        specifier: workspace:*
-        version: link:../../packages/ui
       '@crystal/view':
         specifier: workspace:*
         version: link:../../packages/view
@@ -542,9 +530,6 @@ importers:
       '@crystal/example-sound':
         specifier: workspace:*
         version: link:../sound
-      '@crystal/ui':
-        specifier: workspace:*
-        version: link:../../packages/ui
 
   examples/veilward:
     dependencies:
@@ -590,9 +575,6 @@ importers:
       '@crystal/sky':
         specifier: workspace:*
         version: link:../../packages/sky
-      '@crystal/ui':
-        specifier: workspace:*
-        version: link:../../packages/ui
 
   packages/2d:
     dependencies:
@@ -605,6 +587,13 @@ importers:
       '@crystal/resources':
         specifier: workspace:*
         version: link:../resources
+    devDependencies:
+      '@crystal/agent':
+        specifier: workspace:*
+        version: link:../agent
+      '@crystal/input':
+        specifier: workspace:*
+        version: link:../input
 
   packages/abilities:
     dependencies:
@@ -1218,25 +1207,6 @@ importers:
       '@crystal/resources':
         specifier: workspace:*
         version: link:../resources
-
-  packages/ui:
-    dependencies:
-      '@crystal/2d':
-        specifier: workspace:*
-        version: link:../2d
-      '@crystal/core':
-        specifier: workspace:*
-        version: link:../core
-      '@crystal/resources':
-        specifier: workspace:*
-        version: link:../resources
-    devDependencies:
-      '@crystal/agent':
-        specifier: workspace:*
-        version: link:../agent
-      '@crystal/input':
-        specifier: workspace:*
-        version: link:../input
 
   packages/view:
     dependencies:

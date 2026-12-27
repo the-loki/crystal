@@ -1,5 +1,5 @@
-import { type Color, intersect, type Rect } from "@crystal/2d";
 import type { Optional } from "@crystal/core";
+import { type Color, intersect, type Rect } from "../index.ts";
 import type { TextStyle } from "./text.ts";
 
 export interface UIStyle {

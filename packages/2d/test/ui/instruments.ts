@@ -1,7 +1,7 @@
 import { type Color, type Sprite, SpriteBatch, SpriteTextures } from "@crystal/2d";
+import { digits, TextAtlas, type TextStyle } from "@crystal/2d/ui";
 import { iconAtlas, VectorPaint } from "@crystal/2d/vector";
 import type { Memory } from "@crystal/resources";
-import { digits, TextAtlas, type TextStyle } from "@crystal/ui";
 import { chassis, course, plate } from "./engraving.ts";
 
 const ice: Color = [0.91, 0.97, 1, 1],

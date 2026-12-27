@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { damp, UI } from "@crystal/2d/ui";
 import { InputMap } from "@crystal/input";
-import { damp, UI } from "@crystal/ui";
 
 test("A held pad direction moves once and a keyboard can confirm that selection", () => {
   const ui = new UI();

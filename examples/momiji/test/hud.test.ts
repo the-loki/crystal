@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { UI } from "@crystal/2d/ui";
 import { Game } from "@crystal/engine";
-import { UI } from "@crystal/ui";
 import { layout } from "../layout.ts";
 import { type Input, pilgrimage } from "../play.ts";
 

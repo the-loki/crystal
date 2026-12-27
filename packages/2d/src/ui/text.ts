@@ -1,6 +1,6 @@
-import type { Color, Rect, Sprite } from "@crystal/2d";
 import type { Optional } from "@crystal/core";
 import type { Memory, Reservation } from "@crystal/resources";
+import type { Color, Rect, Sprite } from "../index.ts";
 
 export interface TextStyle {
   font?: string;

@@ -9,7 +9,7 @@
 ```ts
 import { SpriteBatch, SpriteTextures } from "@crystal/2d";
 import { iconAtlas, VectorPaint } from "@crystal/2d/vector";
-import { damp, digits, TextAtlas } from "@crystal/ui";
+import { damp, digits, TextAtlas } from "@crystal/2d/ui";
 
 const { device, format } = engine.surface;
 const batch = new SpriteBatch(device, format, "linear", engine.resources);
@@ -123,7 +123,7 @@ const input = new InputMap<string>(({ action, down }) => {
 用宿主已有的输入采样更新 `input`。把玩家与智能体接到同一个动作回调，可沿用已有 ECS 输入校验和回放边界。安装了可选的 `@crystal/agent` 后，按需注册以下操作。
 
 ```ts
-import { uiOperations } from "@crystal/ui/agent";
+import { uiOperations } from "@crystal/2d/ui/agent";
 
 engine.use({
   name: "hud-controls",
@@ -135,4 +135,4 @@ engine.use({
 - `ui.activate({ id: "boost" })` 要求 `write`。只有配置了动作才注册此操作。执行前再次检查节点可见、可交互且未禁用。可见性按布局裁剪判定，模态界面应禁用底层控件。操作返回 `activated`，未授权给该 ID 的动作、失效控件以及回调返回 `false` 或 `{ queued: false }` 时均为假。成功排队的输入在后续游戏步处理。
 - 使用[已有的三个 Agent 入口](agent.md)查找、描述和调用操作。通过 `await engine.unuse("hud-controls")` 卸载。仅需本地查询时，用 `ui.entries()` 和 `ui.canActivate(id)`。
 
-[仪表测试](../packages/ui/test/instruments.ts)和[静态路径](../packages/ui/test/engraving.ts)展示 2560 × 1440 的排版、曲线、发光换挡灯和分段转速表。运行 `pnpm test:gpu` 会在真实设备上用合成车速读回像素并检查绘制批次和资源回收。测试不测车辆物理或游戏帧率。
+[仪表测试](../packages/2d/test/ui/instruments.ts)和[静态路径](../packages/2d/test/ui/engraving.ts)展示 2560 × 1440 的排版、曲线、发光换挡灯和分段转速表。运行 `pnpm test:gpu` 会在真实设备上用合成车速读回像素并检查绘制批次和资源回收。测试不测车辆物理或游戏帧率。

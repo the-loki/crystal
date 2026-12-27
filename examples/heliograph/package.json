@@ -25,7 +25,6 @@
     "@crystal/shadows": "workspace:*",
     "@crystal/sky": "workspace:*",
     "@crystal/streaming": "workspace:*",
-    "@crystal/ui": "workspace:*",
     "@crystal/view": "workspace:*",
     "@crystal/virtual-texture": "workspace:*",
     "@crystal/volumes": "workspace:*",

@@ -1,6 +1,6 @@
 import type { Color, Sprite, SpriteBatch, SpriteTextures } from "@crystal/2d";
+import type { TextAtlas } from "@crystal/2d/ui";
 import { VectorPaint } from "@crystal/2d/vector";
-import type { TextAtlas } from "@crystal/ui";
 import { brush, clockFace, type Icon, symbols } from "./emblems.ts";
 import { wordmark } from "./title.ts";
 

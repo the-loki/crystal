@@ -1,6 +1,6 @@
 import type { Color, Sprite, SpriteBatch, SpriteTextures } from "@crystal/2d";
+import type { TextAtlas } from "@crystal/2d/ui";
 import { type Arc, VectorPaint } from "@crystal/2d/vector";
-import type { TextAtlas } from "@crystal/ui";
 import { digitSheet, type Icon, icons, mapSheet, wordmark } from "./marks.ts";
 
 export type { Color, Icon };

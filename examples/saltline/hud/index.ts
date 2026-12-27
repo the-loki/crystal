@@ -1,7 +1,7 @@
 import { SpriteBatch, SpriteTextures } from "@crystal/2d";
+import { TextAtlas } from "@crystal/2d/ui";
 import type { Optional } from "@crystal/core";
 import type { Memory } from "@crystal/resources";
-import { TextAtlas } from "@crystal/ui";
 import { map, nearby, timing } from "./course.ts";
 import { callout, lights, touchControls } from "./feedback.ts";
 import { instruments } from "./instruments.ts";

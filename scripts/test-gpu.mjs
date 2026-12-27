@@ -2,7 +2,7 @@ import { globSync } from "node:fs";
 import { build } from "esbuild";
 import { withBrowser } from "./browser.mjs";
 
-const files = globSync("packages/*/test/browser.ts").sort();
+const files = globSync("packages/*/test/**/browser.ts").sort();
 const code = files.map((file, i) => `import * as test${i} from "./${file}";`).join("\n");
 const groups = files.map((_, i) => `test${i}`).join(",");
 const contents = `import { openGPU } from "./packages/gpu/src/index.ts";

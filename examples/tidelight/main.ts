@@ -1,3 +1,4 @@
+import { UI } from "@crystal/2d/ui";
 import {
   createEngine,
   type Engine,
@@ -5,7 +6,6 @@ import {
   replayOperations,
   schema as s,
 } from "@crystal/engine";
-import { UI } from "@crystal/ui";
 import { bindInput } from "./input.ts";
 import { arena, dive, type Input, type Snapshot } from "./play.ts";
 import { presentation } from "./render.ts";

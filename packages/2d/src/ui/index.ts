@@ -1,5 +1,5 @@
-import type { Rect, Sprite } from "@crystal/2d";
 import type { Optional } from "@crystal/core";
+import type { Rect, Sprite } from "../index.ts";
 import { contains, type Placed, place, type UINode } from "./layout.ts";
 import type { TextAtlas } from "./text.ts";
 

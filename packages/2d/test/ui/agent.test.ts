@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { UI } from "@crystal/2d/ui";
+import { uiOperations } from "@crystal/2d/ui/agent";
 import { Catalog } from "@crystal/agent";
-import { UI } from "@crystal/ui";
-import { uiOperations } from "@crystal/ui/agent";
 
 test("A bounded UI projection allows only selected enabled controls to queue inputs", async () => {
   const ui = new UI();

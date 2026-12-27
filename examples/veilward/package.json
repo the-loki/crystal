@@ -16,7 +16,6 @@
     "@crystal/renderer": "workspace:*",
     "@crystal/resources": "workspace:*",
     "@crystal/scenery": "workspace:*",
-    "@crystal/sky": "workspace:*",
-    "@crystal/ui": "workspace:*"
+    "@crystal/sky": "workspace:*"
   }
 }

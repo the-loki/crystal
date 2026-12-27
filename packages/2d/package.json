@@ -14,6 +14,16 @@
       "crystal": "./src/vector.ts",
       "types": "./dist/vector.d.ts",
       "default": "./dist/vector.js"
+    },
+    "./ui": {
+      "crystal": "./src/ui/index.ts",
+      "types": "./dist/ui/index.d.ts",
+      "default": "./dist/ui/index.js"
+    },
+    "./ui/agent": {
+      "crystal": "./src/ui/agent.ts",
+      "types": "./dist/ui/agent.d.ts",
+      "default": "./dist/ui/agent.js"
     }
   },
   "files": [
@@ -23,5 +33,17 @@
     "@crystal/graph": "workspace:*",
     "@crystal/resources": "workspace:*",
     "@crystal/core": "workspace:*"
+  },
+  "peerDependencies": {
+    "@crystal/agent": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@crystal/agent": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@crystal/agent": "workspace:*",
+    "@crystal/input": "workspace:*"
   }
 }
