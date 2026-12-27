@@ -199,25 +199,19 @@ export function workload(name, start, end) {
 }
 
 // Only the public operation connection is accessible to the workload.
-async function exercise({
-  name,
-  tower,
-  frames,
-  warmup,
-  tape,
-  startTick,
-  geometry,
-  passes,
-  gpuSlots,
-}) {
+export async function exercise(
+  { name, tower, frames, warmup, tape, startTick, geometry, passes, gpuSlots },
+  client = window,
+) {
   const invoke = async (id, args = {}) => {
-    const result = await window.crystal.invoke(id, args);
+    const result = await client.crystal.invoke(id, args);
     if (!result.ok) throw Error(`${id} ${result.error.code}`);
     return result.value;
   };
   async function readTrace() {
     let rows = [];
-    for (let attempt = 0; attempt < 60; attempt++) {
+    for (let wait = 0; wait <= 60; wait++) {
+      if (wait) await next();
       rows = [];
       let after = 0,
         more = true;
@@ -228,13 +222,12 @@ async function exercise({
         after = rows.at(-1).sequence;
       }
       if (!rows.some((s) => s.gpu.status === "pending")) break;
-      await next();
     }
     return rows;
   }
   const { hz } = await invoke("game.status");
   const count = hz / 60;
-  const next = () => new Promise((resolve) => requestAnimationFrame(resolve));
+  const next = () => new Promise((resolve) => client.requestAnimationFrame(resolve));
   const game = { saltline: "race", veilward: "ward", heliograph: "survey" }[name];
   async function snapshot(scene) {
     if (geometry === "default") {
@@ -300,6 +293,7 @@ async function exercise({
   if (passes) {
     for (const row of rows) {
       const frame = await invoke("trace.frame", { sequence: row.sequence });
+      row.gpu = frame.summary.gpu;
       row.gpuPasses = frame.gpuPasses;
     }
   }

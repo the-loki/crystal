@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { options, replayStart, summarize, variants, workload } from "./profile.mjs";
+import { exercise, options, replayStart, summarize, variants, workload } from "./profile.mjs";
 import { geometryMetrics, transfers, versusClassic } from "./profile-geometry.mjs";
 
 function frame(sequence, status, ms) {
@@ -19,6 +19,49 @@ function frame(sequence, status, ms) {
     gpu: { status, ms },
   };
 }
+async function delayedProfile(readyAfter, passes = false) {
+  let waits = 0;
+  const client = {
+    requestAnimationFrame(next) {
+      waits++;
+      next();
+    },
+    crystal: {
+      async invoke(id) {
+        if (id === "game.status") return { ok: true, value: { hz: 60 } };
+        if (id === "trace.frames") {
+          const item = waits > readyAfter ? frame(1, "ready", 4) : frame(1, "pending", null);
+          return { ok: true, value: { items: [item], more: false } };
+        }
+        if (id === "trace.frame")
+          return {
+            ok: true,
+            value: { summary: frame(1, "ready", 4), gpuPasses: [{ name: "Sky", ms: 2 }] },
+          };
+        return { ok: true, value: {} };
+      },
+    },
+  };
+  const { rows } = await exercise({ name: "sample", frames: 1, warmup: 0, passes }, client);
+  return { waits: waits - 1, report: summarize(rows) };
+}
+
+test("The final allowed animation frame can still complete a pending timestamp", async () => {
+  const last = await delayedProfile(60);
+  assert.equal(last.waits, 60);
+  assert.deepEqual(last.report.gpuSamples, { ready: 1 });
+  const late = await delayedProfile(61);
+  assert.equal(late.waits, 60);
+  assert.deepEqual(late.report.gpuSamples, { pending: 1 });
+  assert.equal((await delayedProfile(0)).waits, 0);
+});
+
+test("A timestamp that settles during pass inspection agrees with its pass data", async () => {
+  const { report } = await delayedProfile(61, true);
+  assert.deepEqual(report.gpuMs, { p50: 4, p95: 4 });
+  assert.deepEqual(report.passes, [{ name: "Sky", samples: 1, p50: 2, p95: 2 }]);
+});
+
 test("Profiling separates real GPU timestamps from skipped samples and reports memory ranges", () => {
   const rows = [
     frame(1, "ready", 8),
