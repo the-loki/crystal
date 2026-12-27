@@ -40,3 +40,15 @@
 ```sh
 ffmpeg -copyts -f concat -i heliograph.ffconcat -i heliograph.m4a -map 0:v:0 -map 1:a:0 -c copy -movie_timescale 48000 -movflags +faststart flight.mp4
 ```
+
+## 日冕荒原 · 全域短片
+
+[观看短片](heliograph-reel.mp4) · [场景及相机版本](https://github.com/the-loki/crystal/tree/5134aedb72bd3719952ed35052823be6a1ef858d/examples/heliograph) · [相机输入](inputs/heliograph-reel.json)
+
+在游戏世界中切换 22 个实时镜头。夜市、泄洪闸、彩池、迁飞、列车、岩壁和日食均取自全域巡览。按镜头选取起始位置和时段，隐藏界面并保留环境声。画面包含闪电。时长 57.4 秒，共 3,444 帧。连续飞行及任务结算见上方六站飞行。
+
+在对应版本根目录使用游戏自带的相机输入导出。
+
+```sh
+node scripts/record.mjs heliograph tour.mp4 --audio --tape examples/heliograph/tour/reel.json
+```

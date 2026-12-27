@@ -1,0 +1,110 @@
+{
+  "scene": "heliograph/v1",
+  "seed": 73021,
+  "hz": 60,
+  "plugins": [
+    "heliograph.basin",
+    "physics",
+    "heliograph.flight",
+    "heliograph.survey",
+    "heliograph.route",
+    "partition",
+    "heliograph.audio",
+    "heliograph.view",
+    "heliograph.input"
+  ],
+  "events": [
+    {
+      "tick": 1,
+      "inputs": [
+        { "type": "view", "id": "harbour", "progress": 0.28, "playing": true },
+        { "type": "hud" }
+      ]
+    },
+    {
+      "tick": 187,
+      "inputs": [{ "type": "view", "id": "salvage", "progress": 0.44, "playing": true }]
+    },
+    {
+      "tick": 331,
+      "inputs": [{ "type": "view", "id": "market", "progress": 0.21, "playing": true }]
+    },
+    {
+      "tick": 523,
+      "inputs": [{ "type": "view", "id": "lock", "progress": 0.32, "playing": true }]
+    },
+    {
+      "tick": 667,
+      "inputs": [{ "type": "view", "id": "beacon", "progress": 0.39, "playing": true }]
+    },
+    {
+      "tick": 807,
+      "inputs": [{ "type": "view", "id": "cascade", "progress": 0.3, "playing": true }]
+    },
+    {
+      "tick": 981,
+      "inputs": [{ "type": "view", "id": "spray", "progress": 0.51, "playing": true }]
+    },
+    {
+      "tick": 1101,
+      "inputs": [{ "type": "view", "id": "pools", "progress": 0.17, "playing": true }]
+    },
+    {
+      "tick": 1234,
+      "inputs": [{ "type": "view", "id": "saltern", "progress": 0.43, "playing": true }]
+    },
+    {
+      "tick": 1383,
+      "inputs": [{ "type": "view", "id": "brine", "progress": 0.26, "playing": true }]
+    },
+    {
+      "tick": 1495,
+      "inputs": [{ "type": "view", "id": "reedbed", "progress": 0.42, "playing": true }]
+    },
+    {
+      "tick": 1592,
+      "inputs": [{ "type": "view", "id": "colony", "progress": 0.35, "playing": true }]
+    },
+    {
+      "tick": 1749,
+      "inputs": [{ "type": "view", "id": "migration", "progress": 0.65, "playing": true }]
+    },
+    {
+      "tick": 1953,
+      "inputs": [{ "type": "view", "id": "grove", "progress": 0.18, "playing": true }]
+    },
+    {
+      "tick": 2060,
+      "inputs": [{ "type": "view", "id": "springs", "progress": 0.22, "playing": true }]
+    },
+    {
+      "tick": 2201,
+      "inputs": [{ "type": "view", "id": "freight", "progress": 0.44, "playing": true }]
+    },
+    {
+      "tick": 2389,
+      "inputs": [{ "type": "view", "id": "scree", "progress": 0.37, "playing": true }]
+    },
+    {
+      "tick": 2512,
+      "inputs": [{ "type": "view", "id": "bridge", "progress": 0.54, "playing": true }]
+    },
+    {
+      "tick": 2656,
+      "inputs": [{ "type": "view", "id": "vanes", "progress": 0.32, "playing": true }]
+    },
+    {
+      "tick": 2810,
+      "inputs": [{ "type": "view", "id": "weather", "progress": 0.28, "playing": true }]
+    },
+    {
+      "tick": 2991,
+      "inputs": [{ "type": "view", "id": "umbra", "progress": 0.315, "playing": true }]
+    },
+    {
+      "tick": 3226,
+      "inputs": [{ "type": "view", "id": "curtain", "progress": 0.36, "playing": true }]
+    }
+  ],
+  "endTick": 3444
+}
