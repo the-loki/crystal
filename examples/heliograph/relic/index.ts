@@ -4,6 +4,8 @@ import type { Material, Renderer } from "@crystal/renderer";
 import { ResourceScope } from "@crystal/resources";
 import type { HeightAt } from "../flight/terrain.ts";
 import type { Row } from "../solar/frame.ts";
+import { cargo } from "./cargo.ts";
+import { carrier } from "./carrier.ts";
 import { headworks } from "./crown.ts";
 import { draft } from "./draft.ts";
 import { hall } from "./hall.ts";
@@ -12,6 +14,7 @@ import { ledger } from "./ledger.ts";
 import { braces, skyline } from "./lift.ts";
 import { pressure } from "./pump.ts";
 import { quench } from "./quench.ts";
+import { rigging } from "./rigging.ts";
 import { sluice } from "./sluice.ts";
 import { transit } from "./transfer.ts";
 import { terraces } from "./ward.ts";
@@ -66,6 +69,9 @@ export function createRelic(renderer: Factory, heightAt: HeightAt) {
     layer(7590, pressure),
     layer(5540, draft),
     layer(3780, transit),
+    layer(5720, carrier),
+    layer(5130, rigging),
+    layer(3840, cargo),
     layer(6950, ledger),
     layer(4130, sluice),
     layer(3800, hall),

@@ -1,9 +1,12 @@
 import type { Color, Vec3 } from "@crystal/geometry";
 import type { Collider, HeightAt } from "../flight/terrain.ts";
+import { freightHulls } from "./cargo.ts";
+import { carrierHulls } from "./carrier.ts";
 import { crown, shoulderHulls } from "./crown.ts";
 import { signs } from "./ledger.ts";
 import { plantHulls, switchyard } from "./pump.ts";
 import { coolerHulls } from "./quench.ts";
+import { riggingHulls } from "./rigging.ts";
 import { race } from "./sluice.ts";
 import { embankment, inclineHulls, transfer } from "./transfer.ts";
 import { cisternHulls, settlement } from "./ward.ts";
@@ -88,6 +91,9 @@ export function relicColliders(heightAt: HeightAt): readonly Collider[] {
   inclineHulls(hulls);
   coolerHulls(hulls);
   plantHulls(hulls);
+  carrierHulls(hulls);
+  freightHulls(hulls);
+  riggingHulls(hulls);
   cisternHulls(heightAt, hulls);
   return hulls;
 }
@@ -128,7 +134,7 @@ export function braces(yard: Yard) {
         f.block([u + face * 63, 453, v + d * 32], [6, 174, 9], sea);
       }
       f.block([u + face * 61, deck - 143, v], [7, 86, 52], ochre);
-      f.block([u + face * 63, 324, v], [7, 79, 31], rust);
+      f.block([u + face * 63, 324, v], [13, 79, 31], rust);
       f.block([u + face * 56, 229, v], [26, 97, 61], slate);
     }
     f.block([u + 43 * face, 588, -2], [5, 8, 354], ochre);
