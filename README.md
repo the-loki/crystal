@@ -23,7 +23,7 @@ pnpm dev
 
 [驾驶科考机](http://127.0.0.1:4173/heliograph/) · [看六站回放](http://127.0.0.1:4173/#heliograph) · [查看飞行手册](examples/heliograph/README.md#起飞)
 
-在 32 × 32 公里的盐盆上空追踪日食。Enter 领航起飞，抵达观测点并锁定后按住空格。按 M 打开地形航图。也可选自由飞行，去巡检飞艇、穿越风门、降落东港或收集气象球数据。按 C 切入[驾驶舱](examples/heliograph/README.md#机内视角)，沿湖探索[泄洪城、重载铁路、群瀑与流翠泽](examples/heliograph/README.md#航线之外)。在机坪按 J 开始[全域巡览](examples/heliograph/README.md#全域巡览)，按 K 检查实时渲染通道。
+在 32 × 32 公里的盐盆上空追踪日食。Enter 领航起飞，抵达观测点并锁定后按住空格。按 M 打开地形航图。自由飞行可接[八项委托](examples/heliograph/survey/README.md#自由飞行委托)，包括贴水测深、穿闸制停、跟踪移动列车和悬停采光。连按两次 C 切入[驾驶舱](examples/heliograph/README.md#机内视角)，沿湖探索[泄洪城、重载铁路、群瀑与流翠泽](examples/heliograph/README.md#航线之外)。在机坪按 J 开始[全域巡览](examples/heliograph/README.md#全域巡览)，按 K 检查实时渲染通道。
 
 ### [风切海岸 · SALTLINE](examples/saltline/README.md)
 

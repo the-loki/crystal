@@ -13,6 +13,7 @@ import { stationHulls } from "../../stations.ts";
 import { decodeRelief } from "../../terrain/codec.ts";
 import { plateau, side } from "../../terrain/layout.ts";
 import { outcrops } from "../../terrain/rocks.ts";
+import { ids } from "../../tour/views.ts";
 import { progress, type SurveyInput, startSurvey, station, survey, surveyEvent } from "../index.ts";
 import { itinerary } from "../route.ts";
 import { rest } from "../state.ts";
@@ -533,4 +534,26 @@ test("A debug jump cannot keep the scanner, prior exposure or a remote go signal
   assert.ok(s.practice && !s.scanning && !s.locked && !snapshot.field);
   assert.equal(s.journal.progress, 0);
   assert.deepEqual(snapshot.waypoint?.position, contracts[7].approach);
+});
+
+test("The short film visits each real camera exactly once, without revealing the HUD between cuts", async (t) => {
+  const { game, s } = await launch(t);
+  const tape = JSON.parse(readFileSync(new URL("../../tour/reel.json", import.meta.url), "utf8"));
+  assert.equal(tape.scene, "heliograph/v1");
+  assert.equal(tape.hz, 60);
+  const stops = new Set();
+  for (const [i, entry] of tape.events.entries()) {
+    assert.equal(entry.tick, game.tick + 1);
+    for (const input of entry.inputs) game.send(input);
+    const last = (tape.events[i + 1]?.tick ?? tape.endTick + 1) - 1;
+    await game.step(last - game.tick);
+    assert.equal(s.tour?.id, entry.inputs[0].id);
+    stops.add(s.tour?.id);
+    assert.ok(!s.hud && !s.map && !s.scope);
+  }
+  assert.deepEqual(stops, new Set(ids));
+  assert.equal(s.phase, "dock");
+  assert.equal(game.tick, tape.endTick);
+  assert.equal(s.distance, 0);
+  assert.ok(!s.practice && s.recoveries === 0);
 });

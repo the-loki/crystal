@@ -57,10 +57,10 @@
 
 ## 全域巡览
 
-在机坪或结算画面按 **J**。19 条[相机路径](../../docs/geometry.md#按时间取景)会在 188 秒内循环一次。沿断船推进，穿过帆布灯市、上闸和泄洪道，从跌水和彩池飞抵流翠泽，再转到列车、虚拟岩壁与峡谷桥，再登上雷达站，最后观察日食和盐湖极光。
+在机坪或结算画面按 **J**。22 条[相机路径](../../docs/geometry.md#按时间取景)会在 214 秒内循环一次。沿断船推进，穿过帆布灯市、上闸和泄洪道，从跌水和彩池飞抵流翠泽，跟随迁徙的鸟群和远处的列车、虚拟岩壁与峡谷桥，再登上雷达站，最后观察日食和盐湖极光。
 
-- 用逗号和句号或左右按钮换镜头。空格定格相机路径。列车继续运行，伴行视角跟着它移动。需要世界也静止时按 Esc。
-- 按 H 隐去界面，或按 K 直接分析正在看的区域。N 可覆盖分镜时段，B 可改变天气。手动时段影响后续镜头，重新进入巡览恢复预设。日食镜头需要预设时段。
+- 用逗号和句号或左右按钮换镜头。空格定格相机路径。列车和鸟群仍在移动，伴行视角跟随各自的目标。需要世界也静止时按 Esc。
+- 按 H 隐去界面，切换镜头时保持隐藏。按 K 可分析正在看的区域。N 可覆盖分镜时段，B 可改变天气。手动时段影响后续镜头，重新进入巡览恢复预设。日食镜头需要预设时段。
 - 巡览期间，地形与分区流送、气象观察会跟随镜头，飞行器保留原位置。返回机坪后可正常起飞，巡览不会代替飞行完成勘测。
 
 | [机坪入口](../../docs/images/heliograph-tour-menu.webp)与西岸   | [移动列车](../../docs/images/heliograph-tour-freight.webp)与山脊    |
@@ -68,6 +68,19 @@
 | ![码头与泄洪城](../../docs/images/heliograph-tour-harbour.webp) | ![探空气球和雷达站](../../docs/images/heliograph-tour-weather.webp) |
 | ![灯市](../../docs/images/heliograph-tour-market.webp)          | ![泄洪道](../../docs/images/heliograph-tour-lock.webp)              |
 | ![日食](../../docs/images/heliograph-tour-umbra.webp)           | ![极光](../../docs/images/heliograph-tour-curtain.webp)             |
+
+[无界面巡览输入](tour/reel.json)使用同一组镜头，每个选一段，合计 3,444 帧。运行以下命令可从游戏画布导出 57.4 秒短片，沿途只有环境声。需要本机能使用 WebGPU 和 FFmpeg。
+
+```sh
+node scripts/record.mjs heliograph reel.mp4 --tape examples/heliograph/tour/reel.json --size 2560x1440 --fps 60 --audio
+```
+
+| 近距离取景                                                     | 拓展视野                                                       |
+| -------------------------------------------------------------- | -------------------------------------------------------------- |
+| ![浅滩鸟群](../../docs/images/heliograph-pale.webp)            | ![跟随迁徙编队](../../docs/images/heliograph-flyway.webp)      |
+| ![沿湖伴飞](../../docs/images/heliograph-flock-tracking.webp)  | ![粉色盐壳与泡沫](../../docs/images/heliograph-rose-edge.webp) |
+| ![风雨中的芦苇岸](../../docs/images/heliograph-rain-bank.webp) | ![岸边草地](../../docs/images/heliograph-low-bank.webp)        |
+| ![夜市街角](../../docs/images/heliograph-neon.webp)            | ![日落铁路](../../docs/images/heliograph-evening-line.webp)    |
 
 ## 航线之外
 
@@ -102,7 +115,7 @@
 | ![水边的棕榈](../../docs/images/heliograph-grove.webp)   | ![日落前的湾岸](../../docs/images/heliograph-oasis-bay.webp)    |
 | ![湿地草滩](../../docs/images/heliograph-reedbed.webp)   | ![近水香蒲](../../docs/images/heliograph-cattails.webp)         |
 
-`survey.ground` 会分别给出原始地形 `elevation` 和飞行采用的地表高度 `surface`。在水下另有水位 `water`，例如 `{"x":5272,"z":10872}` 的水位为 68 米。石灰华和棕榈树干采用近似碰撞体，避让时还要考虑机翼宽度。巡览可直接输入 `saltern`、`springs`、`grove`、`reedbed`。
+`survey.ground` 会分别给出原始地形 `elevation` 和飞行采用的地表高度 `surface`。在水下另有水位 `water`，例如 `{"x":5272,"z":10872}` 的水位为 68 米。石灰华和棕榈树干采用近似碰撞体，避让时还要考虑机翼宽度。巡览可直接输入 `saltern`、`springs`、`grove`、`reedbed`、`colony`、`migration`、`brine`。
 
 ## 机载分析
 
@@ -155,6 +168,17 @@
 | ![正午朝向盐湖的岩壁](../../docs/images/heliograph-field-shade.webp) | ![粗页与细节页](../../docs/images/heliograph-field-leaves.webp) |
 | 几何分页                                                             | 几何簇                                                          |
 | ![分页边界](../../docs/images/heliograph-field-pages.webp)           | ![几何簇边界](../../docs/images/heliograph-field-meshlets.webp) |
+
+### 闸室的检修廊
+
+F06 沿泄洪道穿过 1,420 米。接近大闸时加载检修廊、控制室、钢桩护岸、潮线与排水口。三道水流在世界空间中作抛物运动，接触水面时展开泡沫。灯带和风机靠材质表现。新增的四个固定碰撞体位于通道两侧。
+
+| 从驾驶视角进闸                                               | 穿过检修廊                                                |
+| ------------------------------------------------------------ | --------------------------------------------------------- |
+| ![白天进闸](../../docs/images/heliograph-corridor.webp)      | ![穿过闸道](../../docs/images/heliograph-gallery.webp)    |
+| ![检修廊下的泄水口](../../docs/images/heliograph-drain.webp) | ![夜晚穿闸](../../docs/images/heliograph-night-lock.webp) |
+
+[夜间巡览镜头](../../docs/images/heliograph-blue-lock.webp)从水道中央穿过，便于比较湿墙、顶灯和水面反射。
 
 ### 流翠泽的迁徙季
 
@@ -282,3 +306,6 @@
 59. 增加南岸火烈鸟与两支过境编队。复查浅滩取食、逆光和贴近领鸟的画面。泄洪城步道上方的 44 面风旗读取场景风力。
 60. 将委托扩展到两页。一次连续飞完八项，核验列车折返、制动、逐层曝光和计数，另在横竖触屏尺寸检查目标框与按钮。
 61. 让巡览切换至沿途声场。用六站输入离线复现 48 kHz 双声道，核对峰值、声部占用和日食过渡。
+62. 对比六处湖岸的旧版与新版。校正地形和水岸的三角形边界，减轻低处的三角形露沙和水深突变，补充波纹、泡沫和盐壳细节。
+63. 沿闸道逐段检查，保持四十米以上的净空。对照进闸、水位、泄水和夜间反射，增加检修廊、风机和排水口。
+64. 增加三处巡览视角。第一次检查发现观测机位靠近岸边障碍，伴飞镜头与第二只鸟过近。调整位置后检查整个迁飞轨道，同时核验每个镜头切换后的界面状态和听觉位置。

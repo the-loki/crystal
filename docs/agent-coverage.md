@@ -54,7 +54,7 @@ pnpm test:agent
 
 在六个默认示例上，Chromium 与 NVIDIA WebGPU 共验证 404 个操作实例，全部通过，并检查了 608 组隐藏操作。《千灯山》有 52 项，《宵祭》有 28 项，《潮光》有 32 项，《风切海岸》有 87 项，《雨幕遗庭》有 83 项，[《日冕荒原》](../examples/heliograph/README.md#让智能体操作)有 122 项。另测的 TAA 与 TSR 扩展分别通过了 3 项操作与 4 组隐藏检查。其他独立扩展与第三方宿主需另做验收。
 
-`toolBytes` 统计 `tools/list` 中整个 `tools` 数组的紧凑 JSON，包含完整说明与参数结构，本次为 **1,008 字节**。测试将常驻清单控制在 2 KiB 内。`fullDetailsBytes` 是该场景全部详情组成的数组大小，本次为 10,342 至 53,283 字节，仅供对照。普通任务无需拉取全部详情。
+`toolBytes` 统计 `tools/list` 中整个 `tools` 数组的紧凑 JSON，包含完整说明与参数结构，本次为 **1,008 字节**。测试将常驻清单控制在 2 KiB 内。`fullDetailsBytes` 是该场景全部详情组成的数组大小，本次为 10,342 至 53,369 字节，仅供对照。普通任务无需拉取全部详情。
 
 `searchBytes`、`describeBytes` 和 `invokeBytes` 逐次统计查询 `game.status`、读取契约、带版本调用的请求和响应。每次都计入 JSON-RPC 外壳、文本与结构化结果，以及双向换行符。三次往返合为 `firstBytes`，本次为 1,900 至 2,204 字节。重用契约后一次往返的 `repeatBytes` 为 517 至 821 字节。另测的 `firstPageBytes` 是不带搜索词的默认首屏。这些指标均按 UTF-8 计，不含握手和工具列表，无法直接换算为模型 token 数。
 
