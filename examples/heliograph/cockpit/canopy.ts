@@ -3,6 +3,8 @@ import { Frame } from "../solar/frame.ts";
 import { forehead } from "./brow.ts";
 import { alloy, basalt, carbon, gasket, porcelain, sides } from "./case.ts";
 import { locks } from "./locks.ts";
+import { saddle } from "./saddle.ts";
+import { sidewalls } from "./service.ts";
 import { aft, tub } from "./tub.ts";
 
 function arch(t: number, z: number, offset = 0): Vec3 {
@@ -29,6 +31,8 @@ export function canopy() {
   forehead(frame, arch);
   aft(frame);
   tub(frame);
+  sidewalls(frame);
+  saddle(frame);
   for (const side of sides) {
     frame.pipe(
       [

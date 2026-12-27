@@ -56,3 +56,10 @@ test("Optics retain physical size over the entire basin including the low apron"
   const apron = mount(far, { ...state, clearance: 1.85 });
   assert.deepEqual(apron.subarray(0, 12), a.subarray(0, 12));
 });
+
+test("A waypoint vertically above the airframe does not pull its horizontal guidance toward north", () => {
+  const aircraft = { ...flight, heading: 1.87 };
+  const nav = readout(eye, aircraft, [eye[0], eye[1] + 22, eye[2]]);
+  assert.equal(nav.range, 22);
+  assert.equal(nav.course, 0);
+});

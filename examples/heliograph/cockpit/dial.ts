@@ -93,6 +93,6 @@ fn hrBearing(p:vec2f,data:vec3f,scan:f32,px:f32)->vec3f{
  let meter=hrLabel(p-vec2f(-5.,-32.),select(${label("M")},${label("%")},sync),2.18,px);
  let progress=hrInk(abs(r-60.)-3.2,px)*step(fract(a*.159155+1.),scan);
  let arrow=select(vec3f(0.),hrHeat*(marker+.64*cursor),fix);
- return hrDark+arrow+hrIce*(.529*ticks+score+.42*card)+hrSea*(tag+meter*step(0.,range)+progress);
+ return hrDark+arrow+hrIce*(.529*ticks+score+.42*card)+hrSea*(tag+meter*select(0.,1.,sync||fix)+progress);
 }
 `;

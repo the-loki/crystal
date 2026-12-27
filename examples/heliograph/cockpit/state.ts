@@ -25,7 +25,10 @@ export function readout(eye: Vec3, f: Flight, target?: Vec3) {
     heading: (Math.round((wrap(f.heading) * 180) / Math.PI) + 360) % 360,
     speed: Math.max(0, Math.round(f.speed * 3.6)),
     agl: Math.max(0, Math.round(f.clearance)),
-    course: target && range > 0 ? wrap(bearing(eye, target) - f.heading) : 0,
+    course:
+      target && Math.hypot(target[0] - eye[0], target[2] - eye[2]) >= 0.5
+        ? wrap(bearing(eye, target) - f.heading)
+        : 0,
     range,
     alert: f.crashed || (f.clearance < 15 && !f.grounded && f.speed > 25),
   };

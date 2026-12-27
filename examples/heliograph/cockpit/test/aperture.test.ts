@@ -86,3 +86,11 @@ test("Free-look side and rear windows meet a sealed tub below the belt line", ()
     if (Math.abs(yaw) === Math.PI / 2) assert.equal(hit(0, 0), 0);
   }
 });
+
+test("The electronics harness passes behind the approach repeater through the full visible panel", () => {
+  const hit = sight();
+  for (const x of [-0.213, 0, 0.213])
+    for (const y of [-0.89, -1.067, -1.236]) {
+      assert.equal(hit(x, y), 2413, `approach display covered at ${x}, ${y}`);
+    }
+});

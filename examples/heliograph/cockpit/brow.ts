@@ -3,6 +3,7 @@ import type { Instance } from "@crystal/renderer";
 import { Frame } from "../solar/frame.ts";
 import { alloy, basalt, carbon, gasket, housing, lacquer, porcelain, rim, sides } from "./case.ts";
 import { stud } from "./hardware.ts";
+import { sideLights } from "./service.ts";
 import type { Instruments, readout } from "./state.ts";
 
 function bracket(anchor: boolean) {
@@ -59,6 +60,7 @@ export function caution() {
         [1, 1, 1, ((s < 0 ? 5 - i : 6 + i) + 0.5) / 12],
       );
     }
+  sideLights(f);
   f.add(source.finish(), [0, 0.65, -0.991], [0.417, 0, 0]);
   return f.finish();
 }

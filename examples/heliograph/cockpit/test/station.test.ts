@@ -96,3 +96,35 @@ test("Invalid telemetry is rejected before changing a reused instance", () => {
   }
   pit.destroy();
 });
+
+test("A sidelong scan remains legible through either quarter window without drawing another batch", () => {
+  const { renderer, points } = workshop();
+  const pit = createCockpit(renderer);
+  const rows = pit.update({ ...shot, scan: 0.5 });
+  assert.equal(rows.length, 10);
+  const port = new Set<number>(),
+    starboard = new Set<number>();
+  points(rows, ([x, y, z], kind, tag) => {
+    if (kind !== 2405 || y > -0.32 || Math.abs(z) > 0.47) return;
+    if (x < -0.72) port.add(tag);
+    if (x > 0.72) starboard.add(tag);
+  });
+  assert.ok(port.size >= 5 && starboard.size >= 5);
+  assert.deepEqual(port, starboard);
+  pit.destroy();
+});
+
+test("The aft data recorder repeats actual scan progress below the unobstructed rear horizon", () => {
+  const { renderer, points } = workshop();
+  const pit = createCockpit(renderer);
+  const rows = pit.update({ ...shot, scan: 0.73 });
+  const tags = new Set<number>();
+  points(rows, ([x, y, z], kind, tag) => {
+    if (kind === 2405 && z > 0.7 && Math.abs(x) < 0.31) {
+      assert.ok(y < -0.31);
+      tags.add(tag);
+    }
+  });
+  assert.ok(tags.size >= 8);
+  pit.destroy();
+});

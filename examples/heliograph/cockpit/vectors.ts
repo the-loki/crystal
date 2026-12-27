@@ -75,7 +75,7 @@ fn hrBox(p:vec2f,halfSpan:vec2f,px:f32)->f32{
 }
 fn hrLine(p:vec2f,a:vec2f,b:vec2f,r:f32,px:f32)->f32{
  let v=b-a;
- return hrInk(length(p-a-v*clamp(dot(p-a,v)/dot(v,v),0.,1.))-r,px);
+ return hrInk(length(p-a-v*clamp(dot(p-a,v)/max(dot(v,v),.000001),0.,1.))-r,px);
 }
 fn hrDigit(p:vec2f,n:u32,px:f32)->f32{
  let glyph=array<u32,10>(63u,6u,91u,79u,102u,109u,125u,7u,127u,111u)[min(9u,n)];
