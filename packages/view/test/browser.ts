@@ -606,3 +606,8 @@ export async function checkForegroundAgainstOpaqueFog(device: GPUDevice) {
   await device.queue.onSubmittedWorkDone();
   check(memory.status().count === 0, "Foreground retained GPU memory");
 }
+export {
+  checkInspectionDisplayTransfer,
+  checkInspectionFallbacks,
+  checkSurfaceInspection,
+} from "./inspection.ts";

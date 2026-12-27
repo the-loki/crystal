@@ -10,6 +10,11 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./inspection": {
+      "crystal": "./src/inspection.ts",
+      "types": "./dist/inspection.d.ts",
+      "default": "./dist/inspection.js"
+    },
     "./agent": {
       "crystal": "./src/agent.ts",
       "types": "./dist/agent.d.ts",
@@ -26,6 +31,7 @@
   ],
   "dependencies": {
     "@crystal/core": "workspace:*",
+    "@crystal/geometry": "workspace:*",
     "@crystal/renderer": "workspace:*",
     "@crystal/graph": "workspace:*",
     "@crystal/resources": "workspace:*",
@@ -44,7 +50,6 @@
     }
   },
   "devDependencies": {
-    "@crystal/agent": "workspace:*",
-    "@crystal/geometry": "workspace:*"
+    "@crystal/agent": "workspace:*"
   }
 }
