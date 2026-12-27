@@ -751,6 +751,7 @@ export async function checkOverlayFailure(device: GPUDevice) {
 export {
   checkCustomFootprint,
   checkFrameSurfaceParams,
+  checkInstanceParameter,
   checkMaterialPrograms,
   checkPBRChannels,
   checkPBRLifecycle,

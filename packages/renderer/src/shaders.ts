@@ -190,6 +190,7 @@ struct Fragment {
   @location(2) uv: vec2f,
   @location(3) color: vec4f,
   @location(4) @interpolate(flat) material: vec4f,
+  @location(8) @interpolate(flat) parameter: f32,
   ${attributes ? "@location(6) tangent:vec4f, @location(7) opacity:f32," : ""}
   ${motion ? "@location(5) previousClip:vec4f," : ""}
 }
@@ -223,7 +224,7 @@ fn casterPosition(v:Vertex,i:u32)->vec4f{
   let color=vec4f(v.color.rgb*instance.tint.rgb,v.color.a);
   let material=vec4f(instance.material.xy,instance.tint.a,instance.material.z);
   ${mappedVertex(attributes)}
-  return Fragment(frame.camera*world,world.xyz,normalWorld(instance.model,v.normal),v.uv,color,material
+  return Fragment(frame.camera*world,world.xyz,normalWorld(instance.model,v.normal),v.uv,color,material,instance.material.w
     ${attributes ? ",tangent,v.opacity" : ""}
     ${motion ? ",frame.previousCamera*(previous[index]*vec4f(v.position,1))" : ""});
 }
