@@ -1,0 +1,23 @@
+import type { Color } from "@crystal/geometry";
+
+export { across, axial, Frame, zero } from "../solar/frame.ts";
+export const sides = [-1, 1] as const;
+export const chalk: Color = [0.883, 0.826, 0.69, 0.9];
+export const wine: Color = [0.454, 0.026, 0.035, 0.9];
+export const oxblood: Color = [0.191, 0.014, 0.029, 0.9];
+export const saffron: Color = [0.976, 0.456, 0.049, 0.9];
+export const ink: Color = [0.021, 0.035, 0.045, 0.9];
+export const zinc: Color = [0.351, 0.389, 0.409, 0.8];
+export const iron: Color = [0.102, 0.143, 0.161, 0.8];
+export const steel: Color = [0.022, 0.039, 0.055, 0.8];
+export const basalt: Color = [0.332, 0.284, 0.23, 0.6];
+export const sand: Color = [0.554, 0.493, 0.403, 0.6];
+export const amber: Color = [1, 0.191, 0.025, 0.5];
+export const ice: Color = [0.367, 0.926, 1, 0.5];
+export const glass: Color = [0.006, 0.051, 0.082, 0.4];
+export const sleeperBed: Color = [0.067, 0.076, 0.069, 0.3];
+export const girderWeb: Color = [0.413, 0.034, 0.028, 0.7];
+export const polish: Color = [0.491, 0.517, 0.53, 0.2];
+export const drive: Color = [0.282, 0.309, 0.317, 0.1];
+export const sea: Color = [0.017, 0.226, 0.262, 0.9];
+export const midnight: Color = [0.013, 0.074, 0.107, 0.9];
