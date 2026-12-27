@@ -380,7 +380,45 @@ async function verifyReduced(page, call) {
   console.log("PASS HELIOGRAPH · reduced rendering configuration");
   await page.keyboard.press("k");
   await call("game.step", { count: 1 });
+  await verifyPad(page, call);
   await verifyHudRestore(page, call);
+}
+
+async function verifyPad(page, call) {
+  async function press(button) {
+    await page.evaluate((n) => {
+      const pad = {
+        index: 0,
+        axes: [],
+        buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: i === n })),
+      };
+      Object.defineProperty(navigator, "getGamepads", { configurable: true, value: () => [pad] });
+    }, button);
+    await call("game.step", { count: 3 });
+    return call("survey.state");
+  }
+  try {
+    assert.equal((await press(15)).phase, "roam");
+    assert.ok((await press(8)).map);
+    assert.equal((await press(5)).journal.page, 1);
+    await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+    assert.equal((await press(0)).journal.selected, -1);
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    assert.equal((await press(5)).journal.page, 1);
+    const selected = await press(1);
+    assert.equal(selected.journal.selected, 5);
+    assert.ok(!selected.map && selected.director && !selected.axes.boost);
+    assert.ok((await press(8)).map);
+    await press(-1);
+    assert.ok(!(await press(8)).map);
+    assert.ok((await press(1)).axes.boost);
+    assert.ok(!(await press(-1)).axes.boost);
+    assert.equal((await press(14)).phase, "dock");
+  } finally {
+    await page.evaluate(() => {
+      delete navigator.getGamepads;
+    });
+  }
 }
 
 async function verifyHudRestore(page, call) {

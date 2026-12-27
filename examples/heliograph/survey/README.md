@@ -32,6 +32,8 @@ Agent 用 `survey.chart` 获取站点或某一站的进近航线，用 `survey.s
 
 从机坪、结算或自由飞行提交 `survey.input`，例如 `{"action":{"type":"track","site":"spillway"}}`。用 `survey.trials` 获取八个地点的标识、进场点和航向。地图上的 `jobs` 可切换基础与进阶两页。
 
+手柄在机坪或结算按方向键右进入自由飞行，按 View 打开航图。A、B、X、Y 依次选择当前页的四张委托，LB 或 RB 翻页。选卡后自动关图并开始领航，也可以再按 View 关图继续驾驶。按住选卡键不会触发飞行动作，松开再按才会生效。键盘用 M 开关航图，Z 翻页，数字 1–8 直接选择委托。
+
 在自由飞行中，`survey.state.waypoint` 和 `target` 使用与仪表相同的目的地。选中委托时先指向进场点，交接后切到工作目标。追踪列车时目的地逐步移动，手动标记点在地表上方 32 米。未选择目的地时省略这两个字段。按 R 返回机坪并保留印章，按 F 可从机坪重新进近。
 
 领航到达后 `survey.state.journal.stage` 为 `hold`。进阶任务在此时提供 `field` 对象。画面提示和 Agent 从同一个[读数函数](instrument.ts)取得指令。完成后 `field` 消失，`journal.seals` 保留结果。已完成的印章在一轮内只发一次。

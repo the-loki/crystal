@@ -236,7 +236,7 @@ function jobs(p: Pen, v: View, screen: Screen, targets: Button[], relief: Relief
   p.label(j.page ? "基础 1–4" : "进阶 5–8", toggle.x + 14, titleY, 15, aqua, "left", 0.5);
   if (v.touch)
     p.mark("forward", toggle.x + toggle.width - 18, titleY, 14, aqua, j.page ? Math.PI : 0);
-  else keycap(p, "Z", toggle.x + toggle.width - 22, titleY);
+  else keycap(p, screen.pad ? "RB" : "Z", toggle.x + toggle.width - 22, titleY);
   p.code(
     `${j.seals.filter(Boolean).length} / ${j.seals.length}`,
     toggle.x - 22,
@@ -259,7 +259,8 @@ function jobs(p: Pen, v: View, screen: Screen, targets: Button[], relief: Relief
     if (done) p.mark("check", a, b, 15, night);
     else p.code(String(i + 1), a, b, 13, black, "center");
     p.label(c.title, x + 46, b - (slim ? 0 : 13), slim ? 15 : 18, white, "left", 1.25);
-    p.mark("forward", x + w - 21, b, 15, ink);
+    if (screen.pad) keycap(p, "ABXY"[i % 4], x + w - 21, b);
+    else p.mark("forward", x + w - 21, b, 15, ink);
     if (!v.portrait) {
       const km =
         Math.hypot(screen.position[0] - c.approach[0], screen.position[2] - c.approach[2]) / 1000;
@@ -270,7 +271,13 @@ function jobs(p: Pen, v: View, screen: Screen, targets: Button[], relief: Relief
   const end = targets[targets.length - 1];
   const below = end.y + end.height;
   const room = v.h - below;
-  p.label("选择委托后，领航会带你飞到起点。", x, below + 24, 14, muted);
+  p.label(
+    screen.pad ? "LB / RB 翻页　View 返回驾驶" : "选择委托后，领航会带你飞到起点。",
+    x,
+    below + 24,
+    14,
+    muted,
+  );
   if (room > 140) details(p, x, below + 66, v.portrait ? 383 : w, screen, relief);
 }
 export function atlas(p: Pen, v: View, state: Screen, targets: Button[], relief: Relief) {

@@ -1,8 +1,9 @@
-import type { Engine, Optional } from "@crystal/engine";
+import type { Engine, Optional, Plugin } from "@crystal/engine";
 import { type Binding, type Control, InputMap } from "@crystal/input";
 import { type Menu, surfaceControls } from "@crystal/scenery/controls";
 import type { createHud } from "./hud/index.ts";
-import type { SurveyInput } from "./survey/index.ts";
+import { type Mission, type SurveyInput, survey } from "./survey/state.ts";
+import { contracts } from "./survey/trials.ts";
 
 const flightKeys = {
   thrust: ["key:KeyW", "button:7"],
@@ -37,7 +38,7 @@ const flightKeys = {
   exposure: ["key:KeyL"],
   assist: ["key:KeyG", "button:13"],
   hud: ["key:KeyH", "button:11"],
-  map: ["key:KeyM", "button:8"],
+  map: ["key:KeyM"],
   jobs: ["key:KeyZ"],
   roam: ["key:KeyT", "button:15"],
   skip: [],
@@ -58,6 +59,14 @@ const flightKeys = {
   panDown: ["axis:3+"],
 } as const satisfies Record<string, Control[]>;
 export type FlightAction = keyof typeof flightKeys;
+type Action = FlightAction | "padMap";
+type Panel = Menu & { pad?: boolean };
+
+export function bindChart(map: InputMap<Action>, s?: Mission) {
+  const page = s?.map && s.phase === "roam" ? s.journal.page : -1;
+  map.enable("jobs0", page === 0);
+  map.enable("jobs1", page === 1);
+}
 
 function clamp(value: number, max: number) {
   return Math.max(-max, Math.min(max, value));
@@ -65,7 +74,11 @@ function clamp(value: number, max: number) {
 export function lookAt(dx: number, dy: number): SurveyInput {
   return { type: "look", yaw: clamp(dx * 2, 1) * Math.PI, pitch: clamp(dy * 1.5, 0.98) };
 }
-export function flightBindings(send: (input: SurveyInput) => void, pause: () => void) {
+export function flightBindings(
+  send: (input: SurveyInput) => void,
+  pause: () => void,
+  menu?: Panel,
+) {
   const axis = {
     thrust: 0,
     brake: 0,
@@ -78,7 +91,7 @@ export function flightBindings(send: (input: SurveyInput) => void, pause: () => 
     boost: 0,
   };
   const view = { panLeft: 0, panRight: 0, panUp: 0, panDown: 0 };
-  const map = new InputMap<FlightAction>(({ action, down, value }) => {
+  const map = new InputMap<Action>(({ action, down, value }) => {
     switch (action) {
       case "left":
       case "right":
@@ -107,8 +120,18 @@ export function flightBindings(send: (input: SurveyInput) => void, pause: () => 
         view[action] = value;
         send(lookAt((view.panRight - view.panLeft) * 0.5, (view.panUp - view.panDown) * 0.65));
         break;
+      case "padMap":
+      case "map":
+        if (down) {
+          if (menu) menu.pad = action === "padMap";
+          send({ type: "map" });
+        }
+        break;
       case "pause":
-        if (down) pause();
+        if (down) {
+          pause();
+          if (menu?.paused) bindChart(map);
+        }
         break;
       case "leviathan":
       case "windgate":
@@ -132,21 +155,36 @@ export function flightBindings(send: (input: SurveyInput) => void, pause: () => 
         if (down) send({ type: action });
     }
   });
-  const bindings: Binding<FlightAction>[] = [];
+  const bindings: Binding<Action>[] = [{ control: "button:8", action: "padMap" }];
   for (const action of Object.keys(flightKeys) as FlightAction[]) {
     bindings.push({ action, control: `zone:${action}` });
     for (const control of flightKeys[action]) bindings.push({ action, control });
   }
-  return map.add({ name: "surveyor", bindings });
+  map.add({ name: "surveyor", bindings });
+  for (const page of [0, 1]) {
+    const cards = contracts.slice(page * 4, page * 4 + 4);
+    map.add({
+      name: `jobs${page}`,
+      priority: 1,
+      enabled: false,
+      bindings: [
+        ...cards.map(({ id }, i): Binding<Action> => ({ control: `button:${i}`, action: id })),
+        { control: "button:4", action: "jobs" },
+        { control: "button:5", action: "jobs" },
+      ],
+    });
+  }
+  return map;
 }
 
 export function controls(
   engine: Engine<SurveyInput>,
   canvas: HTMLCanvasElement,
   hud: Pick<ReturnType<typeof createHud>, "pick" | "hit" | "chartOpen">,
-  menu: Menu,
-) {
-  return surfaceControls(engine, canvas, {
+  menu: Panel,
+): Plugin<SurveyInput> {
+  let map: InputMap<Action>;
+  const input = surfaceControls<SurveyInput, Action>(engine, canvas, {
     name: "heliograph.input",
     menu,
     hit: hud.hit,
@@ -157,8 +195,25 @@ export function controls(
     wheel(delta): Optional<SurveyInput> {
       if (hud.chartOpen()) return { type: delta > 0 ? "zoomOut" : "zoomIn" };
     },
-    bind: flightBindings,
+    bind(send, pause) {
+      map = flightBindings(send, pause, menu);
+      return map;
+    },
     wake: (i) => i.type !== "look" && i.type !== "axes" && i.type !== "scan",
     look: lookAt,
   });
+  return {
+    ...input,
+    systems: [
+      {
+        phase: "late",
+        run: ({ world }) => {
+          const s = world.singleton(survey);
+          if (!s.map) menu.pad = false;
+          bindChart(map, menu.paused ? undefined : s);
+        },
+      },
+      ...input.systems,
+    ],
+  };
 }

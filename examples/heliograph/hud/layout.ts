@@ -7,7 +7,7 @@ import { selectors } from "../survey/scope.ts";
 import { contracts } from "../survey/trials.ts";
 import { mapBox } from "./chart.ts";
 import { onboard, scanLine, sideControls } from "./cockpit.ts";
-export type Screen = Display & { paused: boolean; touch: boolean };
+export type Screen = Display & { paused: boolean; touch: boolean; pad?: boolean };
 export type Key = FlightAction;
 export interface Button extends Rect {
   action: Key;
