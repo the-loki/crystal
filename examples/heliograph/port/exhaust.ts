@@ -20,13 +20,13 @@ function grates() {
       for (let i = 0; i < 6; i++)
         d.drum([side, 0.038, 2.949 + i * 0.328], 0.022, 0.017, coal, 0.022, 6);
     }
-    d.block([x, 0.017, 4.696], [0.988, 0.026, 0.047], orange);
+    d.block([x, 0.018, 4.712], [0.988, 0.026, 0.047], orange);
   }
   d.add(sign("07", 0.872, split), [0, 0.009, 5.343], [-Math.PI / 2, 0, 0]);
   for (const s of signs) {
     for (let i = 0; i < 4; i++) {
       const a = (i * 0.057 + 0.238) * s;
-      d.block(radial(a, 5.41, 0.004), [0.131, 0.015, 0.625], i === 0 ? ivory : orange, 0, [
+      d.block(radial(a, 5.551, 0.004), [0.131, 0.015, 0.625], i === 0 ? ivory : orange, 0, [
         0,
         a,
         0.0,

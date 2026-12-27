@@ -38,7 +38,7 @@ function channel(port: Port) {
   for (const s of signs) {
     bases.block([s * 11.881, -0.317, -123.91], [0.627, 0.527, 124.42], concrete);
     bases.block([s * 11.727, -0.049, -123.91], [0.187, 0.101, 123.418], orange);
-    bases.block([s * 13.24, -0.968, -175], [7.157, 1.773, 14.68], iron);
+    bases.block([s * 14.04, -1.012, -175], [5.557, 1.673, 14.68], iron);
     for (let i = 0; i < 6; i++) {
       const z = -118.5 - i * 12.12;
       const x = s * 8.53,
@@ -107,7 +107,7 @@ function guide() {
     d.beam([0.44, 4.06, 1.392 * s], [1.69, 9.085, 0.927 * s], 0.106, 0.154, ivory);
   }
   d.block([1.998, 10.076, 0], [0.398, 0.551, 1.831], ivory, 0.113);
-  d.block([2.111, 11.178, 0], [0.227, 0.204, 1.342], red, 0.051);
+  d.block([2.111, 11.274, 0], [0.227, 0.204, 1.342], red, 0.051);
   return d.finish();
 }
 function placards() {
