@@ -605,6 +605,7 @@ export {
 } from "./motion.ts";
 
 export {
+  checkLayeredOcclusion,
   checkOcclusion,
   checkOcclusionBudget,
   checkOcclusionCasters,
