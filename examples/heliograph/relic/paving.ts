@@ -1,4 +1,6 @@
 import { cedar, greywood } from "./kiosk.ts";
+import { pots, seafront } from "./seafront.ts";
+import { teaStop } from "./tea.ts";
 import {
   ash,
   bone,
@@ -13,6 +15,18 @@ import {
   slate,
   type Yard,
 } from "./yard.ts";
+
+const seats = [633, 659, 689, 731, 756, 793, 831, 873];
+const cabinets = [638, 752, 847];
+
+// Soft contact at lamplit ground level, where the single directional shadow
+// no longer falls underneath the cart or pots. No overlaid ground geometry.
+const patches = [
+  ...pots.map(({ x, z, size }) => [x, z, size, size]),
+  ...seats.map((x) => [x, -165.83, 2.61, 1.09]),
+  ...cabinets.map((x) => [x, -165.31, 1.04, 1.05]),
+  [...teaStop, 3.21, 1.871],
+].map(([x, z, w, h]) => `vec4f(${x},${z.toFixed(3)},${(1 / w).toFixed(4)},${(1 / h).toFixed(4)})`);
 
 export const paving = /* wgsl */ `
 if(f.world.y>251.98&&f.world.y<252.045&&at.x>615.&&at.x<897.&&at.y> -187.5&&at.y< -162.5&&top&&w<.49){
@@ -43,12 +57,39 @@ if(f.world.y>251.98&&f.world.y<252.045&&at.x>615.&&at.x<897.&&at.y> -187.5&&at.y
  road=mix(road,dye,marks*.814);
  road=mix(road,vec3f(.456,.307,.168)*(.78+.37*salt+.33*grain),deposits*.78);
  road*=1.-.387*edge+.154*lip-.24*rut-.37*wet;
+ if(at.y> -167.27){
+   let patches=array<vec4f,${patches.length}>(${patches.join(",")});
+   var rr=2.;
+   for(var n=0u;n<${patches.length}u;n++){
+     let item=patches[n];
+     let dist=(at-item.xy)*item.zw;
+     rr=min(rr,dot(dist,dist));
+   }
+   let skirt=1.-smoothstep(.13,1.4,rr);
+   let border=smoothstep(-165.27,-163.74,at.y);
+   let contact=max(skirt,.813*border);
+   let day=smoothstep(.16,1.72,length(frame.radiance.rgb));
+   road*=1.-mix(.858,.552,day)*contact;
+   s.occlusion*=1.-.49*contact*close;
+ }
  let tilt=select(vec2f(0.,sign(fract(joints.y)-.5)),vec2f(sign(fract(joints.x)-.5),0.),seam.x<seam.y);
  let grad=(axis*tilt.x+bank*tilt.y)*(.28*edge+.23*lip);
  s.normal=unit(s.normal+close*vec3f(grad.x+.13*grain,0.,grad.y+.13*pit));
  s.albedo=mix(s.albedo,road,close);
  s.roughness=mix(s.roughness,.777-.12*rut-.47*wet+.133*deposits,close);
  s.occlusion*=1.-.24*edge*close;
+}
+if(materialVariant()==2117u&&tag==10.){
+ let margin=1.-smoothstep(.011,.061,min(uv.x,1.-uv.x));
+ let rib=1.-smoothstep(.009,.038,abs(.5-uv.x));
+ let stria=sin(uv.x*49.7)*fine;
+ s.albedo=f.color.rgb*(.79+.331*salt+.113*stria+.35*rib);
+ s.albedo+=vec3f(.291,.187,.048)*margin;
+ s.roughness=.629-.125*uv.y;
+ s.metallic=.018;
+ s.occlusion=.53+.443*uv.y;
+ let leaf=unit(mix(f.normal,s.normal,.27));
+ s.normal=select(-leaf,leaf,dot(leaf,frame.eye.xyz-f.world)>=0.);
 }
 if(tag==0.){
  let grate=1.-smoothstep(.21,.273+3.4*w,abs(fract(at.x*8.48)-.5));
@@ -103,11 +144,11 @@ function gutter(f: Frame, x: number) {
 }
 
 export function pavingDetails(yard: Yard) {
+  seafront(yard);
   const f = new Frame();
-  for (const [j, x] of [633, 659, 689, 731, 756, 793, 831, 873].entries())
-    seat(f, x, j === 3 || j === 7);
+  for (const [j, x] of seats.entries()) seat(f, x, j === 3 || j === 7);
   for (let i = 0; i < 30; i++) gutter(f, 624 + i * 8.81);
-  for (const x of [638, 752, 847]) {
+  for (const x of cabinets) {
     f.block([x, 252.54, -165.31], [1.06, 1.2, 1.12], jade);
     f.block([x, 253.16, -165.31], [1.24, 0.28, 1.21], bone);
     f.block([x, 253.32, -165.31], [0.63, 0.11, 0.63], iron);
