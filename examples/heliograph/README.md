@@ -38,7 +38,7 @@
 | ![制动落点](../../docs/images/heliograph-brakes.webp)          | ![第二层取景](../../docs/images/heliograph-prism.webp) |
 | ![进阶委托完成](../../docs/images/heliograph-assignments.webp) | ![第三层采光](../../docs/images/heliograph-mist.webp)  |
 
-[看六站回放](http://127.0.0.1:4173/#heliograph) · [飞行输入](../replays/heliograph.json) · [实机起飞](../previews/heliograph.webp) · [盐湖](../previews/heliograph-lake.webp) · [风门峡](../previews/heliograph-ravine.webp) · [全食](../previews/heliograph-corona.webp)
+[选择六站勘测、八项委托或全域短片](http://127.0.0.1:4173/#heliograph) · [下载 2K 录像](../../docs/recording.md#日冕荒原) · [飞行输入](../replays/heliograph.json) · [实机起飞](../previews/heliograph.webp) · [盐湖](../previews/heliograph-lake.webp) · [风门峡](../previews/heliograph-ravine.webp) · [全食](../previews/heliograph-corona.webp)
 
 | [航图](../../docs/images/heliograph-chart.webp)              | [气象中继](../../docs/images/heliograph-beacon.webp)    |
 | ------------------------------------------------------------ | ------------------------------------------------------- |
@@ -309,3 +309,4 @@ F06 沿泄洪道穿过 1,420 米。接近大闸时加载检修廊、控制室、
 62. 对比六处湖岸的旧版与新版。校正地形和水岸的三角形边界，减轻低处的三角形露沙和水深突变，补充波纹、泡沫和盐壳细节。
 63. 沿闸道逐段检查，保持四十米以上的净空。对照进闸、水位、泄水和夜间反射，增加检修廊、风机和排水口。
 64. 增加三处巡览视角。第一次检查发现观测机位靠近岸边障碍，伴飞镜头与第二只鸟过近。调整位置后检查整个迁飞轨道，同时核验每个镜头切换后的界面状态和听觉位置。
+65. 逐帧回看全域短片，发现从列车切到盐湖北岸的三帧内看不到岩壁。改为从常驻碰撞数据提交近处岩壁，预算允许时用一页临时内存补齐圆石与碎屑。[复录对照](../../docs/game-captures.md#核对岩壁切镜)显示切镜首帧已经完整。另测静止时释放与重新取得预算，防止保留失去来源的投影。

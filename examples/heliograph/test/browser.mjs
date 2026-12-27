@@ -203,7 +203,7 @@ async function verifyTour(page, call) {
   const step = (count = 1) => call("game.step", { count });
   const queue = (action) => call("survey.input", { action });
   const all = await call("survey.views");
-  assert.ok(all.length >= 14);
+  assert.equal(all.length, 22);
   const item = await call("survey.views", { id: "scree", progress: 0.5 });
   assert.equal(item.frame, item.frames / 2);
   assert.ok(item.position[1] > 520);
@@ -227,7 +227,14 @@ async function verifyTour(page, call) {
   await step(30);
   assert.deepEqual((await state()).tour, here);
   await queue({ type: "view", id: "scree", progress: 0.5, playing: false });
-  await step(8);
+  await step();
+  const firstWall = (await call("survey.stats")).stones;
+  assert.ok(
+    firstWall.every((n) => n > 0),
+    "Cliff missing on the first frame of the cut",
+  );
+  await step(7);
+  assert.deepEqual((await call("survey.stats")).stones, firstWall);
   await page.keyboard.press("k");
   await page.keyboard.press("[");
   await step(6);
@@ -371,6 +378,44 @@ async function verifyReduced(page, call) {
   assert.equal(scope.channel, "motion");
   assert.equal(scope.geometry.pages, 0);
   console.log("PASS HELIOGRAPH · reduced rendering configuration");
+  await page.keyboard.press("k");
+  await call("game.step", { count: 1 });
+  await verifyHudRestore(page, call);
+}
+
+async function verifyHudRestore(page, call) {
+  const ui = () => call("survey.ui");
+  const step = () => call("game.step", { count: 1 });
+  await page.keyboard.press("j");
+  await step();
+  await page.keyboard.press("h");
+  await step();
+  assert.ok((await call("survey.state")).tour);
+  assert.equal((await ui()).sprites, 0, "Hidden desktop tour must keep clean frames");
+  await page.keyboard.press("j");
+  await step();
+  const client = await page.context().newCDPSession(page);
+  try {
+    await client.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+    const button = (await ui()).targets.find((t) => t.action === "launch");
+    assert.ok(button);
+    const point = { x: button.x + button.width / 2, y: button.y + button.height / 2 };
+    await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+    await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await step();
+    assert.ok((await ui()).targets.some((t) => t.action === "scan"));
+    await page.keyboard.press("h");
+    await step();
+    const { targets, sprites } = await ui();
+    assert.deepEqual(
+      targets.map((t) => t.action),
+      ["pause"],
+    );
+    assert.ok(sprites > 0, "Hidden touch HUD left an invisible pause target");
+  } finally {
+    await client.send("Emulation.setTouchEmulationEnabled", { enabled: false });
+    await client.detach();
+  }
 }
 
 async function verifyClimate(page, call) {

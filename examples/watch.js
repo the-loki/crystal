@@ -8,6 +8,7 @@ const again = dialog.querySelector(".again");
 const progress = dialog.querySelector("progress");
 const [elapsed, duration] = dialog.querySelectorAll(".time span");
 const film = dialog.querySelector("#film span");
+const choice = dialog.querySelector("#film select");
 const playbackState = dialog.querySelector("#film-state");
 const challenge = dialog.querySelector(".challenge");
 let active;
@@ -51,7 +52,13 @@ function update(state) {
   const phase = !state ? "loading" : finished ? "ended" : playing ? "playing" : "paused";
   if (dialog.dataset.state === phase) return;
   dialog.dataset.state = phase;
-  playbackState.textContent = finished ? "回放结束" : phase === "paused" ? "已暂停" : "通关回放";
+  playbackState.textContent = finished
+    ? "回放结束"
+    : phase === "paused"
+      ? "已暂停"
+      : playing
+        ? "回放中"
+        : "加载中";
   const label = playing ? "暂停" : "播放";
   toggle.setAttribute("aria-label", label);
   toggle.title = `${label} (空格)`;
@@ -128,7 +135,7 @@ function restart() {
   active = run;
   run.timer = setTimeout(() => failed(run), 30000);
   stage.append(screen);
-  attach(run, id).catch(() => failed(run));
+  attach(run, id === "heliograph" ? choice.value : id).catch(() => failed(run));
 }
 
 function close() {
@@ -140,6 +147,8 @@ export function watch(id, name) {
   dialog.dataset.scene = id;
   dialog.setAttribute("aria-label", `${name} 通关回放`);
   film.textContent = name;
+  choice.hidden = id !== "heliograph";
+  choice.selectedIndex = 0;
   challenge.href = `./${id}/`;
   dialog.showModal();
   restart();
@@ -147,6 +156,7 @@ export function watch(id, name) {
 
 toggle.addEventListener("click", () => command("toggle"));
 step.addEventListener("click", () => command("step"));
+choice.addEventListener("change", restart);
 again.addEventListener("click", restart);
 dialog.querySelector(".retry").addEventListener("click", restart);
 exit.addEventListener("click", close);
@@ -156,7 +166,7 @@ dialog.addEventListener("close", () => {
 });
 window.addEventListener("pagehide", close);
 document.addEventListener("keydown", (event) => {
-  if (!dialog.open) return;
+  if (!dialog.open || event.target === choice) return;
   if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
   if (!["Space", "ArrowRight", "KeyR"].includes(event.code)) return;
   event.preventDefault();

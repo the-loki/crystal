@@ -5,7 +5,7 @@ import { holdingPad, instructions, onboard, readings, scanLine, scanProgress } f
 import { fieldwork } from "./fieldwork.ts";
 import { compass, guidance, location, target } from "./guidance.ts";
 import { accent, aqua, black, full, honey, muted, night, type Pen, tint, white } from "./ink.ts";
-import type { Button, Screen, View } from "./layout.ts";
+import { type Button, headerY, type Screen, type View } from "./layout.ts";
 import { plot } from "./map.ts";
 import { keycap } from "./menus.ts";
 import { chrono } from "./navigation.ts";
@@ -80,9 +80,9 @@ function speedometer(p: Pen, v: View, state: Screen) {
     p.code(`${Math.round(f.clearance)} M`, z, line + 13, small ? 15 : 22, ink, direction);
   }
 }
-function timer(p: Pen, v: View, state: Screen, buttons: Button[]) {
+export function flightHeader(p: Pen, v: View, state: Screen, buttons: Button[]) {
   const s = state.session;
-  const y = v.portrait || v.compact ? 39 : 48;
+  const y = headerY(v);
   const last = buttons.find((t) => t.action === "scope");
   if (!v.portrait && last) {
     p.code(
@@ -319,7 +319,7 @@ export function instruments(p: Pen, v: View, state: Screen, buttons: Button[], r
   if (!info || !fieldwork(p, v, state, fix, info)) guidance(p, v, state, cue);
   if (inside) readings(p, v, state);
   else speedometer(p, v, state);
-  timer(p, v, state, buttons);
+  flightHeader(p, v, state, buttons);
   legend(p, v, state);
   if (v.touch) pills(p, state, buttons);
   return fix;

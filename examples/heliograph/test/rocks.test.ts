@@ -72,7 +72,7 @@ test("Water masks outcrops and loose debris without reseeding the rest of the ma
   }
 });
 
-test("An ECS observer streams all three levels of stone without retaining evicted cells", async () => {
+test("An ECS observer streams loose stone around permanent cliffs without retaining evicted cells", async () => {
   const game = new Game();
   const memory = new Memory({ ram: 24 * 1024 ** 2 });
   const rocks = createScree(game.world, memory, h);
@@ -188,13 +188,17 @@ test("Streaming new stone districts updates a stationary sun pass and removes de
   const a = [1753, h(1753, 7024) + 5, 7024] as const;
   const b = [-13554, h(-13554, 2530) + 3, 2530] as const;
   rocks.follow(a);
-  assert.equal(view.update(a).length, 0);
+  assert.equal(view.update(a).length, 5);
+  assert.ok(view.counts().every((n) => n > 0));
   await game.step(6);
   const rows = view.update(a).filter((x) => x.shadowOnly);
   assert.equal(rows.length, 2);
   const old = new Set(rows.flatMap((x) => x.instances.map((v) => v.motionId)));
   rocks.follow(b);
-  assert.equal(view.update(b).length, 0);
+  const firstB = view.update(b);
+  assert.ok(
+    firstB.some((row) => !row.shadowOnly) && firstB.every((row) => row.instances.length > 0),
+  );
   await game.step(6);
   const fresh = view.update(b).filter((x) => x.shadowOnly);
   assert.ok(fresh.length && fresh.every((x) => x.instances.every((v) => !old.has(v.motionId))));
@@ -229,4 +233,93 @@ test("A high-speed pass keeps every projected stone on its visible, unsunk mesh"
   }
   assert.ok(active > 160 && reused > 0.62 * active, JSON.stringify({ active, reused }));
   await game.dispose();
+});
+
+test("A distant camera cut sees its cliff casters before the decorative partition has loaded", async (t) => {
+  const game = new Game();
+  const memory = new Memory();
+  const rocks = createScree(game.world, memory, h);
+  const view = rockBatches(rockArt(), rocks);
+  game.use(rocks.partition);
+  t.after(async () => {
+    await game.dispose();
+    assert.equal(memory.status().count, 0);
+  });
+  const sample = (x: number, z: number) => {
+    const eye = [x, h(x, z) + 5, z] as const;
+    const draws = view.update(eye);
+    const [walls, stones, chips] = rocks.select(eye);
+    const shadows = draws.find((row) => row.shadowOnly && row.mesh === draws[0]?.mesh);
+    assert.ok(walls.length > 0 && shadows?.instances.length);
+    return {
+      walls: walls.map((s) => s.motionId),
+      stones: stones.map((s) => [s.motionId, ...s.model]),
+      chips: chips.map((s) => [s.motionId, ...s.model]),
+      shadows: shadows.instances.map((s) => s.motionId),
+    };
+  };
+  for (const [x, z] of [
+    [1753, 7024],
+    [-13554, 2530],
+    [1753, 7024],
+  ]) {
+    rocks.follow([x, h(x, z) + 5, z]);
+    const bytes = memory.status().ram.pinned;
+    const first = sample(x, z);
+    assert.equal(memory.status().ram.pinned, bytes);
+    await game.step(1);
+    assert.deepEqual(sample(x, z), first);
+    await game.step(6);
+    assert.deepEqual(sample(x, z), first);
+  }
+});
+
+test("No terrain page can evict another resource to fill a transient camera gap", async () => {
+  const game = new Game();
+  const memory = new Memory({ ram: 16384 });
+  const pinned = memory.reserve("Busy", { ram: 4 });
+  const rocks = createScree(game.world, memory, h);
+  game.use(rocks.partition);
+  const eye = [1753, h(1753, 7024) + 5, 7024] as const;
+  rocks.follow(eye);
+  const [walls, blocks, chips] = rocks.select(eye);
+  assert.ok(walls.length > 0 && !blocks.length && !chips.length);
+  assert.equal(memory.status().ram.peak, 4);
+  pinned.release();
+  assert.ok(rocks.select(eye).every((row) => row.length > 0));
+  assert.equal(memory.status().ram.peak, 16384);
+  assert.equal(memory.status().count, 0);
+  await game.dispose();
+});
+
+test("A stationary cut drops and restores loose stone shadows with its temporary seed budget", async (t) => {
+  const game = new Game();
+  const memory = new Memory({ ram: 16384 });
+  const rocks = createScree(game.world, memory, h);
+  const view = rockBatches(rockArt(), rocks);
+  const eye = [1753, h(1753, 7024) + 5, 7024] as const;
+  game.use(rocks.partition);
+  rocks.follow(eye);
+  t.after(async () => {
+    await game.dispose();
+    assert.equal(memory.status().count, 0);
+  });
+  const shadows = () =>
+    view
+      .update(eye)
+      .filter((b) => b.shadowOnly)
+      .map((b) => b.instances.map((i) => i.motionId));
+  const [walls, loose] = shadows();
+  assert.ok(walls?.length && loose?.length);
+  const pinned = memory.reserve("Busy", { ram: 4 });
+  try {
+    assert.deepEqual(shadows(), [walls]);
+    assert.equal(view.counts()[1], 0);
+  } finally {
+    pinned.release();
+  }
+  assert.deepEqual(shadows(), [walls, loose]);
+  assert.ok(view.counts()[1] > 0);
+  assert.equal(memory.status().denied, 0);
+  assert.equal(memory.status().ram.peak, 16384);
 });

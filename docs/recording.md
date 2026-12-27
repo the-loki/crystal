@@ -1,6 +1,6 @@
 # 把输入录像导出为视频
 
-[查看风切海岸与雨幕遗庭的实机画面对照](game-captures.md)。
+[查看日冕荒原、风切海岸与雨幕遗庭的实机画面](game-captures.md)。
 
 在仓库根目录运行。需要已安装工作区依赖、可用的 WebGPU Chromium、本机 `ffmpeg` 与 `ffprobe`。如需指定浏览器，先将 `CHROMIUM_PATH` 设为本机可执行文件的路径。目标目录须已存在并支持硬链接。工具只创建新文件，已有同名文件会保留。
 
@@ -58,6 +58,49 @@ node scripts/record.mjs pinball ./challenge.mp4 --tape ./my-run.json --fps 30 --
 `pnpm check` 检查参数、文件与回环服务。运行 `node --test scripts/record.browser.mjs` 另测真实游戏、像素变化、末步、错误恢复、中断清理、立体声音轨及相同输入在两种帧率下的音频一致性。
 
 ## 试玩录像
+
+### 日冕荒原
+
+[下载全域短片 · 57.4 秒](https://raw.githubusercontent.com/the-loki/crystal/25f70516aff0defaba1147c971d2d8ee21ef5c1f/video/heliograph-reel.mp4?raw=1) · [全域短片输入](https://github.com/the-loki/crystal/blob/25f70516aff0defaba1147c971d2d8ee21ef5c1f/video/inputs/heliograph-reel.json) · [六站飞行输入](https://github.com/the-loki/crystal/blob/3e6f9a2241208d97d8046c29d21caa27d5092360/video/inputs/heliograph.json) · [校验值](https://github.com/the-loki/crystal/blob/25f70516aff0defaba1147c971d2d8ee21ef5c1f/video/SHA256SUMS)
+
+两次录制均使用 **2560 × 1440 原生画布、每秒 60 帧、48 kHz 双声道**。画面含短暂闪电。实际游戏可用 [关闭闪光的入口](http://127.0.0.1:4173/heliograph/?lightning=off)。
+
+- [全域短片](https://github.com/the-loki/crystal/tree/5134aedb72bd3719952ed35052823be6a1ef858d/examples/heliograph)选取 22 条相机路径各一段，在游戏内切换机位和时段，保留环境声。共 3,444 帧。完整巡览在机坪按 J 开启，每轮 214 秒。
+- [六站飞行](https://github.com/the-loki/crystal/tree/a73c03683f723fe372e5d5386a7d94fb074746eb/examples/heliograph)从机坪到日食观测和结算连续推进，保留 HUD、原声与操作。使用领航和六次按住空格的输入，航程 82.18 公里，8,653 分，评级 A。共 21,342 帧，355.7 秒。这次录制早于闸道和湖岸的最后一轮细化。
+- [八项委托](../examples/heliograph/survey/assignments.json)提供连续 27,424 步输入。运行 `pnpm dev` 后在[示例集](http://127.0.0.1:4173/#heliograph)打开「通关回放」，可在三段输入之间切换。
+
+#### 完整飞行分章
+
+每段可单独观看。帧号从 1 计，起始时间相对整段飞行。文件保存在独立媒体分支。
+
+| 章节                                                                                                                                                           | 视频帧      | 时长    |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- | ------- |
+| [00:00 · 研究机起飞 · 盐湖负荷站](https://raw.githubusercontent.com/the-loki/crystal/3e6f9a2241208d97d8046c29d21caa27d5092360/video/heliograph-01.mp4?raw=1)   | 1–1860      | 31 秒   |
+| [00:31 · 穿越沙丘 · 鸣沙海](https://raw.githubusercontent.com/the-loki/crystal/3e6f9a2241208d97d8046c29d21caa27d5092360/video/heliograph-02.mp4?raw=1)         | 1861–4860   | 50 秒   |
+| [01:21 · 雷雨进近 · 风暴脊](https://raw.githubusercontent.com/the-loki/crystal/3e6f9a2241208d97d8046c29d21caa27d5092360/video/heliograph-03.mp4?raw=1)         | 4861–8280   | 57 秒   |
+| [02:18 · 云下俯冲 · 穿越泄洪城](https://raw.githubusercontent.com/the-loki/crystal/3e6f9a2241208d97d8046c29d21caa27d5092360/video/heliograph-04.mp4?raw=1)     | 8281–11400  | 52 秒   |
+| [03:10 · 峡谷桥下 · 风门峡](https://raw.githubusercontent.com/the-loki/crystal/3e6f9a2241208d97d8046c29d21caa27d5092360/video/heliograph-05.mp4?raw=1)         | 11401–14640 | 54 秒   |
+| [04:04 · 逆光爬升 · 旋井矿区](https://raw.githubusercontent.com/the-loki/crystal/3e6f9a2241208d97d8046c29d21caa27d5092360/video/heliograph-06.mp4?raw=1)       | 14641–17460 | 47 秒   |
+| [04:51 · 光热塔与镜阵 · 日冕观测站](https://raw.githubusercontent.com/the-loki/crystal/3e6f9a2241208d97d8046c29d21caa27d5092360/video/heliograph-07.mp4?raw=1) | 17461–20160 | 45 秒   |
+| [05:36 · 日全食与飞行报告](https://raw.githubusercontent.com/the-loki/crystal/3e6f9a2241208d97d8046c29d21caa27d5092360/video/heliograph-08.mp4?raw=1)          | 20161–21342 | 19.7 秒 |
+
+把上面八个文件与[合并清单](https://raw.githubusercontent.com/the-loki/crystal/3e6f9a2241208d97d8046c29d21caa27d5092360/video/heliograph.ffconcat)和[整段 AAC 音轨](https://raw.githubusercontent.com/the-loki/crystal/3e6f9a2241208d97d8046c29d21caa27d5092360/video/heliograph.m4a)保存到同一目录，保留原文件名。以下命令直接封装原始视频流并让音画从零开始。
+
+```sh
+ffmpeg -v error -copyts -f concat -i heliograph.ffconcat -i heliograph.m4a -map 0:v:0 -map 1:a:0 -c copy -movie_timescale 48000 -movflags +faststart flight.mp4
+```
+
+合并后逐帧检查了时间戳和音画时长。全程音轨在编码前每声道 17,073,600 个采样。对照各自导出原片，八章合并画面与短片的整体 SSIM 分别为 0.9895 和 0.9849。此数值只反映观看版的转码损失。
+
+#### 在仓库中导出
+
+先前的录制版本由上方链接固定。要检查当前版本，可从仓库根目录分别运行下列命令。
+
+```sh
+node scripts/record.mjs heliograph flight.mp4 --audio
+node scripts/record.mjs heliograph reel.mp4 --audio --tape examples/heliograph/tour/reel.json
+node scripts/record.mjs heliograph assignments.mp4 --audio --tape examples/heliograph/survey/assignments.json
+```
 
 ### 风切海岸与雨幕遗庭的完整试玩
 

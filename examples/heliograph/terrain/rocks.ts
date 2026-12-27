@@ -10,10 +10,13 @@ import type { Collider, HeightAt } from "../flight/terrain.ts";
 import { allowsDebris } from "../relic/placement.ts";
 
 const edge = 1024;
+const wallReach = 1740;
+const seedBytes = 32 * 32 * 4 * Float32Array.BYTES_PER_ELEMENT;
+const stoneReach = 196;
 const cells = Array.from({ length: 32 * 32 }, (_, i) => {
   const x = (i & 31) - 16,
     z = (i >> 5) - 16;
-  return { id: `scree:${x}:${z}`, x, z, ram: 32 * 32 * 4 * 4 };
+  return { id: `scree:${x}:${z}`, x, z, ram: seedBytes };
 });
 
 const ridge = [
@@ -104,9 +107,8 @@ export function outcrops(sample: HeightAt, dry?: typeof allowsRock) {
     : ledger;
 }
 
-function boulders(cell: Cell, sample: HeightAt) {
+function boulders(cell: Cell, sample: HeightAt, data = new Float32Array(seedBytes / 4)) {
   const random = randomStream(Math.imul(0x615afa5, 1 + address(cell.x, cell.z)) >>> 0);
-  const data = new Float32Array(4096);
   let k = 0;
   for (let j = 0; j < 1024; j++) {
     const x = cell.x * edge + ((j & 31) + random()) * 32;
@@ -130,20 +132,31 @@ interface Stone extends Instance {
 }
 interface District {
   key: number;
-  walls: readonly Collider[];
   stones: Float32Array;
 }
 const district = component<District>("desert.scree");
 
-function strata(items: Stone[], eye: Vec3, cell: District) {
-  for (const [i, box] of cell.walls.entries()) {
+// The collision ledger is resident. A new view can submit its walls on the
+// first frame, without waiting for the partition to activate loose stones.
+function nearby(eye: Vec3, reach: number, visit: (key: number) => void) {
+  const low = (v: number) => Math.max(-16, Math.floor((v - reach) / edge));
+  const high = (v: number) => Math.min(15, Math.floor((v + reach) / edge));
+  const right = high(eye[0]),
+    south = high(eye[2]),
+    left = low(eye[0]);
+  for (let z = low(eye[2]); z <= south; z++)
+    for (let x = left; x <= right; x++) visit(address(x, z));
+}
+
+function strata(items: Stone[], eye: Vec3, key: number, walls: readonly Collider[]) {
+  for (const [i, box] of walls.entries()) {
     const {
       center: [x, y, z],
       size: [w, h, d],
       yaw = 0,
     } = box;
     const distance = Math.hypot(x - eye[0], y - eye[1], z - eye[2]);
-    const far = Math.min(1740, 716 + w * 24);
+    const far = Math.min(wallReach, 716 + w * 24);
     if (distance > far) continue;
     const margin = far - distance - 325;
     const fade = Math.max(0, -margin / 325);
@@ -158,7 +171,7 @@ function strata(items: Stone[], eye: Vec3, cell: District) {
       model,
       tint,
       roughness: 0.94,
-      motionId: cell.key * 128 + i,
+      motionId: key * 128 + i,
       distance: distance / far,
       margin,
     });
@@ -170,7 +183,7 @@ function debris(large: Stone[], chips: Stone[], eye: Vec3, cell: District, at: H
     const x = v[k],
       y = v[k + 1],
       z = v[k + 2];
-    if ((x - eye[0]) ** 2 + (y - eye[1]) ** 2 + (z - eye[2]) ** 2 > 196 ** 2) continue;
+    if ((x - eye[0]) ** 2 + (y - eye[1]) ** 2 + (z - eye[2]) ** 2 > stoneReach ** 2) continue;
     const rand = randomStream(v[k + 3]);
     const count = 4 + Math.floor(rand() * 11);
     const size = 0.37 + rand() * 0.89;
@@ -257,6 +270,26 @@ function nearest(items: Stone[], limit: number) {
   return items;
 }
 
+// At most four near cells can intersect a 196 m radius. One scratch page
+// bridges a cold cut using the same seeds until the ECS districts take over.
+function bridgeCut(
+  memory: Memory,
+  missing: Set<number>,
+  sample: HeightAt,
+  emit: (row: District) => void,
+) {
+  if (!missing.size) return true;
+  const { ram } = memory.status();
+  if (ram.limit - ram.used < seedBytes) return false;
+  const lease = memory.reserve("Cut stone seeds", { ram: seedBytes });
+  try {
+    const page = new Float32Array(seedBytes / 4);
+    for (const key of missing) emit({ key, stones: boulders(cells[key], sample, page) });
+    return true;
+  } finally {
+    lease.release();
+  }
+}
 export function createScree(
   world: World,
   memory: Memory,
@@ -272,6 +305,7 @@ export function createScree(
   }
   const observer = world.create();
   let revision = 0;
+  let complete = true;
   const partition = new Partition<District>({
     cells,
     cellSize: edge,
@@ -280,7 +314,7 @@ export function createScree(
     maxLoads: 8,
     load(cell) {
       const key = address(cell.x, cell.z);
-      return { key, walls: byCell[key], stones: boulders(cell, sample) };
+      return { key, stones: boulders(cell, sample) };
     },
     activate({ world, create }, data) {
       world.set(create(), district, data);
@@ -298,10 +332,19 @@ export function createScree(
     const cliffs: Stone[] = [],
       large: Stone[] = [],
       chips: Stone[] = [];
+    nearby(eye, wallReach, (key) => strata(cliffs, eye, key, byCell[key]));
+    const missing = new Set<number>();
+    nearby(eye, stoneReach, (key) => missing.add(key));
+    const emit = (row: District) => debris(large, chips, eye, row, stoneHeight);
     current.each((_, row) => {
-      strata(cliffs, eye, row);
-      debris(large, chips, eye, row, stoneHeight);
+      if (missing.delete(row.key)) emit(row);
     });
+    // A stationary camera can lose or regain loose casters between ECS steps.
+    const ready = bridgeCut(memory, missing, sample, emit);
+    if (ready !== complete) {
+      complete = ready;
+      revision++;
+    }
     breakage(chips, eye, stoneHeight, large);
     return [nearest(cliffs, 128), nearest(large, 192), nearest(chips, 384)];
   }
