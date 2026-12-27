@@ -9,6 +9,7 @@ import { marketHulls } from "./market.ts";
 import { portico, stairHulls, stairways } from "./promenade.ts";
 import { plantHulls, switchyard } from "./pump.ts";
 import { unloaderHulls, wharf } from "./quay.ts";
+import { quayHulls } from "./quays.ts";
 import { coolerHulls } from "./quench.ts";
 import { riggingHulls } from "./rigging.ts";
 import { siphon, siphonHulls } from "./siphon.ts";
@@ -100,6 +101,7 @@ export function relicColliders(heightAt: HeightAt): readonly Collider[] {
   inclineHulls(hulls);
   stairHulls(hulls);
   marketHulls(hulls);
+  quayHulls(hulls);
   coolerHulls(hulls);
   plantHulls(hulls);
   carrierHulls(hulls);

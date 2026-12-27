@@ -29,5 +29,5 @@ await withBrowser(async (context) => {
   await page.evaluate(async () => (await import("/check.js")).verify());
 });
 console.log(
-  "PASS oasis water, soil, daylight, downwash, takeoff, deterministic replay and teardown",
+  "PASS oasis water, wet shore, salt crust, daylight, downwash, takeoff, deterministic replay and teardown",
 );

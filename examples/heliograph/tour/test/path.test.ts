@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { World } from "@crystal/core";
 import { camera } from "@crystal/geometry";
 import { landscape } from "../../flight/terrain.ts";
+import { flyways, migration } from "../../oasis/migration.ts";
 import { createWetland } from "../../oasis/placement.ts";
 import { period, trainAt } from "../../rail/traffic.ts";
 import { stationHulls } from "../../stations.ts";
@@ -11,7 +12,7 @@ import { heightAt } from "../../traffic/test/field.ts";
 import { shotAt, views } from "../views.ts";
 
 test("All tour cameras stay clear of the terrain and produce a finite origin at any aspect", () => {
-  assert.ok(views.length >= 19);
+  assert.equal(views.length, 22);
   assert.ok(views.some((v) => v.id === "market"));
   assert.equal(new Set(views.map((v) => v.id)).size, views.length);
   for (const view of views) {
@@ -86,5 +87,29 @@ test("The rail camera can hold its framing while real train time advances", () =
     const { position } = trainAt(seconds);
     const t = shot.target;
     assert.ok(Math.hypot(t[0] - position[0], t[1] - position[1], t[2] - position[2]) < 25);
+  }
+});
+
+test("A moving wildlife shot keeps the lead bird inside the frame for an entire orbit", () => {
+  const route = flyways[0];
+  const view = views.find((x) => x.id === "migration");
+  assert.ok(view);
+  const period = (2 * Math.PI) / route.rate;
+  for (let t = 0; t < period; t += 1.2) {
+    const at = migration(route, 0, t).position;
+    for (let i = 0; i <= view.frames; i += 45) {
+      const shot = shotAt(view.id, i, t, 16 / 9);
+      const m = camera(shot).viewProjection;
+      const row = (r: number) => at[0] * m[r] + at[1] * m[r + 4] + at[2] * m[r + 8] + m[r + 12];
+      assert.ok(
+        row(3) > 2.8 && Math.abs(row(0) / row(3)) < 0.8 && Math.abs(row(1) / row(3)) < 0.76,
+      );
+      const [x, y, z] = shot.position;
+      assert.ok(y - heightAt(x, z) > 4);
+      for (let b = 0; b < route.count; b++) {
+        const [u, v, w] = migration(route, b, t).position;
+        assert.ok(Math.hypot(x - u, y - v, z - w) > 1.8, JSON.stringify({ t, i, b }));
+      }
+    }
   }
 });

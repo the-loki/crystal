@@ -57,10 +57,10 @@
 
 ## 全域巡览
 
-在机坪或结算画面按 **J**。19 条[相机路径](../../docs/geometry.md#按时间取景)会在 188 秒内循环一次。沿断船推进，穿过帆布灯市、上闸和泄洪道，从跌水和彩池飞抵流翠泽，再转到列车、虚拟岩壁与峡谷桥，再登上雷达站，最后观察日食和盐湖极光。
+在机坪或结算画面按 **J**。22 条[相机路径](../../docs/geometry.md#按时间取景)会在 214 秒内循环一次。沿断船推进，穿过帆布灯市、上闸和泄洪道，从跌水和彩池飞抵流翠泽，跟随迁徙的鸟群和远处的列车、虚拟岩壁与峡谷桥，再登上雷达站，最后观察日食和盐湖极光。
 
-- 用逗号和句号或左右按钮换镜头。空格定格相机路径。列车继续运行，伴行视角跟着它移动。需要世界也静止时按 Esc。
-- 按 H 隐去界面，或按 K 直接分析正在看的区域。N 可覆盖分镜时段，B 可改变天气。手动时段影响后续镜头，重新进入巡览恢复预设。日食镜头需要预设时段。
+- 用逗号和句号或左右按钮换镜头。空格定格相机路径。列车和鸟群仍在移动，伴行视角跟随各自的目标。需要世界也静止时按 Esc。
+- 按 H 隐去界面，切换镜头时保持隐藏。按 K 可分析正在看的区域。N 可覆盖分镜时段，B 可改变天气。手动时段影响后续镜头，重新进入巡览恢复预设。日食镜头需要预设时段。
 - 巡览期间，地形与分区流送、气象观察会跟随镜头，飞行器保留原位置。返回机坪后可正常起飞，巡览不会代替飞行完成勘测。
 
 | [机坪入口](../../docs/images/heliograph-tour-menu.webp)与西岸   | [移动列车](../../docs/images/heliograph-tour-freight.webp)与山脊    |
@@ -68,6 +68,19 @@
 | ![码头与泄洪城](../../docs/images/heliograph-tour-harbour.webp) | ![探空气球和雷达站](../../docs/images/heliograph-tour-weather.webp) |
 | ![灯市](../../docs/images/heliograph-tour-market.webp)          | ![泄洪道](../../docs/images/heliograph-tour-lock.webp)              |
 | ![日食](../../docs/images/heliograph-tour-umbra.webp)           | ![极光](../../docs/images/heliograph-tour-curtain.webp)             |
+
+[无界面巡览输入](tour/reel.json)使用同一组镜头，每个选一段，合计 3,444 帧。运行以下命令可从游戏画布导出 57.4 秒短片，沿途只有环境声。需要本机能使用 WebGPU 和 FFmpeg。
+
+```sh
+node scripts/record.mjs heliograph reel.mp4 --tape examples/heliograph/tour/reel.json --size 2560x1440 --fps 60 --audio
+```
+
+| 近距离取景                                                     | 拓展视野                                                       |
+| -------------------------------------------------------------- | -------------------------------------------------------------- |
+| ![浅滩鸟群](../../docs/images/heliograph-pale.webp)            | ![跟随迁徙编队](../../docs/images/heliograph-flyway.webp)      |
+| ![沿湖伴飞](../../docs/images/heliograph-flock-tracking.webp)  | ![粉色盐壳与泡沫](../../docs/images/heliograph-rose-edge.webp) |
+| ![风雨中的芦苇岸](../../docs/images/heliograph-rain-bank.webp) | ![岸边草地](../../docs/images/heliograph-low-bank.webp)        |
+| ![夜市街角](../../docs/images/heliograph-neon.webp)            | ![日落铁路](../../docs/images/heliograph-evening-line.webp)    |
 
 ## 航线之外
 
@@ -102,7 +115,7 @@
 | ![水边的棕榈](../../docs/images/heliograph-grove.webp)   | ![日落前的湾岸](../../docs/images/heliograph-oasis-bay.webp)    |
 | ![湿地草滩](../../docs/images/heliograph-reedbed.webp)   | ![近水香蒲](../../docs/images/heliograph-cattails.webp)         |
 
-`survey.ground` 会分别给出原始地形 `elevation` 和飞行采用的地表高度 `surface`。在水下另有水位 `water`，例如 `{"x":5272,"z":10872}` 的水位为 68 米。石灰华和棕榈树干采用近似碰撞体，避让时还要考虑机翼宽度。巡览可直接输入 `saltern`、`springs`、`grove`、`reedbed`。
+`survey.ground` 会分别给出原始地形 `elevation` 和飞行采用的地表高度 `surface`。在水下另有水位 `water`，例如 `{"x":5272,"z":10872}` 的水位为 68 米。石灰华和棕榈树干采用近似碰撞体，避让时还要考虑机翼宽度。巡览可直接输入 `saltern`、`springs`、`grove`、`reedbed`、`colony`、`migration`、`brine`。
 
 ## 机载分析
 
@@ -138,7 +151,7 @@
 
 主线和委托都以 60 Hz 固定步推进。一次连接需按站点持续采样。不要在锁定前持续按住扫描。游戏暂停时可通过 `game.step` 推进，`gpu.preview` 只重绘。要保留运动矢量，使用 [`game.stepPreview`](../../docs/agent.md#检查一次真实的运动)。
 
-`survey.input` 的 `action.type` 可用 `scope`、`previous`、`next`、`divide`，也可直接发送 `resolution`、`fog`、`ao`、`bloom` 和 `exposure` 切换选项。推进后用 `survey.ui` 读取 `scope`。在无需操作界面时，用 [`stage.inspect.set`](../../docs/view.md#用同一帧检查表面) 设置通道，用 `stage.inspect.stats` 复核。
+向 `survey.input` 提交 `{"action":{"type":"scope"}}` 打开检查面板。面板打开时，`action.type` 可用 `previous`、`next`、`divide`，也可发送 `resolution`、`fog`、`ao`、`bloom` 和 `exposure` 切换选项。推进后用 `survey.ui` 读取 `scope`。在无需操作界面时，用 [`stage.inspect.set`](../../docs/view.md#用同一帧检查表面) 设置通道，用 `stage.inspect.stats` 复核。
 
 ### 从机坪检查远处的场景
 
@@ -156,6 +169,17 @@
 | 几何分页                                                             | 几何簇                                                          |
 | ![分页边界](../../docs/images/heliograph-field-pages.webp)           | ![几何簇边界](../../docs/images/heliograph-field-meshlets.webp) |
 
+### 闸室的检修廊
+
+F06 沿泄洪道穿过 1,420 米。接近大闸时加载检修廊、控制室、钢桩护岸、潮线与排水口。三道水流在世界空间中作抛物运动，接触水面时展开泡沫。灯带和风机靠材质表现。新增的四个固定碰撞体位于通道两侧。
+
+| 从驾驶视角进闸                                               | 穿过检修廊                                                |
+| ------------------------------------------------------------ | --------------------------------------------------------- |
+| ![白天进闸](../../docs/images/heliograph-corridor.webp)      | ![穿过闸道](../../docs/images/heliograph-gallery.webp)    |
+| ![检修廊下的泄水口](../../docs/images/heliograph-drain.webp) | ![夜晚穿闸](../../docs/images/heliograph-night-lock.webp) |
+
+[夜间巡览镜头](../../docs/images/heliograph-blue-lock.webp)从水道中央穿过，便于比较湿墙、顶灯和水面反射。
+
 ### 流翠泽的迁徙季
 
 [浅滩](oasis/README.md#过境火烈鸟)分布着 126 只火烈鸟，另有两群沿湖飞行。由南岸 (6039, 11890) 接近。相对水面高度低于 49 米时靠近栖息地，能看到它们蹬水、收腿、升空和落回湖面。鸟群参与水面倒影，未加入刚体碰撞。
@@ -169,23 +193,23 @@
 
 已合并[七号航站](port/README.md)、[鸣沙海](erg/README.md)、[空运线](traffic/README.md)、[风门峡](gorge/README.md)、地形、水体、矿区、镜阵、[风暴脊](ridge/README.md)和研究机。[六站任务](survey/README.md)已接入[飞行物理](flight/README.md)，仪表、任务卡、地图和扫描界面由 WebGPU 绘制。用 `node examples/heliograph/test/basin.browser.mjs` 在本地临时目录构建画面测试。也会随 `pnpm test:browser` 执行。测试统一用 2560 × 1440 的原生画幅，比较从南岸到矿坑和太阳冠的切镜，再在东北山地同一位置比较云内和晴空。每次重置相机历史都会更新环境探针，避免暂停时保留前一地带的天空光。
 
-| 系统                                                  | 运行方式                                                                                          | 复核位置                                            |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| [高程与地表](terrain/README.md)                       | 一份高程同时支持 CPU 查询、GPU 地形和固定的投影几何。九层同心网格合计 917504 个三角形。           | `terrain.stats`、`terrain.ring`                     |
-| [分区地表](terrain/README.md#分区落石)                | 大型岩壁保留碰撞位置，圆石和碎屑只在近景单元内生成。                                              | `partition.stats`、`partition.list`                 |
-| [生态群落](flora/README.md)                           | 河口、坡面和高台分布棕榈、金合欢、杜松、龙舌兰、芦苇与荒漠灌草。仅作景物，飞行碰撞不含树冠。      | `survey.stats` 中的 `flora`                         |
-| [采风站](erg/README.md)                               | E17 的浮台、塔基、输送廊和石门等使用 145 个静态碰撞盒。步行船、滑沙船、运输机和风帆作为动态景物。 | `ergColliders()`、`ergSite`                         |
-| [空运与系留](traffic/README.md)                       | 四个货运地标、七条航线、补给站和浮标。近距离更新绞盘、旋翼、货梯和航灯，远处切换到简化网格。      | `trafficSites`、`courierAt()`                       |
-| [尾流](wake/README.md)                                | 喷流、贴水飞行的浪花、下洗扬尘和接收信号的扫描波纹共享一批动态网格。                              | `survey.stats` 中的 `wake`                          |
-| [虚拟几何](../../docs/virtual-geometry.md)            | 岩壁、圆石、碎石分别在 GPU 选页和间接绘制，视图和阴影使用不同的选簇结果。                         | `stage.geometry.stats`                              |
-| [地形阴影](../../docs/clipmap.md)                     | 全域 64 个投影分块，矿区加 16 个 8 米间距的细块。只向阴影传递。                                   | `terrain.shadows.stats`、`terrain.pit.stats`        |
-| [稀疏阴影](../../docs/shadows.md)                     | 跟随相机移动，最多驻留 96 页，每帧最多重画 12 页。                                                | `stage.shadows.stats`、`stage.shadows.probe`        |
-| [地表遮蔽和沉积](../../docs/virtual-texture.md)       | 根据像素足迹选择层级，缺页回退到父页，每帧最多上传四页。                                          | `terrain.relief.stats`、`terrain.relief.probe`      |
-| [间接光](../../docs/irradiance-volume.md)             | 两个 Worker 用投影立体角积分烘焙九块 12 × 9 × 12 探针体积，每个探针保留六个方向。                 | `stage.irradiance.stats`、`stage.irradiance.sample` |
-| [局部反射](../../docs/environment.md)                 | 以飞机为中心，在附近收集场站建筑的辐射亮度，六面各 128 × 128。水上只为反射绘制局部平面。          | `stage.local.stats`                                 |
-| [区域天气](weather/README.md)                         | ECS 体积控制积雨云、沙尘和沿地表的薄雾。采矿设施按真实位置发尘，阴影与灯光参与散射。              | `survey.sound`                                      | 查询当前听者、环境声层、解码字节数和分配失败次数。用 `audio.mix` 调节 `field` 组 |
-| `survey.weather`、`volumes.stats`、`stage.fog.sample` |
-| [高空云层](../../docs/aerial-clouds.md)               | 全分辨率在场景深度前积分，允许穿云。日食同时改变直射光、雾和天空反射。                            | `stage.sky.stats`、`stage.clouds.stats`             |
+| 系统                                            | 运行方式                                                                                          | 复核位置                                              |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| [高程与地表](terrain/README.md)                 | 一份高程同时支持 CPU 查询、GPU 地形和固定的投影几何。九层同心网格合计 917504 个三角形。           | `terrain.stats`、`terrain.ring`                       |
+| [分区地表](terrain/README.md#分区落石)          | 大型岩壁保留碰撞位置，圆石和碎屑只在近景单元内生成。                                              | `partition.stats`、`partition.list`                   |
+| [生态群落](flora/README.md)                     | 河口、坡面和高台分布棕榈、金合欢、杜松、龙舌兰、芦苇与荒漠灌草。仅作景物，飞行碰撞不含树冠。      | `survey.stats` 中的 `flora`                           |
+| [采风站](erg/README.md)                         | E17 的浮台、塔基、输送廊和石门等使用 145 个静态碰撞盒。步行船、滑沙船、运输机和风帆作为动态景物。 | `ergColliders()`、`ergSite`                           |
+| [空运与系留](traffic/README.md)                 | 四个货运地标、七条航线、补给站和浮标。近距离更新绞盘、旋翼、货梯和航灯，远处切换到简化网格。      | `trafficSites`、`courierAt()`                         |
+| [尾流](wake/README.md)                          | 喷流、贴水飞行的浪花、下洗扬尘和接收信号的扫描波纹共享一批动态网格。                              | `survey.stats` 中的 `wake`                            |
+| [虚拟几何](../../docs/virtual-geometry.md)      | 岩壁、圆石、碎石分别在 GPU 选页和间接绘制，视图和阴影使用不同的选簇结果。                         | `stage.geometry.stats`                                |
+| [地形阴影](../../docs/clipmap.md)               | 全域 64 个投影分块，矿区加 16 个 8 米间距的细块。只向阴影传递。                                   | `terrain.shadows.stats`、`terrain.pit.stats`          |
+| [稀疏阴影](../../docs/shadows.md)               | 跟随相机移动，最多驻留 96 页，每帧最多重画 12 页。                                                | `stage.shadows.stats`、`stage.shadows.probe`          |
+| [地表遮蔽和沉积](../../docs/virtual-texture.md) | 根据像素足迹选择层级，缺页回退到父页，每帧最多上传四页。                                          | `terrain.relief.stats`、`terrain.relief.probe`        |
+| [间接光](../../docs/irradiance-volume.md)       | 两个 Worker 用投影立体角积分烘焙九块 12 × 9 × 12 探针体积，每个探针保留六个方向。                 | `stage.irradiance.stats`、`stage.irradiance.sample`   |
+| [局部反射](../../docs/environment.md)           | 以飞机为中心，在附近收集场站建筑的辐射亮度，六面各 128 × 128。水上只为反射绘制局部平面。          | `stage.local.stats`                                   |
+| [区域天气](weather/README.md)                   | ECS 体积控制积雨云、沙尘和沿地表的薄雾。采矿设施按真实位置发尘，阴影与灯光参与散射。              | `survey.weather`、`volumes.stats`、`stage.fog.sample` |
+| [空间声音](audio/README.md)                     | 镜头和机体共享听觉朝向，声部随观察点、地形和天气改变。                                            | `survey.sound`、`audio.mix`                           |
+| [高空云层](../../docs/aerial-clouds.md)         | 全分辨率在场景深度前积分，允许穿云。日食同时改变直射光、雾和天空反射。                            | `stage.sky.stats`、`stage.clouds.stats`               |
 
 ### 画质、资源与声音
 
@@ -282,3 +306,6 @@
 59. 增加南岸火烈鸟与两支过境编队。复查浅滩取食、逆光和贴近领鸟的画面。泄洪城步道上方的 44 面风旗读取场景风力。
 60. 将委托扩展到两页。一次连续飞完八项，核验列车折返、制动、逐层曝光和计数，另在横竖触屏尺寸检查目标框与按钮。
 61. 让巡览切换至沿途声场。用六站输入离线复现 48 kHz 双声道，核对峰值、声部占用和日食过渡。
+62. 对比六处湖岸的旧版与新版。校正地形和水岸的三角形边界，减轻低处的三角形露沙和水深突变，补充波纹、泡沫和盐壳细节。
+63. 沿闸道逐段检查，保持四十米以上的净空。对照进闸、水位、泄水和夜间反射，增加检修廊、风机和排水口。
+64. 增加三处巡览视角。第一次检查发现观测机位靠近岸边障碍，伴飞镜头与第二只鸟过近。调整位置后检查整个迁飞轨道，同时核验每个镜头切换后的界面状态和听觉位置。

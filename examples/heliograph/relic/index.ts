@@ -19,6 +19,7 @@ import { pavingDetails } from "./paving.ts";
 import { promenade } from "./promenade.ts";
 import { pressure } from "./pump.ts";
 import { unloader } from "./quay.ts";
+import { quays } from "./quays.ts";
 import { quayside } from "./quayside.ts";
 import { quench } from "./quench.ts";
 import { rigging } from "./rigging.ts";
@@ -102,6 +103,7 @@ export function createRelic(renderer: Factory, heightAt: HeightAt) {
     layer(freightDetail, cargo, dock),
     layer(6950, ledger),
     layer(4130, sluice),
+    layer(1040, quays, world(127, 56, 73)),
     layer(3800, hall),
     layer(6180, braces),
     layer(7900, (yard) => gear(yard, false), windlass, wheelDetail),

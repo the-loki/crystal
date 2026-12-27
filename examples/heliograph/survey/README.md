@@ -24,13 +24,15 @@ node examples/heliograph/flight/test/flight.browser.mjs
 
 ## 操纵与检查
 
-键鼠、触控、手柄及 `survey.input` 使用同一份[操纵契约](../commands.ts)。手柄左右摇杆分别控制飞行和观察，扳机控制油门和制动。拖动画面可以绕机查看。键盘 Enter 使用航线引导，W 或 Shift 直接手飞，F 重新接管。A、D 转向，E、Q 垂直升降，方向键上下控制俯仰，S 悬停制动。靠近目标并锁定后按住空格扫描，提前按下需要松开重试。G 切换地形辅助，R 回到安全进近点，X 重置，V 从机坪或报告进入自由探索，M 地图，C 视角，H 仪表，Esc 暂停。
+键鼠、触控、手柄及 `survey.input` 使用同一份[操纵契约](../commands.ts)。手柄左右摇杆分别控制飞行和观察，扳机控制油门和制动。拖动画面可以绕机查看。键盘 Enter 使用航线引导，W 或 Shift 直接手飞，F 重新接管。A、D 转向，E、Q 垂直升降，方向键上下控制俯仰，S 悬停制动。靠近目标并锁定后按住空格扫描，提前按下需要松开重试。G 切换地形辅助，R 回到安全进近点，X 重置，T 从机坪或报告进入自由探索，V 切换声音，M 地图，C 视角，H 仪表，Esc 暂停。
 
 Agent 用 `survey.chart` 获取站点或某一站的进近航线，用 `survey.state` 读航向、距离和锁定状态。例如提交 `survey.input` 的 `{"action":{"type":"launch"}}` 后，分批执行 `game.step`，每批最多 600 步。锁定后发送 `{"action":{"type":"scan","down":true}}`。离站后松开。用 `survey.ground` 读海拔和水面，`survey.stats` 读分区、光照和分页。只有调试权限可调用 `survey.jump`，坐标需在场地内、通过净空检测，且会结束计分。回放格式 `heliograph/v1` 排除该指令，限 36000 步、1024 个输入、128 KiB。
 
 ## 自由飞行委托
 
 从机坪、结算或自由飞行提交 `survey.input`，例如 `{"action":{"type":"track","site":"spillway"}}`。用 `survey.trials` 获取八个地点的标识、进场点和航向。地图上的 `jobs` 可切换基础与进阶两页。
+
+在自由飞行中，`survey.state.waypoint` 和 `target` 使用与仪表相同的目的地。选中委托时先指向进场点，交接后切到工作目标。追踪列车时目的地逐步移动，手动标记点在地表上方 32 米。未选择目的地时省略这两个字段。按 R 返回机坪并保留印章，按 F 可从机坪重新进近。
 
 领航到达后 `survey.state.journal.stage` 为 `hold`。进阶任务在此时提供 `field` 对象。画面提示和 Agent 从同一个[读数函数](instrument.ts)取得指令。完成后 `field` 消失，`journal.seals` 保留结果。已完成的印章在一轮内只发一次。
 

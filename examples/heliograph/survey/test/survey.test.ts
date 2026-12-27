@@ -13,6 +13,7 @@ import { stationHulls } from "../../stations.ts";
 import { decodeRelief } from "../../terrain/codec.ts";
 import { plateau, side } from "../../terrain/layout.ts";
 import { outcrops } from "../../terrain/rocks.ts";
+import { ids } from "../../tour/views.ts";
 import { progress, type SurveyInput, startSurvey, station, survey, surveyEvent } from "../index.ts";
 import { itinerary } from "../route.ts";
 import { rest } from "../state.ts";
@@ -137,7 +138,7 @@ test("Six station approaches complete the eclipse without teleporting or ignorin
     if (s.leg === 3 && Math.abs(position()[2] - 6392) < 7 && position()[1] < 320)
       underBridge = true;
     if (aircraft.crashed)
-      assert.fail(JSON.stringify({ at: position(), state: progress(game.world), i }));
+      assert.fail(JSON.stringify({ at: position(), state: progress(game.world, heightAt), i }));
   }
   assert.equal(s.phase, "report", JSON.stringify({ at: position(), s, aircraft }));
   assert.ok(s.distance > 80000);
@@ -181,9 +182,9 @@ test("The grade rewards taking the stick while low and resets after a new expedi
   s.manual = 0;
   s.peak = 309;
   s.low = 4200;
-  assert.notEqual(progress(game.world).score.grade, "S");
+  assert.notEqual(progress(game.world, heightAt).score.grade, "S");
   s.manual = 12600;
-  assert.equal(progress(game.world).score.grade, "S");
+  assert.equal(progress(game.world, heightAt).score.grade, "S");
   game.send({ type: "restart" });
   await game.step();
   assert.equal(s.manual, 0);
@@ -429,6 +430,9 @@ test("Tour cameras only move the observer and cut temporal history on camera cha
   game.send({ type: "lastView" });
   await game.step();
   assert.equal(s.tour?.id, "harbour");
+  game.send({ type: "hud" });
+  await game.step();
+  assert.equal(s.hud, false);
   game.send({ type: "view", id: "freight", progress: 1, playing: true });
   await game.step();
   assert.equal(s.tour?.id, "freight");
@@ -436,6 +440,7 @@ test("Tour cameras only move the observer and cut temporal history on camera cha
   await game.step();
   assert.equal(s.cut, cut + 1);
   assert.notEqual(s.tour?.id, "freight");
+  assert.equal(s.hud, false);
   assert.ok(!s.practice && !s.distance && !s.scanning);
   const b = position();
   assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 1);
@@ -446,7 +451,7 @@ test("Tour cameras only move the observer and cut temporal history on camera cha
   assert.equal(s.tour?.id, "scree");
   game.send({ type: "map" });
   await game.step();
-  assert.ok(s.map && !s.scope && !s.tour);
+  assert.ok(s.hud && s.map && !s.scope && !s.tour);
   game.send({ type: "tour" });
   game.send({ type: "launch" });
   await game.step(3);
@@ -474,4 +479,81 @@ test("The published eight-assignment replay flies the entire route under pilot i
   assert.ok(s.map && s.journal.page === 0);
   assert.equal(log.filter((x) => x === "trial").length, 8);
   assert.deepEqual(s.journal.seals, Array(8).fill(true));
+});
+
+test("The agent fix follows the active assignment, moving car or custom marker instead of the last main leg", async (t) => {
+  const { game, s } = await launch(t);
+  const fix = () => progress(game.world, heightAt);
+  game.send({ type: "roam" });
+  await game.step();
+  assert.equal(fix().waypoint, undefined);
+  assert.equal(fix().target, undefined);
+  game.send({ type: "pin", x: 4912, z: 11104 });
+  await game.step();
+  assert.equal(fix().target?.code, "PIN");
+  assert.deepEqual(fix().waypoint?.position, [4912, 100, 11104]);
+  game.send({ type: "track", site: "convoy" });
+  await game.step(100);
+  assert.equal(fix().target?.station, "convoy");
+  assert.equal(fix().target?.code, "F07");
+  assert.deepEqual(fix().waypoint?.position, contracts[6].approach);
+  assert.equal(fix().target?.remaining, fix().waypoint?.range);
+  await game.step(4060);
+  assert.equal(s.journal.stage, "hold");
+  assert.ok(s.journal.subject);
+  assert.deepEqual(fix().waypoint?.position, s.journal.subject);
+  assert.deepEqual(fix().target?.position, s.journal.subject);
+});
+test("Recovery leaves the lake approach and suppresses unrelated boost cues until the pilot re-enters", async (t) => {
+  const { game, s } = await launch(t);
+  game.send({ type: "track", site: "transect" });
+  await game.step(2100);
+  assert.equal(progress(game.world, heightAt).field?.cue, "boost");
+  game.send({ type: "recover" });
+  await game.step(2);
+  assert.notEqual(s.journal.stage, "hold");
+  assert.equal(progress(game.world, heightAt).field, undefined);
+  assert.deepEqual(progress(game.world, heightAt).waypoint?.position, contracts[4].approach);
+  assert.equal(s.director, false);
+  game.send({ type: "guide" });
+  await game.step(1900);
+  assert.equal(progress(game.world, heightAt).field?.cue, "boost");
+});
+
+test("A debug jump cannot keep the scanner, prior exposure or a remote go signal", async (t) => {
+  const { game, s } = await launch(t);
+  game.send({ type: "track", site: "prism" });
+  await game.step(5600);
+  assert.ok(s.locked);
+  game.send({ type: "scan", down: true });
+  await game.step(10);
+  assert.ok(s.scanning && s.journal.progress > 0);
+  game.send({ type: "jump", warp: { position: [2164.5, 523.58, 8409.16], heading: 0.7025 } });
+  await game.step(2);
+  const snapshot = progress(game.world, heightAt);
+  assert.ok(s.practice && !s.scanning && !s.locked && !snapshot.field);
+  assert.equal(s.journal.progress, 0);
+  assert.deepEqual(snapshot.waypoint?.position, contracts[7].approach);
+});
+
+test("The short film visits each real camera exactly once, without revealing the HUD between cuts", async (t) => {
+  const { game, s } = await launch(t);
+  const tape = JSON.parse(readFileSync(new URL("../../tour/reel.json", import.meta.url), "utf8"));
+  assert.equal(tape.scene, "heliograph/v1");
+  assert.equal(tape.hz, 60);
+  const stops = new Set();
+  for (const [i, entry] of tape.events.entries()) {
+    assert.equal(entry.tick, game.tick + 1);
+    for (const input of entry.inputs) game.send(input);
+    const last = (tape.events[i + 1]?.tick ?? tape.endTick + 1) - 1;
+    await game.step(last - game.tick);
+    assert.equal(s.tour?.id, entry.inputs[0].id);
+    stops.add(s.tour?.id);
+    assert.ok(!s.hud && !s.map && !s.scope);
+  }
+  assert.deepEqual(stops, new Set(ids));
+  assert.equal(s.phase, "dock");
+  assert.equal(game.tick, tape.endTick);
+  assert.equal(s.distance, 0);
+  assert.ok(!s.practice && s.recoveries === 0);
 });

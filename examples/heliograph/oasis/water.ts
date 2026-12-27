@@ -18,7 +18,7 @@ const dye = [
 ] as const;
 
 type Writer = (vertices: Float32Array, offset: number, key: number) => void;
-function grid(tiles: Set<number>, write: Writer): MeshData {
+function grid(tiles: Set<number>, depthOffset: 7 | 11, write: Writer): MeshData {
   const ids = new Map<number, number>();
   for (const key of tiles)
     for (const off of corners) if (!ids.has(key + off)) ids.set(key + off, ids.size);
@@ -36,11 +36,14 @@ function grid(tiles: Set<number>, write: Writer): MeshData {
       b = vertex(key + down),
       c = vertex(key + down + across),
       d = vertex(key + across);
-    const along = Math.abs(vertices[a * 12 + 11] - vertices[c * 12 + 11]);
-    const cross = Math.abs(vertices[b * 12 + 11] - vertices[d * 12 + 11]);
+    // A bilinear saddle lies beneath its higher diagonal. Matching that ridge
+    // in both meshes prevents the finer terrain from piercing the wet mud.
+    const along = vertices[a * 12 + depthOffset] + vertices[c * 12 + depthOffset];
+    const cross = vertices[b * 12 + depthOffset] + vertices[d * 12 + depthOffset];
     indices.set(along < cross ? [a, b, c, a, c, d] : [a, b, d, b, c, d], cursor);
     cursor += 6;
   }
+  for (let i = depthOffset; i < vertices.length; i += 12) vertices[i] = Math.max(0, vertices[i]);
   return { vertices, indices };
 }
 
@@ -50,12 +53,12 @@ function surface(wetland: Wetland, index: number, tiles: Set<number>) {
   const bank = new Set<number>();
   const tint = springTint(index);
   const [red, green, blue] = dye[index];
-  const mesh = grid(tiles, (vertices, i, key) => {
+  const mesh = grid(tiles, 11, (vertices, i, key) => {
     const x = key % stride,
       z = Math.floor(key / stride);
     const dx = (ground(x - step, z) - ground(x + step, z)) / (step * 2);
     const dz = (ground(x, z - step) - ground(x, z + step)) / (step * 2);
-    const depth = Math.max(-12, lake.level - ground(x, z));
+    const depth = lake.level - ground(x, z);
     const shade = tint(x, z);
     vertices.set(
       [
@@ -77,7 +80,7 @@ function surface(wetland: Wetland, index: number, tiles: Set<number>) {
     if (depth > 0) return;
     for (let u = -3; u < 3; u++) for (let v = -3; v < 3; v++) bank.add(key + u * across + v * down);
   });
-  const shore = grid(bank, (vertices, i, key) => {
+  const shore = grid(bank, 7, (vertices, i, key) => {
     const x = key % stride,
       z = Math.floor(key / stride);
     const h = ground(x, z);
@@ -105,7 +108,7 @@ function surface(wetland: Wetland, index: number, tiles: Set<number>) {
         inv,
         dz * inv,
         y - lake.level,
-        inv,
+        (lake.level - h + 12) / 48,
         lake.salt,
         0.48 + 0.42 * ridge,
         edge ? 0 : 1,

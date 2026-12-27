@@ -28,7 +28,7 @@ export function ear(s: Mission, f: Flight, position: Vec3, tick: number, dt: num
   let hush = s.phase === "totality" ? Math.max(0, 1 - Math.abs(s.age / 420 - 1) ** 3) : 0;
   if (t && tour) {
     // Differentiate the same camera path on both sides of a cut. A held
-    // freight shot still inherits the train's motion as world time advances.
+    // tracking shot still inherits the subject's motion as world time advances.
     const offset = t.playing && t.frame === 0 ? 1 : -1;
     const frame = t.playing ? t.frame + offset : t.frame;
     const other = shotAt(t.id, frame, time + offset * dt, 16 / 9);

@@ -1,4 +1,5 @@
 import { cameraPath, type Vec3 } from "@crystal/geometry";
+import { flyways, migration } from "../oasis/migration.ts";
 import { trainAt } from "../rail/traffic.ts";
 import { world as street } from "../relic/placement.ts";
 
@@ -146,6 +147,36 @@ export const views = [
     [[6024, 70.8, 11862], [6024, 70.2, 11852], 0.847, 0.024],
   ),
   route(
+    "colony",
+    "浅滩鸟群",
+    "羽翼姿态与水面涟漪",
+    14.7,
+    8,
+    [[6032.64, 70.7, 11869.21], [6028.31, 69.86, 11864.18], 0.757, -0.017],
+    [[6028.96, 70, 11867.36], [6028.22, 69.81, 11863.98], 0.697],
+    [[6026.16, 70.24, 11868.9], [6028.16, 69.7, 11863.68], 0.76, 0.022],
+  ),
+  route(
+    "migration",
+    "迁飞",
+    "编队飞行与伴行取景",
+    16.4,
+    10,
+    [[0.6, 5.6, -14], [-0.8, -0.34, -4], 0.93, -0.026],
+    [[0.62, 2.84, -5.21], [0, -0.09, -0.6], 0.797, 0.042],
+    [[4.78, 1.32, 1.83], [0, -0.14, -0.42], 0.74, 0.013],
+  ),
+  route(
+    "brine",
+    "玫瑰盐滩",
+    "浅水沉积与盐壳泡沫",
+    15.1,
+    8,
+    [[8258.4, 69.17, 11448.62], [8241, 65.5, 11467], 0.94, -0.012],
+    [[8256, 67, 11454], [8251, 65.5, 11466], 0.799],
+    [[8248, 67.12, 11459], [8251, 65.6, 11467], 0.77, 0.021],
+  ),
+  route(
     "freight",
     "重载伴行",
     "运动碰撞与时域重建",
@@ -228,11 +259,24 @@ export function viewOf(id: Spot) {
 function translate(origin: Vec3, point: Vec3): Vec3 {
   return [origin[0] + point[0], origin[1] + point[1], origin[2] + point[2]];
 }
+function inFormation(seconds: number, position: Vec3, target: Vec3, up: Vec3) {
+  const lead = migration(flyways[0], 0, seconds);
+  const c = Math.cos(lead.yaw),
+    s = Math.sin(lead.yaw);
+  const turn = ([x, y, z]: Vec3): Vec3 => [x * c + z * s, y, z * c - x * s];
+  return {
+    position: translate(lead.position, turn(position)),
+    target: translate(lead.position, turn(target)),
+    up: turn(up),
+  };
+}
+
 export function shotAt(id: Spot, frame: number, seconds: number, aspect: number) {
   const view = viewOf(id);
   const pose = view.sample(frame);
   const narrow = Math.min(1, Math.max(0, (1.58 - aspect) * 0.95));
-  const { position, target, up } = pose;
+  const { position, target, up } =
+    id === "migration" ? inFormation(seconds, pose.position, pose.target, pose.up) : pose;
   const anchor = id === "freight" ? trainAt(seconds).position : undefined;
   const progress = Math.min(1, Math.max(0, frame / view.frames));
   return {

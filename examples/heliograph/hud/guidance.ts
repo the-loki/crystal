@@ -1,5 +1,5 @@
-import { destination } from "../survey/destination.ts";
-import { bearing, distance, itinerary, routeLength } from "../survey/route.ts";
+import { navigation } from "../survey/destination.ts";
+import { itinerary } from "../survey/route.ts";
 import { selectedTrial } from "../survey/trials.ts";
 import { onboard } from "./cockpit.ts";
 import { accent, aqua, black, full, honey, muted, night, type Pen, tint, white } from "./ink.ts";
@@ -9,20 +9,16 @@ import type { Relief } from "./relief.ts";
 
 export function target(v: View, screen: Screen, relief: Relief) {
   const { session: s, view, position: pos } = screen;
-  const t = itinerary[s.leg];
-  const custom = s.phase === "roam" && s.marker;
-  const task = selectedTrial(s.journal);
-  const point = destination(s, relief.at);
-  if (!point) return;
-  const rest = distance(pos, point);
-  const total = rest + (custom || task ? 0 : routeLength(s.leg, s.node + 1));
+  const fix = navigation(s, pos, relief.at);
+  if (!fix) return;
+  const { waypoint, target } = fix;
   return {
-    ...locator(v, view.viewProjection, point, onboard(s)),
-    code: task?.code ?? (custom ? "PIN" : t.code),
-    range: rest,
-    total,
-    course: bearing(pos, point),
-    destination: !!task || !!custom || s.node === t.path.length,
+    ...locator(v, view.viewProjection, waypoint.position, onboard(s)),
+    code: target.code,
+    range: waypoint.range,
+    total: target.remaining,
+    course: waypoint.heading,
+    destination: s.phase === "roam" || s.node === itinerary[s.leg].path.length,
   };
 }
 export type Fix = ReturnType<typeof target>;
