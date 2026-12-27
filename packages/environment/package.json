@@ -25,16 +25,17 @@
     "dist"
   ],
   "dependencies": {
-    "@crystal/geometry": "workspace:*",
     "@crystal/renderer": "workspace:*",
     "@crystal/core": "workspace:*",
     "@crystal/resources": "workspace:*",
     "@crystal/graph": "workspace:*",
-    "@crystal/gpu": "workspace:*"
+    "@crystal/gpu": "workspace:*",
+    "@crystal/math": "workspace:*"
   },
   "devDependencies": {
     "@crystal/lights": "workspace:*",
-    "@crystal/agent": "workspace:*"
+    "@crystal/agent": "workspace:*",
+    "@crystal/geometry": "workspace:*"
   },
   "peerDependencies": {
     "@crystal/agent": "workspace:*"

@@ -1,6 +1,6 @@
 import type { Optional } from "@crystal/core";
-import { invert } from "@crystal/geometry";
 import { timedPass } from "@crystal/graph";
+import { invert } from "@crystal/math";
 import { type Memory, ResourceScope } from "@crystal/resources";
 import type { SceneView, ViewContext } from "./index.ts";
 import type { Inspection } from "./inspection.ts";

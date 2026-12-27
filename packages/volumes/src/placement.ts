@@ -1,4 +1,4 @@
-import { multiply, type Quat, transform, transformPoint, type Vec3 } from "@crystal/geometry";
+import { multiply, type Quat, transform, transformPoint, type Vec3 } from "@crystal/math";
 import { type VolumeShape, validate } from "./shapes.ts";
 
 function unit([x, y, z, w]: Quat): Quat {

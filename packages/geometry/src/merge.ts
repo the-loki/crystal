@@ -1,13 +1,11 @@
+import { assertFloat32Values, cross, dot, transform, type Vec3 } from "@crystal/math";
 import { checkColor, stride, white } from "./builder.ts";
-import { transform } from "./matrix.ts";
-import type { Color, MeshData, MeshPart, Vec3 } from "./types.ts";
-import { finite } from "./validate.ts";
-import { cross, dot } from "./vector.ts";
+import type { Color, MeshData, MeshPart } from "./types.ts";
 
 const identity = transform();
 
 function normalBasis(m: Float32Array) {
-  finite(m, 16, "model matrix");
+  assertFloat32Values(m, 16, "model matrix");
   if (m[3] || m[7] || m[11] || m[15] !== 1) throw new RangeError("Expected affine model matrix");
   const x: Vec3 = [m[0], m[1], m[2]],
     y: Vec3 = [m[4], m[5], m[6]],

@@ -281,6 +281,9 @@ importers:
       '@crystal/streaming':
         specifier: workspace:*
         version: link:../../packages/streaming
+      '@crystal/terrain':
+        specifier: workspace:*
+        version: link:../../packages/terrain
       '@crystal/view':
         specifier: workspace:*
         version: link:../../packages/view
@@ -629,15 +632,15 @@ importers:
       '@crystal/core':
         specifier: workspace:*
         version: link:../core
-      '@crystal/geometry':
-        specifier: workspace:*
-        version: link:../geometry
       '@crystal/gpu':
         specifier: workspace:*
         version: link:../gpu
       '@crystal/graph':
         specifier: workspace:*
         version: link:../graph
+      '@crystal/math':
+        specifier: workspace:*
+        version: link:../math
       '@crystal/renderer':
         specifier: workspace:*
         version: link:../renderer
@@ -648,6 +651,9 @@ importers:
       '@crystal/agent':
         specifier: workspace:*
         version: link:../agent
+      '@crystal/geometry':
+        specifier: workspace:*
+        version: link:../geometry
 
   packages/audio:
     dependencies:
@@ -702,15 +708,15 @@ importers:
       '@crystal/core':
         specifier: workspace:*
         version: link:../core
-      '@crystal/geometry':
-        specifier: workspace:*
-        version: link:../geometry
       '@crystal/gpu':
         specifier: workspace:*
         version: link:../gpu
       '@crystal/graph':
         specifier: workspace:*
         version: link:../graph
+      '@crystal/math':
+        specifier: workspace:*
+        version: link:../math
       '@crystal/renderer':
         specifier: workspace:*
         version: link:../renderer
@@ -721,6 +727,9 @@ importers:
       '@crystal/agent':
         specifier: workspace:*
         version: link:../agent
+      '@crystal/geometry':
+        specifier: workspace:*
+        version: link:../geometry
       '@crystal/lights':
         specifier: workspace:*
         version: link:../lights
@@ -730,15 +739,15 @@ importers:
       '@crystal/core':
         specifier: workspace:*
         version: link:../core
-      '@crystal/geometry':
-        specifier: workspace:*
-        version: link:../geometry
       '@crystal/gpu':
         specifier: workspace:*
         version: link:../gpu
       '@crystal/graph':
         specifier: workspace:*
         version: link:../graph
+      '@crystal/math':
+        specifier: workspace:*
+        version: link:../math
       '@crystal/renderer':
         specifier: workspace:*
         version: link:../renderer
@@ -752,6 +761,9 @@ importers:
       '@crystal/agent':
         specifier: workspace:*
         version: link:../agent
+      '@crystal/geometry':
+        specifier: workspace:*
+        version: link:../geometry
       '@crystal/lights':
         specifier: workspace:*
         version: link:../lights
@@ -759,16 +771,20 @@ importers:
         specifier: workspace:*
         version: link:../shadows
 
-  packages/geometry: {}
+  packages/geometry:
+    dependencies:
+      '@crystal/math':
+        specifier: workspace:*
+        version: link:../math
 
   packages/gltf:
     dependencies:
       '@crystal/core':
         specifier: workspace:*
         version: link:../core
-      '@crystal/geometry':
+      '@crystal/math':
         specifier: workspace:*
-        version: link:../geometry
+        version: link:../math
       '@crystal/renderer':
         specifier: workspace:*
         version: link:../renderer
@@ -776,6 +792,9 @@ importers:
         specifier: workspace:*
         version: link:../resources
     devDependencies:
+      '@crystal/geometry':
+        specifier: workspace:*
+        version: link:../geometry
       '@crystal/partition':
         specifier: workspace:*
         version: link:../partition
@@ -845,6 +864,8 @@ importers:
       '@crystal/shadows':
         specifier: workspace:*
         version: link:../shadows
+
+  packages/math: {}
 
   packages/pages:
     dependencies:
@@ -946,12 +967,12 @@ importers:
       '@crystal/core':
         specifier: workspace:*
         version: link:../core
-      '@crystal/geometry':
-        specifier: workspace:*
-        version: link:../geometry
       '@crystal/graph':
         specifier: workspace:*
         version: link:../graph
+      '@crystal/math':
+        specifier: workspace:*
+        version: link:../math
       '@crystal/pages':
         specifier: workspace:*
         version: link:../pages
@@ -974,15 +995,15 @@ importers:
       '@crystal/core':
         specifier: workspace:*
         version: link:../core
-      '@crystal/geometry':
-        specifier: workspace:*
-        version: link:../geometry
       '@crystal/gpu':
         specifier: workspace:*
         version: link:../gpu
       '@crystal/graph':
         specifier: workspace:*
         version: link:../graph
+      '@crystal/math':
+        specifier: workspace:*
+        version: link:../math
       '@crystal/renderer':
         specifier: workspace:*
         version: link:../renderer
@@ -999,6 +1020,9 @@ importers:
       '@crystal/fog':
         specifier: workspace:*
         version: link:../fog
+      '@crystal/geometry':
+        specifier: workspace:*
+        version: link:../geometry
       '@crystal/post':
         specifier: workspace:*
         version: link:../post
@@ -1011,9 +1035,9 @@ importers:
       '@crystal/core':
         specifier: workspace:*
         version: link:../core
-      '@crystal/geometry':
+      '@crystal/math':
         specifier: workspace:*
-        version: link:../geometry
+        version: link:../math
       '@crystal/renderer':
         specifier: workspace:*
         version: link:../renderer
@@ -1024,6 +1048,9 @@ importers:
       '@crystal/agent':
         specifier: workspace:*
         version: link:../agent
+      '@crystal/geometry':
+        specifier: workspace:*
+        version: link:../geometry
       '@crystal/gltf':
         specifier: workspace:*
         version: link:../gltf
@@ -1049,9 +1076,9 @@ importers:
       '@crystal/geometry':
         specifier: workspace:*
         version: link:../geometry
-      '@crystal/shadows':
+      '@crystal/gltf':
         specifier: workspace:*
-        version: link:../shadows
+        version: link:../gltf
 
   packages/taa:
     dependencies:
@@ -1083,9 +1110,31 @@ importers:
       '@crystal/core':
         specifier: workspace:*
         version: link:../core
+      '@crystal/math':
+        specifier: workspace:*
+        version: link:../math
+
+  packages/terrain:
+    dependencies:
+      '@crystal/gpu':
+        specifier: workspace:*
+        version: link:../gpu
+      '@crystal/renderer':
+        specifier: workspace:*
+        version: link:../renderer
+      '@crystal/resources':
+        specifier: workspace:*
+        version: link:../resources
+    devDependencies:
+      '@crystal/agent':
+        specifier: workspace:*
+        version: link:../agent
       '@crystal/geometry':
         specifier: workspace:*
         version: link:../geometry
+      '@crystal/shadows':
+        specifier: workspace:*
+        version: link:../shadows
 
   packages/textures:
     dependencies:
@@ -1113,15 +1162,15 @@ importers:
       '@crystal/fog':
         specifier: workspace:*
         version: link:../fog
-      '@crystal/geometry':
-        specifier: workspace:*
-        version: link:../geometry
       '@crystal/gpu':
         specifier: workspace:*
         version: link:../gpu
       '@crystal/graph':
         specifier: workspace:*
         version: link:../graph
+      '@crystal/math':
+        specifier: workspace:*
+        version: link:../math
       '@crystal/post':
         specifier: workspace:*
         version: link:../post
@@ -1138,15 +1187,18 @@ importers:
       '@crystal/agent':
         specifier: workspace:*
         version: link:../agent
+      '@crystal/geometry':
+        specifier: workspace:*
+        version: link:../geometry
 
   packages/volumes:
     dependencies:
       '@crystal/core':
         specifier: workspace:*
         version: link:../core
-      '@crystal/geometry':
+      '@crystal/math':
         specifier: workspace:*
-        version: link:../geometry
+        version: link:../math
       '@crystal/post':
         specifier: workspace:*
         version: link:../post
@@ -1160,6 +1212,9 @@ importers:
       '@crystal/agent':
         specifier: workspace:*
         version: link:../agent
+      '@crystal/geometry':
+        specifier: workspace:*
+        version: link:../geometry
 
   packages/water:
     devDependencies:

@@ -16,12 +16,13 @@
   ],
   "dependencies": {
     "@crystal/core": "workspace:*",
-    "@crystal/geometry": "workspace:*",
     "@crystal/renderer": "workspace:*",
-    "@crystal/resources": "workspace:*"
+    "@crystal/resources": "workspace:*",
+    "@crystal/math": "workspace:*"
   },
   "devDependencies": {
     "@crystal/agent": "workspace:*",
-    "@crystal/gltf": "workspace:*"
+    "@crystal/gltf": "workspace:*",
+    "@crystal/geometry": "workspace:*"
   }
 }

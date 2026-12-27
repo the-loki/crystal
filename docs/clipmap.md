@@ -1,12 +1,12 @@
 # 以相机为中心的大范围地形
 
-`@crystal/streaming/clipmap` 用固定数量的索引网格覆盖近地与远山。适用于高度场和程序地貌。有洞穴、倒悬岩壁或独立建筑的地方另用[虚拟几何](virtual-geometry.md)或普通网格。按需加载独立区域的内容用[世界分区](partition.md)。
+`@crystal/terrain` 用固定数量的索引网格覆盖近地与远山。适用于高度场和程序地貌。有洞穴、倒悬岩壁或独立建筑的地方另用[虚拟几何](virtual-geometry.md)或普通网格。按需加载独立区域的内容用[世界分区](partition.md)。
 
 ## 让玩法和渲染共用高程
 
 ```ts
-import { createClipmap, heightmap } from "@crystal/streaming/clipmap";
-import { clipmapOperations } from "@crystal/streaming/agent";
+import { createClipmap, heightmap } from "@crystal/terrain";
+import { clipmapOperations } from "@crystal/terrain/agent";
 
 const { device } = engine.surface;
 const memory = engine.resources;
@@ -79,11 +79,11 @@ fn terrain(p: vec2f, pitch: f32) -> TerrainPoint {
 
 ## 让山脊持续投影
 
-移动裁剪图每次更新都改变几何版本和包围盒。把覆盖数十公里的外环直接交给[虚拟阴影](shadows.md)，与之相交的页可能每帧全部失效。独立入口 `@crystal/streaming/terrain-shadows` 可以从同一份 `TerrainField` 生成固定的阳光投影网格。用它时让移动裁剪图只接收阴影。
+移动裁剪图每次更新都改变几何版本和包围盒。把覆盖数十公里的外环直接交给[虚拟阴影](shadows.md)，与之相交的页可能每帧全部失效。独立入口 `@crystal/terrain/shadows` 可以从同一份 `TerrainField` 生成固定的阳光投影网格。用它时让移动裁剪图只接收阴影。
 
 ```ts
-import { createTerrainShadows } from "@crystal/streaming/terrain-shadows";
-import { terrainShadowOperations } from "@crystal/streaming/agent";
+import { createTerrainShadows } from "@crystal/terrain/shadows";
+import { terrainShadowOperations } from "@crystal/terrain/agent";
 
 const map = createClipmap(device, view.renderer, {
   field: source,

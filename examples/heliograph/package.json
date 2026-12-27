@@ -27,6 +27,7 @@
     "@crystal/view": "workspace:*",
     "@crystal/volumes": "workspace:*",
     "@crystal/water": "workspace:*",
-    "@crystal/lights": "workspace:*"
+    "@crystal/lights": "workspace:*",
+    "@crystal/terrain": "workspace:*"
   }
 }

@@ -51,7 +51,6 @@
   ],
   "dependencies": {
     "@crystal/core": "workspace:*",
-    "@crystal/geometry": "workspace:*",
     "@crystal/renderer": "workspace:*",
     "@crystal/graph": "workspace:*",
     "@crystal/resources": "workspace:*",
@@ -59,7 +58,8 @@
     "@crystal/fog": "workspace:*",
     "@crystal/taa": "workspace:*",
     "@crystal/gpu": "workspace:*",
-    "@crystal/ao": "workspace:*"
+    "@crystal/ao": "workspace:*",
+    "@crystal/math": "workspace:*"
   },
   "peerDependencies": {
     "@crystal/agent": "workspace:*"
@@ -70,6 +70,7 @@
     }
   },
   "devDependencies": {
-    "@crystal/agent": "workspace:*"
+    "@crystal/agent": "workspace:*",
+    "@crystal/geometry": "workspace:*"
   }
 }

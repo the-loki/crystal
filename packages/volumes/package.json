@@ -21,10 +21,10 @@
   ],
   "dependencies": {
     "@crystal/core": "workspace:*",
-    "@crystal/geometry": "workspace:*",
     "@crystal/post": "workspace:*",
     "@crystal/resources": "workspace:*",
-    "@crystal/spatial": "workspace:*"
+    "@crystal/spatial": "workspace:*",
+    "@crystal/math": "workspace:*"
   },
   "peerDependencies": {
     "@crystal/agent": "workspace:*"
@@ -35,6 +35,7 @@
     }
   },
   "devDependencies": {
-    "@crystal/agent": "workspace:*"
+    "@crystal/agent": "workspace:*",
+    "@crystal/geometry": "workspace:*"
   }
 }

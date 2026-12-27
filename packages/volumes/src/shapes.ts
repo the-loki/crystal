@@ -1,4 +1,4 @@
-import type { Quat, Vec3 } from "@crystal/geometry";
+import type { Quat, Vec3 } from "@crystal/math";
 import type { PostOptions } from "@crystal/post";
 
 type Box = { type: "box"; center: Vec3; halfExtents: Vec3; rotation?: Quat };

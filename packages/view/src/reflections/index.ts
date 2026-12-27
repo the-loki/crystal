@@ -1,6 +1,6 @@
 import type { Optional } from "@crystal/core";
-import { invert } from "@crystal/geometry";
 import { onFrameAbort } from "@crystal/gpu";
+import { invert } from "@crystal/math";
 import type { ScreenInputs } from "@crystal/renderer";
 import type { Memory } from "@crystal/resources";
 import type { SceneView } from "../index.ts";

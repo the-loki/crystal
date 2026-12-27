@@ -5,7 +5,7 @@ import { gunzipSync } from "node:zlib";
 import { Game } from "@crystal/core";
 import { createPhysics, physicsSystem, pose } from "@crystal/physics";
 import { Memory } from "@crystal/resources";
-import { heightmap } from "@crystal/streaming/clipmap";
+import { heightmap } from "@crystal/terrain";
 import { createFlight, flight, pilot } from "../../flight/index.ts";
 import { createWetland } from "../../oasis/placement.ts";
 import { railTraffic } from "../../rail/traffic.ts";

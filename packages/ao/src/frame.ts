@@ -1,4 +1,4 @@
-import { invert } from "@crystal/geometry";
+import { invert } from "@crystal/math";
 import type { ScreenInputs } from "@crystal/renderer";
 
 export interface OcclusionOptions {

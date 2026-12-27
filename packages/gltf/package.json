@@ -21,11 +21,12 @@
   ],
   "dependencies": {
     "@crystal/core": "workspace:*",
-    "@crystal/geometry": "workspace:*",
     "@crystal/renderer": "workspace:*",
-    "@crystal/resources": "workspace:*"
+    "@crystal/resources": "workspace:*",
+    "@crystal/math": "workspace:*"
   },
   "devDependencies": {
-    "@crystal/partition": "workspace:*"
+    "@crystal/partition": "workspace:*",
+    "@crystal/geometry": "workspace:*"
   }
 }

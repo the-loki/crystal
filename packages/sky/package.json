@@ -41,13 +41,14 @@
     "@crystal/resources": "workspace:*",
     "@crystal/graph": "workspace:*",
     "@crystal/gpu": "workspace:*",
-    "@crystal/geometry": "workspace:*"
+    "@crystal/math": "workspace:*"
   },
   "devDependencies": {
     "@crystal/agent": "workspace:*",
     "@crystal/fog": "workspace:*",
     "@crystal/post": "workspace:*",
-    "@crystal/view": "workspace:*"
+    "@crystal/view": "workspace:*",
+    "@crystal/geometry": "workspace:*"
   },
   "peerDependencies": {
     "@crystal/agent": "workspace:*",

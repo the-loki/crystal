@@ -40,6 +40,28 @@ test("Opt-in subpaths stay out of their host's browser bundle", async (t) => {
   }
 });
 
+test("A camera can be used without mesh generation or WebGPU", async (t) => {
+  for (const name of ["geometry", "math"]) {
+    const bundle = await consumer(t, `packages/${name}`);
+    const camera = await bundle("", "camera");
+    assert.deepEqual(camera.modules, ["math"]);
+    assert.deepEqual(camera.vendor, []);
+  }
+});
+
+test("A terrain application can omit mesh archives, virtual clusters and debug operations", async (t) => {
+  const terrain = await consumer(t, "packages/terrain");
+  for (const [entry, symbol] of [
+    ["", "createClipmap"],
+    ["/shadows", "createTerrainShadows"],
+  ]) {
+    const bundle = await terrain(entry, symbol);
+    assert.ok(bundle.modules.includes("terrain"));
+    for (const id of ["agent", "streaming"]) assert.ok(!bundle.modules.includes(id), id);
+    assert.deepEqual(bundle.vendor, []);
+  }
+});
+
 test("Simulation runs independently and the standard engine leaves out optional game modules", async () => {
   const core = await measureEntry("packages/core/src/index.ts");
   assert.deepEqual(core.modules, ["core"]);

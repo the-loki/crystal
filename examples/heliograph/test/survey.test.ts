@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { gunzipSync } from "node:zlib";
-import { heightmap } from "@crystal/streaming/clipmap";
+import { heightmap } from "@crystal/terrain";
 import { quarryHeight } from "../quarry/terrain.ts";
 import { decodeRelief } from "../terrain/codec.ts";
 import { limit, plateau, side } from "../terrain/layout.ts";

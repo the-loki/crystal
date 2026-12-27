@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { gunzipSync } from "node:zlib";
 import { transform } from "@crystal/geometry";
 import type { Vec3 } from "@crystal/renderer";
-import { heightmap } from "@crystal/streaming/clipmap";
+import { heightmap } from "@crystal/terrain";
 import { decodeRelief } from "../../terrain/codec.ts";
 import { plateau, side } from "../../terrain/layout.ts";
 import { lagoonColliders } from "../colliders.ts";

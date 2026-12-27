@@ -1,5 +1,5 @@
 import type { Optional } from "@crystal/core";
-import { multiply } from "@crystal/geometry";
+import { multiply } from "@crystal/math";
 import { type Dispatch, dispatch } from "./dispatch.ts";
 import type { TemporalFrame } from "./frame.ts";
 import type { Backend, Selected } from "./select.ts";

@@ -1,5 +1,5 @@
-import { invert, multiply, transformPoint } from "@crystal/geometry";
 import { timedPass } from "@crystal/graph";
+import { invert, multiply, transformPoint } from "@crystal/math";
 import type { ShadowReceivers } from "@crystal/renderer";
 import { indexing, request } from "./shader.ts";
 

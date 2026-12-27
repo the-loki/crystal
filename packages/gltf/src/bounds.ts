@@ -1,4 +1,4 @@
-import type { Vec3 } from "@crystal/geometry";
+import type { Vec3 } from "@crystal/math";
 import type { SkinData } from "./skin.ts";
 
 // Every convex combination is inside the union's enclosing box.

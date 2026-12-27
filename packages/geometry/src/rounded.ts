@@ -1,8 +1,8 @@
+import { addScaled, assertFloat32Values, normalize, subtract, type Vec3 } from "@crystal/math";
 import { Builder, white } from "./builder.ts";
 import { grid } from "./surface.ts";
-import type { Paint, Vec3 } from "./types.ts";
-import { finite, positive, segments } from "./validate.ts";
-import { addScaled, normalize, subtract } from "./vector.ts";
+import type { Paint } from "./types.ts";
+import { positive, segments } from "./validate.ts";
 
 function coordinate(t: number, length: number, radius: number, steps: number) {
   const inset = (Math.min(t, 1 - t) * steps * radius) / Math.floor(steps / 2);
@@ -45,7 +45,7 @@ function roundedFace(
 }
 
 export function roundedBox(size: Vec3, radius: number, subdivisions = 2, color: Paint = white) {
-  finite(size, 3, "size");
+  assertFloat32Values(size, 3, "size");
   positive(radius, "corner radius");
   if (radius > Math.min(...size) / 2)
     throw new RangeError("Corner radius exceeds the shortest half extent");

@@ -3,9 +3,9 @@ import { type Renderer, type SurfaceProgram, type Vec3, worldNoiseWGSL } from "@
 import { type Memory, ResourceScope } from "@crystal/resources";
 import type { Library } from "@crystal/scenery";
 import { withPackedBytes } from "@crystal/streaming";
-import { clipmapOperations, terrainShadowOperations } from "@crystal/streaming/agent";
-import { createClipmap, heightmap } from "@crystal/streaming/clipmap";
-import { createTerrainShadows } from "@crystal/streaming/terrain-shadows";
+import { createClipmap, heightmap } from "@crystal/terrain";
+import { clipmapOperations, terrainShadowOperations } from "@crystal/terrain/agent";
+import { createTerrainShadows } from "@crystal/terrain/shadows";
 import { decodeRelief } from "./codec.ts";
 import { terrainBody, terrainFunctions } from "./earth.ts";
 import { plateau, side } from "./layout.ts";

@@ -304,6 +304,56 @@ export async function checkOcclusionCasters(device: GPUDevice) {
   }
 }
 
+export async function checkLayeredOcclusion(device: GPUDevice) {
+  const { renderer, mesh, destroy } = scene(device, false, new Memory(), true);
+  const target = device.createTexture({
+    format: "rgba8unorm",
+    size: [64, 64],
+    usage: GPUTextureUsage.RENDER_ATTACHMENT,
+  });
+  const frame: Frame = {
+    width: 64,
+    height: 64,
+    msaa: false,
+    camera: { viewProjection: projection(), position: [0, 0, -1] },
+    batches: [wall(mesh), batch(mesh), { ...batch(mesh, 0, 0.1, 0.1), transparent: "foreground" }],
+  };
+  const view = target.createView();
+  try {
+    const first = device.createCommandEncoder();
+    const expired = renderer.renderLayers(first, view, frame);
+    if (!expired) throw Error("Missing foreground on the shadowed frame");
+    device.queue.submit([first.finish()]);
+    check((await renderer.readStats()).occluded === 1, "Layered rendering lost occlusion");
+    check(!!renderer.screenInputs().shadow, "Layered rendering lost shadow sampling");
+
+    const second = device.createCommandEncoder();
+    let overlays = 0;
+    const draw = renderer.renderLayers(second, view, {
+      ...frame,
+      shadows: false,
+      occlusion: false,
+      overlay: () => overlays++,
+    });
+    if (!draw) throw Error("Missing foreground after disabling shadows and occlusion");
+    let rejected = false;
+    try {
+      expired();
+    } catch (error) {
+      rejected = error instanceof Error && error.message === "Expired foreground layer";
+    }
+    check(rejected && !overlays, "An earlier foreground was still in use");
+    draw();
+    device.queue.submit([second.finish()]);
+    const stats = await renderer.readStats();
+    check(overlays === 1 && stats.visible === 3 && !stats.occlusionLevels, "Stale layered frame");
+    check(!renderer.screenInputs().shadow, "Previous frame's shadow binding is still active");
+  } finally {
+    target.destroy();
+    await destroy();
+  }
+}
+
 export async function checkOcclusionWorkload(device: GPUDevice) {
   const { mesh, paint, destroy } = scene(device);
   const instances = Array.from({ length: 4097 }, () => ({ model: transform(0.06, 0, 0, 0.8) }));

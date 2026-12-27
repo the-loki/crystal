@@ -1,4 +1,4 @@
-import type { Vec3 } from "@crystal/geometry";
+import type { Vec3 } from "@crystal/math";
 import { type Memory, textureBytes } from "@crystal/resources";
 
 export interface ProbeOptions {

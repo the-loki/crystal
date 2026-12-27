@@ -1,4 +1,6 @@
-import type { Environment, Frame, ShadowPass } from "./types.ts";
+import type { Pipelines } from "./pipeline.ts";
+import type { Targets } from "./targets.ts";
+import type { Environment, Frame, ScreenInputs, ShadowPass } from "./types.ts";
 
 const defaults: Environment = {
   sunDirection: [0.45, 0.66, -0.6],
@@ -13,6 +15,10 @@ const defaults: Environment = {
   shadowRadius: 30,
   shadowBias: 0.00035,
 };
+
+export function lightMatrix(uniforms: Float32Array) {
+  return uniforms.subarray(44, 60);
+}
 
 export function writeFrame(
   out: Float32Array,
@@ -49,7 +55,7 @@ export function writeFrame(
     out[56] = Math.round(out[56] / texel) * texel;
     out[57] = Math.round(out[57] / texel) * texel;
   }
-  shadow?.alignProjection?.(out.subarray(44, 60));
+  shadow?.alignProjection?.(lightMatrix(out));
   out.set(frame.clipPlane ?? [0, 0, 0, 1], 60);
   const inputs = frame.surfaceParams ?? [0, 0, 0, 0];
   if (inputs.length !== 4) throw RangeError("Expected four custom surface parameters");
@@ -73,4 +79,27 @@ function lightProjection(out: Float32Array, env: Environment) {
     out.set([right[i] / r, up[i] / r, depth[i] / r], offset);
     for (let row = 0; row < 3; row++) out[56 + row] -= out[offset + row] * env.shadowCenter[i];
   }
+}
+
+export function readScreenInputs(
+  u: Float32Array,
+  targets: Targets,
+  { lights, shadow, sunFilter }: Pipelines,
+): ScreenInputs {
+  return {
+    depth: targets.depth(),
+    ...targets.surfaces(),
+    camera: {
+      viewProjection: u.subarray(0, 16),
+      position: [u[16], u[17], u[18]],
+    },
+    sunDirection: [u[20], u[21], u[22]],
+    sunColor: [u[24], u[25], u[26]],
+    preExposure: u[27],
+    shadowBias: u[31],
+    lightProjection: lightMatrix(u),
+    ...(sunFilter?.screen && { sunFilter: sunFilter.screen }),
+    ...(u[23] && shadow.screen ? { shadow: shadow.screen } : {}),
+    ...(lights?.screen ? { lights: lights.screen() } : {}),
+  };
 }

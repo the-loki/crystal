@@ -1,5 +1,5 @@
 import type { Entity } from "@crystal/core";
-import type { Vec3 } from "@crystal/geometry";
+import type { Vec3 } from "@crystal/math";
 import type { PostOptions } from "@crystal/post";
 import {
   controls,

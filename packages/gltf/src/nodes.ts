@@ -1,5 +1,5 @@
 import type { Optional } from "@crystal/core";
-import { multiply, type Quat, transform, type Vec3 } from "@crystal/geometry";
+import { multiply, type Quat, transform, type Vec3 } from "@crystal/math";
 import {
   check,
   type Document,

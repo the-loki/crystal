@@ -1,6 +1,6 @@
 import type { Optional } from "@crystal/core";
-import { invert } from "@crystal/geometry";
 import { timedPass } from "@crystal/graph";
+import { invert } from "@crystal/math";
 import type { ScreenInputs } from "@crystal/renderer";
 import type { Memory } from "@crystal/resources";
 import { type AerialMode, aerialSize } from "./aerial-settings.ts";

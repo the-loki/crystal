@@ -4,7 +4,7 @@ import { Renderer, type Vec3, worldNoiseWGSL } from "@crystal/renderer";
 import { Memory, ResourceScope } from "@crystal/resources";
 import { VirtualShadows } from "@crystal/shadows";
 import { withPackedBytes } from "@crystal/streaming";
-import { heightmap } from "@crystal/streaming/clipmap";
+import { heightmap } from "@crystal/terrain";
 import { decodeRelief } from "../../terrain/codec.ts";
 import { plateau, side } from "../../terrain/layout.ts";
 import { allowsRock } from "../../terrain/rocks.ts";

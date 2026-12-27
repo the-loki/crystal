@@ -16,6 +16,6 @@
   ],
   "dependencies": {
     "@crystal/core": "workspace:*",
-    "@crystal/geometry": "workspace:*"
+    "@crystal/math": "workspace:*"
   }
 }

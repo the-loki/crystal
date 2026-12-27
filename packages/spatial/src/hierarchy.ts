@@ -1,5 +1,5 @@
 import { component, type Entity, type Optional, type Query, type World } from "@crystal/core";
-import { multiply, type Quat, transform, type Vec3 } from "@crystal/geometry";
+import { multiply, type Quat, transform, type Vec3 } from "@crystal/math";
 
 export interface Local {
   parent?: Entity;

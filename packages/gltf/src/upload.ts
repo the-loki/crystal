@@ -1,5 +1,5 @@
 import type { Optional } from "@crystal/core";
-import { transform } from "@crystal/geometry";
+import { transform } from "@crystal/math";
 import type { Batch, Material, MaterialOptions, MeshData, Renderer } from "@crystal/renderer";
 import type { Memory } from "@crystal/resources";
 import { type EmbeddedImage, type ParseOptions, prepare, type Source } from "./decode.ts";

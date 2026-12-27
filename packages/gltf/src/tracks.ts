@@ -1,4 +1,4 @@
-import type { Quat, Vec3 } from "@crystal/geometry";
+import type { Quat, Vec3 } from "@crystal/math";
 import { accessor } from "./accessor.ts";
 import {
   check,

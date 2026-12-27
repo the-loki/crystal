@@ -1,4 +1,4 @@
-import { invert } from "@crystal/geometry";
+import { invert } from "@crystal/math";
 import type { TemporalFrame, Texture } from "./frame.ts";
 import type { Selected, Size } from "./select.ts";
 

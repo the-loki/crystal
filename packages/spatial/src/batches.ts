@@ -1,5 +1,5 @@
 import { component, type Entity, type Optional } from "@crystal/core";
-import { multiply } from "@crystal/geometry";
+import { multiply } from "@crystal/math";
 import type { Batch, Instance, Mesh } from "@crystal/renderer";
 
 type Binding = Omit<Batch, "instances" | "revision">;

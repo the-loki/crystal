@@ -7,14 +7,14 @@ import {
   type Step,
   type World,
 } from "@crystal/core";
-import { transformPoint, type Vec3 } from "@crystal/geometry";
+import { transformPoint, type Vec3 } from "@crystal/math";
 import type { Memory, Reservation } from "@crystal/resources";
 import { local, type Spatial } from "@crystal/spatial";
 import { entry, sample, type VolumeBase, type VolumeEntry } from "./blend.ts";
 import { place } from "./placement.ts";
 import { distance, point, type Volume } from "./shapes.ts";
 
-export type { Quat, Vec3 } from "@crystal/geometry";
+export type { Quat, Vec3 } from "@crystal/math";
 export type { VolumeBase, VolumeEntry } from "./blend.ts";
 export {
   type Volume,

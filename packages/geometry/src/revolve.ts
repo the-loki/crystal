@@ -1,8 +1,9 @@
+import { assertFloat32Values, type Vec2 } from "@crystal/math";
 import { Builder, white } from "./builder.ts";
 import { disc } from "./disc.ts";
 import { grid } from "./surface.ts";
-import type { Paint, Vec2 } from "./types.ts";
-import { finite, positive, segments } from "./validate.ts";
+import type { Paint } from "./types.ts";
+import { positive, segments } from "./validate.ts";
 
 type Ring = readonly [radius: number, y: number, normalRadius: number, normalY: number];
 
@@ -57,7 +58,7 @@ export function torus(radius = 1, tubeRadius = 0.2, sides = 48, rings = 12, colo
 function profileRings(profile: readonly Vec2[]) {
   if (profile.length < 2) throw new RangeError("Expected at least two profile points");
   return profile.map((p, i): Ring => {
-    finite(p, 2, "lathe profile");
+    assertFloat32Values(p, 2, "lathe profile");
     if (p[0] < 0) throw new RangeError("Radius must be nonnegative");
     const prev = profile[i - 1] ?? p,
       next = profile[i + 1] ?? p;

@@ -1,4 +1,4 @@
-import { invert, multiply } from "@crystal/geometry";
+import { invert, multiply } from "@crystal/math";
 import type { TemporalFrame } from "./frame.ts";
 import type { Backend, Selected } from "./select.ts";
 import { validate } from "./validate.ts";

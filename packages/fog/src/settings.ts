@@ -1,4 +1,4 @@
-import { invert, type Vec3 } from "@crystal/geometry";
+import { invert, type Vec3 } from "@crystal/math";
 import type { ScreenInputs } from "@crystal/renderer";
 import type { Volume } from "@crystal/volumes";
 
