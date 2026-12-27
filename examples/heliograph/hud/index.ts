@@ -12,6 +12,7 @@ import { type Button, buttons, hit, type Screen, type View, viewport } from "./l
 import { atlas } from "./map.ts";
 import { pause, report, title } from "./menus.ts";
 import { createRelief, type Relief } from "./relief.ts";
+import { scopeScreen } from "./scope.ts";
 
 function compose(
   p: Pen,
@@ -24,6 +25,7 @@ function compose(
   if (state.paused) pause(p, v, state, targets);
   else if (s.map) return { chart: atlas(p, v, state, targets, relief) };
   else if (!s.hud) return {};
+  else if (state.scope) scopeScreen(p, v, state.scope, targets);
   else if (s.phase === "dock") title(p, v, state, targets);
   else if (s.phase === "report") report(p, v, state, targets);
   else if (s.phase === "link" || s.phase === "totality") contact(p, v, state, targets);
@@ -44,21 +46,26 @@ export function createHud(
     const images = scope.own(new SpriteTextures(device, memory));
     const text = scope.own(new TextAtlas(device, 1536, 2, memory));
     const p = new Pen(batch, images, text);
+    let scopeData: Screen["scope"];
     let targets: Button[] = [],
       scale = 1,
       stats = { drawCalls: 0, sprites: 0 };
     function draw({ encoder, view, width, height }: Frame, state: Screen) {
       const v = viewport(width, height, state.touch);
       scale = v.scale;
+      scopeData = state.scope;
       targets = buttons(v, state.session, state.paused);
-      p.list.length = 0;
-      ({ chart, fix } = compose(p, v, state, targets, relief));
+      ({ chart, fix } = text.compose(() => {
+        p.list.length = 0;
+        return compose(p, v, state, targets, relief);
+      }));
       stats = p.list.length
         ? batch.render(encoder, view, v.w, v.h, p.list)
         : { drawCalls: 0, sprites: 0 };
     }
     const inspect = () => ({
       ...stats,
+      ...(scopeData && { scope: scopeData }),
       ...(fix && { fix: { ...fix, x: fix.x * scale, y: fix.y * scale } }),
       ...(chart && {
         chart: {

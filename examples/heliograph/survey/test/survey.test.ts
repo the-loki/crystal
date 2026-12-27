@@ -291,3 +291,21 @@ test("All four assignments remain flyable in one expedition using buttons only, 
   assert.equal(log.filter((x) => x === "ready").length, 4);
   assert.equal(log.filter((x) => x === "trial").length, 4);
 });
+
+test("Closing the surface scope leaves the flight director untouched and restores map control", async (t) => {
+  const { s, game } = await launch(t);
+  game.send({ type: "launch" });
+  game.send({ type: "scope" });
+  await game.step(3);
+  assert.ok(s.director && s.scope && !s.map);
+  game.send({ type: "next" });
+  game.send({ type: "map" });
+  await game.step();
+  assert.ok(s.map && !s.scope && s.director);
+  game.send({ type: "scope" });
+  await game.step();
+  assert.ok(!s.map && s.scope && s.director);
+  game.send({ type: "restart" });
+  await game.step();
+  assert.ok(!s.map && !s.scope && s.phase === "dock");
+});

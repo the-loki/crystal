@@ -86,8 +86,9 @@ export class Pen {
     from: Color,
     to = tint(from, 0),
     axis: "horizontal" | "vertical" | "radial" = "horizontal",
+    layer = 0,
   ) {
-    this.list.push(this.paint.gradient({ x, y, width, height }, from, to, axis));
+    this.list.push({ ...this.paint.gradient({ x, y, width, height }, from, to, axis), layer });
   }
   arc(
     x: number,

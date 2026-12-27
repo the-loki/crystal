@@ -223,6 +223,10 @@ async function landscape({ read, write, debug }) {
   assert.ok((await read("stage.clouds.stats")).valid);
   assert.equal((await write("stage.clouds.set", { steps: 28 })).steps, 28);
   await cloudTransmission({ read, write });
+  assert.equal((await read("stage.inspect.stats")).active, false);
+  const lens = await write("stage.inspect.set", { mode: "normal", split: 0.31 });
+  assert.ok(lens.active && lens.split === 0.31);
+  await write("stage.inspect.set", { mode: "off", split: 0.5 });
   const arcs = await read("stage.aurora.stats");
   assert.ok(arcs.vram > 0);
   assert.equal((await write("stage.aurora.set", { speed: 0.52, steps: 32 })).steps, 32);

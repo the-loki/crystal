@@ -74,7 +74,17 @@ export function choices(p: Pen, v: View, state: Screen, controls: Button[]) {
   p.mark("map", map.x + 10, py, 17, muted);
   p.label("航图", map.x + 27, py, 14, white, "left", 1.3);
   if (!v.touch) keycap(p, "M", map.x + 73, py);
-  for (const t of controls.slice(3)) climate(p, v, state, t);
+  for (const t of controls.slice(3)) {
+    if (t.action !== "scope") {
+      climate(p, v, state, t);
+      continue;
+    }
+    const center = t.y + t.height / 2;
+    p.rect(t.x, t.y, t.width, t.height, tint(night, 0.64), 4);
+    p.mark("scope", t.x + 18, center, 18, aqua);
+    p.label("机载分析", t.x + 34, center, 14, white, "left", 0.9);
+    if (t.width > 115 && !v.touch) keycap(p, "K", t.x + t.width - 18, center);
+  }
 }
 function shade(p: Pen, { w, h, portrait: v }: View) {
   if (v) {

@@ -4,6 +4,7 @@ import type { FlightAction } from "../controls.ts";
 import type { Display } from "../scene.ts";
 import type { Mission } from "../survey/index.ts";
 
+import { selectors } from "../survey/scope.ts";
 import { contracts } from "../survey/trials.ts";
 import { mapBox } from "./chart.ts";
 export type Screen = Display & { paused: boolean; touch: boolean };
@@ -58,6 +59,7 @@ function menu({ w, h, compact: c, portrait: v, start: x }: View, report: boolean
     box("map", x, y + height + 10, side, 38),
     box("sun", x + side + 6, y + height + 10, cell, 38),
     box("weather", x + side + 12 + cell, y + height + 10, cell, 38),
+    box("scope", w - (v ? 194 : c ? 207 : 238), v ? 15 : c ? 17 : 22, v || c ? 110 : 132, 42),
   ];
 }
 function options({ w, h, start: x, compact, portrait }: View) {
@@ -113,6 +115,31 @@ function assignments(v: View, s: Mission): Button[] {
   return contracts.map(({ id }, i) => box(id, left, at + i * step, room, step - 7));
 }
 
+export function consoleArea(v: View) {
+  const { w, h, portrait, compact } = v;
+  const small = portrait || compact;
+  const x = portrait ? 14 : compact ? 26 : v.edge;
+  const y = portrait ? 17 : compact ? 14 : 32;
+  const width = w - 2 * x;
+  const step = small ? 43 : 52;
+  const name = portrait ? 128 : compact ? 197 : 258;
+  const bar = portrait ? 54 : compact ? 50 : 61;
+  const bottom = h - (portrait ? 23 : compact ? 18 : 36) - bar;
+  return { small, x, y, width, step, name, bar, bottom };
+}
+function consoleButtons(v: View): Button[] {
+  const { small, x, y, width, step, name, bar, bottom } = consoleArea(v);
+  const gap = v.portrait ? 4 : small ? 7 : 11;
+  const tile = (width + gap) / 5;
+  const exit = v.portrait ? step : small ? 96 : 113;
+  return [
+    box("previous", x, y, step, step),
+    box("next", x + step + name, y, step, step),
+    box("divide", x + step * 2 + name + gap, y, v.portrait ? 96 : small ? 115 : 148, step),
+    box("scope", x + width - exit, y, exit, step),
+    ...selectors.map((action, i) => box(action, x + i * tile, bottom, tile - gap - 0.01, bar)),
+  ];
+}
 export function buttons(v: View, s: Mission, paused: boolean): Button[] {
   const { w, h, touch, portrait, compact } = v;
   const pause = box("pause", w - (compact || portrait ? 61 : 87), 16, 46, 46);
@@ -128,11 +155,13 @@ export function buttons(v: View, s: Mission, paused: boolean): Button[] {
     ];
   }
   if (!s.hud) return touch ? [pause] : [];
+  if (s.scope) return consoleButtons(v);
   if (s.phase === "dock" || s.phase === "report") return menu(v, s.phase === "report");
   if (s.phase === "link" || s.phase === "totality") return [box("skip", w - 142, h - 65, 112, 43)];
   const chart = box("map", w - (compact || portrait ? 117 : 141), 16, 46, 46);
-  if (touch) return [pause, chart, ...touchPanel(v)];
-  return [pause, chart, ...(s.locked ? [box("scan", w * 0.5 - 125, h - 127, 250, 52)] : [])];
+  const scope = box("scope", chart.x - 55, 16, 46, 46);
+  if (touch) return [pause, chart, scope, ...touchPanel(v)];
+  return [pause, chart, scope, ...(s.locked ? [box("scan", w * 0.5 - 125, h - 127, 250, 52)] : [])];
 }
 export function hit(targets: Button[], px: number, py: number, scale: number): Optional<Key> {
   const x = px / scale,

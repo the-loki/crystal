@@ -3,6 +3,7 @@ import { pose, type Vec3 } from "@crystal/physics";
 import { flight, type Pilot, pilot } from "../flight/index.ts";
 import { neutral } from "../flight/state.ts";
 import { approach, checkpoint, cruiseLevels, type Safety, steer } from "./director.ts";
+import { optics } from "./scope.ts";
 import {
   type Axes,
   type Mission,
@@ -14,7 +15,6 @@ import {
   survey,
   surveyEvent,
 } from "./state.ts";
-
 import { contracts, enter, resetPass } from "./trials.ts";
 
 function hand(p: Pilot, axes: Axes, assist: boolean) {
@@ -44,6 +44,7 @@ function animate(s: Mission, input: SurveyInput) {
       s.hud = !s.hud;
       break;
     case "map":
+      s.scope = false;
       s.map = !s.map;
       break;
     case "zoomIn":
@@ -88,6 +89,7 @@ function command(
   input: SurveyInput,
   safety: Safety,
 ) {
+  if (optics(s, step.events, input.type)) return;
   function track(site: (typeof contracts)[number]["id"]) {
     enter(s.journal, site, at);
     Object.assign(s.journal, cruiseLevels(safety, at, contracts[s.journal.selected].approach));

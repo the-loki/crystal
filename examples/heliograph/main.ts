@@ -29,7 +29,11 @@ async function install(engine: Engine<SurveyInput>, screen: Screen) {
       hud.draw(frame, { ...state, ...menu });
       const { phase, hud: visible } = state.session;
       const show =
-        menu.paused || (visible && !state.session.map && (phase === "dock" || phase === "report"));
+        menu.paused ||
+        (visible &&
+          !state.session.map &&
+          !state.session.scope &&
+          (phase === "dock" || phase === "report"));
       if (link) link.hidden = !show;
       audio.visible(show);
       audio.paused(menu.paused);

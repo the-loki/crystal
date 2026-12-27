@@ -5,11 +5,13 @@ import { ceiling, limit } from "./flight/terrain.ts";
 import { progress, type SurveyInput, survey } from "./survey/index.ts";
 import { itinerary } from "./survey/route.ts";
 
+import { scopeActions } from "./survey/scope.ts";
 import { contracts } from "./survey/trials.ts";
 
 import { skies, times } from "./weather/cycle.ts";
 
 const actions = [
+  ...scopeActions,
   "launch",
   "guide",
   "recover",

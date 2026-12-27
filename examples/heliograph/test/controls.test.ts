@@ -56,6 +56,15 @@ test("Keyboard, touch and gamepad share axes and the scan needs a release", () =
     KeyX: "restart",
     KeyG: "assist",
     KeyT: "roam",
+    KeyK: "scope",
+    BracketLeft: "previous",
+    BracketRight: "next",
+    Backslash: "divide",
+    KeyY: "resolution",
+    KeyU: "fog",
+    KeyI: "ao",
+    KeyO: "bloom",
+    KeyL: "exposure",
   })) {
     map.press(`key:${key}`);
     map.release(`key:${key}`);

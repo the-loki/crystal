@@ -152,6 +152,11 @@ export async function loadScans(
     function inspect() {
       return meshes.map((m) => m.stats());
     }
-    return { art, operations, measure, settle, inspect };
+    function display(mode: ReturnType<VirtualMesh["stats"]>["display"]) {
+      if (!meshes.length || meshes[0].stats().display === mode) return;
+      for (const mesh of meshes) mesh.configure({ display: mode });
+      stage.view.reset();
+    }
+    return { art, operations, measure, settle, inspect, display };
   });
 }
