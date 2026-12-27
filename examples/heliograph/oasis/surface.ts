@@ -1,6 +1,8 @@
+import { plumage } from "./plumage.ts";
 export const oasisSurfaceWGSL = /* wgsl */ `
 {
  let kind=materialVariant();
+ ${plumage}
  if(kind==2503u||kind==2504u){
     let section=u32(round(f.color.a*10.));
     let lodFade=1.-smoothstep(.041,.351,max(uvWidth.x,uvWidth.y));

@@ -1,6 +1,7 @@
 import { transform } from "@crystal/geometry";
 import type { Batch, Renderer, Vec3 } from "@crystal/renderer";
 import { type Memory, ResourceScope } from "@crystal/resources";
+import { waders } from "./birds.ts";
 import { canopy } from "./canopy.ts";
 import { fringe } from "./fringe.ts";
 import { palmHulls } from "./grove.ts";
@@ -42,6 +43,7 @@ export function createOasis(renderer: Port, wetland: Wetland, memory?: Memory) {
     const stacks = chimneys(renderer, scope, wetland);
     const palms = canopy(renderer, scope, wetland, memory);
     const grass = marsh(renderer, scope, fringe(water), wetland, memory);
+    const birds = waders(renderer, scope, wetland, memory);
     const batches: Batch[] = [];
     let active = true;
     scope.defer(() => {
@@ -71,6 +73,7 @@ export function createOasis(renderer: Port, wetland: Wetland, memory?: Memory) {
         batches.push(pool);
       }
       palms(batches, eye, time, speed);
+      birds(batches, eye, time, craft);
       return batches;
     }
     return { update };

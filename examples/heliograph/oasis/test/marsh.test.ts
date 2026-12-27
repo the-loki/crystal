@@ -157,3 +157,35 @@ test("seeking the same position restores the same low reeds and shadow coverage"
     wet.destroy();
   }
 });
+
+test("the outer tile ring allocates only tall species but retains every visible patch", () => {
+  const wet = createWetland(heightAt);
+  const memory = new Memory();
+  const stage = createOasis(recorder(), wet, memory);
+  try {
+    const roots = fringe(waterGeometry(wet)).flatMap((tile) => scatter(tile, wet));
+    const ranges = { reed: 207, sedge: 151, glasswort: 113, meadow: 102, scrub: 205 };
+    const steady = memory.status().ram.used;
+    for (const x of [6012.117, 6024, 6035.999, 6141.03, 6220.01, 6024]) {
+      const eye = [x, 74, 11856] as const;
+      const found = stage
+        .update(eye, 12)
+        .flatMap((b) => b.instances.map((i) => i.motionId))
+        .filter((id) => String(id).startsWith("oasis/rush/"))
+        .sort();
+      const expected = roots
+        .filter(
+          (r) =>
+            Math.hypot(r.x - x, r.y - 74, r.z - 11856) < ranges[r.kind] * (0.699 + 0.299 * r.tint),
+        )
+        .map((r) => `oasis/rush/${r.id}`)
+        .sort();
+      assert.equal(found.length, expected.length);
+      assert.deepEqual(found, expected);
+      if (x === 6024) assert.ok(memory.status().ram.used - steady < 1250000);
+    }
+  } finally {
+    stage.destroy();
+    wet.destroy();
+  }
+});

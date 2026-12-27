@@ -1,5 +1,6 @@
 import { randomStream } from "@crystal/core";
 import { lakes, step, type Wetland } from "./placement.ts";
+import { refuge } from "./refuge.ts";
 import type { waterGeometry } from "./water.ts";
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
@@ -109,6 +110,9 @@ function cell(wet: Wetland, key: number, out: Root[]) {
     const size = (base + scale * rng()) * (0.73 + 0.29 * growth + 0.139 * pigment);
     const span = radius * (0.71 + 0.55 * rng()) * clamp((slope - 0.733) * 4.24);
     const y = ground + Math.min(0.116, 0.143 * size, 0.62 * Math.max(0, h));
+    const yaw = 6.283 * rng(),
+      tint = 0.716 * pigment + 0.284 * rng();
+    if (h < 0.161 && refuge(x, z, level)) continue;
     out.push({
       x,
       y,
@@ -120,8 +124,8 @@ function cell(wet: Wetland, key: number, out: Root[]) {
       kind,
       size,
       span,
-      yaw: 6.283 * rng(),
-      tint: 0.716 * pigment + 0.284 * rng(),
+      yaw,
+      tint,
     });
   }
 }
