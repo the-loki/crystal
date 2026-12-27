@@ -18,6 +18,19 @@
 
 `pnpm check` 执行格式和静态约束检查、类型检查、引擎和示例单元测试及 ESM 构建。`pnpm test:browser` 覆盖 WebGPU 及真实物理 Worker。`pnpm test:examples` 在临时目录构建示例，启动带隔离响应头的回环服务，用浏览器打开每个示例的暂停模式，并运行各自的操作回归。传入单个示例名可缩小范围，如 `pnpm test:examples tidelight`。通过 `CHROMIUM_PATH` 指向现有 Chromium 可执行文件。测试结束后关闭服务并删除临时目录。
 
+### 有窗口的图集验证
+
+浏览器测试默认无头运行。已启动图形会话时，设置 `CHROMIUM_HEADED=1` 可用有窗口的 Chromium 复查显示差异。若设置了 `CHROMIUM_PATH`，需指向完整浏览器。示例命令适用于 POSIX shell。
+
+```sh
+CHROMIUM_HEADED=1 pnpm test:gpu
+CHROMIUM_HEADED=1 pnpm test:examples heliograph
+```
+
+`checkUI`、`checkVectorIcons`、`checkPaintedTextures` 分别检查文字、矢量图标和透明颜色。还可以实际打开[手柄航图](../examples/heliograph/survey/README.md#自由飞行委托)，观察委托名称和按键。只检查精灵数量或设备错误无法发现透明图集。
+
+在本次 Linux NVIDIA 环境中，完整 Chrome 159 的无头整页截图可能丢掉 WebGPU 画面。要同时查看播放器和画布，可用有窗口模式或将 `CHROMIUM_PATH` 指向对应的 `chrome-headless-shell`。仅核对游戏内容时使用 `gpu.preview` 或[录制工具](recording.md)。它们从渲染结果取像素，和网页截图走不同的路径。
+
 ## 示例集与实机截图
 
 `pnpm dev` 从工作区源码打包，在 [本机示例集](http://127.0.0.1:4173/) 展示六个游戏。左右键、缩略图或在封面上横划可以换游戏。打开「查看实机截图」后，左右键只切换当前游戏的照片，Esc 返回。竖屏图来自 Chromium 模拟的手机视口。网页封面由游戏内容单独取景，宵祭使用了靠近台面的相机。封面和实机图都随仓库提供，无需访问图床或网络字体。

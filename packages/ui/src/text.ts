@@ -72,7 +72,8 @@ export class TextAtlas {
     try {
       this.#vram = memory?.reserve("Text atlas", { vram: bytes });
       this.#canvas = new OffscreenCanvas(size, size);
-      const context = this.#canvas.getContext("2d");
+      // Keep glyphs readable across repeated subregion uploads to WebGPU.
+      const context = this.#canvas.getContext("2d", { willReadFrequently: true });
       if (!context) throw new Error("Offscreen text rasterization is unavailable.");
       this.#ctx = context;
       this.#texture = device.createTexture({

@@ -99,10 +99,11 @@ export async function checkUI(device: GPUDevice) {
     },
     { x: 0, y: 0, width: 64, height: 64 },
   );
+  atlas.label("I", 0, 0, text);
   const controls = ui.sprites(atlas, 2);
   if (controls.length !== 2) throw Error("Expected one background and one label.");
   const reused = atlas.label("Play", 12, 12, { ...text, color: [1, 0, 0, 1] });
-  if (atlas.entries !== 1 || reused.source?.x !== controls[1].source?.x)
+  if (atlas.entries !== 2 || !reused.source?.x || reused.source.x !== controls[1].source?.x)
     throw Error("Text color should reuse the same atlas region.");
   const target = device.createTexture({
     size: [64, 64],

@@ -18,6 +18,15 @@
 
 用相同输入重新录制。将两个原片各缩至 480 × 270，比较切换后前七帧的六次相邻变化。灰度绝对差超过 38 的像素占比峰值从 24.28% 降至 1.45%。这项检查针对该机位的短时跳变。日常测试另查[首帧提交与资源释放](../examples/heliograph/test/browser.mjs)。
 
+### 桌面界面与实时回放
+
+航图来自同一套有窗口的 Chromium 和 NVIDIA WebGPU。左图是修复前的图集上传问题，右图为修复后的同一页。下排为 2560 × 1440 的网页窗口，保留了播放器控件。点击[回放入口](http://127.0.0.1:4173/#heliograph)后选择「通关回放」，用标题旁的选择框切换输入。
+
+| 旧图集与委托进度                                                    | 修复后的航图与全域短片                                               |
+| ------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| ![修复前，航图文字和图标缺失](images/heliograph-pad-empty.webp)     | ![修复后，F05 至 F08 及对应手柄按键](images/heliograph-pad-map.webp) |
+| ![八项委托完成，已收集全部印章](images/heliograph-jobs-replay.webp) | ![全域短片中的盐湖极光](images/heliograph-aurora-replay.webp)        |
+
 ## 风切海岸
 
 [下载完整夺冠录像 · 47.58 秒](https://raw.githubusercontent.com/the-loki/crystal/6d958bffad7e6f1f49513e80b709863dddedbf64/video/saltline.mp4?raw=1) · [保存同一段输入](recording.md#风切海岸与雨幕遗庭的完整试玩)
