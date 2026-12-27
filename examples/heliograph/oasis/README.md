@@ -14,7 +14,7 @@ const colliders = oasisColliders(wetland);
 const batches = oasis.update(eye, time, craft, wind, darkness);
 ```
 
-- `heightAt` 输入原始地形，单位均为米。飞行与物理用 `wetland.heightAt`，另有 `wetland.levelAt(x,z)` 在干地返回 0。地形、材质、碰撞物和植被布置仍用原始高程。地面装饰过滤追加 `wetland.allowsPlant(x,z,radius)`，让出水面。
+- `heightAt` 输入原始地形，单位均为米。飞行与物理用 `wetland.heightAt`，另将 `wetland.levelAt` 传给飞行和尾流。无高地湖水时水位为 0。`wetland.reliefAt(x,z)` 给航图和声音使用，旱地保留海拔，水下返回相对于该处水位的负深度。地形、材质、碰撞物和植被布置仍用原始高程。地面装饰过滤追加 `wetland.allowsPlant(x,z,radius)`，让出水面。
 - 在场景自定义表面拼入 `oasisSurfaceWGSL`，函数区沿用主程序的 `worldNoiseWGSL`、`waterWGSL` 与 `rainRipplesWGSL`。变体 2500 为随气候变化的水面，2501 为盐壳和岸泥，2502 为石灰华，2503 为棕榈，2504 为低矮岸生植物。水面写深度，参与原有光照、遮挡和屏幕空间反射。
 - `time` 用场景秒数，`craft` 为可选世界坐标，`wind`、`darkness` 采用场景归一化值。返回的批次在下次调用时更新。释放时先销毁场景对象，再释放共享的水域索引。
 - 西池直线飞行参考 `[4912, 77, 11104]` 至 `[5736, 77, 10472]`。全程水位 68 米，中心线两侧各 25 米均有超过 3 米水深。鸟瞰参考 `[4080, 592, 12100]` 朝 `[5460, 68, 10683]`。
