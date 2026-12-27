@@ -1,5 +1,7 @@
 import { type Color, surface, type Vec3 } from "@crystal/geometry";
 import type { Collider } from "../flight/terrain.ts";
+import { trade } from "./goods.ts";
+import { storefront } from "./kiosk.ts";
 import { ice, pearl, warm } from "./lamps.ts";
 import {
   amber,
@@ -106,7 +108,7 @@ function pavilion(f: Frame, sheet: Sheet) {
   }
 }
 
-function counter(style: number) {
+function counter(style: number, fine: boolean) {
   const f = new Frame(),
     col = [rust, jade, ochre][style];
   f.block([0, 0.19, 0], [9.81, 0.51, 6.84], slate);
@@ -117,6 +119,10 @@ function counter(style: number) {
     f.block([s * 4.42, 2.21, 0.34], [0.31, 4.11, 5.01], col);
     f.block([s * 4.47, 2.16, 3.12], [0.26, 3.99, 0.26], ore);
     f.block([s * 3.66, 3.87, 3.81], [0.83, 0.51, 0.2], bone);
+  }
+  if (fine) {
+    storefront(f, style);
+    trade(f, style);
   }
   if (style === 1) {
     f.block([0, 2.27, 2.71], [8.67, 3.93, 0.42], [0.27, 0.24, 0.22, 0.4]);
@@ -205,8 +211,11 @@ export function market(yard: Yard) {
   for (const sheet of sheets) pavilion(f, sheet);
   lanterns(yard, f, true);
   yard.add(f.finish(), undefined, 2112);
+}
+
+export function counters(yard: Yard, fine = true) {
   for (let i = 0; i < 3; i++) {
     const poses = stalls.filter((_, j) => j % 3 === i).map((x) => model(x, 252, -182));
-    yard.add(counter(i), poses);
+    yard.add(counter(i, fine), poses, fine ? 2115 : 2100);
   }
 }

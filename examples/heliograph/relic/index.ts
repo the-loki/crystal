@@ -14,7 +14,8 @@ import { hall } from "./hall.ts";
 import { fixture, localLights } from "./lamps.ts";
 import { ledger } from "./ledger.ts";
 import { braces, skyline } from "./lift.ts";
-import { awnings, market } from "./market.ts";
+import { awnings, counters, market } from "./market.ts";
+import { pavingDetails } from "./paving.ts";
 import { promenade } from "./promenade.ts";
 import { pressure } from "./pump.ts";
 import { unloader } from "./quay.ts";
@@ -73,6 +74,7 @@ const wheelDetail = 1950;
 const freightDetail = 1370;
 const marketDetail = 1580;
 const balconyDetail = 1150;
+const walkDetail = 526;
 function layer(range: number, make: (yard: Yard) => void, origin = center, near = 0) {
   return { range, make, origin, near, resident: undefined as Optional<ReturnType<typeof load>> };
 }
@@ -86,6 +88,9 @@ export function createRelic(renderer: Factory, heightAt: HeightAt) {
     layer(3050, transit, upper),
     layer(3130, awnings, street, marketDetail),
     layer(marketDetail, market, street),
+    layer(marketDetail, (yard) => counters(yard, false), street, walkDetail),
+    layer(walkDetail, counters, street),
+    layer(walkDetail, pavingDetails, street),
     layer(3360, promenade, street),
     layer(4530, carrier, dock),
     layer(5390, unloader, dock),
