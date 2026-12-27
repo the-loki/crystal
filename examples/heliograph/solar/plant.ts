@@ -21,8 +21,8 @@ function reservoir() {
   f.add(
     lathe(
       [
-        [29, 35],
-        [29, 37],
+        [29.31, 35],
+        [29.31, 37],
         [27, 39],
         [11, 41.78],
         [3, 42.71],
@@ -121,7 +121,7 @@ function returnLines(f: Frame) {
   }
   for (let i = 0; i < 5; i++) {
     const z = 47 + 25 * i;
-    f.block([54, 5, z], [31, 11, 3], iron);
+    f.block([54, 5, z], [31, 11.6, 3], iron);
     f.block([54, 12, z], [34, 3.81, 4.29], ceramic);
   }
 }

@@ -22,7 +22,7 @@ function sensor() {
     f.beam([0, s * 4, 0], [0, s * 11, 22], 3, 1.92, steel);
     f.block([0, s * 8, 24], [4.72, 6, 22], ceramic, 0.65);
     f.block([0, s * 9, 26], [5.12, 3, 13], orange);
-    f.block([0, s * 11, 24], [1.75, 1.61, 17], frost);
+    f.block([0, s * 11, 24], [1.75, 1.61, 17.6], frost);
   }
   f.drum([0, 0, 36], 7.91, 10, ceramic, 7.41, 12, axial);
   f.drum([0, 0, 41], 8, 3.1, coal, 7.98, 16, axial);

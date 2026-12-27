@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { transformPoint, type Vec3 } from "@crystal/geometry";
 import type { Batch, Material, Mesh, MeshData, Renderer } from "@crystal/renderer";
+import { assertDistinctFaces } from "../../test/faces.ts";
 import { createSolar, solarSite } from "../index.ts";
 
 const approach: Vec3 = [1200, 470, -6910];
@@ -491,4 +492,14 @@ test("The night watch follows the tilted rim, lights nearby work areas and power
   assert.equal(shot([-5000, 400, 5460], 1, 1).length, 0);
   assert.deepEqual(shot(point, 1, 1), total);
   station.destroy();
+});
+
+test("The observatory keeps glazing, cladding and mounting plates at distinct depths", () => {
+  const { renderer, data } = lab();
+  const site = createSolar(renderer, () => 180);
+  try {
+    for (const mesh of data.values()) assertDistinctFaces(mesh);
+  } finally {
+    site.destroy();
+  }
 });

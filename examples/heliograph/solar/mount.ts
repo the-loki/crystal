@@ -84,7 +84,13 @@ function bridge(f: Frame) {
       const x = (i - 9) * 21;
       f.block([x, 124, z], [2.6, 30, 2.6], iron);
       const base = i % 2 ? 108 : 139;
-      f.beam([x, base, z], [x + 21, 247 - base, z], 1.8, 2.9, i % 9 < 2 ? orange : ceramic);
+      f.beam(
+        [x, base, z],
+        [x + 21, 247 - base, z],
+        i % 9 < 2 ? 2.2 : 1.8,
+        2.9,
+        i % 9 < 2 ? orange : ceramic,
+      );
       f.block([x + 6, 137, z], [5.1, 1.3, 1.9], i % 3 ? amber : frost);
     }
     for (let i = 0; i < 2; i++)
@@ -180,7 +186,7 @@ function pier(f: Frame, s: number) {
   }
   f.hull(
     [
-      [40, s * 315, 0, 33, 63],
+      [39, s * 315, 0, 33, 63],
       [205, s * 295, 0, 19, 35],
       [324, s * 271, 0, 13, 18],
     ],

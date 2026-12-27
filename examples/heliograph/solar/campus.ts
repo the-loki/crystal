@@ -46,7 +46,7 @@ function hangar() {
       ),
     );
     f.block([s * 87, 23, 0], [14, 26, 127], ceramic);
-    f.block([s * 88, 24, 0], [16, 11, 117], windowpane);
+    f.block([s * 93, 24, 0], [3.4, 11, 117], windowpane);
     f.block([0, 32.4, s * 64], [182, 4.61, 5.2], steel);
   }
   const ribs = new Frame();
@@ -68,7 +68,7 @@ function hangar() {
     const x = 56 * i;
     f.block([x, 16.9, 58.83], [51.6, 27, 4.7], coal);
     f.block([x, 15.36, 61.09], [45, 23.6, 3.67], ribbed);
-    f.block([x, 15.36, 63.13], [0.58, 23.6, 0.7], iron);
+    f.block([x, 15.36, 63.13], [0.58, 23.24, 0.7], iron);
     f.block([x, 20.14, 63.23], [39.31, 2.35, 0.8], windowpane);
     f.block([x, 28.1, 64.57], [49, 2.43, 10], orange);
     f.block([x, 26.89, 67.16], [41, 1.17, 3.12], amber);

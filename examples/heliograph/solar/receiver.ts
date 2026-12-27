@@ -21,7 +21,7 @@ import {
 function spine(f: Frame) {
   f.drum([0, -311, 0], 57, 31, concrete, 48, 12);
   f.drum([0, -298, 0], 49, 11, iron, 47, 12);
-  f.drum([0, -163, 0], 37, 265, ceramic, 16, 24);
+  f.drum([0, -163, 0], 37, 263, ceramic, 16, 24);
   f.drum([0, -91, 0], 22, 15, orange, 21.6, 24);
   for (let i = 0; i < 8; i++) {
     const a = (tau * i) / 8;
@@ -42,7 +42,7 @@ function spine(f: Frame) {
     f.drum([0, h, 0], r, 3, iron, r, 24);
     f.drum([0, h + 2, 0], r + 0.81, 1.27, ivory, r + 0.81, 24);
   }
-  f.drum([0, -37, 0], 22, 13, steel, 39, 32);
+  f.drum([0, -37, 0], 22, 12, steel, 39, 32);
   f.drum([0, -33, 0], 40, 5, windowpane, 41, 32);
   f.drum([0, -29, 0], 42, 3.17, ivory, 42, 32);
   f.drum([0, -27, 0], 37, 1.05, orange, 37, 32);

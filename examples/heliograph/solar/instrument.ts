@@ -28,7 +28,7 @@ function barrel() {
   f.hoop(132, 17, 25, 12, ceramic);
   f.hoop(151, 14, 25, 8, iron);
   f.hoop(155, 11, -26, 11, ivory);
-  f.hoop(109, 2, 25, 2, amber);
+  f.hoop(108.6, 2.4, 25, 2, amber);
   f.hoop(168, 5, -3, 45, ceramic);
   f.hoop(99, 10, 1, 17, iron);
   f.hoop(96, 5, -9, 5, amber);
@@ -36,16 +36,16 @@ function barrel() {
   f.hoop(94, 12, -26, 11, coal);
   f.hoop(93, 3, -31, 4, orange);
   f.hoop(143, 2, 32, 3, steel);
-  f.hoop(168, 7, -26, 3, iron);
+  f.hoop(167.4, 7.6, -26, 3, iron);
   f.hoop(172, 2, -19, 6, orange);
-  f.hoop(171, 5, 17, 5, iron);
+  f.hoop(171, 5, 17.55, 5, iron);
   const count = 48;
   for (let j = 0; j < count; j++) {
     const a = (j * tau) / count;
-    f.block(polar(153, a), [42, 7, 51], iron, 0, [0, 0, a]);
+    f.block(polar(153, a), [42, 7, 49.6], iron, 0, [0, 0, a]);
     f.block(polar(107, a, -21), [23, 7, 12], steel, 0, [0, 0, a]);
     f.block(polar(107, a, -29), [18, 4, 7], j % 3 ? iron : orange, 0, [0, 0, a]);
-    f.block(polar(94, a, -8), [4, 9, 38], iron, 0, [0, 0, a]);
+    f.block(polar(94, a, -8), [4, 9, 37], iron, 0, [0, 0, a]);
     f.block(polar(91, a, -7), [2, 6, 21], j % 6 === 0 ? amber : steel, 0, [0, 0, a]);
     f.block(polar(160, a, 31), [28, 17, 8], j % 12 < 2 ? orange : ivory, 1, [0, 0, a]);
     if (j % 4 < 3) {
