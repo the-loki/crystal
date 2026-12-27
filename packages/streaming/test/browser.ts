@@ -251,21 +251,6 @@ export async function checkMeshStreaming(device: GPUDevice) {
   if (memory.status().count) throw Error("Leaked streamed mesh resources");
 }
 export {
-  checkRingContinuity,
-  checkRingCoverage,
-  checkRingHeightmap,
-  checkRingOperations,
-  checkRingRelease,
-  checkRingTraversal,
-} from "./clipmap.ts";
-export {
-  checkShadowTerrainAgent,
-  checkShadowTerrainBudget,
-  checkShadowTerrainLayout,
-  checkShadowTerrainMotion,
-  checkShadowTerrainOffset,
-} from "./terrain-shadows.ts";
-export {
   checkAbortedClusterRead,
   checkClusterFallback,
   checkClusterInspection,

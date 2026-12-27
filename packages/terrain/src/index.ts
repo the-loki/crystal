@@ -2,15 +2,10 @@ import { onFrameAbort } from "@crystal/gpu";
 import type { Batch, DynamicMesh, Vec3 } from "@crystal/renderer";
 import { type Memory, ResourceScope } from "@crystal/resources";
 import { type Builder, model, terrainGrids } from "./grids.ts";
+import type { TerrainField } from "./kernel.ts";
 import { type RingOptions, ringLayout, ringOrigin } from "./rings.ts";
 
-export interface TerrainField {
-  /** Lower and upper elevation in local metres. */
-  readonly bounds: readonly [number, number];
-  /** Define fn terrain(p:vec2f, pitch:f32) -> TerrainPoint. */
-  readonly wgsl: string;
-  readonly binding?: { layout: GPUBindGroupLayout; group: GPUBindGroup };
-}
+export type { TerrainField };
 export interface ClipmapOptions extends RingOptions {
   field: TerrainField;
   memory?: Memory;

@@ -1,4 +1,10 @@
-import type { TerrainField } from "./clipmap.ts";
+export interface TerrainField {
+  /** Lower and upper elevation in local metres. */
+  readonly bounds: readonly [number, number];
+  /** Define fn terrain(p:vec2f, pitch:f32) -> TerrainPoint. */
+  readonly wgsl: string;
+  readonly binding?: { layout: GPUBindGroupLayout; group: GPUBindGroup };
+}
 
 const kernel = /* wgsl */ `
 struct TerrainPoint {

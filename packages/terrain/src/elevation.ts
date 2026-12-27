@@ -1,5 +1,5 @@
 import { type Memory, ResourceScope } from "@crystal/resources";
-import type { TerrainField } from "./clipmap.ts";
+import type { TerrainField } from "./kernel.ts";
 
 export interface HeightGrid {
   /** Row-major metres, columns follow +X and rows follow +Z. Kept by reference. */

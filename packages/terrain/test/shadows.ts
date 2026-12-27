@@ -4,14 +4,10 @@ import { readPixels, submitCommands } from "@crystal/gpu";
 import { Renderer } from "@crystal/renderer";
 import { Memory } from "@crystal/resources";
 import { VirtualShadows } from "@crystal/shadows";
-import { terrainShadowOperations } from "@crystal/streaming/agent";
-import { createClipmap, heightmap } from "@crystal/streaming/clipmap";
-import { createTerrainShadows } from "@crystal/streaming/terrain-shadows";
-import { reader } from "./clipmap.ts";
-
-function check(value: boolean, reason: string) {
-  if (!value) throw Error(reason);
-}
+import { createClipmap, heightmap } from "@crystal/terrain";
+import { terrainShadowOperations } from "@crystal/terrain/agent";
+import { createTerrainShadows } from "@crystal/terrain/shadows";
+import { check, reader } from "./fixture.ts";
 
 function setup(device: GPUDevice) {
   const memory = new Memory();

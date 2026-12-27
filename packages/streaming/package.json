@@ -10,11 +10,6 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
-    "./clipmap": {
-      "crystal": "./src/terrain/clipmap.ts",
-      "types": "./dist/terrain/clipmap.d.ts",
-      "default": "./dist/terrain/clipmap.js"
-    },
     "./compiler": {
       "crystal": "./src/compiler/index.ts",
       "types": "./dist/compiler/index.d.ts",
@@ -29,11 +24,6 @@
       "crystal": "./src/virtual/index.ts",
       "types": "./dist/virtual/index.d.ts",
       "default": "./dist/virtual/index.js"
-    },
-    "./terrain-shadows": {
-      "crystal": "./src/terrain/shadows.ts",
-      "types": "./dist/terrain/shadows.d.ts",
-      "default": "./dist/terrain/shadows.js"
     }
   },
   "files": [
@@ -47,8 +37,7 @@
   },
   "devDependencies": {
     "@crystal/agent": "workspace:*",
-    "@crystal/geometry": "workspace:*",
-    "@crystal/shadows": "workspace:*"
+    "@crystal/geometry": "workspace:*"
   },
   "peerDependencies": {
     "@crystal/agent": "workspace:*"
