@@ -2,8 +2,10 @@ import { transform } from "@crystal/geometry";
 import type { Batch, Renderer, Vec3 } from "@crystal/renderer";
 import { type Memory, ResourceScope } from "@crystal/resources";
 import { lakes, type Wetland } from "./placement.ts";
+import { chimneys } from "./tufa.ts";
 import { waterGeometry } from "./water.ts";
 
+export { oasisColliders } from "./springs.ts";
 export { oasisSurfaceWGSL } from "./surface.ts";
 
 type Port = Pick<Renderer, "createMesh" | "createDynamicMesh" | "createMaterial">;
@@ -30,6 +32,7 @@ export function createOasis(renderer: Port, wetland: Wetland, _memory?: Memory) 
         castShadow: false,
       };
     });
+    const stacks = chimneys(renderer, scope, wetland);
     const batches: Batch[] = [];
     let active = true;
     scope.defer(() => {
@@ -51,7 +54,7 @@ export function createOasis(renderer: Port, wetland: Wetland, _memory?: Memory) 
         throw RangeError("Invalid Oasis frame");
       batches.length = 0;
       if (Math.hypot(eye[0] - 6630, eye[1] - 68, eye[2] - 11060) > 12900) return batches;
-      batches.push(...banks);
+      batches.push(...banks, ...stacks);
       for (const pool of pools) {
         pool.instances[0].roughness = Math.max(0.04, Math.min(1, wind));
         batches.push(pool);

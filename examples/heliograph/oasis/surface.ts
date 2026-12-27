@@ -1,6 +1,50 @@
 export const oasisSurfaceWGSL = /* wgsl */ `
 {
  let kind=materialVariant();
+ if(kind==2502u){
+    let a=f.world;
+    let up=saturate(s.normal.y);
+    let waterline=60.+16.*f.material.y;
+    let h=a.y-waterline;
+    let pixel=max(length(worldDx),length(worldDy));
+    let close=1.-smoothstep(.012,.136,pixel);
+    let middle=1.-smoothstep(.13,.76,pixel);
+    let normal=s.normal;
+    let blend=normal*normal;
+    let angle=blend*blend;
+    let weights=angle/dot(angle,vec3f(1.));
+    let p0=a.zy+vec2f(.24*a.y,.124*a.z);
+    let p1=a.xz+vec2f(.12*a.z,-.112*a.x);
+    let p2=a.xy+vec2f(-.221*a.y,.11*a.x);
+    let lift=worldNoise(a.xz*.067);
+    let rain=worldNoise(vec2f(a.x-.619*a.z,a.y)*vec2f(.321,.043)+lift);
+    let seam=worldNoise(vec2f(a.z+.417*a.x,a.y)*vec2f(.079,.27)+lift);
+    let strata=worldNoise(vec2f(a.x+a.z*.53,h)*vec2f(.035,.749)+.62*seam);
+    let shelf=worldNoise(p0*.173+1.84*rain);
+    let well=dot(weights,vec3f(worldNoise(p0*.741+1.37*seam),worldNoise(p1*.741+1.37*seam),worldNoise(p2*.741+1.37*seam)));
+    let vein=dot(weights,vec3f(worldNoise(p0*3.22+1.93*well),worldNoise(p1*3.22+1.93*well),worldNoise(p2*3.22+1.93*well)));
+    let layer=vec3f(worldNoise(p0*12.71+1.36*vein),worldNoise(p1*12.71+1.36*vein),worldNoise(p2*12.71+1.36*vein));
+    let grain=dot(weights,layer);
+    let pore=(vein-.5)*middle+.83*(grain-.5)*close;
+    let bands=.051*sin(h*2.743+1.24*seam+3.21*strata)+.076*strata;
+    let ash=.42*rain+.28*lift+.21*seam+.161*well+.189*pore;
+    let carbonate=smoothstep(.39,.919,ash+bands+.127*up);
+    let oxide=smoothstep(.401,.848,shelf*.49+.147*rain+.149*well+.35*f.material.x);
+    let rust=mix(vec3f(.173,.118,.092),vec3f(.365,.196,.114),oxide);
+    let stone=mix(rust,vec3f(.714,.612,.433),carbonate);
+    let tidal=h+.24*well+.19*rain+.083*pore;
+    let wet=1.-smoothstep(.25,1.41,tidal+1.12*(lift-.52));
+    let kelp=smoothstep(.428,.72,.62*rain+.23*lift+.28*well+.19*pore);
+    let marl=mix(stone,vec3f(.105,.149,.05),kelp*wet*.82);
+    let varnish=.77+.209*rain+.123*well+.329*pore+.147*strata;
+    let fissure=1.-smoothstep(.042,.298,.69*well+.31*vein+.22*(seam-.5));
+    let detail=vec3f(rain-.51,well-.49,shelf-.53)*.29+.416*close*(layer-.5)+.37*pore;
+    s.albedo=base*marl*varnish*(1.-.58*wet)*(1.-.53*fissure);
+    s.normal=unit(s.normal+detail-dot(s.normal,detail)*s.normal);
+    s.roughness=.79+.2*pore-.39*wet;
+    s.metallic=0.;
+    return s;
+ }
  if(kind==2501u){
    let salt=base.r;
    let smoothBank=smoothstep(.82,.99,uv.y);

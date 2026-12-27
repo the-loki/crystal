@@ -1,5 +1,6 @@
 import type { MeshData } from "@crystal/renderer";
 import { lakes, step, type Wetland } from "./placement.ts";
+import { springTint } from "./springs.ts";
 
 // Coordinates are positive integral metres inside this corner of the basin.
 const stride = 16384;
@@ -46,13 +47,32 @@ function surface(wetland: Wetland, index: number, tiles: Set<number>) {
   const lake = lakes[index],
     ground = wetland.terrain;
   const bank = new Set<number>();
+  const tint = springTint(index);
+  const [red, green, blue] = dye[index];
   const mesh = grid(tiles, (vertices, i, key) => {
     const x = key % stride,
       z = Math.floor(key / stride);
     const dx = (ground(x - step, z) - ground(x + step, z)) / (step * 2);
     const dz = (ground(x, z - step) - ground(x, z + step)) / (step * 2);
     const depth = Math.max(-12, lake.level - ground(x, z));
-    vertices.set([x, lake.level, z, 0, 1, 0, dx, dz, ...dye[index], (depth + 12) / 48], i);
+    const shade = tint(x, z);
+    vertices.set(
+      [
+        x,
+        lake.level,
+        z,
+        0,
+        1,
+        0,
+        dx,
+        dz,
+        red * shade,
+        green * shade,
+        blue * shade,
+        (depth + 12) / 48,
+      ],
+      i,
+    );
     if (depth > 0) return;
     for (let u = -3; u < 3; u++) for (let v = -3; v < 3; v++) bank.add(key + u * across + v * down);
   });
