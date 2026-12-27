@@ -1,9 +1,9 @@
 import type { Optional } from "@crystal/core";
 import { BudgetError, type Memory, type Reservation } from "@crystal/resources";
-import { decode, directory, type MeshReader } from "./archive.ts";
-import { ClusterHeap } from "./cluster-heap.ts";
-import { ClusterPlan } from "./cluster-plan.ts";
-import { littleEndian, type MeshManifest, type MeshPage } from "./format.ts";
+import { littleEndian, type MeshManifest, type MeshPage } from "../archive/format.ts";
+import { decode, directory, type MeshReader } from "../archive/mesh.ts";
+import { ClusterHeap } from "./heap.ts";
+import { ClusterPlan } from "./plan.ts";
 
 export interface ClusterCacheOptions {
   bytes: number;

@@ -1,7 +1,7 @@
-import { directory } from "./archive.ts";
-import { type Block, bounded, layout, limits } from "./block-codec.ts";
-import { validateDigest } from "./block-io.ts";
+import { type Block, bounded, layout, limits } from "./codec.ts";
 import type { MeshManifest } from "./format.ts";
+import { validateDigest } from "./io.ts";
+import { directory } from "./mesh.ts";
 
 interface RawPart {
   manifest: MeshManifest;

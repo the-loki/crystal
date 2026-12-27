@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { gridIndices, ringLayout, ringOrigin } from "../src/rings.ts";
+import { gridIndices, ringLayout, ringOrigin } from "../src/terrain/rings.ts";
 
 test("a full inner tile and hollow outer levels allocate exactly their covered area", () => {
   const grid = ringLayout({ segments: 32, levels: 3, spacing: 0.5 });

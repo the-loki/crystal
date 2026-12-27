@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { MeshPage } from "@crystal/streaming";
-import { buildDirectory, drawBytes, errorPixels } from "../src/cluster-table.ts";
+import { buildDirectory, drawBytes, errorPixels } from "../src/virtual/table.ts";
 
 function page(id: number, triangles: number, ...children: number[]): MeshPage {
   return {

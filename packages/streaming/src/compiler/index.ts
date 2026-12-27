@@ -1,5 +1,5 @@
 import type { MeshData } from "@crystal/renderer";
-import { littleEndian, type MeshManifest, type MeshPage, validateMesh } from "./format.ts";
+import { littleEndian, type MeshManifest, type MeshPage, validateMesh } from "../archive/format.ts";
 import { type Cut, type Seams, seamsOf, simplify } from "./simplify.ts";
 import { deviation } from "./surface.ts";
 import { weld } from "./weld.ts";

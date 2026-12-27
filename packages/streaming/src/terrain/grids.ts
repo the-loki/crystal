@@ -1,7 +1,7 @@
 import type { Renderer } from "@crystal/renderer";
 import type { Memory, ResourceScope } from "@crystal/resources";
 import type { TerrainField } from "./clipmap.ts";
-import { ringPipeline } from "./clipmap-kernel.ts";
+import { ringPipeline } from "./kernel.ts";
 import { gridIndices } from "./rings.ts";
 
 export type Builder = Pick<Renderer, "createDynamicMesh">;

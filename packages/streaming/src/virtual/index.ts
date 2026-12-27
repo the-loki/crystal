@@ -1,13 +1,13 @@
 import type { IndirectBindings, IndirectMesh } from "@crystal/renderer";
 import { type Memory, ResourceScope } from "@crystal/resources";
-import type { MeshReader } from "./archive.ts";
-import { bindDraw, type ClusterSettings, displays, type Tables } from "./cluster-draw.ts";
-import { samples } from "./cluster-feedback.ts";
-import { reserve } from "./cluster-gpu.ts";
-import { pullSources } from "./cluster-shaders.ts";
-import { buildDirectory, counters, errorPixels, pageWords } from "./cluster-table.ts";
-import type { MeshManifest } from "./format.ts";
+import type { MeshManifest } from "../archive/format.ts";
+import type { MeshReader } from "../archive/mesh.ts";
+import { bindDraw, type ClusterSettings, displays, type Tables } from "./draw.ts";
+import { samples } from "./feedback.ts";
+import { reserve } from "./gpu.ts";
 import { ClusterCache } from "./residency.ts";
+import { pullSources } from "./shaders.ts";
+import { buildDirectory, counters, errorPixels, pageWords } from "./table.ts";
 
 export type VirtualMeshOptions = Partial<ClusterSettings> & {
   bytes?: number;

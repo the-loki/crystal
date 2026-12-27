@@ -1,7 +1,7 @@
 import type { Optional } from "@crystal/core";
 import type { IndirectOcclusion } from "@crystal/renderer";
 import type { Memory, ResourceScope, Size } from "@crystal/resources";
-import { selectSource } from "./cluster-shaders.ts";
+import { selectSource } from "./shaders.ts";
 
 export function reserve(
   scope: ResourceScope,

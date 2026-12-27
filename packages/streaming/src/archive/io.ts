@@ -1,4 +1,4 @@
-import { bounded, type Digest } from "./block-codec.ts";
+import { bounded, type Digest } from "./codec.ts";
 
 export function validateDigest(ref: Digest, max: number) {
   bounded(ref.bytes, max);

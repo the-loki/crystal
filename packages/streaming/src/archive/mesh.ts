@@ -1,5 +1,8 @@
 import type { Optional } from "@crystal/core";
 import type { MeshData, Vec3 } from "@crystal/renderer";
+import { validate } from "../geometry/select.ts";
+import { GeometryStream, limits } from "../geometry/stream.ts";
+import type { Cluster, MeshFactory, StreamOptions } from "../geometry/types.ts";
 import {
   littleEndian,
   type MeshManifest,
@@ -7,9 +10,6 @@ import {
   type MeshRange,
   validateMesh,
 } from "./format.ts";
-import { validate } from "./select.ts";
-import { GeometryStream, limits } from "./stream.ts";
-import type { Cluster, MeshFactory, StreamOptions } from "./types.ts";
 
 export type MeshReader = (range: MeshRange, signal: AbortSignal) => Promise<Uint8Array>;
 

@@ -1,8 +1,8 @@
 import { onFrameAbort } from "@crystal/gpu";
 import type { Batch, DynamicMesh, Vec3 } from "@crystal/renderer";
 import { type Memory, ResourceScope } from "@crystal/resources";
+import { type Builder, model, terrainGrids } from "./grids.ts";
 import { type RingOptions, ringLayout, ringOrigin } from "./rings.ts";
-import { type Builder, model, terrainGrids } from "./terrain-grids.ts";
 
 export interface TerrainField {
   /** Lower and upper elevation in local metres. */

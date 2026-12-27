@@ -1,4 +1,4 @@
-import type { MeshPage } from "./format.ts";
+import type { MeshPage } from "../archive/format.ts";
 
 // A request id names the parent, never one half of a sibling pair.
 export class ClusterPlan {

@@ -2,8 +2,8 @@ import { onFrameAbort } from "@crystal/gpu";
 import type { Batch, DynamicMesh } from "@crystal/renderer";
 import { type Memory, ResourceScope } from "@crystal/resources";
 import type { TerrainField } from "./clipmap.ts";
+import { type Builder, model, terrainGrids } from "./grids.ts";
 import { ringLayout } from "./rings.ts";
-import { type Builder, model, terrainGrids } from "./terrain-grids.ts";
 
 export interface TerrainShadowOptions {
   field: TerrainField;

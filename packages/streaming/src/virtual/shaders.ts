@@ -1,5 +1,5 @@
 import { instanceWGSL } from "@crystal/renderer";
-import { counters, groupTriangles } from "./cluster-table.ts";
+import { counters, groupTriangles } from "./table.ts";
 
 export function selectSource(occlusion = "") {
   return (

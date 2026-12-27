@@ -1,8 +1,7 @@
-import { GeometryStream } from "./stream.ts";
-import { terrainPages, terrainSource } from "./terrain.ts";
-import type { MeshFactory, StreamOptions, Terrain } from "./types.ts";
+import { GeometryStream } from "./geometry/stream.ts";
+import { terrainPages, terrainSource } from "./geometry/terrain.ts";
+import type { MeshFactory, StreamOptions, Terrain } from "./geometry/types.ts";
 
-export { type MeshReader, openMesh } from "./archive.ts";
 export {
   type BlockOptions,
   type BlockPart,
@@ -11,9 +10,10 @@ export {
   openBlocks,
   type PackedBytes,
   withPackedBytes,
-} from "./blocks.ts";
-export { type CutOptions, openMeshCut } from "./cut.ts";
-export type { MeshManifest, MeshPage, MeshRange } from "./format.ts";
+} from "./archive/blocks.ts";
+export { type CutOptions, openMeshCut } from "./archive/cut.ts";
+export type { MeshManifest, MeshPage, MeshRange } from "./archive/format.ts";
+export { type MeshReader, openMesh } from "./archive/mesh.ts";
 export type {
   Cluster,
   GeometrySource,
@@ -21,7 +21,7 @@ export type {
   StreamOptions,
   Terrain,
   View,
-} from "./types.ts";
+} from "./geometry/types.ts";
 export { GeometryStream, terrainSource };
 
 export function createTerrain(renderer: MeshFactory, options: Terrain & StreamOptions) {

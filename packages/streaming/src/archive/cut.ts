@@ -1,7 +1,7 @@
 import type { Memory } from "@crystal/resources";
-import { decode, directory, type MeshReader } from "./archive.ts";
+import type { MeshFactory } from "../geometry/types.ts";
 import { littleEndian, type MeshManifest } from "./format.ts";
-import type { MeshFactory } from "./types.ts";
+import { decode, directory, type MeshReader } from "./mesh.ts";
 
 export interface CutOptions {
   /** Stop at this depth, or use all leaves when omitted. */

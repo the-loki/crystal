@@ -1,6 +1,6 @@
 import type { Optional } from "@crystal/core";
 import { onFrameAbort } from "@crystal/gpu";
-import { counters } from "./cluster-table.ts";
+import { counters } from "./table.ts";
 
 interface Pending {
   buffer: GPUBuffer;

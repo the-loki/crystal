@@ -1,4 +1,4 @@
-import type { MeshPage } from "./format.ts";
+import type { MeshPage } from "../archive/format.ts";
 
 export const groupTriangles = 128;
 export const pageWords = 12;

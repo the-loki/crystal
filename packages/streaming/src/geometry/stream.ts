@@ -1,7 +1,7 @@
 import type { Optional } from "@crystal/core";
 import type { Batch, MeshData, SurfaceKind } from "@crystal/renderer";
 import { BudgetError, type Memory, type Reservation } from "@crystal/resources";
-import { payload } from "./format.ts";
+import { payload } from "../archive/format.ts";
 import { placement } from "./placement.ts";
 import { type Resident, select, validate } from "./select.ts";
 import type {

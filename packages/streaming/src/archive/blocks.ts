@@ -1,11 +1,11 @@
 import type { Optional } from "@crystal/core";
 import { Memory, type Reservation } from "@crystal/resources";
-import type { MeshReader } from "./archive.ts";
-import { BlockCache } from "./block-cache.ts";
-import { bounded, type Digest, filename, limits, MiB, unpack } from "./block-codec.ts";
-import { type Chunk, type Location, parseDirectory } from "./block-directory.ts";
-import { download, expandedSize, inflate, validateDigest } from "./block-io.ts";
+import { BlockCache } from "./cache.ts";
+import { bounded, type Digest, filename, limits, MiB, unpack } from "./codec.ts";
+import { type Chunk, type Location, parseDirectory } from "./directory.ts";
 import { littleEndian, type MeshManifest } from "./format.ts";
+import { download, expandedSize, inflate, validateDigest } from "./io.ts";
+import type { MeshReader } from "./mesh.ts";
 
 export interface BlockSource extends Digest {
   readonly url: URL;

@@ -11,10 +11,10 @@ import { promisify } from "node:util";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { surface } from "@crystal/geometry";
 import { BudgetError, Memory } from "@crystal/resources";
+import { createPackedCache, openBlocks, withPackedBytes } from "@crystal/streaming";
 import { compileMesh } from "@crystal/streaming/compiler";
 import { parseGLB } from "../../gltf/src/index.ts";
 import { pack } from "../../gltf/test/fixture.ts";
-import { openBlocks } from "../src/blocks.ts";
 
 const command = fileURLToPath(new URL("../../../scripts/pack-geometry.mjs", import.meta.url));
 const options = { leafTriangles: 64, metric: "surface" as const };
@@ -460,8 +460,6 @@ test("Corrupt geometry references and gzip expansion overruns are rejected even 
   await assert.rejects(openBlocks(entry(), { memory }));
   assert.equal(memory.status().ram.used, 0);
 });
-
-import { createPackedCache, withPackedBytes } from "@crystal/streaming";
 
 test("A single packed terrain tile verifies integrity and reserves compressed and expanded bytes before transfer", async (t) => {
   const data = Buffer.from([11, 3, 47, 199, 21, 217, 9]);

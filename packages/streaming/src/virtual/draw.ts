@@ -1,8 +1,8 @@
 import type { Frame, IndirectBindings, IndirectDraw, IndirectOcclusion } from "@crystal/renderer";
 import { ResourceScope } from "@crystal/resources";
-import { ClusterFeedback } from "./cluster-feedback.ts";
-import { reserve, selectors } from "./cluster-gpu.ts";
-import { counters, drawBytes, groupTriangles } from "./cluster-table.ts";
+import { ClusterFeedback } from "./feedback.ts";
+import { reserve, selectors } from "./gpu.ts";
+import { counters, drawBytes, groupTriangles } from "./table.ts";
 
 export const displays = ["shaded", "pages", "meshlets", "residency"] as const;
 export interface ClusterSettings {

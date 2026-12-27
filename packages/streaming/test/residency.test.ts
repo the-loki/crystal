@@ -5,7 +5,7 @@ import { surface } from "@crystal/geometry";
 import { BudgetError, Memory } from "@crystal/resources";
 import type { MeshManifest, MeshRange } from "@crystal/streaming";
 import { compileMesh } from "@crystal/streaming/compiler";
-import { ClusterCache } from "../src/residency.ts";
+import { ClusterCache } from "../src/virtual/residency.ts";
 
 const pageSize = 156;
 

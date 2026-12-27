@@ -1,9 +1,9 @@
 import { operation, schema as s } from "@crystal/agent";
-import type { openBlocks } from "./blocks.ts";
-import type { TerrainClipmap } from "./clipmap.ts";
-import type { GeometryStream } from "./stream.ts";
-import type { TerrainShadows } from "./terrain-shadows.ts";
-import type { VirtualMesh } from "./virtual.ts";
+import type { openBlocks } from "./archive/blocks.ts";
+import type { GeometryStream } from "./geometry/stream.ts";
+import type { TerrainClipmap } from "./terrain/clipmap.ts";
+import type { TerrainShadows } from "./terrain/shadows.ts";
+import type { VirtualMesh } from "./virtual/index.ts";
 
 export function clipmapOperations(map: TerrainClipmap, prefix = "terrain") {
   return [
