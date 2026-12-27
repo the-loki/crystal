@@ -37,6 +37,7 @@ export const melt: Color = [0.217, 1, 0.765, 0.5];
 
 export type Tick = (time: number, active: number, craft: Vec3, darkness: number) => void;
 export interface Yard {
+  lamp(at: Vec3, color: Vec3, radius: number, phase?: number): void;
   animate(tick: Tick): void;
   heightAt: HeightAt;
   add(mesh: MeshData, models?: Float32Array[], variant?: number): Row;

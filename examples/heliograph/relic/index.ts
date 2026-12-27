@@ -7,9 +7,12 @@ import type { Row } from "../solar/frame.ts";
 import { headworks } from "./crown.ts";
 import { draft } from "./draft.ts";
 import { hall } from "./hall.ts";
+import { fixture, localLights } from "./lamps.ts";
+import { ledger } from "./ledger.ts";
 import { braces, skyline } from "./lift.ts";
 import { pressure } from "./pump.ts";
 import { quench } from "./quench.ts";
+import { sluice } from "./sluice.ts";
 import { transit } from "./transfer.ts";
 import { terraces } from "./ward.ts";
 import { gear } from "./winch.ts";
@@ -26,7 +29,9 @@ function load(renderer: Factory, heightAt: HeightAt, make: (yard: Yard) => void)
     const paints = new Map<number, Material>();
     const rows: Row[] = [];
     const ticks: Tick[] = [];
+    const fixtures: ReturnType<typeof fixture>[] = [];
     make({
+      lamp: (...args) => fixtures.push(fixture(...args)),
       animate: (tick) => ticks.push(tick),
       heightAt,
       add(data, models = [model()], variant = 2100) {
@@ -46,7 +51,7 @@ function load(renderer: Factory, heightAt: HeightAt, make: (yard: Yard) => void)
         return row;
       },
     });
-    return { rows, ticks };
+    return { rows, ticks, fixtures };
   });
 }
 const center = world(0, 420, 0);
@@ -61,6 +66,8 @@ export function createRelic(renderer: Factory, heightAt: HeightAt) {
     layer(7590, pressure),
     layer(5540, draft),
     layer(3780, transit),
+    layer(6950, ledger),
+    layer(4130, sluice),
     layer(3800, hall),
     layer(6180, braces),
     layer(7900, gear),
@@ -68,6 +75,7 @@ export function createRelic(renderer: Factory, heightAt: HeightAt) {
     layer(4030, terraces),
   ];
   const rows: Row[] = [];
+  const lamps = localLights();
   let closed = false;
   function release() {
     for (const level of levels) {
@@ -75,6 +83,7 @@ export function createRelic(renderer: Factory, heightAt: HeightAt) {
       level.resident = undefined;
     }
     rows.length = 0;
+    lamps.clear();
   }
   function update(
     eye: Vec3,
@@ -93,11 +102,13 @@ export function createRelic(renderer: Factory, heightAt: HeightAt) {
       throw RangeError("Invalid relic view");
     const range = Math.hypot(eye[0] - center[0], eye[1] - center[1], eye[2] - center[2]);
     rows.length = 0;
+    lamps.clear();
     try {
       for (const level of levels) {
         if (range < level.range) {
           level.resident ??= load(renderer, heightAt, level.make);
           for (const tick of level.resident.ticks) tick(time, active, craft, darkness);
+          lamps.collect(level.resident.fixtures, eye);
           rows.push(...level.resident.rows);
         } else if (level.resident && range > level.range + 480) {
           level.resident.destroy();
@@ -108,11 +119,12 @@ export function createRelic(renderer: Factory, heightAt: HeightAt) {
       release();
       throw error;
     }
+    lamps.expose(time, active, darkness);
     return rows;
   }
   return {
     update,
-    lights: () => [],
+    lights: lamps.read,
     destroy() {
       release();
       closed = true;

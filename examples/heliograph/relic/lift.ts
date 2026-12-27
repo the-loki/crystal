@@ -1,8 +1,10 @@
 import type { Color, Vec3 } from "@crystal/geometry";
 import type { Collider, HeightAt } from "../flight/terrain.ts";
 import { crown, shoulderHulls } from "./crown.ts";
+import { signs } from "./ledger.ts";
 import { plantHulls, switchyard } from "./pump.ts";
 import { coolerHulls } from "./quench.ts";
+import { race } from "./sluice.ts";
 import { embankment, inclineHulls, transfer } from "./transfer.ts";
 import { cisternHulls, settlement } from "./ward.ts";
 import { winchHulls } from "./winch.ts";
@@ -71,6 +73,8 @@ function works(heightAt: HeightAt) {
   hoist(add);
   crown(add);
   intake(add);
+  race(add);
+  signs(add);
   settlement(heightAt, add);
   transfer(heightAt, add);
   switchyard(add);

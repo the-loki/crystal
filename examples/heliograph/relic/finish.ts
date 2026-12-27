@@ -85,6 +85,17 @@ if(materialVariant()>=2100u&&materialVariant()<2200u){
    s.albedo*=1.-.77*smoke;
    s.occlusion*=.921-.21*spall;
  }
+ // Pale tidemarks and oxides follow one old reservoir level through the gate.
+ if(f.world.y<112.&&tag>6.&&abs(at.y-73.)<221.&&abs(at.x-58.)<273.){
+   let edge=f.world.y-87.2-1.12*broad-.55*salt-.11*grain;
+   let below=1.-smoothstep(-.61,.31,edge);
+   let chalk=(1.-smoothstep(.46,2.5+w,abs(edge)))*(.64+.51*drip-.22*salt);
+   let bloom=smoothstep(.52,.87,.42*crust+.32*drip+.35*grain+.367*broad)*below;
+   s.albedo=mix(s.albedo,s.albedo*vec3f(.51,.73,.55),below);
+   s.albedo=mix(s.albedo,vec3f(.136,.173,.084)*(.38+.42*salt),bloom*.65);
+   s.albedo+=vec3f(.331,.287,.179)*chalk;
+   s.roughness=max(s.roughness,.657+.16*below);
+ }
  let water=1.-smoothstep(1.34,9.1,f.world.y-1.21*salt);
  s.albedo=mix(s.albedo,s.albedo*vec3f(.293,.43,.32),water);
  s.roughness*=1.-.468*water;
@@ -94,6 +105,12 @@ if(materialVariant()>=2100u&&materialVariant()<2200u){
  let axisB=unit(cross(s.normal,along));
  let chip=.142*grain+.087*pit;
  s.normal=unit(s.normal+along*(chip+raised)+axisB*(.21*pit-.054*grain+.33*raised));
+ if(tag==3.){
+   let chip=smoothstep(.552,.775,.35*salt+.37*crust+.27*stain+.153*grain+.13*pit);
+   s.albedo=mix(s.albedo*1.32,vec3f(.161,.068,.023),chip);
+   s.metallic=.23;
+   s.emission=f.color.rgb*f.material.z*(1.-.65*chip);
+ }
  if(tag==4.){
    let ridge=sin(q.x*15.71)*detail;
    s.albedo*=.59+.22*ridge+.38*salt-.11*drip;
@@ -126,7 +143,7 @@ if(materialVariant()>=2100u&&materialVariant()<2200u){
    s.emission=vec3f(.87,.36,.178)*(.009+.02*lamp)*(1.-missing);
  }
  if(tag==5.){
-   s.emission=f.color.rgb*4.;
+   s.emission=f.color.rgb*select(4.,.37+5.32*f.material.z,materialVariant()==2107u);
  }
  return s;
 }
