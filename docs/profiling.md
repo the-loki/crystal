@@ -9,6 +9,7 @@ pnpm bench:examples saltline --profile native
 pnpm bench:examples veilward --profile quality
 pnpm bench:examples heliograph --profile native
 pnpm bench:examples heliograph --profile native --start-tick 19760 --passes
+pnpm bench:examples heliograph --profile quality --gpu-slots 3
 ```
 
 两个配置都用 2560×1440 画布。原生档按画布尺寸渲染，质量档先渲染 1707×960 再通过[时域超分](tsr.md)重建。指定配置但省略名称会依次测《风切海岸》《雨幕遗庭》和《日冕荒原》。不传 `--profile` 时，原有单场景和全套命令继续使用 1440×900，这三款游戏也会进入实际比赛、战斗和飞行。
@@ -27,6 +28,8 @@ pnpm bench:examples heliograph --profile native --start-tick 19760 --passes
 每栏时间分别计算 P50 和 P95，按最近秩取样，单位毫秒。`systemsMs` 包括等待物理 Worker，`cpuEncodeMs` 统计绘制插件在 CPU 上编码的时间，`gpuMs` 统计当前编码器首尾时间戳之间的 GPU 时间。只使用 `gpuSamples.ready` 中有效的 GPU 样本，缺少时间戳时返回 `null`。各栏可能重叠，且未覆盖浏览器合成和屏幕呈现。不能用各栏之和或任一栏的倒数推算实际帧率。
 
 `ram` 和 `vram` 以字节报告[资源账本](resources.md)登记的载荷。最小值和最大值来自测量区间每帧结束时，`peak` 还包括加载、定位和预热。预算见 `budget`。浏览器进程、驱动和未登记的资源另计。
+
+性能脚本默认允许 16 个[异步 GPU 读回槽](engine.md#按帧检查性能)，日常调试默认 3 个。`--gpu-slots` 可指定 1 至 32，结果中 `gpuSlots` 给出实际生效的上限，0 表示本次未能启用 GPU 计时。槽位按需分配，16 个全用时登记 48.75 KiB 显存和 16.25 KiB RAM。增加上限能容纳更多尚未返还的时间戳。没有空槽的帧仍会继续绘制，计为 `busy`。对照测试时同时核对 `gpuSamples`，避免把样本数量的变化当成渲染加速。
 
 ### 定位单段瓶颈
 

@@ -30,7 +30,7 @@ export function replayStart(tape, geometryScene, startTick) {
 
 export function options(args, available = scenes()) {
   const {
-    values: { profile: resolution, geometry, "start-tick": start, passes },
+    values: { profile: resolution, geometry, "start-tick": start, "gpu-slots": slots, passes },
     positionals,
   } = parseArgs({
     args,
@@ -39,6 +39,7 @@ export function options(args, available = scenes()) {
       profile: { type: "string" },
       geometry: { type: "string" },
       "start-tick": { type: "string" },
+      "gpu-slots": { type: "string" },
       passes: { type: "boolean" },
     },
   });
@@ -55,6 +56,11 @@ export function options(args, available = scenes()) {
     );
   const settings = geometry ? { names, geometry } : { names };
   if (passes) settings.passes = true;
+  if (slots !== undefined) {
+    if (!/^\d+$/.test(slots) || Number(slots) < 1 || Number(slots) > 32)
+      throw Error("Expected --gpu-slots from 1 to 32");
+    settings.gpuSlots = Number(slots);
+  }
   if (start !== undefined) {
     const tick = Number(start);
     if (
@@ -193,7 +199,17 @@ export function workload(name, start, end) {
 }
 
 // Only the public operation connection is accessible to the workload.
-async function exercise({ name, tower, frames, warmup, tape, startTick, geometry, passes }) {
+async function exercise({
+  name,
+  tower,
+  frames,
+  warmup,
+  tape,
+  startTick,
+  geometry,
+  passes,
+  gpuSlots,
+}) {
   const invoke = async (id, args = {}) => {
     const result = await window.crystal.invoke(id, args);
     if (!result.ok) throw Error(`${id} ${result.error.code}`);
@@ -239,7 +255,12 @@ async function exercise({ name, tower, frames, warmup, tape, startTick, geometry
     await invoke("garden.focus", { site: 0 });
     await invoke("game.step", { count: 120 });
   }
-  await invoke("trace.configure", { enabled: true, gpu: true, capacity: frames });
+  const timing = await invoke("trace.configure", {
+    enabled: true,
+    gpu: true,
+    capacity: frames,
+    gpuSlots,
+  });
   let start, initial;
   for (let i = 0; i < warmup + frames; i++) {
     // Give the new view time to request deeper cuts, then leave the remaining warmup uninterrupted.
@@ -283,7 +304,19 @@ async function exercise({ name, tower, frames, warmup, tape, startTick, geometry
     }
   }
   await invoke("trace.configure", { enabled: false });
-  return { rows, playback, gpu, memory, lastError, visible, occluded, triangles, initial, final };
+  return {
+    rows,
+    playback,
+    gpu,
+    gpuSlots: timing.gpuSlots,
+    memory,
+    lastError,
+    visible,
+    occluded,
+    triangles,
+    initial,
+    final,
+  };
 }
 
 async function recording(name, geometry, startTick) {
@@ -297,7 +330,7 @@ async function profile(
   context,
   origin,
   { name, tower = false, option = "", geometry },
-  { viewport, resolution, passes },
+  { viewport, resolution, passes, gpuSlots = 16 },
   source,
 ) {
   const page = await context.newPage();
@@ -312,7 +345,7 @@ async function profile(
     if (geometry && geometry !== "default") url.searchParams.set("geometry", geometry);
     await page.goto(url.href, { waitUntil: "networkidle" });
     await page.waitForFunction(() => document.documentElement.dataset.ready === "true");
-    const params = { name, tower, frames, warmup, geometry, passes, ...source };
+    const params = { name, tower, frames, warmup, geometry, passes, gpuSlots, ...source };
     const { rows, gpu, memory, lastError, playback, initial, final, ...scene } =
       await page.evaluate(exercise, params);
     const { width, height, adapter, architecture, issues, lost } = gpu;

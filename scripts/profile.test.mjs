@@ -130,6 +130,15 @@ test("The replay window follows tape length and excludes startup and settlement"
   assert.throws(() => replayStart({ hz: 120, endTick: 2855 }));
 });
 
+test("The profiling slot override is bounded and independent of resolution", () => {
+  const parse = (slots) => options(["heliograph", "--gpu-slots", slots], ["heliograph"]);
+  for (const size of [1, 3, 16, 32])
+    assert.deepEqual(parse(String(size)), { names: ["heliograph"], gpuSlots: size });
+  for (const size of ["", "0", "1.5", "33", "1e1", " 3", "0x10"])
+    assert.throws(() => parse(size), /gpu-slots/);
+  assert.equal(options(["heliograph", "--gpu-slots=3", "--profile", "native"]).gpuSlots, 3);
+});
+
 test("Geometry comparisons run only replayable games with the selected profile", () => {
   const scenes = ["heliograph", "momiji", "saltline", "veilward"];
   const parse = (...args) => options(args, scenes);

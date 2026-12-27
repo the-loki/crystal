@@ -353,6 +353,9 @@ export async function checkTraceRetention() {
       { every: 0 },
       { every: 1.5 },
       { every: 601 },
+      { gpuSlots: 0 },
+      { gpuSlots: 1.1 },
+      { gpuSlots: 33 },
     ]) {
       const reply = await agent.invoke("trace.configure", { enabled: true, ...args });
       expect(
@@ -1026,6 +1029,35 @@ export async function checkTimestampTrace() {
     await engine.dispose();
   }
   expect(!engine.resources.status().count, "Pending queries outlived the engine");
+}
+
+export async function checkTimestampSlots() {
+  const engine = await createEngine(new OffscreenCanvas(4, 4), { gpuTiming: true });
+  const call = requests(engine.connect(["debug"]));
+  const configure = (options = {}) =>
+    call<TracePage>("trace.configure", { enabled: true, gpu: true, ...options });
+  try {
+    const wide = await configure({ gpuSlots: 32, capacity: 1 });
+    if (wide.gpu !== "available") {
+      expect(wide.gpuSlots === 0, "Unavailable timestamps reported an active pool");
+      return;
+    }
+    expect(wide.gpuSlots === 32 && !engine.resources.status().count, "Eager timestamp allocation");
+    await engine.render();
+    await configure({ gpuSlots: 1, capacity: 120 });
+    await engine.surface.device.queue.onSubmittedWorkDone();
+    const page = await call<TracePage>("trace.frames");
+    expect(page.capacity === 120 && page.gpuSlots === 1, "Readback limit changed trace retention");
+    expect(!page.count && !engine.resources.status().count, "Retained an obsolete timestamp pool");
+    await engine.render();
+    await engine.surface.device.queue.onSubmittedWorkDone();
+    expect(engine.resources.status().count === 1, "Missing single-slot pool");
+    expect((await configure()).gpuSlots === 3, "Retained a custom timestamp limit");
+    expect(!engine.resources.status().count, "Previous pool survived reset");
+    expect((await configure({ gpu: false })).gpuSlots === 0, "GPU timing stayed active");
+  } finally {
+    await engine.dispose();
+  }
 }
 
 export async function checkTimestampFallbacks() {
