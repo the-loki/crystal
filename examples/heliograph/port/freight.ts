@@ -36,11 +36,11 @@ export function container() {
   d.block([0, 1.299, 0], [2.309, 2.452, 5.877], paint);
   for (const s of signs) {
     for (const h of [0.102, 2.492]) {
-      d.block([1.159 * s, h, 0], [0.113, 0.191, 6.027], paint);
-      d.block([0, h, 2.944 * s], [2.427, 0.191, 0.142], paint);
+      d.block([1.159 * s, h, 0], [0.113, 0.142, 5.756], paint);
+      d.block([0, h, 2.944 * s], [2.1, 0.161, 0.142], paint);
     }
     for (const side of signs) {
-      d.block([1.144 * s, 1.291, side * 2.941], [0.151, 2.583, 0.161], paint);
+      d.block([1.144 * s, 1.291, side * 2.941], [0.151, 2.295, 0.161], paint);
       d.block([0.55 * s, 1.314, side * 2.953], [1.059, 2.12, 0.047], steel);
       for (const u of [0.161, 0.936]) {
         d.block([u * s, 1.293, side * 2.996], [0.03, 2.331, 0.052], iron);
@@ -48,7 +48,7 @@ export function container() {
           d.block([u * s, h, side * 3.016], [0.163, 0.071, 0.053], ivory);
       }
       for (const h of [0.089, 2.496]) {
-        d.block([1.126 * s, h, side * 2.946], [0.193, 0.178, 0.186], iron);
+        d.block([1.126 * s, h, side * 2.946], [0.219, 0.178, 0.186], iron);
         d.block([1.132 * s, h, side * 3.047], [0.081, 0.059, 0.029], coal);
       }
     }

@@ -15,7 +15,7 @@ function flightPanel() {
   f.add(outer.finish(), [0, 0, 0.021]);
   const inner = new Frame();
   housing(inner, 0.366, 0.137, 0.022, 0.024, carbon);
-  f.add(inner.finish(), [0, 0, 0.036]);
+  f.add(inner.finish(), [0, 0, 0.033]);
   edging(f);
   return f.finish();
 }
@@ -45,30 +45,33 @@ export function coaming() {
   numberPlate(f);
   consoles(f);
   computer(f);
-  for (const side of sides) {
-    flank(f, wing(side), side);
-    f.pipe(
-      [
-        [0, -0.376, -1.171],
-        [side * 0.35, -0.376, -1.163],
-        [side * 0.558, -0.368, -1.076],
-        [side * 0.938, -0.394, -0.841],
-      ],
-      0.032,
-      carbon,
-      12,
-    );
-    f.pipe(
-      [
-        [0, -0.369, -1.111],
-        [side * 0.342, -0.369, -1.111],
-        [side * 0.56, -0.382, -1.024],
-        [side * 0.934, -0.394, -0.808],
-      ],
-      0.008,
-      porcelain,
-      10,
-    );
-  }
+  for (const side of sides) flank(f, wing(side), side);
+  f.pipe(
+    [
+      [-0.938, -0.394, -0.841],
+      [-0.558, -0.368, -1.076],
+      [-0.35, -0.376, -1.163],
+      [0, -0.376, -1.171],
+      [0.35, -0.376, -1.163],
+      [0.558, -0.368, -1.076],
+      [0.938, -0.394, -0.841],
+    ],
+    0.032,
+    carbon,
+    12,
+  );
+  f.pipe(
+    [
+      [-0.934, -0.394, -0.808],
+      [-0.56, -0.382, -1.024],
+      [-0.342, -0.369, -1.111],
+      [0.342, -0.369, -1.111],
+      [0.56, -0.382, -1.024],
+      [0.934, -0.394, -0.808],
+    ],
+    0.008,
+    porcelain,
+    10,
+  );
   return f.finish();
 }

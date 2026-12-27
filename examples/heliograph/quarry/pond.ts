@@ -46,7 +46,7 @@ function bank() {
   for (const [x, z, w, h] of ponds) {
     for (const e of sides) {
       d.block([x, 3.11, z + e * (h * 0.5 - 10.61)], [w, 8.84, 21.31], concrete);
-      d.block([x + e * (w * 0.5 - 10.72), 3, z], [21.44, 8.91, h - 41.13], concrete);
+      d.block([x + e * (w * 0.5 - 10.72), 3, z], [21.44, 8.91, h - 42.53], concrete);
       d.block([x, 7.47, z + e * (h * 0.5 - 10.61)], [w - 1.74, 0.61, 14.84], ash);
       d.block([x + e * (w * 0.5 - 10.72), 7.42, z], [15.18, 0.59, h - 26.64], ash);
       d.block([x, 7.86, z + e * (h * 0.5 - 16.8)], [w - 24.4, 0.92, 0.95], chalk);

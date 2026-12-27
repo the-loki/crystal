@@ -20,7 +20,7 @@ const pavement = [0.067, 0.063, 0.059, 14 / 16] as const;
 function tiles() {
   const d = new Draft();
   d.block([-27, -0.54, -82], [1922, 1.28, 621], concrete);
-  d.block([-1107, -0.51, -195], [238.1, 1.22, 559], concrete);
+  d.block([-1107, -0.51, -195], [238, 1.22, 559], concrete);
   d.block([-84, -0.273, 0], [2011, 0.993, 34.64], pavement);
   for (const [x, z, length] of streets) {
     d.block([x, -0.37, z - avenue], [18, 1.11, length], pavement);
@@ -49,7 +49,7 @@ function pylon() {
   d.drum([0, 3.61, 0], 0.49, 2.49, ochre, 8);
   d.beam([0, 20.55, 0], [0, 22.89, 5.69], 0.42, iron);
   d.block([0, 22.94, 5.77], [2.46, 0.924, 3.03], ash);
-  d.block([0, 22.38, 5.91], [2.19, 0.31, 2.75], cold);
+  d.block([0, 22.38, 5.91], [2.19, 0.31, 2.61], cold);
   d.block([0, 20.53, -0.47], [0.94, 1.27, 1.03], amber);
   return d.mesh();
 }

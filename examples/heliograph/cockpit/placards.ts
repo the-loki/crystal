@@ -52,6 +52,6 @@ export function numberPlate(frame: Frame) {
   f.add(mark("HR-07", 0.016), [-0.075, 0, 0.004]);
   f.add(mark("HELIOGRAPH", 0.013), [0.044, 0, 0.004]);
   for (const i of [-1, 1]) stud(f, 0.126 * i, 0, 0.005, 0.006);
-  f.block([-0.021, 0, 0.003], [0.006, 0.021, 0.006], gasket);
+  f.block([-0.021, 0, 0.003], [0.006, 0.021, 0.01], gasket);
   frame.add(f.finish(), [0, -0.349, -1.077], [-0.166, 0, 0]);
 }

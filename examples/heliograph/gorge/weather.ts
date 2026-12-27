@@ -46,7 +46,7 @@ function plinth(f: Frame) {
     ],
     concrete,
   );
-  f.block([-17, 359, 0], [112, 5, 101], iron);
+  f.block([-17, 359, 0], [112, 5, 102], iron);
   f.block([-23, 364, 0], [91, 9, 91], marine);
   f.drum([0, 368, 0], 35, 9, steel, 34, 12);
   f.drum([0, 370, 0], 35, 2.3, signal, 35, 12);
@@ -92,7 +92,7 @@ function cabinet(f: Frame) {
       [439, 0, 0, 26, 21],
       [451, 0, 0, 35, 24],
       [467, 0, 0, 37, 28],
-      [477, 0, 0, 43, 36],
+      [475, 0, 0, 43, 36],
     ],
     iron,
     0.53,
@@ -153,9 +153,9 @@ function cabinet(f: Frame) {
 
 function connector(f: Frame) {
   f.block([0, 453, 80], [15.1, 6.2, 92], iron);
-  f.block([0, 460, 80], [12.4, 8.7, 92], windowpane);
-  f.block([0, 464.3, 80], [14.7, 3.16, 92], enamel);
-  f.block([0, 465.74, 80], [15.1, 1.72, 92], ivory);
+  f.block([0, 460, 80], [12.4, 8.7, 91], windowpane);
+  f.block([0, 464.3, 80], [14.7, 3.16, 93], enamel);
+  f.block([0, 465.74, 80], [15.1, 1.72, 94], ivory);
   for (const k of sides) {
     f.block([k * 7.1, 454, 80], [1.71, 2.21, 91], orange);
     for (let j = 0; j < 10; j++) {
@@ -163,7 +163,7 @@ function connector(f: Frame) {
       f.beam([k * 7, 455, z], [k * 7, 464, z + 5.84], 1.31, 1.49, steel);
     }
     f.beam([k * 6.81, 454, 76], [k * 6.81, 425, 119], 3.11, 4.11, iron);
-    f.beam([k * 6.81, 454, 80], [k * 6.81, 429, 31], 3.11, 4.11, steel);
+    f.beam([k * 6.81, 454, 80], [k * 6.81, 429, 31], 2.7, 4.11, steel);
   }
 }
 

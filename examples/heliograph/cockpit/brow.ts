@@ -34,7 +34,7 @@ export function forehead(frame: Frame, arch: (t: number, z: number, offset?: num
       arch(s * (0.331 + 0.037 * i), -1.027, 0.026),
     );
     frame.pipe(cable, 0.007, basalt, 6);
-    const secondary = cable.map(([x, y, z]): Vec3 => [x, y + 0.003, z + 0.009]);
+    const secondary = cable.map(([x, y, z]): Vec3 => [x, y + 0.003, z + 0.014]);
     frame.pipe(secondary, 0.0034, porcelain, 6);
   }
   const f = new Frame();

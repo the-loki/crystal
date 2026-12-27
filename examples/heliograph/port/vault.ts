@@ -37,7 +37,7 @@ export function skin() {
   const d = new Frame();
   for (const left of [-26.891, 3.191]) {
     const right = left < 0 ? -3.191 : 26.891;
-    arch(d, left, right, 54, 52.814, -0.794, -0.261, iron);
+    arch(d, left, right, 54, 52.814, -0.794, -0.3, iron);
     for (let j = 0; j < 8; j++) {
       const z = 31.043 + j * 6.539;
       arch(d, left, right, z, 6.45, -0.3, 0.19, j === 0 || j === 7 ? ivory : pavement);
@@ -75,7 +75,7 @@ function crossbeam(d: Frame, z: number) {
     d.beam(
       [x, crown(x) - (sign ? 1.52 : 3.088), z],
       [next, crown(next) - (sign ? 3.088 : 1.52), z],
-      0.098,
+      sign ? 0.126 : 0.094,
       0.137,
       steel,
     );

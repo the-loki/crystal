@@ -21,7 +21,7 @@ const z = 1.716;
 function guides() {
   const d = new Frame();
   d.block([0, -0.027, 0], [4.984, 0.127, 1.842], iron, 0.047);
-  d.block([0, 0.037, 0], [4.811, 0.012, 1.361], coal);
+  d.block([0, 0.031, 0], [4.811, 0.026, 1.361], coal);
   for (const s of signs) {
     d.block([0, 0.059, 0.846 * s], [4.46, 0.103, 0.077], steel);
     d.block([0, 0.049, 0.573 * s], [4.74, 0.071, 0.147], steel);
@@ -71,8 +71,8 @@ function slide() {
 function upper() {
   const d = new Frame();
   d.block([0.741, 0, 0], [1.366, 0.268, 0.401], iron, 0.097);
-  d.drum([0, 0, 0], 0.298, 0.69, coal, 0.298, 24, axial);
-  d.drum([reach, 0, 0], 0.261, 0.491, steel, 0.261, 24, axial);
+  d.drum([0, 0, 0], 0.298, 0.733, coal, 0.298, 24, axial);
+  d.drum([reach, 0, 0], 0.249, 0.491, steel, 0.249, 24, axial);
   for (const s of signs) {
     d.drum([reach, 0, s * 0.327], 0.263, 0.18, orange, 0.263, 24, axial);
     d.drum([reach, 0, s * 0.425], 0.186, 0.043, iron, 0.186, 21, axial);
@@ -147,7 +147,7 @@ function receiver() {
   d.drum([0.467, 0, 0], 0.107, 0.025, frost, 0.107, 21, across);
   for (const s of signs) {
     d.block([0.189, s * 0.184, 0], [0.36, 0.041, 0.29], steel);
-    d.block([0.197, s * 0.19, 0.068], [0.117, 0.034, 0.119], amber);
+    d.block([0.197, s * 0.206, 0.068], [0.117, 0.034, 0.119], amber);
   }
   return d.finish();
 }

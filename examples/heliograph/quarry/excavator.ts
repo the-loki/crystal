@@ -29,7 +29,7 @@ function chassis(d: Draft) {
   d.block([-6, 49.5, 0], [102, 5.7, 78], chalk);
   for (const e of sides) {
     d.block([-18, 42.2, e * 35.68], [52, 7.43, 2.18], glass);
-    d.block([31, 43, e * 37.32], [17, 12.7, 4.71], warning);
+    d.block([31, 43, e * 37.32], [17, 12.4, 4.71], warning);
   }
 }
 function structure() {
@@ -98,7 +98,7 @@ function bracing() {
     }
     d.block([-158, 67, s * 26.62], [26, 14.2, 1.87], warning);
     d.block([-42, 59, s * 28.27], [26, 12.27, 10], ochre);
-    d.block([-42, 65, s * 29.27], [28, 3.29, 12], iron);
+    d.block([-42, 65, s * 29.27], [28, 3.29, 12.68], iron);
     d.block([-42, 61.32, s * 33.5], [23.65, 3.36, 1.34], glass);
     d.beam([14.71, 151, s * 20], [19.52, 129, -s * 22.43], 2.4, red);
     d.beam([-87.17, 119, s * 16.54], [-97.47, 105, -s * 17.56], 2.26, red);

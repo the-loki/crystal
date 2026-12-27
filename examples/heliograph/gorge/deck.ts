@@ -18,13 +18,13 @@ export function crossing(yard: Yard) {
   const f = new Frame(),
     h = roadHeight;
   f.block([0, h - 2.7, 0], [2 * halfDeck, 4, 48], concrete);
-  f.block([0, h - 0.37, 0], [2 * halfDeck, 0.74, 46.54], road);
+  f.block([0, h - 0.37, 0], [2 * halfDeck - 1, 0.74, 46.54], road);
   f.block([0, h - 29, 0], [2 * halfDeck, 4, 41], steel);
   for (const side of sides) {
-    f.block([0, h - 5, side * 23.4], [2 * halfDeck, 5, 4.82], enamel);
-    f.block([0, h - 29, side * 21], [2 * halfDeck, 6, 4.4], enamel);
-    f.block([0, h - 0.55, side * 23.69], [2 * halfDeck, 1.89, 1.98], ivory);
-    f.block([0, h - 32, side * 8], [2 * halfDeck, 2.7, 3.4], iron);
+    f.block([0, h - 5, side * 23.4], [2 * halfDeck - 2, 5, 4.82], enamel);
+    f.block([0, h - 29, side * 21], [2 * halfDeck - 2, 6, 4.4], enamel);
+    f.block([0, h - 0.55, side * 23.69], [2 * halfDeck - 1.5, 1.89, 1.98], ivory);
+    f.block([0, h - 32, side * 8], [2 * halfDeck - 1, 2.7, 3.4], iron);
   }
   yard.add(f.finish());
   const truss = new Frame();

@@ -101,7 +101,7 @@ function chassis() {
     f.block([0, -0.67, z], [43, 0.62, 0.57], steel);
   }
   for (let i = -3; i <= 3; i++) {
-    f.block([i * 6.62, -0.65, 0], [0.47, 0.69, 24], iron);
+    f.block([i * 6.62, -0.65, 0], [0.47, 0.69, 23.6], iron);
     for (const sign of [-1, 1])
       f.beam([i * 6.62, -0.71, sign * 10], [0, -1.84, sign * 2], 0.27, 0.38, steel);
   }

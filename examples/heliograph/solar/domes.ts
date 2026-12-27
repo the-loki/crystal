@@ -119,7 +119,7 @@ function deck() {
   }
   f.block([0, 5, 0], [39, 15, 41], coal);
   for (const s of [-1, 1]) {
-    f.block([s * 17, 14, 0], [4, 28, 24], iron);
+    f.block([s * 17, 14, 0], [3.6, 28, 24], iron);
     f.drum([s * 17, 25, 0], 10, 4, steel, 10, 24, across);
     f.drum([s * 19, 25, 0], 8, 2, orange, 8, 24, across);
   }
@@ -127,7 +127,7 @@ function deck() {
 }
 function objective() {
   const f = new Frame();
-  f.drum([0, 0, -55], 12, 104, iron, 13, 32, axial);
+  f.drum([0, 0, -54], 12, 102, iron, 13, 32, axial);
   f.drum([0, 0, -24], 14.67, 44, ceramic, 14.31, 32, axial);
   for (const z of [-43, -36, -24, -12, -2]) {
     f.drum([0, 0, z], 15.2, 3.74, z === -12 ? orange : iron, 15.2, 32, axial);

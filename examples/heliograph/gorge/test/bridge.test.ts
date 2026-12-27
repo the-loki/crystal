@@ -1,5 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
+import { assertDistinctFaces } from "../../test/faces.ts";
 import { eye, heightAt, inspect } from "./field.ts";
 
 test("A suspended high crossing spans all three arms without narrowing the river", () => {
@@ -171,4 +172,14 @@ test("The surveyed crossing stays within its mesh budget and gives a repeatable 
   assert.ok(far.size < near.size && near.size <= 40);
   assert.deepEqual(far.m, near.m);
   span.destroy();
+});
+
+test("Bridge bearings, suspension sockets and station panels have distinct depths", () => {
+  const { build, meshes } = inspect();
+  const span = build();
+  try {
+    for (const data of meshes.values()) assertDistinctFaces(data);
+  } finally {
+    span.destroy();
+  }
 });

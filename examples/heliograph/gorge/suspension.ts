@@ -36,7 +36,7 @@ function anchor(f: Frame, x: number, side: number, sign: number) {
     ],
     concrete,
   );
-  f.block([x, 480, z], [64, 7, 25], iron, 0.83);
+  f.block([x, 480, z], [60, 7, 25], iron, 0.83);
   f.beam([x - 20 * sign, 504, z], [x + 6 * sign, 475, z], 17, 18, enamel);
   for (let j = 0; j < 3; j++)
     f.beam(
@@ -72,7 +72,7 @@ function saddleBand() {
 function socket() {
   const f = new Frame();
   f.block([0, -3, -3.4], [3.5, 3.1, 9.86], enamel);
-  f.block([0, -2, -0.1], [3.2, 5.1, 3.66], iron);
+  f.block([0, -2, -0.1], [3.2, 4.8, 3.66], iron);
   f.block([0, -0.19, 0], [3.46, 1.37, 3.94], orange);
   for (const k of sides) {
     f.drum([0, 1.28, k * 1.13], 0.64, 3.42, steel, 0.42, 6);
