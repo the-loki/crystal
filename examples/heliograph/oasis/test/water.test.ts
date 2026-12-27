@@ -116,3 +116,76 @@ test("salt and mud aprons dip into the old relief at every perimeter", () => {
     wetland.destroy();
   }
 });
+
+test("brine depth interpolates identically on the water and wet mud across every shoreline cell", () => {
+  const wet = createWetland(heightAt);
+  try {
+    for (const { mesh, shore } of waterGeometry(wet)) {
+      const v = mesh.vertices,
+        w = shore.vertices;
+      const key = (x: number, z: number) => x + 16384 * z;
+      const cols = new Map<number, number>();
+      for (let i = 0; i < v.length; i += 12) cols.set(key(v[i], v[i + 2]), v[i + 11]);
+      const projection = new Map<number, number>();
+      for (let j = 0; j < mesh.indices.length; j += 3) {
+        const abc = [mesh.indices[j], mesh.indices[j + 1], mesh.indices[j + 2]].map((k) => 12 * k);
+        const x = abc.reduce((n, k) => n + v[k], 0),
+          z = abc.reduce((n, k) => n + v[k + 2], 0);
+        projection.set(key(x, z), abc.reduce((n, k) => n + v[k + 11], 0) / 3);
+      }
+      for (let j = 0; j < w.length; j += 12) {
+        const x = w[j],
+          z = w[j + 2],
+          d = cols.get(key(x, z));
+        if (d !== undefined)
+          assert.ok(Math.abs(w[j + 7] - d) < 0.000001, `Depth mismatch at ${x},${z}`);
+      }
+      let edges = 0;
+      for (let j = 0; j < shore.indices.length; j += 3) {
+        const abc = [shore.indices[j], shore.indices[j + 1], shore.indices[j + 2]].map(
+          (k) => 12 * k,
+        );
+        if (!abc.some((k) => w[k + 6] <= 0) || !abc.some((k) => w[k + 6] > 0)) continue;
+        const x = abc.reduce((n, k) => n + w[k], 0),
+          z = abc.reduce((n, k) => n + w[k + 2], 0);
+        if (!abc.every((k) => cols.has(key(w[k], w[k + 2])))) continue;
+        const d = projection.get(key(x, z));
+        assert.ok(
+          d !== undefined && Math.abs(d - abc.reduce((n, k) => n + w[k + 7], 0) / 3) < 0.000001,
+          "Water diagonal differs from exposed mud",
+        );
+        edges++;
+      }
+      assert.ok(edges >= 54);
+    }
+  } finally {
+    wet.destroy();
+  }
+});
+test("wet mud covers the active bank through the middle of each 8 m saddle", () => {
+  const wet = createWetland(heightAt);
+  try {
+    let visible = 0,
+      holes = 0;
+    for (const { shore, index } of waterGeometry(wet)) {
+      const v = shore.vertices,
+        i = shore.indices;
+      for (let j = 0; j < i.length; j += 3) {
+        const a = i[j] * 12,
+          b = i[j + 1] * 12,
+          c = i[j + 2] * 12;
+        if (!v[a + 10] || !v[b + 10] || !v[c + 10]) continue;
+        const x = (v[a] + v[b] + v[c]) / 3,
+          z = (v[a + 2] + v[b + 2] + v[c + 2]) / 3;
+        const h = wet.terrain(x, z);
+        if (h < lakes[index].level) continue;
+        visible++;
+        if ((v[a + 1] + v[b + 1] + v[c + 1]) / 3 < h - 0.019) holes++;
+      }
+    }
+    assert.ok(visible > 25000);
+    assert.equal(holes, 0, `${holes}/${visible} holes`);
+  } finally {
+    wet.destroy();
+  }
+});

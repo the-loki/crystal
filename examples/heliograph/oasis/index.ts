@@ -68,10 +68,10 @@ export function createOasis(renderer: Port, wetland: Wetland, memory?: Memory) {
       grass(batches, eye, time, speed, craft);
       if (Math.hypot(eye[0] - 6630, eye[1] - 68, eye[2] - 11060) > 12900) return batches;
       batches.push(...banks, ...stacks);
-      for (const pool of pools) {
-        pool.instances[0].roughness = Math.max(0.04, Math.min(1, wind));
-        batches.push(pool);
-      }
+      const breeze = Math.max(0.04, speed);
+      for (const bank of banks) bank.instances[0].roughness = breeze;
+      for (const pool of pools) pool.instances[0].roughness = breeze;
+      batches.push(...pools);
       palms(batches, eye, time, speed);
       birds(batches, eye, time, craft);
       return batches;

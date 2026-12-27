@@ -1,4 +1,4 @@
-import { camera } from "@crystal/geometry";
+import { camera, transform } from "@crystal/geometry";
 import { type Batch, Renderer, type Vec3, worldNoiseWGSL } from "@crystal/renderer";
 import { Memory, ResourceScope } from "@crystal/resources";
 import { heightmap } from "@crystal/streaming/clipmap";
@@ -84,6 +84,69 @@ function lab(device: GPUDevice, memory: Memory) {
   });
 }
 
+async function shoreline({ renderer, frame }: ReturnType<typeof lab>) {
+  const scope = new ResourceScope();
+  try {
+    for (const salt of [0.13, 0.91]) {
+      const water = salt > 0.5 ? [0.312, 0.081, 0.083] : [0.009, 0.148, 0.117];
+      function shelf(dry: boolean): Batch {
+        const v = [];
+        for (const x of dry ? [0, 8] : [-8, 0]) {
+          for (const z of [-7, 7]) {
+            const y = dry ? x * 0.182 : 0;
+            const uv = dry ? [y, (12 - 0.182 * x) / 48] : [-0.182, 0];
+            const c = dry ? [salt, 0.51, 1, 0.331] : [...water, (12 - 0.182 * x) / 48];
+            v.push(8152 + x, 65 + y, 11432 + z, dry ? -0.179 : 0, dry ? 0.984 : 1, 0, ...uv, ...c);
+          }
+        }
+        const mesh = scope.own(
+          renderer.createMesh({
+            vertices: new Float32Array(v),
+            indices: new Uint32Array([0, 1, 3, 0, 3, 2]),
+          }),
+        );
+        const pbr = scope.own(renderer.createMaterial({ variant: dry ? 2501 : 2500 }));
+        return {
+          mesh,
+          pbr,
+          surface: "custom",
+          castShadow: false,
+          instances: [{ model: transform(), roughness: 0.41, metallic: salt }],
+        };
+      }
+      const rows = [shelf(true), shelf(false)];
+      const eye: Vec3 = [8152, 70, 11432.21],
+        look: Vec3 = [8152, 65, 11432];
+      const a = await frame(rows, eye, look, 0.857, 19, [0.51, 0.616, -0.11], [1.12, 1.02, 0.91]);
+      const delta = (x: number, y: number) => {
+        const k = 4 * (x + width * y);
+        return (
+          Math.abs(a[k] - a[k - 4]) + Math.abs(a[k + 1] - a[k - 3]) + Math.abs(a[k + 2] - a[k - 2])
+        );
+      };
+      let seam = 0,
+        rim = 0,
+        fine = 0;
+      for (let y = 0; y < height; y++) {
+        seam += delta(width / 2, y);
+        for (let i = -40; i < 40; i++) {
+          rim += delta(width / 2 + i, y) / 80;
+          fine += delta(width / 2 + 117 + i, y) / 80;
+        }
+      }
+      seam /= height;
+      rim /= height;
+      fine /= height;
+      // A seam should be no brighter than the surrounding foam contrast.
+      // The dry sample must retain the salt crust at centimetre resolution.
+      if (seam > rim * 2 + 12 || fine < (salt > 0.67 ? 8 : 1) || rim < 2)
+        throw Error(`Shore ${salt}, seam ${seam}, wash ${rim}, crust ${fine}`);
+    }
+  } finally {
+    scope.destroy();
+  }
+}
+
 async function replay({ renderer, frame }: ReturnType<typeof lab>, memory: Memory) {
   const data = new Uint8Array(await (await fetch("/terrain")).arrayBuffer());
   const terrain = heightmap({ ...plateau, values: decodeRelief(data, side) });
@@ -167,6 +230,7 @@ export async function verify() {
     const memory = new Memory(),
       test = lab(device, memory);
     try {
+      await shoreline(test);
       await replay(test, memory);
     } finally {
       test.destroy();
