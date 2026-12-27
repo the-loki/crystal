@@ -90,4 +90,4 @@ function copyPhysicsRoots() {
 
 要移动刚体，使用物理命令。大世界应先在双精度坐标中算出相机相对根位置，再生成浮点矩阵，可用分区包的 `cameraRelative`。相机、灯光和阴影中心也需使用同一原点。
 
-向 [Agent](agent.md) 暴露 `inspectComponent(world, local, ...)` 时仅投影允许公开的标量或向量。写操作用 `inputCommand` 校验范围并经 `send` 排队，由玩法系统在下一步更新组件。这样[录像](gameplay.md#回放)只需记录语义输入。回放要重建相同初始世界和外部资源。可运行的起重机测试演示了[授权、限幅和回放](../packages/spatial/test/actions.test.ts)。
+向 [Agent](agent.md) 暴露 `inspectComponent(world, local, ...)` 时仅投影允许公开的标量或向量。写操作用 `inputCommand` 校验范围并经 `send` 排队，由玩法系统在下一步更新组件。这样[录像](gameplay.md#回放)只需记录语义输入。回放要重建相同初始世界和外部资源。可运行的起重机测试演示了[授权、限幅和回放](../packages/world/spatial/test/actions.test.ts)。

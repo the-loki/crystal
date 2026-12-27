@@ -1,0 +1,49 @@
+{
+  "name": "@crystal/2d",
+  "version": "0.1.0",
+  "private": true,
+  "sideEffects": false,
+  "type": "module",
+  "exports": {
+    ".": {
+      "crystal": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./vector": {
+      "crystal": "./src/vector.ts",
+      "types": "./dist/vector.d.ts",
+      "default": "./dist/vector.js"
+    },
+    "./ui": {
+      "crystal": "./src/ui/index.ts",
+      "types": "./dist/ui/index.d.ts",
+      "default": "./dist/ui/index.js"
+    },
+    "./ui/agent": {
+      "crystal": "./src/ui/agent.ts",
+      "types": "./dist/ui/agent.d.ts",
+      "default": "./dist/ui/agent.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@crystal/graph": "workspace:*",
+    "@crystal/resources": "workspace:*",
+    "@crystal/core": "workspace:*"
+  },
+  "peerDependencies": {
+    "@crystal/agent": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@crystal/agent": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@crystal/agent": "workspace:*",
+    "@crystal/input": "workspace:*"
+  }
+}

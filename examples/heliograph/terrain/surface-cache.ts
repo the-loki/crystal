@@ -1,7 +1,7 @@
 import { pageId } from "@crystal/pages";
+import { VirtualTexture } from "@crystal/pages/texture";
 import type { Memory, ResourceScope } from "@crystal/resources";
 import { createPackedCache, withPackedBytes } from "@crystal/streaming";
-import { VirtualTexture } from "@crystal/virtual-texture";
 import { unpackRelief } from "./relief.ts";
 import { reliefPages } from "./relief-pages.ts";
 

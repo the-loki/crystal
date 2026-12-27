@@ -1,0 +1,64 @@
+{
+  "name": "@crystal/sky",
+  "version": "0.1.0",
+  "private": true,
+  "sideEffects": false,
+  "type": "module",
+  "exports": {
+    ".": {
+      "crystal": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./agent": {
+      "crystal": "./src/agent.ts",
+      "types": "./dist/agent.d.ts",
+      "default": "./dist/agent.js"
+    },
+    "./shadows": {
+      "crystal": "./src/clouds/shadows.ts",
+      "types": "./dist/clouds/shadows.d.ts",
+      "default": "./dist/clouds/shadows.js"
+    },
+    "./aurora": {
+      "crystal": "./src/aurora/index.ts",
+      "types": "./dist/aurora/index.d.ts",
+      "default": "./dist/aurora/index.js"
+    },
+    "./aerial": {
+      "crystal": "./src/aerial/index.ts",
+      "types": "./dist/aerial/index.d.ts",
+      "default": "./dist/aerial/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@crystal/renderer": "workspace:*",
+    "@crystal/textures": "workspace:*",
+    "@crystal/core": "workspace:*",
+    "@crystal/resources": "workspace:*",
+    "@crystal/graph": "workspace:*",
+    "@crystal/gpu": "workspace:*",
+    "@crystal/math": "workspace:*"
+  },
+  "devDependencies": {
+    "@crystal/agent": "workspace:*",
+    "@crystal/fog": "workspace:*",
+    "@crystal/view": "workspace:*",
+    "@crystal/geometry": "workspace:*"
+  },
+  "peerDependencies": {
+    "@crystal/agent": "workspace:*",
+    "@crystal/view": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@crystal/agent": {
+      "optional": true
+    },
+    "@crystal/view": {
+      "optional": true
+    }
+  }
+}

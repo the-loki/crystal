@@ -1,11 +1,15 @@
 import { globSync } from "node:fs";
 import { build } from "esbuild";
 import { withBrowser } from "./browser.mjs";
+import { workspacePackages } from "./workspace.mjs";
 
-const files = globSync("packages/*/test/browser.ts").sort();
+const files = workspacePackages()
+  .flatMap(({ dir }) => globSync(`${dir.replaceAll("\\", "/")}/test/**/browser.ts`))
+  .map((file) => file.replaceAll("\\", "/"))
+  .sort();
 const code = files.map((file, i) => `import * as test${i} from "./${file}";`).join("\n");
 const groups = files.map((_, i) => `test${i}`).join(",");
-const contents = `import { openGPU } from "./packages/gpu/src/index.ts";
+const contents = `import { openGPU } from "./packages/render/gpu/src/index.ts";
 ${code}
 export async function run(){
   const surface=await openGPU(new OffscreenCanvas(1,1));

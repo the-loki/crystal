@@ -1,7 +1,7 @@
 import { SpriteBatch, SpriteTextures } from "@crystal/2d";
+import { TextAtlas } from "@crystal/2d/ui";
 import type { Optional } from "@crystal/core";
 import type { Memory } from "@crystal/resources";
-import { TextAtlas } from "@crystal/ui";
 import { type Button, controls, type HudState, hit, radius, viewport } from "./layout.ts";
 import { Paint } from "./paint.ts";
 import { compose } from "./screens.ts";

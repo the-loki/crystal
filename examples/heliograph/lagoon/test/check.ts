@@ -1,7 +1,7 @@
 import { camera } from "@crystal/geometry";
+import { proceduralTiles, VirtualTexture } from "@crystal/pages/texture";
 import { Renderer, type Vec3, worldNoiseWGSL } from "@crystal/renderer";
 import { Memory, ResourceScope } from "@crystal/resources";
-import { proceduralTiles, VirtualTexture } from "@crystal/virtual-texture";
 import { waterWGSL } from "@crystal/water";
 import { flight, formations } from "../flock.ts";
 import { createLagoon, lagoonSurfaceWGSL } from "../index.ts";

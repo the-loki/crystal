@@ -1,7 +1,7 @@
 import { type Color, type Sprite, SpriteBatch, SpriteTextures } from "@crystal/2d";
+import { TextAtlas, type TextStyle, UI } from "@crystal/2d/ui";
 import type { Engine, Frame } from "@crystal/engine";
 import { showControls } from "@crystal/example-sound";
-import { TextAtlas, type TextStyle, UI } from "@crystal/ui";
 import { icons } from "./icons.ts";
 import { sites } from "./landmarks.ts";
 import { layout } from "./layout.ts";

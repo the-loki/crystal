@@ -1,4 +1,4 @@
-import type { UI, UINode } from "@crystal/ui";
+import type { UI, UINode } from "@crystal/2d/ui";
 import type { Progress } from "./play.ts";
 
 export function padding(w: number, h: number) {

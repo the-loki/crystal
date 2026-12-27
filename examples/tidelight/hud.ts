@@ -1,7 +1,7 @@
 import type { Color, Sprite, SpriteTextures } from "@crystal/2d";
+import { TextAtlas, type TextStyle, type UI, type UINode } from "@crystal/2d/ui";
 import type { Memory } from "@crystal/engine";
 import { showControls } from "@crystal/example-sound";
-import { TextAtlas, type TextStyle, type UI, type UINode } from "@crystal/ui";
 import { sticker } from "./actors.ts";
 import type { Art } from "./fauna.ts";
 import { icons } from "./icons.ts";

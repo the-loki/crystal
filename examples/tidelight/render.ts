@@ -1,6 +1,6 @@
 import { type Sprite, SpriteBatch, SpriteTextures } from "@crystal/2d";
+import type { UI } from "@crystal/2d/ui";
 import { BudgetError, type Frame, type Memory, type Optional } from "@crystal/engine";
-import type { UI } from "@crystal/ui";
 import { actors, life } from "./actors.ts";
 import { artwork } from "./fauna.ts";
 import { hud } from "./hud.ts";

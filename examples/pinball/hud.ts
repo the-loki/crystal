@@ -1,8 +1,8 @@
 import { type Color, type Sprite, SpriteBatch } from "@crystal/2d";
+import { TextAtlas, UI, type UINode } from "@crystal/2d/ui";
 import type { Frame, World } from "@crystal/engine";
 import { transformPoint, type Vec3 } from "@crystal/geometry";
 import { pose } from "@crystal/physics";
-import { TextAtlas, UI, type UINode } from "@crystal/ui";
 import { type Assets, sans, serif } from "./art.ts";
 import { goal, keys, type Round, round, status } from "./game.ts";
 import { arrange, type Layout } from "./layout.ts";

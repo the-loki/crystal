@@ -50,7 +50,7 @@ async function externalProject(dir) {
   await mkdir(modules, { recursive: true });
   await mkdir(site);
   for (const id of ["engine", "agent"])
-    await symlink(resolve("packages", id), join(modules, id), "junction");
+    await symlink(resolve("packages/runtime", id), join(modules, id), "junction");
   await writeFile(join(dir, "app.js"), app);
   await writeFile(
     join(dir, "mcp.mjs"),

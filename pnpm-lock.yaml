@@ -198,215 +198,203 @@ importers:
     dependencies:
       '@crystal/geometry':
         specifier: workspace:*
-        version: link:../../packages/geometry
+        version: link:../../packages/content/geometry
       '@crystal/renderer':
         specifier: workspace:*
-        version: link:../../packages/renderer
+        version: link:../../packages/render/renderer
       '@crystal/resources':
         specifier: workspace:*
-        version: link:../../packages/resources
+        version: link:../../packages/runtime/resources
     devDependencies:
       '@crystal/gpu':
         specifier: workspace:*
-        version: link:../../packages/gpu
+        version: link:../../packages/render/gpu
       '@crystal/sky':
         specifier: workspace:*
-        version: link:../../packages/sky
+        version: link:../../packages/world/sky
 
   examples/heliograph:
     dependencies:
       '@crystal/2d':
         specifier: workspace:*
-        version: link:../../packages/2d
+        version: link:../../packages/render/2d
       '@crystal/agent':
         specifier: workspace:*
-        version: link:../../packages/agent
+        version: link:../../packages/runtime/agent
       '@crystal/audio':
         specifier: workspace:*
-        version: link:../../packages/audio
+        version: link:../../packages/gameplay/audio
       '@crystal/core':
         specifier: workspace:*
-        version: link:../../packages/core
+        version: link:../../packages/runtime/core
       '@crystal/effects':
         specifier: workspace:*
-        version: link:../../packages/effects
+        version: link:../../packages/render/effects
       '@crystal/engine':
         specifier: workspace:*
-        version: link:../../packages/engine
+        version: link:../../packages/runtime/engine
       '@crystal/environment':
         specifier: workspace:*
-        version: link:../../packages/environment
+        version: link:../../packages/lighting/environment
       '@crystal/example-sound':
         specifier: workspace:*
         version: link:../sound
       '@crystal/fog':
         specifier: workspace:*
-        version: link:../../packages/fog
+        version: link:../../packages/world/fog
       '@crystal/geometry':
         specifier: workspace:*
-        version: link:../../packages/geometry
+        version: link:../../packages/content/geometry
       '@crystal/gpu':
         specifier: workspace:*
-        version: link:../../packages/gpu
+        version: link:../../packages/render/gpu
       '@crystal/input':
         specifier: workspace:*
-        version: link:../../packages/input
-      '@crystal/lightmap':
+        version: link:../../packages/gameplay/input
+      '@crystal/lights':
         specifier: workspace:*
-        version: link:../../packages/lightmap
+        version: link:../../packages/lighting/lights
       '@crystal/pages':
         specifier: workspace:*
-        version: link:../../packages/pages
+        version: link:../../packages/content/pages
       '@crystal/partition':
         specifier: workspace:*
-        version: link:../../packages/partition
+        version: link:../../packages/world/partition
       '@crystal/physics':
         specifier: workspace:*
-        version: link:../../packages/physics
+        version: link:../../packages/gameplay/physics
       '@crystal/renderer':
         specifier: workspace:*
-        version: link:../../packages/renderer
+        version: link:../../packages/render/renderer
       '@crystal/resources':
         specifier: workspace:*
-        version: link:../../packages/resources
+        version: link:../../packages/runtime/resources
       '@crystal/scenery':
         specifier: workspace:*
         version: link:../scenery
       '@crystal/shadows':
         specifier: workspace:*
-        version: link:../../packages/shadows
+        version: link:../../packages/lighting/shadows
       '@crystal/sky':
         specifier: workspace:*
-        version: link:../../packages/sky
+        version: link:../../packages/world/sky
       '@crystal/streaming':
         specifier: workspace:*
-        version: link:../../packages/streaming
-      '@crystal/ui':
+        version: link:../../packages/content/streaming
+      '@crystal/terrain':
         specifier: workspace:*
-        version: link:../../packages/ui
+        version: link:../../packages/world/terrain
       '@crystal/view':
         specifier: workspace:*
-        version: link:../../packages/view
-      '@crystal/virtual-texture':
-        specifier: workspace:*
-        version: link:../../packages/virtual-texture
+        version: link:../../packages/render/view
       '@crystal/volumes':
         specifier: workspace:*
-        version: link:../../packages/volumes
+        version: link:../../packages/world/volumes
       '@crystal/water':
         specifier: workspace:*
-        version: link:../../packages/water
+        version: link:../../packages/world/water
 
   examples/momiji:
     dependencies:
       '@crystal/2d':
         specifier: workspace:*
-        version: link:../../packages/2d
+        version: link:../../packages/render/2d
       '@crystal/effects':
         specifier: workspace:*
-        version: link:../../packages/effects
+        version: link:../../packages/render/effects
       '@crystal/engine':
         specifier: workspace:*
-        version: link:../../packages/engine
+        version: link:../../packages/runtime/engine
       '@crystal/example-sound':
         specifier: workspace:*
         version: link:../sound
       '@crystal/fog':
         specifier: workspace:*
-        version: link:../../packages/fog
+        version: link:../../packages/world/fog
       '@crystal/geometry':
         specifier: workspace:*
-        version: link:../../packages/geometry
-      '@crystal/lightmap':
-        specifier: workspace:*
-        version: link:../../packages/lightmap
+        version: link:../../packages/content/geometry
       '@crystal/lights':
         specifier: workspace:*
-        version: link:../../packages/lights
+        version: link:../../packages/lighting/lights
+      '@crystal/pages':
+        specifier: workspace:*
+        version: link:../../packages/content/pages
       '@crystal/post':
         specifier: workspace:*
-        version: link:../../packages/post
+        version: link:../../packages/screen/post
       '@crystal/renderer':
         specifier: workspace:*
-        version: link:../../packages/renderer
+        version: link:../../packages/render/renderer
       '@crystal/shadows':
         specifier: workspace:*
-        version: link:../../packages/shadows
+        version: link:../../packages/lighting/shadows
       '@crystal/streaming':
         specifier: workspace:*
-        version: link:../../packages/streaming
+        version: link:../../packages/content/streaming
       '@crystal/taa':
         specifier: workspace:*
-        version: link:../../packages/taa
-      '@crystal/ui':
-        specifier: workspace:*
-        version: link:../../packages/ui
+        version: link:../../packages/screen/taa
       '@crystal/view':
         specifier: workspace:*
-        version: link:../../packages/view
-      '@crystal/virtual-texture':
-        specifier: workspace:*
-        version: link:../../packages/virtual-texture
+        version: link:../../packages/render/view
       '@crystal/volumes':
         specifier: workspace:*
-        version: link:../../packages/volumes
+        version: link:../../packages/world/volumes
 
   examples/pinball:
     dependencies:
       '@crystal/2d':
         specifier: workspace:*
-        version: link:../../packages/2d
+        version: link:../../packages/render/2d
       '@crystal/effects':
         specifier: workspace:*
-        version: link:../../packages/effects
+        version: link:../../packages/render/effects
       '@crystal/engine':
         specifier: workspace:*
-        version: link:../../packages/engine
+        version: link:../../packages/runtime/engine
       '@crystal/example-sound':
         specifier: workspace:*
         version: link:../sound
       '@crystal/geometry':
         specifier: workspace:*
-        version: link:../../packages/geometry
+        version: link:../../packages/content/geometry
       '@crystal/input':
         specifier: workspace:*
-        version: link:../../packages/input
+        version: link:../../packages/gameplay/input
       '@crystal/physics':
         specifier: workspace:*
-        version: link:../../packages/physics
+        version: link:../../packages/gameplay/physics
       '@crystal/renderer':
         specifier: workspace:*
-        version: link:../../packages/renderer
-      '@crystal/ui':
-        specifier: workspace:*
-        version: link:../../packages/ui
+        version: link:../../packages/render/renderer
 
   examples/saltline:
     dependencies:
       '@crystal/2d':
         specifier: workspace:*
-        version: link:../../packages/2d
+        version: link:../../packages/render/2d
       '@crystal/agent':
         specifier: workspace:*
-        version: link:../../packages/agent
+        version: link:../../packages/runtime/agent
       '@crystal/ao':
         specifier: workspace:*
-        version: link:../../packages/ao
+        version: link:../../packages/screen/ao
       '@crystal/audio':
         specifier: workspace:*
-        version: link:../../packages/audio
+        version: link:../../packages/gameplay/audio
       '@crystal/core':
         specifier: workspace:*
-        version: link:../../packages/core
+        version: link:../../packages/runtime/core
       '@crystal/effects':
         specifier: workspace:*
-        version: link:../../packages/effects
+        version: link:../../packages/render/effects
       '@crystal/engine':
         specifier: workspace:*
-        version: link:../../packages/engine
+        version: link:../../packages/runtime/engine
       '@crystal/environment':
         specifier: workspace:*
-        version: link:../../packages/environment
+        version: link:../../packages/lighting/environment
       '@crystal/example-sound':
         specifier: workspace:*
         version: link:../sound
@@ -415,154 +403,136 @@ importers:
         version: link:../flora
       '@crystal/fog':
         specifier: workspace:*
-        version: link:../../packages/fog
+        version: link:../../packages/world/fog
       '@crystal/geometry':
         specifier: workspace:*
-        version: link:../../packages/geometry
+        version: link:../../packages/content/geometry
       '@crystal/gpu':
         specifier: workspace:*
-        version: link:../../packages/gpu
+        version: link:../../packages/render/gpu
       '@crystal/input':
         specifier: workspace:*
-        version: link:../../packages/input
+        version: link:../../packages/gameplay/input
       '@crystal/lights':
         specifier: workspace:*
-        version: link:../../packages/lights
+        version: link:../../packages/lighting/lights
       '@crystal/physics':
         specifier: workspace:*
-        version: link:../../packages/physics
-      '@crystal/reflections':
-        specifier: workspace:*
-        version: link:../../packages/reflections
+        version: link:../../packages/gameplay/physics
       '@crystal/renderer':
         specifier: workspace:*
-        version: link:../../packages/renderer
+        version: link:../../packages/render/renderer
       '@crystal/resources':
         specifier: workspace:*
-        version: link:../../packages/resources
+        version: link:../../packages/runtime/resources
       '@crystal/scenery':
         specifier: workspace:*
         version: link:../scenery
       '@crystal/sky':
         specifier: workspace:*
-        version: link:../../packages/sky
+        version: link:../../packages/world/sky
       '@crystal/streaming':
         specifier: workspace:*
-        version: link:../../packages/streaming
+        version: link:../../packages/content/streaming
       '@crystal/taa':
         specifier: workspace:*
-        version: link:../../packages/taa
+        version: link:../../packages/screen/taa
       '@crystal/textures':
         specifier: workspace:*
-        version: link:../../packages/textures
-      '@crystal/ui':
-        specifier: workspace:*
-        version: link:../../packages/ui
+        version: link:../../packages/content/textures
       '@crystal/view':
         specifier: workspace:*
-        version: link:../../packages/view
+        version: link:../../packages/render/view
 
   examples/scenery:
     dependencies:
       '@crystal/agent':
         specifier: workspace:*
-        version: link:../../packages/agent
+        version: link:../../packages/runtime/agent
       '@crystal/core':
         specifier: workspace:*
-        version: link:../../packages/core
+        version: link:../../packages/runtime/core
       '@crystal/engine':
         specifier: workspace:*
-        version: link:../../packages/engine
+        version: link:../../packages/runtime/engine
       '@crystal/environment':
         specifier: workspace:*
-        version: link:../../packages/environment
+        version: link:../../packages/lighting/environment
       '@crystal/gltf':
         specifier: workspace:*
-        version: link:../../packages/gltf
+        version: link:../../packages/content/gltf
       '@crystal/gpu':
         specifier: workspace:*
-        version: link:../../packages/gpu
+        version: link:../../packages/render/gpu
       '@crystal/input':
         specifier: workspace:*
-        version: link:../../packages/input
+        version: link:../../packages/gameplay/input
       '@crystal/jobs':
         specifier: workspace:*
-        version: link:../../packages/jobs
-      '@crystal/lightmap':
-        specifier: workspace:*
-        version: link:../../packages/lightmap
+        version: link:../../packages/runtime/jobs
       '@crystal/lights':
         specifier: workspace:*
-        version: link:../../packages/lights
-      '@crystal/motion':
-        specifier: workspace:*
-        version: link:../../packages/motion
+        version: link:../../packages/lighting/lights
       '@crystal/post':
         specifier: workspace:*
-        version: link:../../packages/post
-      '@crystal/reflections':
-        specifier: workspace:*
-        version: link:../../packages/reflections
+        version: link:../../packages/screen/post
       '@crystal/renderer':
         specifier: workspace:*
-        version: link:../../packages/renderer
+        version: link:../../packages/render/renderer
       '@crystal/resources':
         specifier: workspace:*
-        version: link:../../packages/resources
+        version: link:../../packages/runtime/resources
       '@crystal/sky':
         specifier: workspace:*
-        version: link:../../packages/sky
+        version: link:../../packages/world/sky
       '@crystal/streaming':
         specifier: workspace:*
-        version: link:../../packages/streaming
+        version: link:../../packages/content/streaming
       '@crystal/textures':
         specifier: workspace:*
-        version: link:../../packages/textures
+        version: link:../../packages/content/textures
       '@crystal/view':
         specifier: workspace:*
-        version: link:../../packages/view
+        version: link:../../packages/render/view
 
   examples/sound:
     dependencies:
       '@crystal/audio':
         specifier: workspace:*
-        version: link:../../packages/audio
+        version: link:../../packages/gameplay/audio
       '@crystal/engine':
         specifier: workspace:*
-        version: link:../../packages/engine
+        version: link:../../packages/runtime/engine
 
   examples/tidelight:
     dependencies:
       '@crystal/2d':
         specifier: workspace:*
-        version: link:../../packages/2d
+        version: link:../../packages/render/2d
       '@crystal/engine':
         specifier: workspace:*
-        version: link:../../packages/engine
+        version: link:../../packages/runtime/engine
       '@crystal/example-sound':
         specifier: workspace:*
         version: link:../sound
-      '@crystal/ui':
-        specifier: workspace:*
-        version: link:../../packages/ui
 
   examples/veilward:
     dependencies:
       '@crystal/2d':
         specifier: workspace:*
-        version: link:../../packages/2d
+        version: link:../../packages/render/2d
       '@crystal/abilities':
         specifier: workspace:*
-        version: link:../../packages/abilities
+        version: link:../../packages/gameplay/abilities
       '@crystal/audio':
         specifier: workspace:*
-        version: link:../../packages/audio
+        version: link:../../packages/gameplay/audio
       '@crystal/core':
         specifier: workspace:*
-        version: link:../../packages/core
+        version: link:../../packages/runtime/core
       '@crystal/engine':
         specifier: workspace:*
-        version: link:../../packages/engine
+        version: link:../../packages/runtime/engine
       '@crystal/example-sound':
         specifier: workspace:*
         version: link:../sound
@@ -571,50 +541,122 @@ importers:
         version: link:../flora
       '@crystal/geometry':
         specifier: workspace:*
-        version: link:../../packages/geometry
+        version: link:../../packages/content/geometry
       '@crystal/input':
         specifier: workspace:*
-        version: link:../../packages/input
+        version: link:../../packages/gameplay/input
       '@crystal/lights':
         specifier: workspace:*
-        version: link:../../packages/lights
+        version: link:../../packages/lighting/lights
       '@crystal/renderer':
         specifier: workspace:*
-        version: link:../../packages/renderer
+        version: link:../../packages/render/renderer
       '@crystal/resources':
         specifier: workspace:*
-        version: link:../../packages/resources
+        version: link:../../packages/runtime/resources
       '@crystal/scenery':
         specifier: workspace:*
         version: link:../scenery
       '@crystal/sky':
         specifier: workspace:*
-        version: link:../../packages/sky
-      '@crystal/ui':
-        specifier: workspace:*
-        version: link:../../packages/ui
+        version: link:../../packages/world/sky
 
-  packages/2d:
+  packages/content/geometry:
+    dependencies:
+      '@crystal/math':
+        specifier: workspace:*
+        version: link:../../runtime/math
+
+  packages/content/gltf:
     dependencies:
       '@crystal/core':
         specifier: workspace:*
-        version: link:../core
-      '@crystal/graph':
+        version: link:../../runtime/core
+      '@crystal/math':
         specifier: workspace:*
-        version: link:../graph
+        version: link:../../runtime/math
+      '@crystal/renderer':
+        specifier: workspace:*
+        version: link:../../render/renderer
       '@crystal/resources':
         specifier: workspace:*
-        version: link:../resources
+        version: link:../../runtime/resources
+    devDependencies:
+      '@crystal/geometry':
+        specifier: workspace:*
+        version: link:../geometry
+      '@crystal/partition':
+        specifier: workspace:*
+        version: link:../../world/partition
 
-  packages/abilities:
+  packages/content/pages:
     dependencies:
       '@crystal/core':
         specifier: workspace:*
-        version: link:../core
+        version: link:../../runtime/core
+      '@crystal/gpu':
+        specifier: workspace:*
+        version: link:../../render/gpu
+      '@crystal/resources':
+        specifier: workspace:*
+        version: link:../../runtime/resources
     devDependencies:
       '@crystal/agent':
         specifier: workspace:*
-        version: link:../agent
+        version: link:../../runtime/agent
+      '@crystal/renderer':
+        specifier: workspace:*
+        version: link:../../render/renderer
+
+  packages/content/streaming:
+    dependencies:
+      '@crystal/core':
+        specifier: workspace:*
+        version: link:../../runtime/core
+      '@crystal/gpu':
+        specifier: workspace:*
+        version: link:../../render/gpu
+      '@crystal/renderer':
+        specifier: workspace:*
+        version: link:../../render/renderer
+      '@crystal/resources':
+        specifier: workspace:*
+        version: link:../../runtime/resources
+    devDependencies:
+      '@crystal/agent':
+        specifier: workspace:*
+        version: link:../../runtime/agent
+      '@crystal/geometry':
+        specifier: workspace:*
+        version: link:../geometry
+      '@crystal/gltf':
+        specifier: workspace:*
+        version: link:../gltf
+
+  packages/content/textures:
+    dependencies:
+      '@crystal/core':
+        specifier: workspace:*
+        version: link:../../runtime/core
+      '@crystal/gpu':
+        specifier: workspace:*
+        version: link:../../render/gpu
+      '@crystal/graph':
+        specifier: workspace:*
+        version: link:../../render/graph
+      '@crystal/resources':
+        specifier: workspace:*
+        version: link:../../runtime/resources
+
+  packages/gameplay/abilities:
+    dependencies:
+      '@crystal/core':
+        specifier: workspace:*
+        version: link:../../runtime/core
+    devDependencies:
+      '@crystal/agent':
+        specifier: workspace:*
+        version: link:../../runtime/agent
       '@crystal/animation':
         specifier: workspace:*
         version: link:../animation
@@ -622,608 +664,283 @@ importers:
         specifier: workspace:*
         version: link:../physics
 
-  packages/agent:
+  packages/gameplay/animation:
     dependencies:
       '@crystal/core':
         specifier: workspace:*
-        version: link:../core
-
-  packages/animation:
-    dependencies:
-      '@crystal/core':
-        specifier: workspace:*
-        version: link:../core
+        version: link:../../runtime/core
     devDependencies:
       '@crystal/agent':
         specifier: workspace:*
-        version: link:../agent
+        version: link:../../runtime/agent
       '@crystal/geometry':
         specifier: workspace:*
-        version: link:../geometry
+        version: link:../../content/geometry
       '@crystal/gltf':
         specifier: workspace:*
-        version: link:../gltf
+        version: link:../../content/gltf
       '@crystal/renderer':
         specifier: workspace:*
-        version: link:../renderer
+        version: link:../../render/renderer
       '@crystal/resources':
         specifier: workspace:*
-        version: link:../resources
+        version: link:../../runtime/resources
       '@crystal/shadows':
         specifier: workspace:*
-        version: link:../shadows
+        version: link:../../lighting/shadows
 
-  packages/ao:
+  packages/gameplay/audio:
+    dependencies:
+      '@crystal/agent':
+        specifier: workspace:*
+        version: link:../../runtime/agent
+      '@crystal/core':
+        specifier: workspace:*
+        version: link:../../runtime/core
+      '@crystal/resources':
+        specifier: workspace:*
+        version: link:../../runtime/resources
+
+  packages/gameplay/input:
     dependencies:
       '@crystal/core':
         specifier: workspace:*
-        version: link:../core
-      '@crystal/geometry':
-        specifier: workspace:*
-        version: link:../geometry
-      '@crystal/gpu':
-        specifier: workspace:*
-        version: link:../gpu
-      '@crystal/graph':
-        specifier: workspace:*
-        version: link:../graph
-      '@crystal/renderer':
-        specifier: workspace:*
-        version: link:../renderer
-      '@crystal/resources':
-        specifier: workspace:*
-        version: link:../resources
+        version: link:../../runtime/core
     devDependencies:
       '@crystal/agent':
         specifier: workspace:*
-        version: link:../agent
+        version: link:../../runtime/agent
 
-  packages/assets:
+  packages/gameplay/physics:
     dependencies:
       '@crystal/core':
         specifier: workspace:*
-        version: link:../core
+        version: link:../../runtime/core
       '@crystal/resources':
         specifier: workspace:*
-        version: link:../resources
-    devDependencies:
-      '@crystal/agent':
-        specifier: workspace:*
-        version: link:../agent
-      '@crystal/gltf':
-        specifier: workspace:*
-        version: link:../gltf
-      '@crystal/partition':
-        specifier: workspace:*
-        version: link:../partition
-      '@crystal/renderer':
-        specifier: workspace:*
-        version: link:../renderer
-
-  packages/audio:
-    dependencies:
-      '@crystal/agent':
-        specifier: workspace:*
-        version: link:../agent
-      '@crystal/core':
-        specifier: workspace:*
-        version: link:../core
-      '@crystal/resources':
-        specifier: workspace:*
-        version: link:../resources
-
-  packages/core: {}
-
-  packages/effects:
-    dependencies:
-      '@crystal/core':
-        specifier: workspace:*
-        version: link:../core
-      '@crystal/graph':
-        specifier: workspace:*
-        version: link:../graph
-      '@crystal/resources':
-        specifier: workspace:*
-        version: link:../resources
-    devDependencies:
-      '@crystal/gpu':
-        specifier: workspace:*
-        version: link:../gpu
-
-  packages/engine:
-    dependencies:
-      '@crystal/agent':
-        specifier: workspace:*
-        version: link:../agent
-      '@crystal/core':
-        specifier: workspace:*
-        version: link:../core
-      '@crystal/gpu':
-        specifier: workspace:*
-        version: link:../gpu
-      '@crystal/graph':
-        specifier: workspace:*
-        version: link:../graph
-      '@crystal/resources':
-        specifier: workspace:*
-        version: link:../resources
-
-  packages/environment:
-    dependencies:
-      '@crystal/core':
-        specifier: workspace:*
-        version: link:../core
-      '@crystal/geometry':
-        specifier: workspace:*
-        version: link:../geometry
-      '@crystal/gpu':
-        specifier: workspace:*
-        version: link:../gpu
-      '@crystal/graph':
-        specifier: workspace:*
-        version: link:../graph
-      '@crystal/renderer':
-        specifier: workspace:*
-        version: link:../renderer
-      '@crystal/resources':
-        specifier: workspace:*
-        version: link:../resources
-    devDependencies:
-      '@crystal/agent':
-        specifier: workspace:*
-        version: link:../agent
-      '@crystal/lights':
-        specifier: workspace:*
-        version: link:../lights
-
-  packages/fog:
-    dependencies:
-      '@crystal/core':
-        specifier: workspace:*
-        version: link:../core
-      '@crystal/geometry':
-        specifier: workspace:*
-        version: link:../geometry
-      '@crystal/gpu':
-        specifier: workspace:*
-        version: link:../gpu
-      '@crystal/graph':
-        specifier: workspace:*
-        version: link:../graph
-      '@crystal/renderer':
-        specifier: workspace:*
-        version: link:../renderer
-      '@crystal/resources':
-        specifier: workspace:*
-        version: link:../resources
-      '@crystal/volumes':
-        specifier: workspace:*
-        version: link:../volumes
-    devDependencies:
-      '@crystal/agent':
-        specifier: workspace:*
-        version: link:../agent
-      '@crystal/lights':
-        specifier: workspace:*
-        version: link:../lights
-      '@crystal/shadows':
-        specifier: workspace:*
-        version: link:../shadows
-
-  packages/geometry: {}
-
-  packages/gltf:
-    dependencies:
-      '@crystal/core':
-        specifier: workspace:*
-        version: link:../core
-      '@crystal/geometry':
-        specifier: workspace:*
-        version: link:../geometry
-      '@crystal/renderer':
-        specifier: workspace:*
-        version: link:../renderer
-      '@crystal/resources':
-        specifier: workspace:*
-        version: link:../resources
-
-  packages/gpu: {}
-
-  packages/graph:
-    dependencies:
-      '@crystal/resources':
-        specifier: workspace:*
-        version: link:../resources
-    devDependencies:
-      '@crystal/agent':
-        specifier: workspace:*
-        version: link:../agent
-      '@crystal/gpu':
-        specifier: workspace:*
-        version: link:../gpu
-
-  packages/input:
-    dependencies:
-      '@crystal/core':
-        specifier: workspace:*
-        version: link:../core
-    devDependencies:
-      '@crystal/agent':
-        specifier: workspace:*
-        version: link:../agent
-
-  packages/jobs:
-    dependencies:
-      '@crystal/core':
-        specifier: workspace:*
-        version: link:../core
-      '@crystal/resources':
-        specifier: workspace:*
-        version: link:../resources
-    devDependencies:
-      '@crystal/agent':
-        specifier: workspace:*
-        version: link:../agent
-      '@crystal/gpu':
-        specifier: workspace:*
-        version: link:../gpu
-      '@crystal/lightmap':
-        specifier: workspace:*
-        version: link:../lightmap
-
-  packages/lightmap:
-    dependencies:
-      '@crystal/core':
-        specifier: workspace:*
-        version: link:../core
-      '@crystal/renderer':
-        specifier: workspace:*
-        version: link:../renderer
-      '@crystal/resources':
-        specifier: workspace:*
-        version: link:../resources
-    devDependencies:
-      '@crystal/agent':
-        specifier: workspace:*
-        version: link:../agent
-      '@crystal/environment':
-        specifier: workspace:*
-        version: link:../environment
-
-  packages/lights:
-    dependencies:
-      '@crystal/core':
-        specifier: workspace:*
-        version: link:../core
-      '@crystal/graph':
-        specifier: workspace:*
-        version: link:../graph
-      '@crystal/renderer':
-        specifier: workspace:*
-        version: link:../renderer
-      '@crystal/resources':
-        specifier: workspace:*
-        version: link:../resources
-    devDependencies:
-      '@crystal/agent':
-        specifier: workspace:*
-        version: link:../agent
-      '@crystal/shadows':
-        specifier: workspace:*
-        version: link:../shadows
-
-  packages/motion:
-    dependencies:
-      '@crystal/core':
-        specifier: workspace:*
-        version: link:../core
-      '@crystal/gpu':
-        specifier: workspace:*
-        version: link:../gpu
-      '@crystal/graph':
-        specifier: workspace:*
-        version: link:../graph
-      '@crystal/renderer':
-        specifier: workspace:*
-        version: link:../renderer
-      '@crystal/resources':
-        specifier: workspace:*
-        version: link:../resources
-      '@crystal/view':
-        specifier: workspace:*
-        version: link:../view
-    devDependencies:
-      '@crystal/agent':
-        specifier: workspace:*
-        version: link:../agent
-      '@crystal/geometry':
-        specifier: workspace:*
-        version: link:../geometry
-      '@crystal/taa':
-        specifier: workspace:*
-        version: link:../taa
-
-  packages/pages:
-    dependencies:
-      '@crystal/core':
-        specifier: workspace:*
-        version: link:../core
-      '@crystal/gpu':
-        specifier: workspace:*
-        version: link:../gpu
-      '@crystal/resources':
-        specifier: workspace:*
-        version: link:../resources
-
-  packages/partition:
-    dependencies:
-      '@crystal/core':
-        specifier: workspace:*
-        version: link:../core
-      '@crystal/resources':
-        specifier: workspace:*
-        version: link:../resources
-    devDependencies:
-      '@crystal/agent':
-        specifier: workspace:*
-        version: link:../agent
-
-  packages/physics:
-    dependencies:
-      '@crystal/core':
-        specifier: workspace:*
-        version: link:../core
-      '@crystal/resources':
-        specifier: workspace:*
-        version: link:../resources
+        version: link:../../runtime/resources
       jolt-physics:
         specifier: 1.1.2
         version: 1.1.2
     devDependencies:
       '@crystal/agent':
         specifier: workspace:*
-        version: link:../agent
+        version: link:../../runtime/agent
 
-  packages/post:
+  packages/lighting/environment:
     dependencies:
       '@crystal/core':
         specifier: workspace:*
-        version: link:../core
+        version: link:../../runtime/core
+      '@crystal/gpu':
+        specifier: workspace:*
+        version: link:../../render/gpu
       '@crystal/graph':
         specifier: workspace:*
-        version: link:../graph
+        version: link:../../render/graph
+      '@crystal/math':
+        specifier: workspace:*
+        version: link:../../runtime/math
+      '@crystal/renderer':
+        specifier: workspace:*
+        version: link:../../render/renderer
       '@crystal/resources':
         specifier: workspace:*
-        version: link:../resources
+        version: link:../../runtime/resources
     devDependencies:
       '@crystal/agent':
         specifier: workspace:*
-        version: link:../agent
-      '@crystal/gpu':
+        version: link:../../runtime/agent
+      '@crystal/geometry':
         specifier: workspace:*
-        version: link:../gpu
-      '@crystal/renderer':
+        version: link:../../content/geometry
+      '@crystal/lights':
         specifier: workspace:*
-        version: link:../renderer
+        version: link:../lights
 
-  packages/reflections:
+  packages/lighting/lights:
     dependencies:
       '@crystal/core':
         specifier: workspace:*
-        version: link:../core
-      '@crystal/geometry':
-        specifier: workspace:*
-        version: link:../geometry
-      '@crystal/gpu':
-        specifier: workspace:*
-        version: link:../gpu
+        version: link:../../runtime/core
       '@crystal/graph':
         specifier: workspace:*
-        version: link:../graph
+        version: link:../../render/graph
       '@crystal/renderer':
         specifier: workspace:*
-        version: link:../renderer
+        version: link:../../render/renderer
       '@crystal/resources':
         specifier: workspace:*
-        version: link:../resources
-      '@crystal/view':
-        specifier: workspace:*
-        version: link:../view
+        version: link:../../runtime/resources
     devDependencies:
       '@crystal/agent':
         specifier: workspace:*
-        version: link:../agent
-      '@crystal/taa':
-        specifier: workspace:*
-        version: link:../taa
-
-  packages/renderer:
-    dependencies:
-      '@crystal/core':
-        specifier: workspace:*
-        version: link:../core
-      '@crystal/gpu':
-        specifier: workspace:*
-        version: link:../gpu
-      '@crystal/graph':
-        specifier: workspace:*
-        version: link:../graph
-      '@crystal/resources':
-        specifier: workspace:*
-        version: link:../resources
-
-  packages/resources:
-    dependencies:
-      '@crystal/core':
-        specifier: workspace:*
-        version: link:../core
-
-  packages/shadows:
-    dependencies:
-      '@crystal/core':
-        specifier: workspace:*
-        version: link:../core
-      '@crystal/geometry':
-        specifier: workspace:*
-        version: link:../geometry
-      '@crystal/graph':
-        specifier: workspace:*
-        version: link:../graph
-      '@crystal/pages':
-        specifier: workspace:*
-        version: link:../pages
-      '@crystal/renderer':
-        specifier: workspace:*
-        version: link:../renderer
-      '@crystal/resources':
-        specifier: workspace:*
-        version: link:../resources
-    devDependencies:
-      '@crystal/agent':
-        specifier: workspace:*
-        version: link:../agent
-      '@crystal/gpu':
-        specifier: workspace:*
-        version: link:../gpu
-
-  packages/sky:
-    dependencies:
-      '@crystal/core':
-        specifier: workspace:*
-        version: link:../core
-      '@crystal/geometry':
-        specifier: workspace:*
-        version: link:../geometry
-      '@crystal/gpu':
-        specifier: workspace:*
-        version: link:../gpu
-      '@crystal/graph':
-        specifier: workspace:*
-        version: link:../graph
-      '@crystal/renderer':
-        specifier: workspace:*
-        version: link:../renderer
-      '@crystal/resources':
-        specifier: workspace:*
-        version: link:../resources
-      '@crystal/textures':
-        specifier: workspace:*
-        version: link:../textures
-    devDependencies:
-      '@crystal/agent':
-        specifier: workspace:*
-        version: link:../agent
-      '@crystal/fog':
-        specifier: workspace:*
-        version: link:../fog
-      '@crystal/post':
-        specifier: workspace:*
-        version: link:../post
-      '@crystal/view':
-        specifier: workspace:*
-        version: link:../view
-
-  packages/spatial:
-    dependencies:
-      '@crystal/core':
-        specifier: workspace:*
-        version: link:../core
-      '@crystal/geometry':
-        specifier: workspace:*
-        version: link:../geometry
-      '@crystal/renderer':
-        specifier: workspace:*
-        version: link:../renderer
-      '@crystal/resources':
-        specifier: workspace:*
-        version: link:../resources
-    devDependencies:
-      '@crystal/agent':
-        specifier: workspace:*
-        version: link:../agent
-      '@crystal/gltf':
-        specifier: workspace:*
-        version: link:../gltf
-
-  packages/streaming:
-    dependencies:
-      '@crystal/core':
-        specifier: workspace:*
-        version: link:../core
-      '@crystal/gpu':
-        specifier: workspace:*
-        version: link:../gpu
-      '@crystal/renderer':
-        specifier: workspace:*
-        version: link:../renderer
-      '@crystal/resources':
-        specifier: workspace:*
-        version: link:../resources
-    devDependencies:
-      '@crystal/agent':
-        specifier: workspace:*
-        version: link:../agent
-      '@crystal/geometry':
-        specifier: workspace:*
-        version: link:../geometry
+        version: link:../../runtime/agent
       '@crystal/shadows':
         specifier: workspace:*
         version: link:../shadows
 
-  packages/taa:
+  packages/lighting/shadows:
     dependencies:
       '@crystal/core':
         specifier: workspace:*
-        version: link:../core
+        version: link:../../runtime/core
+      '@crystal/graph':
+        specifier: workspace:*
+        version: link:../../render/graph
+      '@crystal/math':
+        specifier: workspace:*
+        version: link:../../runtime/math
+      '@crystal/pages':
+        specifier: workspace:*
+        version: link:../../content/pages
+      '@crystal/renderer':
+        specifier: workspace:*
+        version: link:../../render/renderer
+      '@crystal/resources':
+        specifier: workspace:*
+        version: link:../../runtime/resources
+    devDependencies:
+      '@crystal/agent':
+        specifier: workspace:*
+        version: link:../../runtime/agent
+      '@crystal/gpu':
+        specifier: workspace:*
+        version: link:../../render/gpu
+
+  packages/render/2d:
+    dependencies:
+      '@crystal/core':
+        specifier: workspace:*
+        version: link:../../runtime/core
+      '@crystal/graph':
+        specifier: workspace:*
+        version: link:../graph
+      '@crystal/resources':
+        specifier: workspace:*
+        version: link:../../runtime/resources
+    devDependencies:
+      '@crystal/agent':
+        specifier: workspace:*
+        version: link:../../runtime/agent
+      '@crystal/input':
+        specifier: workspace:*
+        version: link:../../gameplay/input
+
+  packages/render/effects:
+    dependencies:
+      '@crystal/core':
+        specifier: workspace:*
+        version: link:../../runtime/core
+      '@crystal/graph':
+        specifier: workspace:*
+        version: link:../graph
+      '@crystal/resources':
+        specifier: workspace:*
+        version: link:../../runtime/resources
+    devDependencies:
+      '@crystal/gpu':
+        specifier: workspace:*
+        version: link:../gpu
+
+  packages/render/gpu: {}
+
+  packages/render/graph:
+    dependencies:
+      '@crystal/resources':
+        specifier: workspace:*
+        version: link:../../runtime/resources
+    devDependencies:
+      '@crystal/agent':
+        specifier: workspace:*
+        version: link:../../runtime/agent
+      '@crystal/gpu':
+        specifier: workspace:*
+        version: link:../gpu
+
+  packages/render/renderer:
+    dependencies:
+      '@crystal/core':
+        specifier: workspace:*
+        version: link:../../runtime/core
       '@crystal/gpu':
         specifier: workspace:*
         version: link:../gpu
       '@crystal/graph':
         specifier: workspace:*
         version: link:../graph
+      '@crystal/resources':
+        specifier: workspace:*
+        version: link:../../runtime/resources
+
+  packages/render/view:
+    dependencies:
+      '@crystal/ao':
+        specifier: workspace:*
+        version: link:../../screen/ao
+      '@crystal/core':
+        specifier: workspace:*
+        version: link:../../runtime/core
+      '@crystal/fog':
+        specifier: workspace:*
+        version: link:../../world/fog
+      '@crystal/gpu':
+        specifier: workspace:*
+        version: link:../gpu
+      '@crystal/graph':
+        specifier: workspace:*
+        version: link:../graph
+      '@crystal/math':
+        specifier: workspace:*
+        version: link:../../runtime/math
+      '@crystal/post':
+        specifier: workspace:*
+        version: link:../../screen/post
       '@crystal/renderer':
         specifier: workspace:*
         version: link:../renderer
       '@crystal/resources':
         specifier: workspace:*
-        version: link:../resources
+        version: link:../../runtime/resources
+      '@crystal/taa':
+        specifier: workspace:*
+        version: link:../../screen/taa
     devDependencies:
       '@crystal/agent':
         specifier: workspace:*
-        version: link:../agent
-      '@crystal/post':
+        version: link:../../runtime/agent
+      '@crystal/geometry':
         specifier: workspace:*
-        version: link:../post
+        version: link:../../content/geometry
 
-  packages/temporal:
+  packages/runtime/agent:
     dependencies:
       '@crystal/core':
         specifier: workspace:*
         version: link:../core
-      '@crystal/geometry':
-        specifier: workspace:*
-        version: link:../geometry
 
-  packages/textures:
+  packages/runtime/core: {}
+
+  packages/runtime/engine:
     dependencies:
+      '@crystal/agent':
+        specifier: workspace:*
+        version: link:../agent
       '@crystal/core':
         specifier: workspace:*
         version: link:../core
       '@crystal/gpu':
         specifier: workspace:*
-        version: link:../gpu
+        version: link:../../render/gpu
       '@crystal/graph':
         specifier: workspace:*
-        version: link:../graph
+        version: link:../../render/graph
       '@crystal/resources':
         specifier: workspace:*
         version: link:../resources
 
-  packages/ui:
+  packages/runtime/jobs:
     dependencies:
-      '@crystal/2d':
-        specifier: workspace:*
-        version: link:../2d
       '@crystal/core':
         specifier: workspace:*
         version: link:../core
@@ -1234,96 +951,273 @@ importers:
       '@crystal/agent':
         specifier: workspace:*
         version: link:../agent
-      '@crystal/input':
+      '@crystal/gpu':
         specifier: workspace:*
-        version: link:../input
+        version: link:../../render/gpu
+      '@crystal/lights':
+        specifier: workspace:*
+        version: link:../../lighting/lights
 
-  packages/view:
+  packages/runtime/math: {}
+
+  packages/runtime/resources:
     dependencies:
-      '@crystal/ao':
-        specifier: workspace:*
-        version: link:../ao
       '@crystal/core':
         specifier: workspace:*
         version: link:../core
+    devDependencies:
+      '@crystal/agent':
+        specifier: workspace:*
+        version: link:../agent
+
+  packages/screen/ao:
+    dependencies:
+      '@crystal/core':
+        specifier: workspace:*
+        version: link:../../runtime/core
+      '@crystal/gpu':
+        specifier: workspace:*
+        version: link:../../render/gpu
+      '@crystal/graph':
+        specifier: workspace:*
+        version: link:../../render/graph
+      '@crystal/math':
+        specifier: workspace:*
+        version: link:../../runtime/math
+      '@crystal/renderer':
+        specifier: workspace:*
+        version: link:../../render/renderer
+      '@crystal/resources':
+        specifier: workspace:*
+        version: link:../../runtime/resources
+    devDependencies:
+      '@crystal/agent':
+        specifier: workspace:*
+        version: link:../../runtime/agent
+      '@crystal/geometry':
+        specifier: workspace:*
+        version: link:../../content/geometry
+
+  packages/screen/post:
+    dependencies:
+      '@crystal/core':
+        specifier: workspace:*
+        version: link:../../runtime/core
+      '@crystal/graph':
+        specifier: workspace:*
+        version: link:../../render/graph
+      '@crystal/resources':
+        specifier: workspace:*
+        version: link:../../runtime/resources
+    devDependencies:
+      '@crystal/agent':
+        specifier: workspace:*
+        version: link:../../runtime/agent
+      '@crystal/gpu':
+        specifier: workspace:*
+        version: link:../../render/gpu
+      '@crystal/renderer':
+        specifier: workspace:*
+        version: link:../../render/renderer
+
+  packages/screen/taa:
+    dependencies:
+      '@crystal/core':
+        specifier: workspace:*
+        version: link:../../runtime/core
+      '@crystal/gpu':
+        specifier: workspace:*
+        version: link:../../render/gpu
+      '@crystal/graph':
+        specifier: workspace:*
+        version: link:../../render/graph
+      '@crystal/renderer':
+        specifier: workspace:*
+        version: link:../../render/renderer
+      '@crystal/resources':
+        specifier: workspace:*
+        version: link:../../runtime/resources
+    devDependencies:
+      '@crystal/agent':
+        specifier: workspace:*
+        version: link:../../runtime/agent
+      '@crystal/post':
+        specifier: workspace:*
+        version: link:../post
+
+  packages/screen/temporal:
+    dependencies:
+      '@crystal/core':
+        specifier: workspace:*
+        version: link:../../runtime/core
+      '@crystal/math':
+        specifier: workspace:*
+        version: link:../../runtime/math
+
+  packages/world/fog:
+    dependencies:
+      '@crystal/core':
+        specifier: workspace:*
+        version: link:../../runtime/core
+      '@crystal/gpu':
+        specifier: workspace:*
+        version: link:../../render/gpu
+      '@crystal/graph':
+        specifier: workspace:*
+        version: link:../../render/graph
+      '@crystal/math':
+        specifier: workspace:*
+        version: link:../../runtime/math
+      '@crystal/renderer':
+        specifier: workspace:*
+        version: link:../../render/renderer
+      '@crystal/resources':
+        specifier: workspace:*
+        version: link:../../runtime/resources
+      '@crystal/volumes':
+        specifier: workspace:*
+        version: link:../volumes
+    devDependencies:
+      '@crystal/agent':
+        specifier: workspace:*
+        version: link:../../runtime/agent
+      '@crystal/geometry':
+        specifier: workspace:*
+        version: link:../../content/geometry
+      '@crystal/lights':
+        specifier: workspace:*
+        version: link:../../lighting/lights
+      '@crystal/shadows':
+        specifier: workspace:*
+        version: link:../../lighting/shadows
+
+  packages/world/partition:
+    dependencies:
+      '@crystal/core':
+        specifier: workspace:*
+        version: link:../../runtime/core
+      '@crystal/resources':
+        specifier: workspace:*
+        version: link:../../runtime/resources
+    devDependencies:
+      '@crystal/agent':
+        specifier: workspace:*
+        version: link:../../runtime/agent
+
+  packages/world/sky:
+    dependencies:
+      '@crystal/core':
+        specifier: workspace:*
+        version: link:../../runtime/core
+      '@crystal/gpu':
+        specifier: workspace:*
+        version: link:../../render/gpu
+      '@crystal/graph':
+        specifier: workspace:*
+        version: link:../../render/graph
+      '@crystal/math':
+        specifier: workspace:*
+        version: link:../../runtime/math
+      '@crystal/renderer':
+        specifier: workspace:*
+        version: link:../../render/renderer
+      '@crystal/resources':
+        specifier: workspace:*
+        version: link:../../runtime/resources
+      '@crystal/textures':
+        specifier: workspace:*
+        version: link:../../content/textures
+    devDependencies:
+      '@crystal/agent':
+        specifier: workspace:*
+        version: link:../../runtime/agent
       '@crystal/fog':
         specifier: workspace:*
         version: link:../fog
       '@crystal/geometry':
         specifier: workspace:*
-        version: link:../geometry
-      '@crystal/gpu':
+        version: link:../../content/geometry
+      '@crystal/view':
         specifier: workspace:*
-        version: link:../gpu
-      '@crystal/graph':
-        specifier: workspace:*
-        version: link:../graph
-      '@crystal/post':
-        specifier: workspace:*
-        version: link:../post
-      '@crystal/renderer':
-        specifier: workspace:*
-        version: link:../renderer
-      '@crystal/resources':
-        specifier: workspace:*
-        version: link:../resources
-      '@crystal/taa':
-        specifier: workspace:*
-        version: link:../taa
-    devDependencies:
-      '@crystal/agent':
-        specifier: workspace:*
-        version: link:../agent
+        version: link:../../render/view
 
-  packages/virtual-texture:
+  packages/world/spatial:
     dependencies:
       '@crystal/core':
         specifier: workspace:*
-        version: link:../core
-      '@crystal/pages':
+        version: link:../../runtime/core
+      '@crystal/math':
         specifier: workspace:*
-        version: link:../pages
+        version: link:../../runtime/math
+      '@crystal/renderer':
+        specifier: workspace:*
+        version: link:../../render/renderer
       '@crystal/resources':
         specifier: workspace:*
-        version: link:../resources
+        version: link:../../runtime/resources
     devDependencies:
       '@crystal/agent':
         specifier: workspace:*
-        version: link:../agent
-      '@crystal/gpu':
-        specifier: workspace:*
-        version: link:../gpu
-      '@crystal/renderer':
-        specifier: workspace:*
-        version: link:../renderer
-
-  packages/volumes:
-    dependencies:
-      '@crystal/core':
-        specifier: workspace:*
-        version: link:../core
+        version: link:../../runtime/agent
       '@crystal/geometry':
         specifier: workspace:*
-        version: link:../geometry
-      '@crystal/post':
+        version: link:../../content/geometry
+      '@crystal/gltf':
         specifier: workspace:*
-        version: link:../post
+        version: link:../../content/gltf
+
+  packages/world/terrain:
+    dependencies:
+      '@crystal/gpu':
+        specifier: workspace:*
+        version: link:../../render/gpu
+      '@crystal/renderer':
+        specifier: workspace:*
+        version: link:../../render/renderer
       '@crystal/resources':
         specifier: workspace:*
-        version: link:../resources
+        version: link:../../runtime/resources
+    devDependencies:
+      '@crystal/agent':
+        specifier: workspace:*
+        version: link:../../runtime/agent
+      '@crystal/geometry':
+        specifier: workspace:*
+        version: link:../../content/geometry
+      '@crystal/shadows':
+        specifier: workspace:*
+        version: link:../../lighting/shadows
+
+  packages/world/volumes:
+    dependencies:
+      '@crystal/core':
+        specifier: workspace:*
+        version: link:../../runtime/core
+      '@crystal/math':
+        specifier: workspace:*
+        version: link:../../runtime/math
+      '@crystal/post':
+        specifier: workspace:*
+        version: link:../../screen/post
+      '@crystal/resources':
+        specifier: workspace:*
+        version: link:../../runtime/resources
       '@crystal/spatial':
         specifier: workspace:*
         version: link:../spatial
     devDependencies:
       '@crystal/agent':
         specifier: workspace:*
-        version: link:../agent
+        version: link:../../runtime/agent
+      '@crystal/geometry':
+        specifier: workspace:*
+        version: link:../../content/geometry
 
-  packages/water:
+  packages/world/water:
     devDependencies:
       '@crystal/renderer':
         specifier: workspace:*
-        version: link:../renderer
+        version: link:../../render/renderer
 
 packages:
 

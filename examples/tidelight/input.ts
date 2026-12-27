@@ -1,5 +1,5 @@
+import type { UI } from "@crystal/2d/ui";
 import type { Engine } from "@crystal/engine";
-import type { UI } from "@crystal/ui";
 import type { Input } from "./play.ts";
 import type { View } from "./view.ts";
 

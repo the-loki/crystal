@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { performance } from "node:perf_hooks";
-import { component, World } from "../packages/core/src/index.ts";
+import { component, World } from "../packages/runtime/core/src/index.ts";
 
 function setup(n) {
   const state = Array.from({ length: n }, (_, i) => ({ x: 0, v: (i % 4) + 1 }));

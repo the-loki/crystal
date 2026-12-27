@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { gunzipSync } from "node:zlib";
-import { heightmap } from "@crystal/streaming/clipmap";
+import { heightmap } from "@crystal/terrain";
 import { decodeRelief } from "../../terrain/codec.ts";
 import { plateau, side } from "../../terrain/layout.ts";
 import { type HeightAt, type Plant, plots } from "../habitat.ts";

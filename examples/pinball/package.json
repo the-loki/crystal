@@ -10,7 +10,6 @@
     "@crystal/geometry": "workspace:*",
     "@crystal/input": "workspace:*",
     "@crystal/physics": "workspace:*",
-    "@crystal/renderer": "workspace:*",
-    "@crystal/ui": "workspace:*"
+    "@crystal/renderer": "workspace:*"
   }
 }

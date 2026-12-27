@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { build } from "esbuild";
-import { Catalog, operation, schema as s } from "../packages/agent/src/index.ts";
+import { Catalog, operation, schema as s } from "../packages/runtime/agent/src/index.ts";
 import { allowedRequest, options, restrict } from "./agent.mjs";
 
 test("Default browser imports exclude the optional developer bridge", async () => {
-  for (const path of ["packages/agent/src/index.ts", "packages/engine/src/index.ts"]) {
+  for (const path of [
+    "packages/runtime/agent/src/index.ts",
+    "packages/runtime/engine/src/index.ts",
+  ]) {
     const bundle = await build({
       entryPoints: [path],
       bundle: true,

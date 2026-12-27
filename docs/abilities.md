@@ -158,7 +158,7 @@ export function playStrike(p: Player, skill: string) {
 }
 ```
 
-`seek` 使本步停在片段起点并清空过渡，适合直接切换动作。若使用淡入、变速或动画切片，应由游戏显式调整窗口。60 Hz 下第 1 步发动，`[3, 7)` 覆盖第 4 至 7 步。把动画标记放在 `3 / 60` 与 `7 / 60` 秒，两者会分别在第 4 和第 8 步到达。见[动画标记对齐测试](../packages/abilities/test/animation.test.ts)。
+`seek` 使本步停在片段起点并清空过渡，适合直接切换动作。若使用淡入、变速或动画切片，应由游戏显式调整窗口。60 Hz 下第 1 步发动，`[3, 7)` 覆盖第 4 至 7 步。把动画标记放在 `3 / 60` 与 `7 / 60` 秒，两者会分别在第 4 和第 8 步到达。见[动画标记对齐测试](../packages/gameplay/abilities/test/animation.test.ts)。
 
 ## 冲刺与赛车蓄能
 
@@ -214,7 +214,7 @@ export function motion<Input>(hero: number, car: number): Plugin<Input> {
 }
 ```
 
-`world.set(car, abilities, motor())` 后，沿用 `game.send({ entity: car, skill: "turbo" })`。第一次充能在第 1 步到账，第 31 步就可消耗 20 点。处在半空时也会沿车头加速，如需限制可再查询 `vehicleState.grounded`。参阅[一名角色与两台车的实测](../packages/abilities/test/motion.test.ts)。
+`world.set(car, abilities, motor())` 后，沿用 `game.send({ entity: car, skill: "turbo" })`。第一次充能在第 1 步到账，第 31 步就可消耗 20 点。处在半空时也会沿车头加速，如需限制可再查询 `vehicleState.grounded`。参阅[一名角色与两台车的实测](../packages/gameplay/abilities/test/motion.test.ts)。
 
 ## Agent 输入与回放
 
@@ -244,4 +244,4 @@ export function installAbilities(engine: Engine<Input>, player: number) {
 | `ability.explain` | debug | `{ entity, skill }` 读取当前规则和首个阻塞条件，不改变状态。下一步到期或新输入可能改变结果。                      |
 | `ability.use`     | write | `{ entity, skill }` 仅将已授予且宿主允许的技能送入游戏。`queued` 表示已入队，是否发动以模拟步结算为准。           |
 
-省略 `allow` 回调会允许请求任意已挂载实体的现有技能。读与调试权限单独授予。角色被销毁后，尚未结算的请求会产生 `missing`。同一初始场景、插件顺序、步频和技能配置下，键盘和 Agent 请求遵循同一条[录制与回放](gameplay.md#回放)路径。见[权限与事件重放](../packages/abilities/test/agent.test.ts)、[状态切换](../packages/abilities/test/state.test.ts)、[互斥与连段](../packages/abilities/test/skills.test.ts)和[同一步受击测试](../packages/abilities/test/effects.test.ts)。
+省略 `allow` 回调会允许请求任意已挂载实体的现有技能。读与调试权限单独授予。角色被销毁后，尚未结算的请求会产生 `missing`。同一初始场景、插件顺序、步频和技能配置下，键盘和 Agent 请求遵循同一条[录制与回放](gameplay.md#回放)路径。见[权限与事件重放](../packages/gameplay/abilities/test/agent.test.ts)、[状态切换](../packages/gameplay/abilities/test/state.test.ts)、[互斥与连段](../packages/gameplay/abilities/test/skills.test.ts)和[同一步受击测试](../packages/gameplay/abilities/test/effects.test.ts)。

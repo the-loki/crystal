@@ -1,11 +1,26 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, globSync, readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { dirname, relative, resolve } from "node:path";
 import { test } from "node:test";
+import { workspacePackages } from "./workspace.mjs";
+
+test("The package guide points to every workspace library", () => {
+  const guide = readFileSync("packages/README.md", "utf8");
+  for (const { dir } of workspacePackages()) {
+    const path = relative("packages", dir).replaceAll("\\", "/");
+    assert.ok(guide.includes(`](${path}/)`), path);
+  }
+});
 
 test("Local guide links and example captures resolve in a source checkout", () => {
-  const docs = globSync(["README.md", "GLOSSARY.md", "docs/**/*.md", "examples/*/README.md"]);
+  const docs = globSync([
+    "README.md",
+    "GLOSSARY.md",
+    "packages/README.md",
+    "docs/**/*.md",
+    "examples/*/README.md",
+  ]);
   const missing = [];
   for (const file of docs) {
     const body = readFileSync(file, "utf8").replace(/^```[\s\S]*?^```/gm, "");

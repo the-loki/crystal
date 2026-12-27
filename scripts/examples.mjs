@@ -25,7 +25,8 @@ async function bundle(root, source, out) {
   const entryPoints = { main: join(source, "main.ts") };
   if (dependencies?.["@crystal/scenery"])
     entryPoints["probe-worker"] = join(root, "examples/scenery/probe-worker.ts");
-  if (physics) entryPoints["physics-worker"] = join(root, "packages/physics/src/worker.ts");
+  if (physics)
+    entryPoints["physics-worker"] = join(root, "packages/gameplay/physics/src/worker.ts");
   const result = await build({
     entryPoints,
     outdir: out,
@@ -40,7 +41,7 @@ async function bundle(root, source, out) {
   });
   await staticFiles(source, out, ["index.html", "assets", "style.css"]);
   if (physics) {
-    const jolt = join(root, "packages/physics/node_modules/jolt-physics");
+    const jolt = join(root, "packages/gameplay/physics/node_modules/jolt-physics");
     await cp(
       join(jolt, "dist/jolt-physics.wasm-compat.js"),
       join(out, "jolt-physics.wasm-compat.js"),

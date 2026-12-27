@@ -1,9 +1,9 @@
 # 虚拟纹理
 
-`@crystal/virtual-texture` 在一张 WebGPU 纹理数组中保存有限个 RGBA8 物理页。每个片元请求一个细节层级，缺页时沿[页表](pages.md)回退。加载任务只生成需要的页，不要求在 RAM 中解码整个纹理。细节级别 0 表示完整纹理的缩略图，数值越大，细节越多。
+`@crystal/pages/texture` 在一张 WebGPU 纹理数组中保存有限个 RGBA8 物理页。每个片元请求一个细节层级，缺页时沿[页表](pages.md)回退。加载任务只生成需要的页，不要求在 RAM 中解码整个纹理。细节级别 0 表示完整纹理的缩略图，数值越大，细节越多。
 
 ```ts
-import { VirtualTexture, proceduralTiles } from "@crystal/virtual-texture";
+import { VirtualTexture, proceduralTiles } from "@crystal/pages/texture";
 import { Renderer } from "@crystal/renderer";
 
 const { device, format } = engine.surface;
@@ -52,7 +52,7 @@ engine.use({
 
 ## 在运行中检查页表
 
-通过 `@crystal/virtual-texture/agent` 的 `virtualTextureOperations(texture, "terrain.relief")` 给宿主注册操作。未启用调试的应用无需引入 Agent 子入口。
+通过 `@crystal/pages/texture/agent` 的 `virtualTextureOperations(texture, "terrain.relief")` 给宿主注册操作。未启用调试的应用无需引入 Agent 子入口。
 
 - `terrain.relief.stats` 只读，返回物理池、页表、传输、失败、淘汰和预算拒绝次数。
 - `terrain.relief.probe` 需要调试权限。例如 `{"uv":[1,0.56],"level":3}` 会检查最右列，返回请求页编号 `requested` 以及实际页的 `id`、`level`、`x`、`y` 和 `slot`。没有对应细页时会逐级回退。坐标必须在闭区间 [0,1] 内。探测不会排队加载。

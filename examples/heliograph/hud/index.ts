@@ -1,7 +1,7 @@
 import { SpriteBatch, SpriteTextures } from "@crystal/2d";
+import { TextAtlas } from "@crystal/2d/ui";
 import type { Optional } from "@crystal/core";
 import { type Frame, type Memory, operation, ResourceScope, schema } from "@crystal/engine";
-import { TextAtlas } from "@crystal/ui";
 import type { HeightAt } from "../flight/terrain.ts";
 import { type Chart, unproject } from "./chart.ts";
 import { contact } from "./contact.ts";

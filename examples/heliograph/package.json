@@ -15,7 +15,6 @@
     "@crystal/geometry": "workspace:*",
     "@crystal/gpu": "workspace:*",
     "@crystal/input": "workspace:*",
-    "@crystal/lightmap": "workspace:*",
     "@crystal/pages": "workspace:*",
     "@crystal/partition": "workspace:*",
     "@crystal/physics": "workspace:*",
@@ -25,10 +24,10 @@
     "@crystal/shadows": "workspace:*",
     "@crystal/sky": "workspace:*",
     "@crystal/streaming": "workspace:*",
-    "@crystal/ui": "workspace:*",
     "@crystal/view": "workspace:*",
-    "@crystal/virtual-texture": "workspace:*",
     "@crystal/volumes": "workspace:*",
-    "@crystal/water": "workspace:*"
+    "@crystal/water": "workspace:*",
+    "@crystal/lights": "workspace:*",
+    "@crystal/terrain": "workspace:*"
   }
 }

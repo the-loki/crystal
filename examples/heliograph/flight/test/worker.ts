@@ -2,7 +2,7 @@ import { Game } from "@crystal/core";
 import { createPhysicsWorker, physicsSystem, pose } from "@crystal/physics";
 import { Memory } from "@crystal/resources";
 import { withPackedBytes } from "@crystal/streaming";
-import { heightmap } from "@crystal/streaming/clipmap";
+import { heightmap } from "@crystal/terrain";
 import { lagoonColliders } from "../../lagoon/index.ts";
 import { stationHulls } from "../../stations.ts";
 import { survey as mission, type SurveyInput, startSurvey } from "../../survey/index.ts";

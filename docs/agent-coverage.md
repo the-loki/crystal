@@ -19,7 +19,7 @@ node scripts/api.mjs Operations
 2. `--from` 选择一个确切的导入路径。只传入口时列出顶层导出，包含类型。给出查询词时按名称搜索，忽略大小写，精确命中优先，再比较前缀和子串。可用 `类名.成员名` 缩小范围。
 3. 结果每页最多 8 条。`next` 是下一页的 `--offset`。每条包含导入路径 `from`、名称、类别、签名摘要与定义位置。通过 `@crystal/engine` 查找 `World.singleton` 仍会指向定义它的 `core` 源码。导入点号前的符号，再通过实例或对象访问成员。
 
-查询读取工作区各包的 `package.json` 中 `exports` 的 `crystal` 条件，由项目已有的 TypeScript 编译器解析别名、类型和再导出。查询覆盖公开导出和一层公开成员，过滤私有成员。签名只显示第一条重载，至多 240 个 UTF-16 码元。复杂类型、全部重载和使用约束请从返回的位置继续读源码、同包测试或文档。变更后再次查询，新导出自动可见。`pnpm check` 会逐个入口检查顶层导出的分页可达性。
+查询读取工作区各包的 `package.json` 中 `exports` 的 `crystal` 条件，由项目已有的 TypeScript 编译器解析别名、类型和再导出。查询覆盖公开导出和一层公开成员，过滤私有成员。签名优先显示类型名，例如 `gpuSkin` 的目标类型显示为 `SkinTarget`。用 `node scripts/api.mjs SkinTarget` 查找公开导入路径。签名只显示第一条重载，至多 240 个 UTF-16 码元。复杂类型、全部重载和使用约束请从返回的位置继续读源码、同包测试或文档。变更后再次查询，新导出自动可见。`pnpm check` 会逐个入口检查顶层导出的分页可达性。
 
 ## 连接一个场景
 
@@ -63,7 +63,7 @@ pnpm test:agent
 在宿主已有的 `engine` 和 `assets` 上，可以单独挂载资产诊断，让授权连接看到登记过的资源，写操作仅管理宿主显式选定的 ID。
 
 ```ts
-import { assetOperations } from "@crystal/assets/agent";
+import { assetOperations } from "@crystal/resources/assets/agent";
 
 engine.use({
   name: "harbor-assets",

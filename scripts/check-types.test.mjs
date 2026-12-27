@@ -11,5 +11,5 @@ test("Nullable unions are only defined by the public generic aliases", () => {
     "type Optional<T> = T | undefined",
   ].join("\n");
   assert.deepEqual(findNullUnions("consumer.ts", sample), [2, 3, 5]);
-  assert.deepEqual(findNullUnions("packages/core/src/types.ts", sample), [2, 3]);
+  assert.deepEqual(findNullUnions("packages/runtime/core/src/types.ts", sample), [2, 3]);
 });

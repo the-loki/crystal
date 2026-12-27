@@ -1,14 +1,15 @@
 import { execFileSync } from "node:child_process";
-import { cp, readdir, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { cp, rm } from "node:fs/promises";
+import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import { workspacePackages } from "./workspace.mjs";
 
 export async function publishOutput(root) {
-  const build = join(root, ".build");
-  for (const name of await readdir(build)) {
-    const target = join(root, "packages", name, "dist");
+  for (const { dir } of workspacePackages(root)) {
+    const path = relative(join(root, "packages"), dir);
+    const target = join(dir, "dist");
     await rm(target, { recursive: true, force: true });
-    await cp(join(build, name, "src"), target, { recursive: true });
+    await cp(join(root, ".build", path, "src"), target, { recursive: true });
   }
 }
 

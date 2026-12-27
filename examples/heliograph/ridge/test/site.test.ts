@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { gunzipSync } from "node:zlib";
 import { transformPoint } from "@crystal/geometry";
 import type { MaterialOptions, Mesh, MeshData, Vec3 } from "@crystal/renderer";
-import { heightmap } from "@crystal/streaming/clipmap";
+import { heightmap } from "@crystal/terrain";
 import { decodeRelief } from "../../terrain/codec.ts";
 import { plateau, side } from "../../terrain/layout.ts";
 import { createRidge, ridgeColliders, ridgeSite } from "../index.ts";

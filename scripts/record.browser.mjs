@@ -29,8 +29,8 @@ test("An opted-in game exports late input and sound past three minutes without l
   await writeFile(
     join(scene, "main.ts"),
     `
- import {createEngine,replayOperations,operation,schema} from "../../packages/engine/src/index.ts";
- import {Mixer,audioPlugin,sound} from "../../packages/audio/src/index.ts";
+ import {createEngine,replayOperations,operation,schema} from "../../packages/runtime/engine/src/index.ts";
+ import {Mixer,audioPlugin,sound} from "../../packages/gameplay/audio/src/index.ts";
  const engine=await createEngine(document.querySelector("canvas"),{hz:120});
  engine.resize(innerWidth,innerHeight);
  const mixer=new Mixer({context:window.crystalOfflineMix});

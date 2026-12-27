@@ -4,7 +4,7 @@
 
 ## 编译一次，重复执行
 
-下面的代码创建一条亮度提取、两次柔化和合成的路径。`encode` 代表宿主提供的四个着色函数，负责把每个通道的绘制指令写入同一条命令编码器。它们在 `draw` 中同步调用。完整代码可参考[内置后处理](../packages/post/src/graph.ts)。
+下面的代码创建一条亮度提取、两次柔化和合成的路径。`encode` 代表宿主提供的四个着色函数，负责把每个通道的绘制指令写入同一条命令编码器。它们在 `draw` 中同步调用。完整代码可参考[内置后处理](../packages/screen/post/src/graph.ts)。
 
 ```ts
 import { compileGraph } from "@crystal/graph";

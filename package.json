@@ -7,7 +7,7 @@
     "node": ">=24.14.0"
   },
   "scripts": {
-    "test": "node --conditions=crystal --test 'packages/*/test/*.test.ts' 'scripts/*.test.mjs' 'examples/*/test/*.test.ts' 'examples/*/*/test/*.test.ts'",
+    "test": "node --conditions=crystal --test 'packages/*/*/test/**/*.test.ts' 'scripts/*.test.mjs' 'examples/*/test/*.test.ts' 'examples/*/*/test/*.test.ts'",
     "typecheck": "tsc --noEmit",
     "lint": "biome check . && node scripts/check-types.mjs",
     "format": "biome check --write .",

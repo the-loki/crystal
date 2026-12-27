@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { transformPoint, type Vec3 } from "@crystal/geometry";
 import type { Batch, Material, Mesh, MeshData, Renderer } from "@crystal/renderer";
-import { heightmap } from "@crystal/streaming/clipmap";
+import { heightmap } from "@crystal/terrain";
 import { decodeRelief } from "../../terrain/codec.ts";
 import { plateau, side } from "../../terrain/layout.ts";
 import { createGorge } from "../index.ts";

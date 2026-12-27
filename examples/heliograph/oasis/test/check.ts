@@ -1,7 +1,7 @@
 import { camera, transform } from "@crystal/geometry";
 import { type Batch, Renderer, type Vec3, worldNoiseWGSL } from "@crystal/renderer";
 import { Memory, ResourceScope } from "@crystal/resources";
-import { heightmap } from "@crystal/streaming/clipmap";
+import { heightmap } from "@crystal/terrain";
 import { rainRipplesWGSL, waterWGSL } from "@crystal/water";
 import { decodeRelief } from "../../terrain/codec.ts";
 import { plateau, side } from "../../terrain/layout.ts";

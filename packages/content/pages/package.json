@@ -1,0 +1,44 @@
+{
+  "name": "@crystal/pages",
+  "version": "0.1.0",
+  "private": true,
+  "sideEffects": false,
+  "type": "module",
+  "exports": {
+    ".": {
+      "crystal": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./texture": {
+      "crystal": "./src/texture/index.ts",
+      "types": "./dist/texture/index.d.ts",
+      "default": "./dist/texture/index.js"
+    },
+    "./texture/agent": {
+      "crystal": "./src/texture/agent.ts",
+      "types": "./dist/texture/agent.d.ts",
+      "default": "./dist/texture/agent.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@crystal/core": "workspace:*",
+    "@crystal/resources": "workspace:*",
+    "@crystal/gpu": "workspace:*"
+  },
+  "peerDependencies": {
+    "@crystal/agent": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@crystal/agent": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@crystal/renderer": "workspace:*",
+    "@crystal/agent": "workspace:*"
+  }
+}

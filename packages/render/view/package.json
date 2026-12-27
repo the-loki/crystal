@@ -1,0 +1,76 @@
+{
+  "name": "@crystal/view",
+  "version": "0.1.0",
+  "private": true,
+  "sideEffects": false,
+  "type": "module",
+  "exports": {
+    ".": {
+      "crystal": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./inspection": {
+      "crystal": "./src/inspection.ts",
+      "types": "./dist/inspection.d.ts",
+      "default": "./dist/inspection.js"
+    },
+    "./agent": {
+      "crystal": "./src/agent.ts",
+      "types": "./dist/agent.d.ts",
+      "default": "./dist/agent.js"
+    },
+    "./standard": {
+      "crystal": "./src/standard.ts",
+      "types": "./dist/standard.d.ts",
+      "default": "./dist/standard.js"
+    },
+    "./motion": {
+      "crystal": "./src/motion/index.ts",
+      "types": "./dist/motion/index.d.ts",
+      "default": "./dist/motion/index.js"
+    },
+    "./motion/agent": {
+      "crystal": "./src/motion/agent.ts",
+      "types": "./dist/motion/agent.d.ts",
+      "default": "./dist/motion/agent.js"
+    },
+    "./reflections": {
+      "crystal": "./src/reflections/index.ts",
+      "types": "./dist/reflections/index.d.ts",
+      "default": "./dist/reflections/index.js"
+    },
+    "./reflections/agent": {
+      "crystal": "./src/reflections/agent.ts",
+      "types": "./dist/reflections/agent.d.ts",
+      "default": "./dist/reflections/agent.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@crystal/core": "workspace:*",
+    "@crystal/renderer": "workspace:*",
+    "@crystal/graph": "workspace:*",
+    "@crystal/resources": "workspace:*",
+    "@crystal/post": "workspace:*",
+    "@crystal/fog": "workspace:*",
+    "@crystal/taa": "workspace:*",
+    "@crystal/gpu": "workspace:*",
+    "@crystal/ao": "workspace:*",
+    "@crystal/math": "workspace:*"
+  },
+  "peerDependencies": {
+    "@crystal/agent": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@crystal/agent": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@crystal/agent": "workspace:*",
+    "@crystal/geometry": "workspace:*"
+  }
+}

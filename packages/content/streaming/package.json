@@ -1,0 +1,51 @@
+{
+  "name": "@crystal/streaming",
+  "version": "0.1.0",
+  "private": true,
+  "sideEffects": false,
+  "type": "module",
+  "exports": {
+    ".": {
+      "crystal": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./compiler": {
+      "crystal": "./src/compiler/index.ts",
+      "types": "./dist/compiler/index.d.ts",
+      "default": "./dist/compiler/index.js"
+    },
+    "./agent": {
+      "crystal": "./src/agent.ts",
+      "types": "./dist/agent.d.ts",
+      "default": "./dist/agent.js"
+    },
+    "./virtual": {
+      "crystal": "./src/virtual/index.ts",
+      "types": "./dist/virtual/index.d.ts",
+      "default": "./dist/virtual/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@crystal/resources": "workspace:*",
+    "@crystal/renderer": "workspace:*",
+    "@crystal/core": "workspace:*",
+    "@crystal/gpu": "workspace:*"
+  },
+  "devDependencies": {
+    "@crystal/agent": "workspace:*",
+    "@crystal/geometry": "workspace:*",
+    "@crystal/gltf": "workspace:*"
+  },
+  "peerDependencies": {
+    "@crystal/agent": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@crystal/agent": {
+      "optional": true
+    }
+  }
+}

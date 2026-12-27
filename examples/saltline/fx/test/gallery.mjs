@@ -17,7 +17,10 @@ try {
     outfile: join(root, "run.js"),
   });
   const file = "jolt-physics.wasm-compat.js";
-  await cp(join("packages/physics/node_modules/jolt-physics/dist", file), join(root, file));
+  await cp(
+    join("packages/gameplay/physics/node_modules/jolt-physics/dist", file),
+    join(root, file),
+  );
   await writeFile(
     join(root, "index.html"),
     '<!doctype html><link rel="icon" href="data:,"><title>Speed</title>',

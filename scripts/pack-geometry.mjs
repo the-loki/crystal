@@ -2,9 +2,15 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
-import { parseGLB } from "../packages/gltf/src/index.ts";
-import { bounded, filename, layout, limits, MiB } from "../packages/streaming/src/block-codec.ts";
-import { compileMesh } from "../packages/streaming/src/compiler.ts";
+import { parseGLB } from "../packages/content/gltf/src/index.ts";
+import {
+  bounded,
+  filename,
+  layout,
+  limits,
+  MiB,
+} from "../packages/content/streaming/src/archive/codec.ts";
+import { compileMesh } from "../packages/content/streaming/src/compiler/index.ts";
 
 // The compiler emits a depth-first hierarchy. Keep siblings together, with a separate root.
 function* groups(table) {

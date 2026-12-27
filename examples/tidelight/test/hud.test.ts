@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { UI } from "@crystal/ui";
+import { UI } from "@crystal/2d/ui";
 import { layout } from "../hud.ts";
 import { reefs } from "../play.ts";
 import { viewport } from "../view.ts";

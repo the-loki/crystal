@@ -1,5 +1,5 @@
+import type { UI } from "@crystal/2d/ui";
 import type { Engine, Optional } from "@crystal/engine";
-import type { UI } from "@crystal/ui";
 import type { Input, Progress } from "./play.ts";
 
 export function fitSurface(engine: Engine<Input>) {

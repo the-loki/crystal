@@ -124,4 +124,4 @@ CPU 保留绑定数据、关节索引及权重和变形结果。GPU 释放输入
 | 30,000  | 2.76 ms  | 0.10 ms  | 3.74 / 1.56 MB      | 0.023 / 3.00 MB     |
 | 120,000 | 9.01 ms  | 0.31 ms  | 14.90 / 6.24 MB     | 0.023 / 12.00 MB    |
 
-短任务容易受浏览器计时粒度和队列调度影响，应使用目标设备与真实场景重新测量。像素回归另用自制 GLB 验证旋转、渐变、法线贴图、两种阴影、静止缓存及销毁。执行 `node --conditions=crystal --test 'packages/animation/test/*.test.ts' 'packages/gltf/test/*.test.ts'` 可独立验证采样、事件、授权与重放。
+短任务容易受浏览器计时粒度和队列调度影响，应使用目标设备与真实场景重新测量。像素回归另用自制 GLB 验证旋转、渐变、法线贴图、两种阴影、静止缓存及销毁。执行 `node --conditions=crystal --test 'packages/gameplay/animation/test/*.test.ts' 'packages/content/gltf/test/*.test.ts'` 可独立验证采样、事件、授权与重放。
