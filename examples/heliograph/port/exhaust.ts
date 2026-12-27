@@ -56,7 +56,7 @@ export function exhaust(port: Port) {
   port.add(grates(), undefined, { range: 380, shadow: false });
   const shutters = signs.flatMap(() => Array.from({ length: 14 }, () => mount(0, 0, 0)));
   port.add(shutter(), shutters, { range: 312, moving: true, shadow: false });
-  const ring = { model: transform(portSite), emissive: 0 };
+  const ring = { model: transform(portSite), parameter: 0 };
   port.add(approach(), [ring], { moving: true, shadow: false });
   const root = transform(portSite);
   return (thrust: number, active: number) => {
@@ -64,6 +64,6 @@ export function exhaust(port: Port) {
       const a = 1.09 * thrust;
       joint(slat.model, root, 0, a, i < 14 ? -1.618 : 1.618, 0.033, 2.928 + (i % 14) * 0.128);
     }
-    ring.emissive = Math.max(thrust, active);
+    ring.parameter = Math.max(thrust, active);
   };
 }

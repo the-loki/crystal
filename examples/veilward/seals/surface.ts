@@ -1,7 +1,7 @@
 export const sealSurfaceWGSL = /* wgsl */ `
 if(materialVariant()==850u){
  if(abs(f.world.x)>6.35){discard;}
- let opening=f.material.z;
+ let opening=f.parameter;
  let code=round(f.color.a*10.);
  let stone=vec2f(f.world.x+f.world.z*.39,f.world.y-f.world.z*.98);
  let wear=noise(stone*7.1);
@@ -23,7 +23,7 @@ if(materialVariant()==850u){
   s.metallic=.22;
  }
 }else if(materialVariant()==851u){
- let t=f.material.z;
+ let t=f.parameter;
  let x=abs(f.world.x);
  let wave=sin(time*2.45-x*3.61);
  let edge=smoothstep(.04,.82,t)*6.38;
@@ -61,6 +61,6 @@ if(materialVariant()==850u){
  s.albedo=vec3f(0.);
  s.occlusion=0.;
  s.emission=vec3f(4.12,1.801,.307)+vec3f(1.88,1.77,.63)*leaf;
- s.opacity=(leaf+halo)*f.material.z;
+ s.opacity=(leaf+halo)*f.parameter;
 }
 `;

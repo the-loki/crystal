@@ -35,15 +35,15 @@ export function silhouette(
   result.tint = [opacity, 0.5 + ax / width, 0.5 + az / width];
   result.roughness = 0.5 + bx / width;
   result.metallic = 0.5 + bz / width;
-  result.emissive = width;
+  result.parameter = width;
   return true;
 }
 
 export const silhouetteLight = /* wgsl */ `
  if(kind==1513u){
-   let p=(uv-.5)*vec2f(1.,-1.)*f.material.z;
-   let a=(f.color.gb-.5)*f.material.z;
-   let b=(f.material.xy-.5)*f.material.z;
+   let p=(uv-.5)*vec2f(1.,-1.)*f.parameter;
+   let a=(f.color.gb-.5)*f.parameter;
+   let b=(f.material.xy-.5)*f.parameter;
    let left=p-a*saturate(dot(p,a)/max(.01,dot(a,a)));
    let right=p-b*saturate(dot(p,b)/max(.01,dot(b,b)));
    let penumbra=.09+.21*(1.-f.color.r);

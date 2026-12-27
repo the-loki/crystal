@@ -161,7 +161,7 @@ export function sondes(add: Mount, heightAt: HeightAt) {
       m[6] = length * (0.026 * Math.cos(0.7 * phase) - 0.04);
       m[5] = Math.sqrt(length * length - m[4] * m[4] - m[6] * m[6]);
       for (let j = 0; j < 3; j++) balloon.model[j + 12] = m[j + 12] + m[j + 4];
-      balloon.emissive = Math.max(0, Math.sin(time * 3.25 + i * 0.81)) ** 12 * (4 + active * 7);
+      balloon.parameter = Math.max(0, Math.sin(time * 3.25 + i * 0.81)) ** 12 * (4 + active * 7);
     }
   };
 }

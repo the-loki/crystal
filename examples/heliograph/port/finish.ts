@@ -114,7 +114,7 @@ export const portSurfaceWGSL = /* wgsl */ `
    if(layer==5u){s.emission=s.albedo*3.11;}
    if(layer==2u){
     let spin=.74+.236*cos(atan2(q.y,q.x)*6.+time*6.);
-    s.emission=mix(vec3f(1.,.378,.024)*2.11,s.albedo*(5.47*spin),saturate(f.material.z));
+    s.emission=mix(vec3f(1.,.378,.024)*2.11,s.albedo*(5.47*spin),saturate(f.parameter));
     if(q.y < -11.){
      let lead=pow(.5+.5*cos(q.y*.14151+time*6.1),4.);
      s.emission=s.albedo*(1.3+5.4*lead);

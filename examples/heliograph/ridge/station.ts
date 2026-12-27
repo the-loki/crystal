@@ -178,7 +178,7 @@ export function station(add: Mount, heightAt: HeightAt) {
     moving: true,
   });
   return (active: number) => {
-    deck.emissive = active;
+    deck.parameter = active;
   };
 }
 

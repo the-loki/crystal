@@ -39,8 +39,8 @@ export function createGates(renderer: Renderer) {
         pbr: arch,
         castShadow: false,
       });
-      const floor = { model: transform(), emissive: 1 },
-        icon = { model: mount(d, lane, 0.022), emissive: 1 };
+      const floor = { model: transform(), parameter: 1 },
+        icon = { model: mount(d, lane, 0.022), parameter: 1 };
       const end = kit.batches.length;
       kit.batches[end - 2].revision = -1;
       kit.batches[end - 1].revision = -1;
@@ -51,7 +51,7 @@ export function createGates(renderer: Renderer) {
         previous = t;
         entry.length = panel.length = 0;
         if (t) {
-          icon.emissive = floor.emissive = t;
+          icon.parameter = floor.parameter = t;
           entry.push(floor);
           panel.push(icon);
         }
@@ -76,7 +76,7 @@ if(materialVariant()==9u||materialVariant()==10u){
   let lime=vec3f(.55,1.,.009);
   let flash=vec3f(1.2,1.39,.74);
   let ink=vec3f(.004,.012,.024);
-  let fade=s.emission.x;
+  let fade=f.parameter;
   var alpha=0.;
   var lum=vec3f(0.);
   if(materialVariant()==9u){

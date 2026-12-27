@@ -1,7 +1,7 @@
 export const speedSurfaceWGSL = /*wgsl*/ `
 if(materialVariant()>=30u&&materialVariant()<=38u){
  let kind=materialVariant();
- let weight=f.material.z;
+ let weight=f.parameter;
  let q=uv*2.-1.;
  let tint=f.color.rgb;
  var alpha=0.;

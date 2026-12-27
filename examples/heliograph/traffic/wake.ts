@@ -15,7 +15,7 @@ export function wake(yard: Landing) {
   return row;
 }
 export function vapour() {
-  return Array.from({ length: 6 }, (_, i) => ({ model: transform(), emissive: i >> 1 }));
+  return Array.from({ length: 6 }, (_, i) => ({ model: transform(), parameter: i >> 1 }));
 }
 
 function nozzle(model: Float32Array, axis: number, side: number) {

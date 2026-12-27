@@ -180,7 +180,7 @@ test("The amber obstruction chain turns cyan only behind the calibration sweep",
       assert.ok(y > 475);
     });
     assert.ok(left > 641 && right < -641);
-    return row.instances[0].emissive;
+    return row.instances[0].parameter;
   };
   for (const progress of [0, 0.482, 1, 0]) assert.equal(marker(progress), progress);
   span.destroy();

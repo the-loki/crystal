@@ -78,7 +78,7 @@ function wakes(site: Yard, hulls: Float32Array[]) {
     for (let j = 0; j < 9; j++) {
       const p = wake[9 * index + j];
       if (!scale) {
-        p.emissive = 0;
+        p.parameter = 0;
         continue;
       }
       const rate = index < 3 ? 2.53 : 4.49;

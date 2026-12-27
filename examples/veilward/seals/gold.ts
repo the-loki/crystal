@@ -57,7 +57,7 @@ export function scatter(
     m[12] = x;
     m[13] = y;
     m[14] = depth;
-    chip.emissive = life * (0.52 + seed * 0.48);
+    chip.parameter = life * (0.52 + seed * 0.48);
     out.push(chip);
   }
 }

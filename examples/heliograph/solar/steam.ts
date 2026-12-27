@@ -25,7 +25,7 @@ export function steam(site: Site): Update {
   return (_, __, active, eclipse) => {
     const pressure = 0.143 + 0.93 * ramp(active, 0.11, 0.87) * (1 - 0.35 * eclipse);
     if (pressure === last) return;
-    for (const item of plume.instances) item.emissive = pressure;
+    for (const item of plume.instances) item.parameter = pressure;
     plume.revision++;
     last = pressure;
   };
@@ -67,7 +67,7 @@ if(materialVariant()==1408u){
    let density=smoothstep(.07,.93,1.-radial*.73+(motion+drift-1.)*.551+(wisps-.5)*.279);
    haze+=density*smoothstep(.004,.079,t)*(1.-smoothstep(.17,.99,t));
  }
- let scatter=1.-exp(-haze*stride*.0112*f.material.z);
+ let scatter=1.-exp(-haze*stride*.0112*f.parameter);
  let glow=pow(saturate(dot(dir,normalize(frame.sun.xyz))),6.);
  s.emission=vec3f(.136,.203,.288)+frame.radiance.rgb*vec3f(.106,.134,.179)*(.919+.483*glow);
  s.albedo=vec3f(0.);

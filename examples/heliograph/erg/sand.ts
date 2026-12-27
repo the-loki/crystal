@@ -15,7 +15,7 @@ export const dustWGSL = /*wgsl*/ `
    let mist=smoothstep(.235,.681,.43*broad+.39*curl+.18*fine);
    let edge=smoothstep(.039,.824,angle);
    let vertical=1.-smoothstep(.718,.995,uv.y);
-   s.opacity=saturate(f.material.z)*edge*vertical*(.117+.561*mist);
+   s.opacity=saturate(f.parameter)*edge*vertical*(.117+.561*mist);
    s.albedo=vec3f(.57,.332,.182)*(.423+.412*curl);
    s.emission=s.albedo*(.034+.087*frame.radiance.r);
    s.metallic=0.;
@@ -26,7 +26,7 @@ export const dustWGSL = /*wgsl*/ `
 `;
 
 export function puff() {
-  return { ...mount(), emissive: 0 };
+  return { ...mount(), parameter: 0 };
 }
 export function settle(
   item: ReturnType<typeof puff>,
@@ -45,7 +45,7 @@ export function settle(
   m[12] = ergSite[0] + x;
   m[13] = ergSite[1] + y;
   m[14] = ergSite[2] + z;
-  item.emissive = density;
+  item.parameter = density;
 }
 
 export function trail(site: Yard, ship: ReturnType<typeof strider>) {

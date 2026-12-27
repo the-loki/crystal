@@ -304,7 +304,7 @@ export function instrument(add: Mount, heightAt: HeightAt) {
     const pitch =
       (0.34 + 0.21 * Math.sin(time * 0.43)) * (1 - lock) +
       lock * Math.min(0.78, Math.max(0.11, altitude));
-    head.emissive = active;
+    head.parameter = active;
     gimbal.set(transform(cradle, [-pitch, yaw, 0]));
     pivot.set(transform(cradle, [0, yaw, 0]));
   };

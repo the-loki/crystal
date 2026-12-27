@@ -78,7 +78,7 @@ export function createFoes(renderer: Pick<Renderer, "createMesh" | "createMateri
           instance.motionId = slot * 32 + i;
           instance.roughness = charge(move, bone);
           instance.metallic = kind === "warden" ? move.open : 0;
-          instance.emissive = move.hit * group.response;
+          instance.parameter = move.hit * group.response;
           count++;
         }
       }

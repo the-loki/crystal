@@ -94,7 +94,7 @@ const contact = /* wgsl */ `
     slope+=(.067*eddy+.24*jet)*vec2f(foamNoise-.5,ripple);
     let tick=fract(time*.38);
     let reach=abs(radius-44.-tick*116.+gust*2.);
-    signal=f.material.z*(1.-tick)*(1.-smoothstep(.2,5.,reach))*(.29+.52*crest);
+    signal=f.parameter*(1.-tick)*(1.-smoothstep(.2,5.,reach))*(.29+.52*crest);
   }
 `;
 

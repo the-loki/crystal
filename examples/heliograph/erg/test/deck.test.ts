@@ -13,7 +13,7 @@ test("a descending aircraft lights the approach markers and the scan fills a sep
     function signal(name: string) {
       const b = rows.find((b) => String(b.instances[0].motionId).includes(`/${name}/`));
       assert.ok(b);
-      return b.instances[0].emissive;
+      return b.instances[0].parameter;
     }
     return [signal("approach"), signal("survey")];
   }

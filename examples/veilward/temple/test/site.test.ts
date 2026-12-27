@@ -621,7 +621,7 @@ test("the rear mechanism follows wing extension even when the time sample is unc
     return scene.batches.flatMap(({ instances }) =>
       instances
         .filter((i) => i.model[14] === 86 && i.model[13] > 10)
-        .map(({ model, emissive }) => ({ model: Array.from(model), light: emissive ?? 0 })),
+        .map(({ model, parameter }) => ({ model: Array.from(model), light: parameter ?? 0 })),
     );
   }
   const dawn = face(0),

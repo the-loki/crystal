@@ -300,7 +300,7 @@ export function clock(site: Site): Update {
       open = storm;
       turn(eye.instances[0].model, Math.PI * 0.5 * storm);
       for (const row of parts) {
-        for (const instance of row.instances) instance.emissive = storm;
+        for (const instance of row.instances) instance.parameter = storm;
       }
       eye.revision++;
       outer.revision++;

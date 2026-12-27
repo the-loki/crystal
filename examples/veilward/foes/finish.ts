@@ -4,7 +4,7 @@ if(materialVariant()>=550u && materialVariant()<600u){
  let alarm=max(f.material.x,0.);
  let power=max(-f.material.x,0.);
  let stage=saturate(f.material.y);
- let hit=saturate(f.material.z);
+ let hit=saturate(f.parameter);
  let gap=length(frame.eye.xyz-f.world);
  if(materialVariant()==552u && gap<3.14){
   // An axe can travel through the lens in a single swing. Keep its shadow and

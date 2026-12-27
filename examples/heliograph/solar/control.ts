@@ -82,8 +82,8 @@ export function control(site: Site): Update {
   );
   return (_, __, active) => {
     const panel = pad.instances[0];
-    if (panel.emissive === active) return;
-    panel.emissive = active;
+    if (panel.parameter === active) return;
+    panel.parameter = active;
     pad.revision++;
   };
 }

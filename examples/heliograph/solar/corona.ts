@@ -58,7 +58,7 @@ export function corona(site: Site, axis: Float32Array) {
       const open = ramp(phase, 0.528 + k * 0.064, 0.742 + k * 0.063);
       const arm = transform(zero, [0, Math.PI - open * 1.647, 0]);
       item.model.set(multiply(axis, multiply(seats[i], arm)));
-      item.emissive = open;
+      item.parameter = open;
     }
     frame.revision++;
     eyes.revision++;

@@ -67,7 +67,7 @@ test("a wind wake advances continuously between frames and only recycles while t
     assert.ok(b);
     return b.instances
       .slice(0, 9)
-      .map(({ model, emissive }) => ({ m: model.slice(12), opacity: emissive ?? 0 }));
+      .map(({ model, parameter }) => ({ m: model.slice(12), opacity: parameter ?? 0 }));
   }
   let last = read(0);
   for (let i = 1; i <= 190; i++) {

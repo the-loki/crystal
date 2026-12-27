@@ -17,7 +17,7 @@ export const ergSurfaceWGSL = /*wgsl*/ `
    s.emission=vec3f(0.);
    ${alloy}
    if(layer==5u){
-    s.emission=s.albedo*(3.6+6.4*f.material.z);
+    s.emission=s.albedo*(3.6+6.4*f.parameter);
    }
    if(kind==1951u||kind==1955u){
     let n=unit(frame.eye.xyz-f.world);
@@ -62,7 +62,7 @@ export const ergSurfaceWGSL = /*wgsl*/ `
    }
    if(kind==1953u&&layer==5u){
      let wave=pow(.5+.5*cos(q.y*.327-time*4.71),6.);
-     s.emission=s.albedo*(.26+f.material.z*(1.14+5.629*wave));
+     s.emission=s.albedo*(.26+f.parameter*(1.14+5.629*wave));
    }
    ${dial}
    return s;

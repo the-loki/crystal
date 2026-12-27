@@ -85,7 +85,7 @@ test("Release scatters gold from the moving threshold at replayable positions, t
   try {
     const pose = (step: number) => {
       s.update(eye, 2 + step / 60, [step / 51, 0]);
-      return s.batches.flatMap((b) => b.instances.map((i) => [...i.model, i.emissive ?? 0]));
+      return s.batches.flatMap((b) => b.instances.map((i) => [...i.model, i.parameter ?? 0]));
     };
     const start = pose(0);
     const burst = pose(22);

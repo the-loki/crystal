@@ -39,7 +39,7 @@ if(materialVariant()>=1800u&&materialVariant()<1900u){
    s.roughness=.84;
    s.metallic=.047;
  } else if(code==5.) {
-   s.emission=f.color.rgb*(2.81+f.material.z);
+   s.emission=f.color.rgb*(2.81+f.parameter);
  } else if(kind==1801u&&code==3.){
    let panelUV=uv*vec2f(48.,12.);
    let seam=abs(fract(panelUV)-.5);
@@ -53,7 +53,7 @@ if(materialVariant()>=1800u&&materialVariant()<1900u){
    s.albedo=mix(s.albedo,vec3f(.78,.092,.019),marker*fade);
    let aperture=abs(uv.y-fract(time*.331));
    let signal=1.-smoothstep(.024,.065,aperture);
-   s.emission=vec3f(.053,.512,.73)*signal*f.material.z*1.4;
+   s.emission=vec3f(.053,.512,.73)*signal*f.parameter*1.4;
    s.metallic=.35;
    s.roughness=.331;
  }

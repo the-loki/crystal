@@ -122,7 +122,7 @@ function wings() {
   return { sail: sail.finish(), ribs: ribs.finish() };
 }
 export function kites(site: Yard) {
-  const frames = Array.from({ length: 4 }, () => ({ ...mount(), emissive: 0 }));
+  const frames = Array.from({ length: 4 }, () => ({ ...mount(), parameter: 0 }));
   const opts = { variant: 1954, range: 4600 };
   const { ribs, sail } = wings();
   site.add(nose(), frames, { ...opts, motion: "courier" });
@@ -140,7 +140,7 @@ export function kites(site: Yard) {
     for (const [slot, item] of frames.entries()) {
       const p = courier(time, slot);
       item.model.set(transform(world(p.x, p.y, p.z), [p.pitch, p.yaw, p.bank]));
-      item.emissive = p.airborne * 0.63;
+      item.parameter = p.airborne * 0.63;
     }
   };
 }

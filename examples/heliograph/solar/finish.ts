@@ -64,9 +64,9 @@ if(materialVariant()==1400u || materialVariant()==1404u || materialVariant()==14
    s.roughness=.78;
    s.metallic=.03;
  }else if(code==5.){
-   s.emission=f.color.rgb*(3.2+f.material.z);
+   s.emission=f.color.rgb*(3.2+f.parameter);
    if(materialVariant()==1409u){
-     s.emission=f.color.rgb*(.15+f.material.z*7.11);
+     s.emission=f.color.rgb*(.15+f.parameter*7.11);
    }
  }
 }else if(materialVariant()==1401u){
@@ -140,7 +140,7 @@ if(materialVariant()==1400u || materialVariant()==1404u || materialVariant()==14
  let r=length(local);
  let theta=atan2(local.x,local.y);
  let t=theta/6.2831853+.5;
- let scan=saturate(f.material.z);
+ let scan=saturate(f.parameter);
  let mm=clamp(length(f.world-frame.eye.xyz)*.00043,.018,.71);
  let grit=noise(local*5.74);
  let age=noise(local*.336+grit*.3);
