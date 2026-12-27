@@ -1,0 +1,63 @@
+import { transform } from "@crystal/geometry";
+import type { Batch, Renderer, Vec3 } from "@crystal/renderer";
+import { type Memory, ResourceScope } from "@crystal/resources";
+import { lakes, type Wetland } from "./placement.ts";
+import { waterGeometry } from "./water.ts";
+
+export { oasisSurfaceWGSL } from "./surface.ts";
+
+type Port = Pick<Renderer, "createMesh" | "createDynamicMesh" | "createMaterial">;
+export function createOasis(renderer: Port, wetland: Wetland, _memory?: Memory) {
+  return ResourceScope.build((scope) => {
+    const pbr = scope.own(renderer.createMaterial({ variant: 2500 }));
+    const substrate = scope.own(renderer.createMaterial({ variant: 2501 }));
+    const banks: Batch[] = [];
+    const pools: Batch[] = waterGeometry(wetland).map(({ mesh, index, shore }) => {
+      const { name, salt } = lakes[index];
+      banks.push({
+        pbr: substrate,
+        mesh: scope.own(renderer.createMesh(shore)),
+        instances: [{ model: transform(), motionId: `oasis/${name}/shore` }],
+        surface: "custom",
+        castShadow: false,
+        revision: 0,
+      });
+      return {
+        pbr,
+        mesh: scope.own(renderer.createMesh(mesh)),
+        instances: [{ model: transform(), motionId: `oasis/${name}/water`, metallic: salt }],
+        surface: "custom",
+        castShadow: false,
+      };
+    });
+    const batches: Batch[] = [];
+    let active = true;
+    scope.defer(() => {
+      active = false;
+    });
+    function update(
+      eye: Vec3,
+      time: number,
+      craft?: Vec3,
+      wind = 0.34,
+      darkness = 0,
+    ): readonly Batch[] {
+      if (!active) throw Error("Oasis released");
+      if (
+        !eye.every(Number.isFinite) ||
+        !Number.isFinite(time + wind + darkness) ||
+        (craft && !craft.every(Number.isFinite))
+      )
+        throw RangeError("Invalid Oasis frame");
+      batches.length = 0;
+      if (Math.hypot(eye[0] - 6630, eye[1] - 68, eye[2] - 11060) > 12900) return batches;
+      batches.push(...banks);
+      for (const pool of pools) {
+        pool.instances[0].roughness = Math.max(0.04, Math.min(1, wind));
+        batches.push(pool);
+      }
+      return batches;
+    }
+    return { update };
+  });
+}
