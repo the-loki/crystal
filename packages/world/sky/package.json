@@ -16,19 +16,19 @@
       "default": "./dist/agent.js"
     },
     "./shadows": {
-      "crystal": "./src/shadows.ts",
-      "types": "./dist/shadows.d.ts",
-      "default": "./dist/shadows.js"
+      "crystal": "./src/clouds/shadows.ts",
+      "types": "./dist/clouds/shadows.d.ts",
+      "default": "./dist/clouds/shadows.js"
     },
     "./aurora": {
-      "crystal": "./src/aurora.ts",
-      "types": "./dist/aurora.d.ts",
-      "default": "./dist/aurora.js"
+      "crystal": "./src/aurora/index.ts",
+      "types": "./dist/aurora/index.d.ts",
+      "default": "./dist/aurora/index.js"
     },
     "./aerial": {
-      "crystal": "./src/aerial.ts",
-      "types": "./dist/aerial.d.ts",
-      "default": "./dist/aerial.js"
+      "crystal": "./src/aerial/index.ts",
+      "types": "./dist/aerial/index.d.ts",
+      "default": "./dist/aerial/index.js"
     }
   },
   "files": [

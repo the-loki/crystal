@@ -2,8 +2,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Catalog } from "@crystal/agent";
 import { Game } from "@crystal/core";
-import { characterOperations } from "../src/agent.ts";
-import { controlSystem, walker } from "../src/controls.ts";
 import {
   characterState,
   createPhysics,
@@ -12,7 +10,9 @@ import {
   pose,
   previousPose,
   type WalkCommand,
-} from "../src/index.ts";
+} from "@crystal/physics";
+import { characterOperations } from "@crystal/physics/agent";
+import { controlSystem, walker } from "@crystal/physics/controls";
 
 async function play() {
   const game = new Game<WalkCommand>(),

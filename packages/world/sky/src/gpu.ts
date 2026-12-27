@@ -1,11 +1,12 @@
 import type { Optional } from "@crystal/core";
 import { timedPass } from "@crystal/graph";
 import { type Memory, textureBytes } from "@crystal/resources";
-import { medium, scattering } from "./air.ts";
-import { panorama } from "./clouds.ts";
-import { noise } from "./noise.ts";
+import { scattering } from "./atmosphere/air.ts";
+import { medium } from "./atmosphere/medium.ts";
+import { diffuseTransport } from "./atmosphere/transport.ts";
+import { noise } from "./clouds/noise.ts";
+import { panorama } from "./clouds/panorama.ts";
 import { parameterBytes } from "./settings.ts";
-import { diffuseTransport } from "./transport.ts";
 
 const air = { width: 256, height: 96 };
 const hdr = "rgba16float";

@@ -50,6 +50,8 @@ test("Opt-in subpaths stay out of their host's browser bundle", async (t) => {
     ["packages/render/view", "motion", "MotionBlur"],
     ["packages/render/view", "reflections", "Reflections"],
     ["packages/lighting/lights", "baked", "bakeLightmap"],
+    ["packages/world/sky", "aerial", "AerialClouds"],
+    ["packages/world/sky", "aurora", "Aurora"],
   ]) {
     const bundle = await consumer(t, folder);
     const addon = await bundle(`/${feature}`, symbol);
@@ -59,6 +61,25 @@ test("Opt-in subpaths stay out of their host's browser bundle", async (t) => {
     assert.ok(!ships(base), feature);
     assert.ok(!addon.modules.includes("agent"), symbol);
     assert.deepEqual(addon.vendor, []);
+  }
+});
+
+test("Standalone cloud layers omit the solar corona and atmospheric scattering programs", async (t) => {
+  const folder = "packages/world/sky";
+  const sky = await consumer(t, folder);
+  const base = await sky("", "Atmosphere");
+  const programs = ["air", "corona", "transport"].map(
+    (name) => `${folder}/src/atmosphere/${name}.ts`,
+  );
+  for (const path of programs) assert.ok(base.sources.includes(path), path);
+  assert.ok(!base.sources.includes(`${folder}/src/clouds/shadows.ts`));
+  for (const [entry, symbol] of [
+    ["/shadows", "CloudShadows"],
+    ["/aerial", "AerialClouds"],
+  ]) {
+    const layer = await sky(entry, symbol);
+    for (const path of programs)
+      assert.ok(!layer.sources.includes(path), `${symbol} includes ${path}`);
   }
 });
 

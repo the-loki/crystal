@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { createPhysics, type PhysicsWorld, type VehicleOptions } from "@crystal/physics";
 import { Memory } from "@crystal/resources";
-import { createPhysics, type PhysicsWorld, type VehicleOptions } from "../src/index.ts";
 
 const floor = {
   id: 1,

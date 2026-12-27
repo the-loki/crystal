@@ -2,8 +2,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Catalog } from "@crystal/agent";
 import { Game } from "@crystal/core";
-import { controlOperations } from "../src/agent.ts";
-import { controlSystem, driver } from "../src/controls.ts";
 import {
   createPhysics,
   type DriveCommand,
@@ -13,7 +11,9 @@ import {
   pose,
   previousWheels,
   vehicleState,
-} from "../src/index.ts";
+} from "@crystal/physics";
+import { controlOperations } from "@crystal/physics/agent";
+import { controlSystem, driver } from "@crystal/physics/controls";
 
 async function race() {
   const game = new Game<DriveCommand>(),

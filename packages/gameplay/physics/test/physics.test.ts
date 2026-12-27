@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { dirname, relative, sep } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { createPhysics } from "@crystal/physics";
 
 test("A falling ball settles on the floor in a real Jolt world", async (t) => {
@@ -20,6 +22,15 @@ test("A falling ball settles on the floor in a real Jolt world", async (t) => {
   assert.deepEqual([...frame.ids], [1, 2]);
   assert.ok(Math.abs(frame.transforms[8] - 0.5) < 0.03);
   assert.deepEqual([...frame.transforms.slice(10)], [0, 0, 0, 1]);
+});
+
+test("A relative Jolt module URL resolves beside the unbundled physics entry", async (t) => {
+  const entry = fileURLToPath(import.meta.resolve("@crystal/physics"));
+  const jolt = fileURLToPath(import.meta.resolve("jolt-physics/wasm-compat"));
+  const moduleUrl = relative(dirname(entry), jolt).split(sep).join("/");
+  const world = await createPhysics({ bodies: [], moduleUrl });
+  t.after(() => world.dispose());
+  assert.equal(world.step().tick, 1);
 });
 
 test("Disposing a world twice is safe and retired worlds reject new work", async () => {
