@@ -1,0 +1,135 @@
+{
+  "scene": "heliograph/v1",
+  "seed": 73021,
+  "hz": 60,
+  "plugins": [
+    "heliograph.basin",
+    "physics",
+    "heliograph.flight",
+    "heliograph.survey",
+    "heliograph.route",
+    "partition",
+    "heliograph.audio",
+    "heliograph.view",
+    "heliograph.input"
+  ],
+  "events": [
+    {
+      "tick": 156,
+      "inputs": [
+        {
+          "type": "launch"
+        }
+      ]
+    },
+    {
+      "tick": 1606,
+      "inputs": [
+        {
+          "type": "scan",
+          "down": true
+        }
+      ]
+    },
+    {
+      "tick": 1749,
+      "inputs": [
+        {
+          "type": "scan",
+          "down": false
+        }
+      ]
+    },
+    {
+      "tick": 4584,
+      "inputs": [
+        {
+          "type": "scan",
+          "down": true
+        }
+      ]
+    },
+    {
+      "tick": 4756,
+      "inputs": [
+        {
+          "type": "scan",
+          "down": false
+        }
+      ]
+    },
+    {
+      "tick": 7988,
+      "inputs": [
+        {
+          "type": "scan",
+          "down": true
+        }
+      ]
+    },
+    {
+      "tick": 8172,
+      "inputs": [
+        {
+          "type": "scan",
+          "down": false
+        }
+      ]
+    },
+    {
+      "tick": 14348,
+      "inputs": [
+        {
+          "type": "scan",
+          "down": true
+        }
+      ]
+    },
+    {
+      "tick": 14518,
+      "inputs": [
+        {
+          "type": "scan",
+          "down": false
+        }
+      ]
+    },
+    {
+      "tick": 17176,
+      "inputs": [
+        {
+          "type": "scan",
+          "down": true
+        }
+      ]
+    },
+    {
+      "tick": 17374,
+      "inputs": [
+        {
+          "type": "scan",
+          "down": false
+        }
+      ]
+    },
+    {
+      "tick": 19884,
+      "inputs": [
+        {
+          "type": "scan",
+          "down": true
+        }
+      ]
+    },
+    {
+      "tick": 20060,
+      "inputs": [
+        {
+          "type": "scan",
+          "down": false
+        }
+      ]
+    }
+  ],
+  "endTick": 21342
+}

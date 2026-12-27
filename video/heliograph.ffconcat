@@ -1,0 +1,25 @@
+ffconcat version 1.0
+file heliograph-01.mp4
+inpoint 0
+duration 31
+file heliograph-02.mp4
+inpoint 0
+duration 50
+file heliograph-03.mp4
+inpoint 0
+duration 57
+file heliograph-04.mp4
+inpoint 0
+duration 52
+file heliograph-05.mp4
+inpoint 0
+duration 54
+file heliograph-06.mp4
+inpoint 0
+duration 47
+file heliograph-07.mp4
+inpoint 0
+duration 45
+file heliograph-08.mp4
+inpoint 0
+duration 19.7

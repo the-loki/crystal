@@ -17,3 +17,26 @@
 [14 秒无声录像](heliograph-clouds.mp4) · [六个机位](heliograph-clouds.jpg) · [天空与风暴参数](https://github.com/the-loki/crystal/blob/c10973e7f39bcd8eaa47cdb6f53c1f2436790128/docs/sky.md)
 
 独立的渲染试验，从日出、盐湖、风暴脊、云砧、穿云到日全食，共 840 帧。使用场景内相机和单独调节的日照与云量，按 60 Hz 更新天空。游戏航线与该试验的相机路径不同。
+
+## 日冕荒原 · 六站飞行
+
+[运行版本](https://github.com/the-loki/crystal/tree/a73c03683f723fe372e5d5386a7d94fb074746eb/examples/heliograph) · [完整输入](inputs/heliograph.json) · [原声轨](heliograph.m4a)
+
+机坪出发，连续完成六站收集并观测日全食。本次使用领航，航程 82.18 千米，评级 A。全程 355.7 秒，21,342 帧。下方文件按时间切分，包含立体声。画面中有闪电。
+
+| 章节 | 视频帧 | 时长 |
+| --- | --- | --- |
+| [00:00 · 研究机起飞 · 盐湖负荷站](heliograph-01.mp4) | 1–1860 | 31 秒 |
+| [00:31 · 穿越沙丘 · 鸣沙海](heliograph-02.mp4) | 1861–4860 | 50 秒 |
+| [01:21 · 雷雨进近 · 风暴脊](heliograph-03.mp4) | 4861–8280 | 57 秒 |
+| [02:18 · 云下俯冲 · 穿越泄洪城](heliograph-04.mp4) | 8281–11400 | 52 秒 |
+| [03:10 · 峡谷桥下 · 风门峡](heliograph-05.mp4) | 11401–14640 | 54 秒 |
+| [04:04 · 逆光爬升 · 旋井矿区](heliograph-06.mp4) | 14641–17460 | 47 秒 |
+| [04:51 · 光热塔与镜阵 · 日冕观测站](heliograph-07.mp4) | 17461–20160 | 45 秒 |
+| [05:36 · 日全食与飞行报告](heliograph-08.mp4) | 20161–21342 | 19.7 秒 |
+
+在此目录下载八段 MP4、[时间线](heliograph.ffconcat)和原声轨后，运行以下命令可合并成连续视频。该命令沿用原有视频流和整段录制的 AAC。音轨和首帧均从零开始。
+
+```sh
+ffmpeg -copyts -f concat -i heliograph.ffconcat -i heliograph.m4a -map 0:v:0 -map 1:a:0 -c copy -movie_timescale 48000 -movflags +faststart flight.mp4
+```
