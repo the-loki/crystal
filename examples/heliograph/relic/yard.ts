@@ -1,17 +1,11 @@
 import { type Color, type MeshData, transform, type Vec3 } from "@crystal/geometry";
 import type { HeightAt } from "../flight/terrain.ts";
 import type { Row } from "../solar/frame.ts";
+import { world, yaw } from "./placement.ts";
 
 export { across, axial, Frame, ramp, tau, zero } from "../solar/frame.ts";
 export const sides = [-1, 1] as const;
-export const yaw = 0.249;
-const c = Math.cos(yaw),
-  s = Math.sin(yaw);
-
-// The river leaves the canyon toward +u. Positive v is the right bank downstream.
-export function world(u: number, y: number, v: number): Vec3 {
-  return [-2944 + c * u + s * v, y, 4928 + c * v - s * u];
-}
+export { world, yaw };
 export function model(u = 0, y = 0, v = 0, angle = 0) {
   return transform(world(u, y, v), [0, yaw + angle, 0]);
 }
