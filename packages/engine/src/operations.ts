@@ -15,6 +15,19 @@ export function controls<I>(engine: Engine<I>, history: Catalog["history"]) {
       run: ({ count }) => engine.step(count),
     }),
     operation({
+      id: "game.stepPreview",
+      permission: "write",
+      requires: ["debug"],
+      summary:
+        "Advance fixed ticks, pause and return a bounded PNG from that presentation without repainting.",
+      input: s.object({
+        count: s.optional(s.integer({ minimum: 1, maximum: 600 })),
+        maxWidth: bound,
+        maxHeight: bound,
+      }),
+      run: ({ count, maxWidth, maxHeight }) => engine.stepPreview(count, maxWidth, maxHeight),
+    }),
+    operation({
       id: "game.status",
       summary: "Read tick, pause, pending inputs, plugins, event counts and loaded replay progress",
       permission: "read",

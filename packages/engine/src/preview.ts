@@ -94,6 +94,7 @@ export async function preview(
   memory: Memory,
   maxWidth = 640,
   maxHeight = 640,
+  advance?: () => Promise<void>,
 ) {
   const size = surface.inspect();
   const { width, height } = extent(size.width, size.height, maxWidth, maxHeight);
@@ -109,6 +110,7 @@ export async function preview(
     try {
       const resize = pipelines.get(device) ?? build(device, format);
       pipelines.set(device, resize);
+      if (advance) await advance();
       resize(surface.frame(draw), context.getCurrentTexture());
       const mimeType = "image/png";
       const data = await base64(await canvas.convertToBlob({ type: mimeType }));
