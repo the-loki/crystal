@@ -38,12 +38,14 @@ test("the rock arch leaves a flyable passage between two solid shores", () => {
 
 test("the striated fins share closed seams, unit normals and a bounded mesh budget", () => {
   let bytes = 0;
+  let rocks = 0;
   for (const {
     mesh: { vertices: v, indices },
     instances,
   } of formations(heightAt)) {
     bytes += v.byteLength + indices.byteLength;
     assert.ok(instances.length > 0);
+    for (const { model: m } of instances) if (m[13] < 0 && m[13] > -8 && m[5] + m[13] > 1) rocks++;
     assert.ok(v.every(Number.isFinite));
     for (let i = 0; i < v.length; i += 12)
       assert.ok(Math.abs(Math.hypot(v[i + 3], v[i + 4], v[i + 5]) - 1) < 0.001);
@@ -51,5 +53,6 @@ test("the striated fins share closed seams, unit normals and a bounded mesh budg
     for (let i = 0; i < v.length; i += stride)
       assert.deepEqual(v.slice(i, i + 6), v.slice(i + stride - 12, i + stride - 6));
   }
+  assert.ok(rocks > 160, "the submerged fringe is missing");
   assert.ok(bytes > 0 && bytes < 3 * 1024 ** 2);
 });

@@ -23,6 +23,20 @@ function stitch(mesh: MeshData, sides: number) {
   return mesh;
 }
 
+export function shale() {
+  const sides = 18;
+  return stitch(
+    surface(sides, 9, (u, v) => {
+      const a = u * tau;
+      const r = (1 + 0.08 * cos(7 * a) + 0.095 * cos(3 * a + v)) * (1 - smooth((v - 0.56) / 0.44));
+      const x = square(cos(a)) * r;
+      const z = -square(sin(a)) * r;
+      return [x + 0.2 * v, 1 - (1 - v) ** 1.53 + 0.14 * x + 0.028 * sin(a * 7) * r, z];
+    }),
+    sides,
+  );
+}
+
 export function fin(seed: number, small = false) {
   const sides = small ? 32 : 86,
     levels = small ? 18 : 72;

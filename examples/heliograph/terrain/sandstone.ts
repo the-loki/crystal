@@ -1,7 +1,7 @@
 import { randomStream } from "@crystal/core";
 import { transform, type Vec3 } from "@crystal/geometry";
 import type { Collider, HeightAt } from "../flight/terrain.ts";
-import { archStone, bridgeLimits, fin } from "./strata.ts";
+import { archStone, bridgeLimits, fin, shale } from "./strata.ts";
 
 const heading = -0.68;
 const c = Math.cos(heading),
@@ -139,17 +139,52 @@ function outliers(heightAt: HeightAt) {
   return result;
 }
 
+function tideLine(heightAt: HeightAt) {
+  const pieces = [];
+  const random = randomStream(0x11073);
+  for (const [cx, cz, , w, d, yaw] of stacks) {
+    if (heightAt(cx, cz) > 3) continue;
+    for (let i = 0; i < 6; i++) {
+      const a = random() * Math.PI * 2;
+      const reach = 1.08 + random() * 0.44;
+      const span = Math.min(28, Math.min(w, d) * (0.18 + random() * 0.23));
+      for (let j = 0; j < 5; j++) {
+        const scale = span * (1 - 0.19 * j) * (0.53 + 0.56 * random());
+        const u = Math.cos(a) * w * reach + span * (random() - 0.5) * 2;
+        const v = Math.sin(a) * d * reach + span * (random() - 0.5) * 2;
+        const x = cx + Math.cos(yaw) * u + Math.sin(yaw) * v;
+        const z = cz + Math.cos(yaw) * v - Math.sin(yaw) * u;
+        const across = c * (x - 4610) - s * (z - 5020);
+        if (Math.abs(across) < 65 + scale * 1.6 && Math.abs(z - 5020) < 445) continue;
+        if (heightAt(x, z) > 0 || scale < 1.5) continue;
+        pieces.push({
+          x,
+          z,
+          low: -scale * 0.28,
+          w: scale,
+          d: scale * (0.34 + 0.52 * random()),
+          h: scale * (0.47 + 0.54 * random()),
+          yaw: yaw + random() * 1.4,
+          shape: 4,
+        });
+      }
+    }
+  }
+  return pieces;
+}
+
 function sites(heightAt: HeightAt) {
-  return [...stacks, ...outliers(heightAt)].map(([x, z, top, w, d, yaw], i) => {
+  const towers = [...stacks, ...outliers(heightAt)].map(([x, z, top, w, d, yaw], i) => {
     const low = foot(heightAt, x, z, w, d);
     return { x, z, low, w, d, h: top - low, yaw, shape: i < stacks.length ? i % 3 : 3 };
   });
+  return towers.concat(tideLine(heightAt));
 }
 
 export function formations(heightAt: HeightAt) {
   const rows = sites(heightAt);
-  const fins = [1, 3.15, 5.38, 9.1].map((seed, i) => ({
-    mesh: fin(seed, i === 3),
+  const fins = [1, 3.15, 5.38, 9.1, 0].map((seed, i) => ({
+    mesh: i === 4 ? shale() : fin(seed, i === 3),
     instances: rows
       .filter((r) => r.shape === i)
       .map(({ x, z, low, w, h, d, yaw }) => ({
@@ -165,7 +200,7 @@ export function formations(heightAt: HeightAt) {
 export function sandstoneHulls(heightAt: HeightAt) {
   const hulls: Collider[] = [];
   for (const { x, z, low, w, h, d, yaw, shape } of sites(heightAt)) {
-    if (shape === 3) {
+    if (shape >= 3) {
       hulls.push({ center: [x, low + h * 0.47, z], size: [1.38 * w, h * 0.94, 1.38 * d], yaw });
       continue;
     }
