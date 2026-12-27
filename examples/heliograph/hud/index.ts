@@ -7,7 +7,7 @@ import { type Chart, unproject } from "./chart.ts";
 import { contact } from "./contact.ts";
 import type { Fix } from "./guidance.ts";
 import { Pen } from "./ink.ts";
-import { instruments } from "./instruments.ts";
+import { flightHeader, instruments } from "./instruments.ts";
 import { type Button, buttons, hit, type Screen, type View, viewport } from "./layout.ts";
 import { atlas } from "./map.ts";
 import { pause, report, title } from "./menus.ts";
@@ -25,7 +25,7 @@ function compose(
   const s = state.session;
   if (state.paused) pause(p, v, state, targets);
   else if (s.map) return { chart: atlas(p, v, state, targets, relief) };
-  else if (!s.hud) return {};
+  else if (!s.hud) flightHeader(p, v, state, targets);
   else if (state.scope) scopeScreen(p, v, state.scope, targets);
   else if (s.tour) tourScreen(p, v, state, s.tour, targets);
   else if (s.phase === "dock") title(p, v, state, targets);

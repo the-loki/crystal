@@ -171,9 +171,13 @@ function consoleButtons(v: View): Button[] {
     ...selectors.map((action, i) => box(action, x + i * tile, bottom, tile - gap - 0.01, bar)),
   ];
 }
+export function headerY(v: View) {
+  return v.portrait || v.compact ? 39 : 48;
+}
 export function buttons(v: View, s: Mission, paused: boolean): Button[] {
   const { w, h, touch, portrait, compact } = v;
-  const pause = box("pause", w - (compact || portrait ? 61 : 87), 16, 46, 46);
+  const y = headerY(v) - 23;
+  const pause = box("pause", w - (compact || portrait ? 61 : 87), y, 46, 46);
   if (paused) return options(v);
   if (s.map) {
     const end = w - 20;
@@ -190,8 +194,8 @@ export function buttons(v: View, s: Mission, paused: boolean): Button[] {
   if (s.tour) return touring(v);
   if (s.phase === "dock" || s.phase === "report") return menu(v, s.phase === "report");
   if (s.phase === "link" || s.phase === "totality") return [box("skip", w - 142, h - 65, 112, 43)];
-  const chart = box("map", w - (compact || portrait ? 117 : 141), 16, 46, 46);
-  const scope = box("scope", chart.x - 55, 16, 46, 46);
+  const chart = box("map", w - (compact || portrait ? 117 : 141), y, 46, 46);
+  const scope = box("scope", chart.x - 55, y, 46, 46);
   if (touch)
     return [pause, chart, scope, ...(onboard(s) ? sideControls(v, touchPanel(v)) : touchPanel(v))];
   return [

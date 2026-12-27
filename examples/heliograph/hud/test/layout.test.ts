@@ -174,3 +174,17 @@ test("Cinematic cameras remain operable on small displays without covering adjac
       }
     }
 });
+
+test("Flight header hit boxes share the centre of each painted icon", () => {
+  const s = create();
+  s.phase = "flight";
+  for (const [width, height] of sizes)
+    for (const touch of [false, true]) {
+      const v = viewport(width, height, touch);
+      const controls = buttons(v, s, false).filter((t) =>
+        ["pause", "map", "scope"].includes(t.action),
+      );
+      assert.equal(controls.length, 3);
+      for (const t of controls) assert.equal(t.y + t.height / 2, v.compact || v.portrait ? 39 : 48);
+    }
+});

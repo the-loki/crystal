@@ -378,6 +378,44 @@ async function verifyReduced(page, call) {
   assert.equal(scope.channel, "motion");
   assert.equal(scope.geometry.pages, 0);
   console.log("PASS HELIOGRAPH · reduced rendering configuration");
+  await page.keyboard.press("k");
+  await call("game.step", { count: 1 });
+  await verifyHudRestore(page, call);
+}
+
+async function verifyHudRestore(page, call) {
+  const ui = () => call("survey.ui");
+  const step = () => call("game.step", { count: 1 });
+  await page.keyboard.press("j");
+  await step();
+  await page.keyboard.press("h");
+  await step();
+  assert.ok((await call("survey.state")).tour);
+  assert.equal((await ui()).sprites, 0, "Hidden desktop tour must keep clean frames");
+  await page.keyboard.press("j");
+  await step();
+  const client = await page.context().newCDPSession(page);
+  try {
+    await client.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+    const button = (await ui()).targets.find((t) => t.action === "launch");
+    assert.ok(button);
+    const point = { x: button.x + button.width / 2, y: button.y + button.height / 2 };
+    await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+    await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await step();
+    assert.ok((await ui()).targets.some((t) => t.action === "scan"));
+    await page.keyboard.press("h");
+    await step();
+    const { targets, sprites } = await ui();
+    assert.deepEqual(
+      targets.map((t) => t.action),
+      ["pause"],
+    );
+    assert.ok(sprites > 0, "Hidden touch HUD left an invisible pause target");
+  } finally {
+    await client.send("Emulation.setTouchEmulationEnabled", { enabled: false });
+    await client.detach();
+  }
 }
 
 async function verifyClimate(page, call) {
