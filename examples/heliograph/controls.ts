@@ -38,6 +38,7 @@ const flightKeys = {
   assist: ["key:KeyG", "button:13"],
   hud: ["key:KeyH", "button:11"],
   map: ["key:KeyM", "button:8"],
+  jobs: ["key:KeyZ"],
   roam: ["key:KeyT", "button:15"],
   skip: [],
   zoomIn: ["key:Equal", "key:NumpadAdd"],
@@ -46,6 +47,10 @@ const flightKeys = {
   windgate: ["key:Digit2"],
   eastport: ["key:Digit3"],
   beacon: ["key:Digit4"],
+  transect: ["key:Digit5"],
+  spillway: ["key:Digit6"],
+  convoy: ["key:Digit7"],
+  prism: ["key:Digit8"],
   home: ["key:Home", "key:Backspace"],
   panLeft: ["axis:2-"],
   panRight: ["axis:2+"],
@@ -109,6 +114,10 @@ export function flightBindings(send: (input: SurveyInput) => void, pause: () => 
       case "windgate":
       case "eastport":
       case "beacon":
+      case "transect":
+      case "spillway":
+      case "convoy":
+      case "prism":
         if (down) send({ type: "track", site: action });
         break;
       case "lastView":

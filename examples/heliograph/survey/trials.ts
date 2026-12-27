@@ -2,10 +2,21 @@ import type { Optional } from "@crystal/core";
 import type { Vec3 } from "@crystal/geometry";
 import { type Flight, wrap } from "../flight/state.ts";
 import { trafficSites } from "../traffic/routes.ts";
+import {
+  convoy,
+  expose,
+  framing,
+  halt,
+  prism,
+  spillway,
+  sweep,
+  tracking,
+  transect,
+} from "./fieldwork.ts";
 import { distance } from "./route.ts";
 
 interface Task {
-  id: (typeof trafficSites)[number]["id"];
+  id: string;
   position: Vec3;
   title: string;
   code: string;
@@ -46,10 +57,15 @@ export const contracts = [
     approach: [5872, 154, 7474],
     heading: 0,
   },
+  transect,
+  spillway,
+  convoy,
+  prism,
 ] as const satisfies readonly Task[];
 export type Site = (typeof contracts)[number]["id"];
 export interface Journal {
   selected: number;
+  page: number;
   release: number;
   cruise: number;
   intercept: number;
@@ -57,12 +73,15 @@ export interface Journal {
   stage: "departure" | "cruise" | "align" | "hold";
   start: Vec3;
   progress: number;
+  subject?: Vec3;
+  exposures: number;
   arc: number;
   entry: number;
 }
 export function logbook(): Journal {
   return {
     selected: -1,
+    page: 0,
     release: 0,
     cruise: 0,
     intercept: 0,
@@ -71,6 +90,7 @@ export function logbook(): Journal {
     progress: 0,
     seals: contracts.map(() => false),
     arc: 0,
+    exposures: 0,
     entry: 0,
   };
 }
@@ -81,10 +101,13 @@ export function resetPass(j: Journal) {
   j.progress = j.seals[j.selected] ? 1 : 0;
   j.entry = 0;
   j.arc = 0;
+  j.exposures = 0;
+  delete j.subject;
 }
 export function enter(j: Journal, site: Site, at: Vec3) {
   j.selected = contracts.findIndex((c) => c.id === site);
   j.start = at;
+  j.page = Math.floor(j.selected / 4);
   j.stage = "departure";
   resetPass(j);
 }
@@ -117,6 +140,29 @@ export function receiver([x, y, z]: Vec3, speed: number) {
   return r >= 180 && r <= 310 && y >= 124 && y <= 195 && speed < 48;
 }
 
+export function sensorLock(
+  j: Journal,
+  f: Flight,
+  at: Vec3,
+  director: boolean,
+  time: number,
+  locked = false,
+) {
+  if (f.crashed || j.selected < 0 || j.seals[j.selected]) return false;
+  switch (contracts[j.selected].id) {
+    case "beacon":
+      return receiver(at, f.speed);
+    case "leviathan":
+      return j.stage === "hold" && director && beside(at);
+    case "convoy":
+      return tracking(j, f, at, time, locked);
+    case "prism":
+      return framing(j, f, at);
+    default:
+      return false;
+  }
+}
+
 export function sampleTrial(j: Journal, f: Flight, a: Vec3, b: Vec3, scanning: boolean) {
   if (j.selected < 0 || j.seals[j.selected]) return false;
   if (f.crashed || distance(a, b) > 6.5) {
@@ -130,6 +176,19 @@ export function sampleTrial(j: Journal, f: Flight, a: Vec3, b: Vec3, scanning: b
       break;
     case "windgate":
       through(j, position, a, b, f.speed);
+      break;
+    case "transect":
+      if (!sweep(j, f, a, b)) resetPass(j);
+      break;
+    case "spillway":
+      if (!halt(j, f, a, b)) resetPass(j);
+      break;
+    case "convoy":
+      j.entry = scanning ? j.entry + 1 : 0;
+      j.progress = j.entry / 96;
+      break;
+    case "prism":
+      expose(j, f, b, scanning);
       break;
     case "eastport": {
       const onDeck =

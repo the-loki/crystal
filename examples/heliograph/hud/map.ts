@@ -4,6 +4,7 @@ import { contracts } from "../survey/trials.ts";
 import { type Chart, clip, mapBox, project, windowOn } from "./chart.ts";
 import { accent, aqua, black, full, honey, muted, night, type Pen, tint, white } from "./ink.ts";
 import type { Button, Screen, View } from "./layout.ts";
+import { keycap } from "./menus.ts";
 import type { Relief } from "./relief.ts";
 
 function graphPaper(p: Pen, { box: { x, y, width: w }, range }: Chart) {
@@ -65,7 +66,8 @@ export function plot(p: Pen, c: Chart, screen: Screen, mini = false) {
   const plane = project(c, pos[0], pos[2]);
   if (explore)
     for (const [i, t] of contracts.entries()) {
-      const to = project(c, t.position[0], t.position[2]);
+      const at = i === s.journal.selected && s.journal.subject ? s.journal.subject : t.position;
+      const to = project(c, at[0], at[2]);
       const color = s.journal.seals[i] ? aqua : i === s.journal.selected ? accent : honey;
       if (s.journal.selected === i) {
         const path = clip(c.box, plane, to);
@@ -222,15 +224,22 @@ function actions(p: Pen, targets: Button[]) {
 }
 function jobs(p: Pen, v: View, screen: Screen, targets: Button[], relief: Relief) {
   const { journal: j } = screen.session;
-  const first = targets.find((t) => t.action === contracts[0].id);
-  if (!first) return;
-  const { x, y, width: w } = first;
+  const first = targets.find((t) => t.action === contracts[j.page * 4].id);
+  const toggle = targets.find((t) => t.action === "jobs");
+  if (!first || !toggle) return;
+  const { x, width: w } = first;
   const slim = first.height < 58;
-  const titleY = y - (slim ? 21 : 32);
-  p.label("飞行委托", x, titleY, slim ? 16 : 23, white, "left", 1);
+  const titleY = toggle.y + toggle.height / 2;
+  p.label(j.page ? "进阶委托" : "飞行委托", x, titleY, slim ? 16 : 23, white, "left", 1);
+  p.rect(toggle.x, toggle.y, toggle.width, toggle.height, tint(aqua, 0.09), 3);
+  p.stroke(toggle.x, toggle.y, toggle.width, toggle.height, tint(aqua, 0.48), 3);
+  p.label(j.page ? "基础 1–4" : "进阶 5–8", toggle.x + 14, titleY, 15, aqua, "left", 0.5);
+  if (v.touch)
+    p.mark("forward", toggle.x + toggle.width - 18, titleY, 14, aqua, j.page ? Math.PI : 0);
+  else keycap(p, "Z", toggle.x + toggle.width - 22, titleY);
   p.code(
-    `${j.seals.filter(Boolean).length} / 4`,
-    x + (v.portrait ? 386 : w),
+    `${j.seals.filter(Boolean).length} / ${j.seals.length}`,
+    toggle.x - 22,
     titleY,
     15,
     aqua,

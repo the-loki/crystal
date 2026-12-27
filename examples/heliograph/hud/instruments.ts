@@ -1,6 +1,8 @@
+import { instrument } from "../survey/instrument.ts";
 import { itinerary } from "../survey/route.ts";
 import { windowOn } from "./chart.ts";
 import { holdingPad, instructions, onboard, readings, scanLine, scanProgress } from "./cockpit.ts";
+import { fieldwork } from "./fieldwork.ts";
 import { compass, guidance, location, target } from "./guidance.ts";
 import { accent, aqua, black, full, honey, muted, night, type Pen, tint, white } from "./ink.ts";
 import type { Button, Screen, View } from "./layout.ts";
@@ -198,6 +200,10 @@ function prompt(p: Pen, v: View, screen: Screen) {
     v.touch ? "按住加力穿过门架" : "按住 Shift 加力穿门",
     holdingPad(s) ? "保持停稳" : v.touch ? "按住降键，停稳两秒" : "按住 Q 降落并停稳",
     "按住扫描采样",
+    "海拔 71 至 86 米",
+    "闸后停稳一秒",
+    "追踪列车中段",
+    "逐层悬停采光",
   ];
   const stages = { departure: "垂直起飞", cruise: "航线引导", align: "进近对准", hold: order[i] };
   const mode =
@@ -207,11 +213,12 @@ function prompt(p: Pen, v: View, screen: Screen) {
         ? "委托完成"
         : s.director
           ? stages[j.stage]
-          : j.stage === "hold" && (i === 1 || i === 2)
+          : j.stage === "hold" && (i === 1 || i === 2 || i >= 4)
             ? order[i]
             : "手动飞行";
   const inside = onboard(s);
   const hold = i >= 0 && j.stage === "hold" && !finished;
+  if (v.touch && hold && i >= 4) return;
   if (inside && v.touch && !hold && !finished) return;
   if (inside && !v.touch && !v.portrait && !hold) {
     const tracked = i >= 0 && !finished;
@@ -307,7 +314,9 @@ export function instruments(p: Pen, v: View, state: Screen, buttons: Button[], r
   location(p, v, state, fix);
   const cue = holdingPad(state.session) ? undefined : fix;
   compass(p, v, state, cue);
-  guidance(p, v, state, cue);
+  const s = state.session;
+  const info = s.phase === "roam" && instrument(s.journal, state.vehicle, state.position, s.locked);
+  if (!info || !fieldwork(p, v, state, fix, info)) guidance(p, v, state, cue);
   if (inside) readings(p, v, state);
   else speedometer(p, v, state);
   timer(p, v, state, buttons);

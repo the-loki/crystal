@@ -54,7 +54,7 @@ export function location(p: Pen, v: View, { session: s }: Screen, fix: Fix) {
     p.code(`${two(s.leg + 1)}/06`, a + 103, y, 12, muted);
   }
   if (free) {
-    p.code(`${j.seals.filter(Boolean).length} / 4`, x + 74, y, 13, white);
+    p.code(`${j.seals.filter(Boolean).length} / ${j.seals.length}`, x + 74, y, 13, white);
     if (trial) {
       const done = j.seals[j.selected];
       if (done) p.mark("check", x + 141, y, 17, aqua);

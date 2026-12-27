@@ -104,7 +104,7 @@ export function createStations(renderer: Renderer, wetland: Wetland, memory: Mem
         oasis: oasis.update(eye, time, craft, wind, darkness),
         rail: rail.update(eye, time, darkness),
         gorge: gorge.update(eye, time, readings.gorge ?? active, craft),
-        relic: relic.update(eye, time, active, craft, darkness),
+        relic: relic.update(eye, time, active, craft, darkness, wind),
         traffic: traffic.update(eye, time, active, craft, darkness),
         erg: erg.update(eye, time, readings.erg ?? active, craft, darkness),
         port: port.update(eye, time, active, craft, throttle, darkness),

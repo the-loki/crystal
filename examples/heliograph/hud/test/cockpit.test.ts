@@ -5,7 +5,7 @@ import { camera } from "@crystal/geometry";
 import { initial } from "../../flight/state.ts";
 import { stand } from "../../survey/route.ts";
 import { reading, start } from "../../survey/state.ts";
-import { holdingPad, readings, readoutSlot } from "../cockpit.ts";
+import { holdingPad, readings, readoutSlot, scanProgress } from "../cockpit.ts";
 import { buttons, hit, viewport } from "../layout.ts";
 import { locator } from "../navigation.ts";
 
@@ -209,4 +209,13 @@ test("A confirmed deck landing replaces the turn cue with the hold instruction o
   s.camera = 2;
   s.journal.selected = 1;
   assert.equal(holdingPad(s), false);
+});
+
+test("A new exposure at the falls starts an empty shutter even with two readings in the journal", () => {
+  const session = scene("roam");
+  Object.assign(session.journal, { selected: 7, progress: 2 / 3, exposures: 2, entry: 0 });
+  const state = { session, links: [reading(0)] };
+  assert.equal(scanProgress(state), 0);
+  session.journal.entry = 30;
+  assert.equal(scanProgress(state), 2 / 3);
 });

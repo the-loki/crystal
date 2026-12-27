@@ -78,21 +78,29 @@ test("All free-flight approaches can be chosen from the chart on a narrow phone 
     s.map = true;
     assert.ok(buttons(v, s, false).some((t) => t.action === "roam"));
     s.phase = "roam";
-    const ids = ["leviathan", "windgate", "eastport", "beacon"];
-    const cards = buttons(v, s, false).filter((t) => ids.includes(t.action));
-    assert.deepEqual(
-      cards.map((t) => t.action),
-      ids,
-    );
-    for (const a of cards) {
-      assert.ok(
-        a.width > 120 &&
-          a.height > 35 &&
-          a.x >= 0 &&
-          a.x + a.width <= v.w &&
-          a.y + a.height <= v.h - 7,
+    for (const [page, ids] of [
+      ["leviathan", "windgate", "eastport", "beacon"],
+      ["transect", "spillway", "convoy", "prism"],
+    ].entries()) {
+      s.journal.page = page;
+      const toggle = buttons(v, s, false).find((t) => t.action === "jobs");
+      assert.ok(toggle && toggle.height >= 36 && toggle.y + toggle.height <= v.h);
+      const cards = buttons(v, s, false).filter((t) => ids.includes(t.action));
+      assert.deepEqual(
+        cards.map((t) => t.action),
+        ids,
       );
-      assert.ok(a.y >= box.y + box.height + 5 || a.x >= box.x + box.width + 10);
+      for (const a of cards) {
+        assert.ok(
+          a.width > 120 &&
+            a.height > 35 &&
+            a.x >= 0 &&
+            a.x + a.width <= v.w &&
+            a.y + a.height <= v.h - 7,
+        );
+        assert.ok(a.y >= box.y + box.height + 5 || a.x >= box.x + box.width + 10);
+        assert.ok(toggle.y + toggle.height <= a.y || a.y + a.height <= toggle.y);
+      }
     }
   }
 });

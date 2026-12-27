@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { camera, type Vec3 } from "@crystal/geometry";
+import { cueLine } from "../fieldwork.ts";
 import { viewport } from "../layout.ts";
 import { azimuth, chrono, locator, rangeText } from "../navigation.ts";
 
@@ -55,4 +56,23 @@ test("Instruments cross north, 60 s and 1000 m without a rollover to 360, 00:60 
   assert.equal(rangeText(20011), "20.0 KM");
   assert.equal(chrono(3599), "00:59");
   assert.equal(chrono(9000), "02:30");
+});
+
+test("Every advanced assignment gives a usable action for keyboard and touch pilots", () => {
+  const tasks = [
+    { id: "transect", cue: "boost", along: 11, remaining: 979, across: 0 },
+    { id: "spillway", cue: "brake", along: 1240, stop: 1412, brakeIn: -112, across: 1 },
+    { id: "convoy", cue: "left", turn: -0.23, subject: [1, 2, 3] },
+    { id: "prism", cue: "descend", turn: 0, level: 95, rest: 117, samples: 1 },
+  ] as const;
+  for (const [i, info] of tasks.entries()) {
+    const line = cueLine(info, false);
+    assert.ok(line.action.includes(["SHIFT", "S", "A", "Q"][i]));
+    const touch = cueLine(info, true);
+    assert.ok(!/[a-z]/i.test(touch.action));
+    assert.ok(touch.action.length <= 9);
+    assert.ok(touch.value.length <= 13);
+  }
+  assert.equal(cueLine(tasks[2], false).value, "13°");
+  assert.equal(cueLine(tasks[3], true).value, "2/3  95 M");
 });

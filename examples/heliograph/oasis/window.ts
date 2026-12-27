@@ -22,14 +22,18 @@ export type Seedling = ReturnType<typeof seedling>;
 interface Resident {
   lease?: Reservation;
   plants: Seedling[];
+  outer: boolean;
 }
 
 function field(wet: Wetland, memory?: Memory) {
   const cells = new Map<Tile, Resident>();
-  function load(tile: Tile) {
-    if (cells.has(tile)) return true;
-    const roots = scatter(tile, wet);
-    const cell: Resident = { plants: [] };
+  function load(tile: Tile, outer: boolean) {
+    const current = cells.get(tile);
+    if (current?.outer === outer) return true;
+    if (current) release(tile);
+    const all = scatter(tile, wet);
+    const roots = outer ? all.filter((r) => r.kind === "reed" || r.kind === "scrub") : all;
+    const cell: Resident = { plants: [], outer };
     try {
       if (memory && roots.length)
         cell.lease = memory.reserve("Wetland cover transforms", { ram: roots.length * 32 * 4 });
@@ -88,7 +92,8 @@ export function windowed(
       }
     for (const tile of cells.keys()) if (!next.has(tile)) release(tile);
     for (const tile of next) {
-      if (!load(tile)) {
+      const outer = (tile.x - x) ** 2 + (tile.z - z) ** 2 + altitude > 226 ** 2;
+      if (!load(tile, outer)) {
         blocked = 1;
         continue;
       }

@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { type TestContext, test } from "node:test";
+import { after, type TestContext, test } from "node:test";
 import { gunzipSync } from "node:zlib";
 import { Game } from "@crystal/core";
 import { createPhysics, physicsSystem, pose } from "@crystal/physics";
 import { Memory } from "@crystal/resources";
 import { heightmap } from "@crystal/streaming/clipmap";
 import { createFlight, flight, pilot } from "../../flight/index.ts";
+import { createWetland } from "../../oasis/placement.ts";
+import { railTraffic } from "../../rail/traffic.ts";
 import { stationHulls } from "../../stations.ts";
 import { decodeRelief } from "../../terrain/codec.ts";
 import { plateau, side } from "../../terrain/layout.ts";
@@ -17,8 +19,14 @@ import { rest } from "../state.ts";
 import { contracts } from "../trials.ts";
 
 const source = readFileSync(new URL("../../assets/basin.bin.gz", import.meta.url));
-const { heightAt } = heightmap({ ...plateau, values: decodeRelief(gunzipSync(source), side) });
-const colliders = [...stationHulls(heightAt), ...outcrops(heightAt)];
+const { heightAt: terrain } = heightmap({
+  ...plateau,
+  values: decodeRelief(gunzipSync(source), side),
+});
+const wetland = createWetland(terrain);
+after(() => wetland.destroy());
+const { heightAt, levelAt } = wetland;
+const colliders = [...stationHulls(terrain, wetland), ...outcrops(terrain, wetland.allowsPlant)];
 
 async function launch(t: TestContext) {
   const memory = new Memory();
@@ -26,6 +34,8 @@ async function launch(t: TestContext) {
   const { world } = game;
   const { id, physics, plugin, canWarp } = createFlight<SurveyInput>(world, {
     heightAt,
+    levelAt,
+    moving: railTraffic,
     colliders,
     memory,
   });
@@ -201,6 +211,53 @@ test("Every scheduled checkpoint recovers with a clear approach and a continuous
     }
 });
 
+test("The flight desk offers water surveying, braking, train tracking and waterfall exposures", () => {
+  assert.deepEqual(
+    contracts.slice(4).map((c) => c.id),
+    ["transect", "spillway", "convoy", "prism"],
+  );
+});
+
+async function fieldwork(
+  id: string,
+  { game, s, aircraft }: Pick<Awaited<ReturnType<typeof launch>>, "game" | "s" | "aircraft">,
+) {
+  const push = async (ticks: number, axes: Partial<ReturnType<typeof rest>> = {}) => {
+    game.send({ type: "axes", ...rest(), ...axes });
+    await game.step(ticks);
+  };
+  const expose = async (count: number) => {
+    assert.ok(s.locked, JSON.stringify({ state: s.journal, flight: aircraft }));
+    game.send({ type: "scan", down: true });
+    await game.step(count);
+    game.send({ type: "scan", down: false });
+    await game.step();
+  };
+  if (id === "transect") await push(307, { thrust: 1, boost: true });
+  if (id === "spillway") {
+    await push(489, { thrust: 1 });
+    await push(198, { brake: true });
+  }
+  if (id === "convoy") {
+    for (let i = 0; i < 125 && !s.locked; i++) {
+      const point = s.journal.subject;
+      assert.ok(point);
+      const goal = Math.atan2(point[0] - s.last[0], s.last[2] - point[2]);
+      await push(1, { turn: Math.sign(Math.sin(goal - aircraft.heading)) });
+    }
+    await push(2);
+    await expose(112);
+  }
+  if (id === "prism") {
+    await expose(49);
+    for (let i = 0; i < 2; i++) {
+      await push(90, { lift: -1 });
+      await push(62);
+      await expose(49);
+    }
+  }
+}
+
 for (const c of contracts)
   test(`The ${c.id} approach flies from the apron without a warp and hands the task to the pilot`, async (t) => {
     const { game, s, log, position, aircraft } = await launch(t);
@@ -214,7 +271,10 @@ for (const c of contracts)
       if (s.journal.stage === "align") settle += 10;
       await game.step(10);
     }
-    assert.ok(settle <= 340, `${c.id} spent ${settle} ticks hovering before handoff`);
+    assert.ok(
+      settle <= (c.id === "prism" ? 565 : c.id === "spillway" ? 435 : 340),
+      `${c.id} spent ${settle} ticks hovering before handoff`,
+    );
     const debug = () =>
       JSON.stringify({
         id: c.id,
@@ -239,6 +299,8 @@ for (const c of contracts)
     } else if (c.id === "windgate") {
       game.send({ type: "axes", ...rest(), thrust: 1, boost: true });
       await game.step(286);
+    } else if (c.id !== "leviathan") {
+      await fieldwork(c.id, { game, s, aircraft });
     } else {
       game.send({ type: "axes", ...rest(), thrust: 0.8 });
       await game.step(125);
@@ -255,7 +317,42 @@ for (const c of contracts)
     assert.equal(s.journal.seals.filter(Boolean).length, 0);
     assert.equal(s.phase, "dock");
   });
-test("All four assignments remain flyable in one expedition using buttons only, including a departure from a moving aircraft", async (t) => {
+test("A train can be acquired with digital steering on both headings and during each stop", async (t) => {
+  const run = await launch(t);
+  const { game, s, aircraft } = run;
+  for (const delay of [0, 3564, 7230, 11680]) {
+    game.send({ type: "restart" });
+    await game.step(delay + 1);
+    game.send({ type: "track", site: "convoy" });
+    await game.step();
+    for (let i = 0; i < 600 && s.journal.stage !== "hold" && !aircraft.crashed; i++)
+      await game.step(10);
+    assert.equal(s.journal.stage, "hold");
+    await fieldwork("convoy", run);
+    assert.ok(s.journal.seals[6] && !aircraft.crashed, JSON.stringify(s.journal));
+  }
+});
+
+test("All field contracts connect by actual flight, leaving the lake at speed and clearing the dam on departure", async (t) => {
+  const run = await launch(t);
+  const { game, s, position, aircraft, log } = run;
+  for (const c of contracts.slice(4)) {
+    game.send({ type: "track", site: c.id });
+    await game.step();
+    const debug = () =>
+      JSON.stringify({ id: c.id, at: position(), j: s.journal, f: aircraft, age: s.age });
+    for (let i = 0; i < 740 && s.journal.stage !== "hold" && !aircraft.crashed; i++)
+      await game.step(10);
+    assert.ok(!aircraft.crashed && s.journal.stage === "hold", debug());
+    await fieldwork(c.id, run);
+    assert.ok(s.journal.seals[s.journal.selected] && !aircraft.crashed, debug());
+  }
+  assert.equal(s.recoveries, 0);
+  assert.ok(!s.practice && s.journal.seals.slice(4).every(Boolean));
+  assert.equal(log.filter((x) => x === "trial").length, 4);
+});
+
+test("The first four assignments remain flyable in one expedition using buttons only, including a departure from a moving aircraft", async (t) => {
   const { game, s, log, position, aircraft } = await launch(t);
   const debug = () =>
     JSON.stringify({ f: aircraft, at: position(), stage: s.journal, age: s.age, log });
@@ -357,4 +454,24 @@ test("Tour cameras only move the observer and cut temporal history on camera cha
   game.send({ type: "view", id: "scree" });
   await game.step();
   assert.ok(!s.tour);
+});
+
+test("The published eight-assignment replay flies the entire route under pilot inputs", async (t) => {
+  const { game, s, aircraft, log } = await launch(t);
+  const tape = JSON.parse(readFileSync(new URL("../assignments.json", import.meta.url), "utf8"));
+  assert.equal(tape.scene, "heliograph/v1");
+  assert.equal(tape.hz, 60);
+  for (const entry of tape.events) {
+    if (entry.tick > game.tick + 1) await game.step(entry.tick - game.tick - 1);
+    assert.equal(entry.tick, game.tick + 1);
+    for (const input of entry.inputs) game.send(input);
+    await game.step();
+    assert.ok(!aircraft.crashed && !s.practice, JSON.stringify(entry));
+  }
+  await game.step(tape.endTick - game.tick);
+  assert.equal(game.tick, 27424);
+  assert.equal(s.recoveries, 0);
+  assert.ok(s.map && s.journal.page === 0);
+  assert.equal(log.filter((x) => x === "trial").length, 8);
+  assert.deepEqual(s.journal.seals, Array(8).fill(true));
 });

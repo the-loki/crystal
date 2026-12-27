@@ -28,4 +28,6 @@ await withBrowser(async (context) => {
   await page.goto("http://127.0.0.1/");
   await page.evaluate(async () => (await import("/check.js")).verify());
 });
-console.log("PASS oasis water, soil, daylight, downwash, deterministic replay and teardown");
+console.log(
+  "PASS oasis water, soil, daylight, downwash, takeoff, deterministic replay and teardown",
+);

@@ -52,7 +52,7 @@ async function coverage([width, height]) {
   const format = "rgba8unorm";
   // Render the actual rig as a white mask against a black sky.
   const renderer = new Renderer(device, format, {
-    surfaceWGSL: foeSurfaceWGSL + "\ns.emission=vec3f(10.);",
+    surfaceWGSL: `${foeSurfaceWGSL}\ns.emission=vec3f(10.);`,
     shadowSize: 128,
   });
   const target = device.createTexture({

@@ -29,7 +29,13 @@ export const sea: Color = [0.012, 0.072, 0.085, 0.7];
 export const amber: Color = [1, 0.311, 0.043, 0.5];
 export const melt: Color = [0.217, 1, 0.765, 0.5];
 
-export type Tick = (time: number, active: number, craft: Vec3, darkness: number) => void;
+export type Tick = (
+  time: number,
+  active: number,
+  craft: Vec3,
+  darkness: number,
+  wind: number,
+) => void;
 export interface Yard {
   lamp(at: Vec3, color: Vec3, radius: number, phase?: number): void;
   animate(tick: Tick): void;

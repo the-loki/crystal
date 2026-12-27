@@ -126,16 +126,24 @@ function assignments(v: View, s: Mission): Button[] {
     return [box("roam", left, y + w - (small ? 39 : 69), room, 49)];
   }
   if (s.phase !== "roam") return [];
+  const start = s.journal.page * 4;
+  const page = contracts.slice(start, start + 4);
   if (portrait) {
     const left = v.w * 0.5 - 194;
-    const y0 = y + w + 41;
-    return contracts.map(({ id }, i) =>
-      box(id, left + (i % 2) * 198, y0 + Math.floor(i / 2) * 64, 190, 56),
-    );
+    const y0 = y + w + 49;
+    return [
+      box("jobs", left + 260, y0 - 43, 128, 38),
+      ...page.map(({ id }, i) =>
+        box(id, left + (i % 2) * 198, y0 + Math.floor(i / 2) * 64, 190, 56),
+      ),
+    ];
   }
   const step = small ? 49 : 83;
   const at = y + (small ? 33 : 55);
-  return contracts.map(({ id }, i) => box(id, left, at + i * step, room, step - 7));
+  return [
+    box("jobs", left + room - 122, at - (small ? 43 : 52), 122, 38),
+    ...page.map(({ id }, i) => box(id, left, at + i * step, room, step - 7)),
+  ];
 }
 
 export function consoleArea(v: View) {

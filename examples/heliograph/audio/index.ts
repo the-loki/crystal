@@ -1,13 +1,13 @@
-import type { Mixer, Sound } from "@crystal/audio";
-import type { Engine, Optional, Step } from "@crystal/engine";
+import type { Sound } from "@crystal/audio";
+import { type Engine, operation, type Step, schema } from "@crystal/engine";
 import { soundscape } from "@crystal/example-sound";
 import { pose } from "@crystal/physics";
 import { flight, flightEvent } from "../flight/index.ts";
 import { type SurveyInput, survey, surveyEvent } from "../survey/index.ts";
 import { distance, itinerary } from "../survey/route.ts";
-import { conditions, thunder } from "../weather/front.ts";
+import { thunder } from "../weather/front.ts";
+import { acoustics } from "./acoustics.ts";
 import { clips } from "./clips.ts";
-import { levels } from "./mix.ts";
 import { music } from "./score.ts";
 
 type Play = (signal: Sound) => void;
@@ -23,44 +23,6 @@ const button = {
   },
 };
 
-function airframe() {
-  const voices = new Map<string, number>();
-  let active: Optional<Mixer>,
-    paused = false;
-  function pausedGain(name: string, level: number) {
-    if (!paused) return level;
-    return name === "air" ? level * 0.23 : 0;
-  }
-  return {
-    update(mixer: Mixer, at: number, bed: ReturnType<typeof levels>) {
-      active = mixer;
-      if (mixer.context && "startRendering" in mixer.context) paused = false;
-      for (const [clip, { level, rate }] of Object.entries(bed)) {
-        const volume = pausedGain(clip, level);
-        const id = voices.get(clip);
-        if (id === undefined) {
-          const group = clip === "turbines" || clip === "fans" ? "engine" : "field";
-          const voice = mixer.play(clip, {
-            group,
-            loop: true,
-            priority: 232,
-            fadeIn: 0.084,
-            at,
-            volume,
-            rate,
-          });
-          if (voice !== undefined) voices.set(clip, voice);
-        } else mixer.modulate(id, { volume, rate }, 0.067, at);
-      }
-    },
-    pause(value: boolean) {
-      if (value === paused || (active?.context && "startRendering" in active.context)) return;
-      paused = value;
-      if (paused) for (const id of voices.values()) active?.modulate(id, { volume: 0 }, 0.15);
-    },
-  };
-}
-
 function cues() {
   let lastHit = -100,
     lastLock = -100,
@@ -70,14 +32,6 @@ function cues() {
     const { world, tick, events } = step;
     const s = world.singleton(survey);
     const f = world.require(s.pilot, flight);
-    const cue = (clip: string, volume: number, rate = 1) =>
-      play({ clip, volume, rate, priority: 175 });
-    if (f.boost > 0.7 && !boosting) cue("sweep", 0.23);
-    boosting = f.boost > 0.34 && (boosting || f.boost > 0.7);
-    if (s.scanning && s.locked) {
-      if (scan % 11 === 0) cue("scan", 0.114, 1 + Math.min(1, scan / 138) * 0.5);
-      scan++;
-    } else scan = 0;
     for (const {
       value: { point, seed },
     } of events.read(thunder)) {
@@ -92,6 +46,15 @@ function cues() {
         group: "field",
       });
     }
+    if (s.tour) return;
+    const cue = (clip: string, volume: number, rate = 1) =>
+      play({ clip, volume, rate, priority: 175 });
+    if (f.boost > 0.7 && !boosting) cue("sweep", 0.23);
+    boosting = f.boost > 0.34 && (boosting || f.boost > 0.7);
+    if (s.scanning && s.locked) {
+      if (scan % 11 === 0) cue("scan", 0.114, 1 + Math.min(1, scan / 138) * 0.5);
+      scan++;
+    } else scan = 0;
     for (const { value: e } of events.read(flightEvent)) {
       if (e.type === "land" || e.type === "takeoff")
         cue("clutch", 0.23, e.type === "land" ? 1.05 : 0.75);
@@ -131,8 +94,24 @@ function cues() {
 }
 
 export function createFlightAudio(engine: Engine<SurveyInput>, height: Height) {
-  const loops = airframe(),
-    signals = cues();
+  const disabled = new URLSearchParams(globalThis.location?.search).get("audio") === "off";
+  const space = acoustics(engine.resources, height);
+  const plugin = {
+    name: "heliograph.audio",
+    requires: ["heliograph.route"],
+    paused: space.pause,
+  };
+  const status = operation({
+    id: "survey.sound",
+    permission: "read",
+    input: schema.object({}),
+    summary:
+      "Inspect the listener, active spatial layers and their decoded sample budget. Control the field group through audio.mix.",
+    run: () =>
+      disabled ? { state: "disabled", bytes: 0, clips: 0, denied: 0, layers: [] } : space.inspect(),
+  });
+  if (disabled) return { ...plugin, systems: [], operations: [status], visible() {}, dispose() {} };
+  const signals = cues();
   const sound = soundscape(engine, {
     button,
     clips: clips(engine.resources),
@@ -143,14 +122,9 @@ export function createFlightAudio(engine: Engine<SurveyInput>, height: Height) {
         f = world.require(s.pilot, flight);
       const position = world.require(s.pilot, pose).position;
       const hush = s.phase === "totality" ? 1 - Math.abs(s.age / 420 - 1) ** 3 : 0;
-      if (tick % 3 === 1) {
-        mixer.listener({ position, forward: [Math.sin(f.heading), 0, -Math.cos(f.heading)] }, at);
-        loops.update(
-          mixer,
-          at,
-          levels(f, height(position[0], position[2]), hush, world.singleton(conditions)),
-        );
-      }
+      space.update(step, mixer, at, play);
+      signals(step, play);
+      if (s.tour) return;
       if (tick % 182 === 1 && (s.phase === "flight" || s.phase === "roam")) {
         for (const [i, { target }] of itinerary.entries()) {
           if (distance(position, target) < 1500)
@@ -166,19 +140,16 @@ export function createFlightAudio(engine: Engine<SurveyInput>, height: Height) {
             });
         }
       }
-      signals(step, play);
       if (tick % 20 === 1 && hush < 0.91)
         for (const note of music(tick - 1, s.leg, Math.min(1, f.speed / 286)))
           play({ ...note, volume: note.volume * (1 - 0.83 * hush) });
     },
   });
   return {
-    name: "heliograph.audio",
-    requires: ["heliograph.route"],
+    ...plugin,
     systems: [sound.system],
-    operations: sound.operations,
+    operations: [...sound.operations, status],
     visible: sound.visible,
-    paused: loops.pause,
     dispose: sound.dispose,
   };
 }

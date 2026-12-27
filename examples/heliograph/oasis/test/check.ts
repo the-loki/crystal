@@ -114,6 +114,31 @@ async function replay({ renderer, frame }: ReturnType<typeof lab>, memory: Memor
     let bent = 0;
     for (let i = 0; i < rest.length; i += 4) if (Math.abs(rest[i + 1] - gust[i + 1]) > 7) bent++;
     if (bent < 0.012 * width * height) throw Error(`Sparse low pass response: ${bent}`);
+    async function takeoff(t: number) {
+      const eye: Vec3 = [6039.16, 73.93, 11890.07],
+        look: Vec3 = [6028.25, 69.91, 11863.93];
+      const rows = stage.update(eye, t, [6024, 87, 11810]).filter((r) => {
+        const id = String(r.instances[0]?.motionId);
+        return (
+          id.startsWith("oasis/bird/") ||
+          id.startsWith("oasis/ripple/") ||
+          id === "oasis/necks" ||
+          id === "oasis/treads"
+        );
+      });
+      return frame(rows, eye, look, 0.722, t, sun, day);
+    }
+    const first = await takeoff(19);
+    const raised = await takeoff(20.017);
+    const repeated = await takeoff(20.017);
+    const rewind = await takeoff(19);
+    let moved = 0;
+    for (let i = 0; i < first.length; i += 4) {
+      if (first[i] !== rewind[i] || raised[i] !== repeated[i])
+        throw Error("Bird pose lost on seek");
+      if (Math.abs(first[i] - raised[i]) > 5) moved++;
+    }
+    if (moved < 294) throw Error(`Sparse launch pixels: ${moved}`);
     let blue = 0,
       red = 0,
       dynamic = 0,

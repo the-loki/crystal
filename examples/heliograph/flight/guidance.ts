@@ -26,6 +26,20 @@ function bank(s: Flight, input: Pilot, [x, , z]: Vec3) {
   s.heading = wrap(s.heading + dt * steer * (1.98 / (1 + s.speed * 0.0051)));
 }
 
+const brakes = 115,
+  liftResponse = 46;
+
+// Integrate the same fixed-step ramp as the pilot controls, excluding contact corrections.
+function coast(velocity: number, rate: number) {
+  const ticks = Math.floor(Math.abs(velocity) / (rate * dt));
+  return dt * ticks * (velocity - (Math.sign(velocity) * rate * dt * (ticks + 1)) / 2);
+}
+export function stoppingDistance(speed: number) {
+  return coast(speed, brakes);
+}
+export function liftTravel(climb: number) {
+  return coast(climb, liftResponse);
+}
 function engine(s: Flight, input: Pilot) {
   const thrust = input.hover ? 0 : input.throttle;
   const boosted = !input.hover && input.boost;
@@ -33,7 +47,7 @@ function engine(s: Flight, input: Pilot) {
   s.boost = approach(s.boost, boosted ? 1 : 0, 3.5);
   s.hover = approach(s.hover, input.hover ? 1 : 0, 1.6);
   const goal = boosted ? 310 : thrust * 200;
-  const rate = goal > s.speed ? (boosted ? 96 : 52) : input.hover ? 115 : 74;
+  const rate = goal > s.speed ? (boosted ? 96 : 52) : input.hover ? brakes : 74;
   return approach(s.speed, goal, rate);
 }
 
@@ -78,7 +92,7 @@ function settle(s: Flight, clearance: number, lift: number, solid: boolean) {
   if (dy < 0.012 && lift <= 0) return clamp(-dy / dt, -1, 9);
   const rate = lift * 36;
   const sink = -Math.min(2.64 * Math.max(0, dy), Math.sqrt(Math.max(0, dy) * 60));
-  return Math.max(sink, approach(s.climb, rate, 46));
+  return Math.max(sink, approach(s.climb, rate, liftResponse));
 }
 
 function flightPath(s: Flight, input: Pilot, at: Vec3, land: Landscape) {
