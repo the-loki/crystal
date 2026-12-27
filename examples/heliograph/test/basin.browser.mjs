@@ -34,9 +34,9 @@ async function checkFlight(page) {
   });
   const photos = [
     {
-      eye: [-1340, 49, 4796],
-      look: [-1230, 27, 4550],
-      vehicle: [-1332, 46, 4778],
+      eye: [-1450, 49, 4796],
+      look: [-1340, 27, 4550],
+      vehicle: [-1442, 46, 4778],
       rotation: [0.04, 2.73, 0.19],
     },
     {
@@ -101,7 +101,7 @@ async function checkFlight(page) {
     }
     assert.ok(s.partition.active > 0 && s.partition.active < 35);
     assert.equal(s.partition.failed + s.partition.blocked, 0);
-    if (shot.eye[0] === -1340) {
+    if (shot.eye[0] === -1450) {
       assert.ok(!s.weather.rain.active && s.weather.rain.updates === 0);
       assert.ok(s.local.triangles > 2, "The shipyard must be in range of the shore reflection");
       assert.ok(s.flora?.trees > 120 && s.flora.shadows > 100, "Missing oasis canopy or shadows");

@@ -252,6 +252,10 @@ async function play(name, { write, read, debug }) {
     assert.equal((await read("survey.state")).phase, "flight");
     assert.equal((await read("survey.chart")).length, 6);
     assert.equal((await read("survey.trials")).length, 4);
+    const views = await read("survey.views");
+    assert.ok(views.length >= 14);
+    const lens = await read("survey.views", { id: "scree", progress: 0.5 });
+    assert.equal(lens.frame, lens.frames / 2);
     assert.ok((await read("survey.ui")).sprites > 0);
     const sky = await read("survey.weather");
     assert.ok(sky.volumes > 0);

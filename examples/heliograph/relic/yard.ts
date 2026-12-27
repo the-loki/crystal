@@ -1,6 +1,6 @@
 import { type Color, type MeshData, transform, type Vec3 } from "@crystal/geometry";
 import type { HeightAt } from "../flight/terrain.ts";
-import type { Row } from "../solar/frame.ts";
+import { Frame, type Row } from "../solar/frame.ts";
 import { world, yaw } from "./placement.ts";
 
 export { across, axial, Frame, ramp, tau, zero } from "../solar/frame.ts";
@@ -35,4 +35,31 @@ export interface Yard {
   animate(tick: Tick): void;
   heightAt: HeightAt;
   add(mesh: MeshData, models?: Float32Array[], variant?: number): Row;
+}
+
+// Keep the extents used by GPU visibility and local reflection capture
+// near one neighbourhood even when all pieces share the same material.
+function district(u: number, v: number) {
+  if (v > 0 && u > 340) return u > 920 ? 6 : 5;
+  if (u < -336) return 0;
+  if (u < 335) return 1;
+  if (u < 733) return 2;
+  return u < 1105 ? 3 : 4;
+}
+
+export function districtMeshes() {
+  const parcels = new Map<number, Frame>();
+  function at(u: number, v: number) {
+    const wing = district(u, v);
+    let f = parcels.get(wing);
+    if (!f) {
+      f = new Frame();
+      parcels.set(wing, f);
+    }
+    return f;
+  }
+  function upload(yard: Yard, variant = 2100) {
+    for (const f of parcels.values()) yard.add(f.finish(), undefined, variant);
+  }
+  return { at, upload };
 }

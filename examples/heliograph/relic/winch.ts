@@ -45,15 +45,16 @@ export function winchHulls(hulls: Collider[]) {
   }
 }
 
-function wheel() {
+function wheel(fine: boolean) {
+  const rim = fine ? 64 : 40;
   const f = new Frame();
-  f.hoop(71, 11, 0, 14, iron, 64);
+  f.hoop(71, 11, 0, 14, iron, rim);
   for (const d of sides) {
-    f.hoop(72, 12, d * 8, 3.8, ore, 64);
-    f.hoop(70, 4, d * 9, 3, jade, 64);
-    f.hoop(81, 3, d * 9, 3.5, rust, 64);
+    f.hoop(72, 12, d * 8, 3.8, ore, rim);
+    f.hoop(70, 4, d * 9, 3, jade, rim);
+    f.hoop(81, 3, d * 9, 3.5, rust, rim);
   }
-  f.hoop(47, 2, 0, 9, ash, 48);
+  f.hoop(47, 2, 0, 9, ash, fine ? 48 : 28);
   f.drum([0, 0, 0], 26, 35, iron, 27, 36, axial);
   f.hoop(23, 3, 18, 2.2, ochre, 36);
   f.drum([0, 0, 20], 19, 13, jade, 16, 36, axial);
@@ -64,7 +65,7 @@ function wheel() {
       c = Math.cos(a),
       s = Math.sin(a);
     f.block([46 * c, 46 * s, 0], [53, 5, 11], i % 4 ? rust : ochre, 0, [0, 0, a]);
-    f.block([46 * c, 46 * s, 5.7], [52, 1.1, 1.8], ore, 0, [0, 0, a]);
+
     f.beam(
       [25 * c, 25 * s, 0],
       [71 * Math.cos(a + 0.279), 71 * Math.sin(a + 0.279), 0],
@@ -72,6 +73,8 @@ function wheel() {
       2.2,
       ash,
     );
+    if (!fine) continue;
+    f.block([46 * c, 46 * s, 5.7], [52, 1.1, 1.8], ore, 0, [0, 0, a]);
     f.drum([21.1 * c, 21.1 * s, 18.1], 1.77, 3.2, bone, 1.56, 6, axial);
     f.block([74 * c, 74 * s, 9.96], [6.3, 6.8, 2.1], i % 4 ? jade : chalk, 0, [0, 0, a]);
   }
@@ -105,14 +108,14 @@ function ropes(f: Frame) {
     }
   }
 }
-export function gear(yard: Yard) {
+export function gear(yard: Yard, fine = true) {
   const frame = new Frame();
   ropes(frame);
   yard.add(frame.finish());
   const bearings = axles.map(([u, y, v, k, face]) =>
     transform(world(u, y, v), [0, yaw + (face * Math.PI) / 2, 0], k),
   );
-  const rotors = yard.add(wheel(), bearings, 2101);
+  const rotors = yard.add(wheel(fine), bearings, 2101);
   rotors.castShadow = false;
   yard.animate((time, active) => {
     for (const [i, part] of rotors.instances.entries()) {

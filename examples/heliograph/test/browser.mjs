@@ -174,6 +174,7 @@ export async function verify(page) {
   await verifyChart(page, call);
   await verifyAssignments(page, call);
   await verifyClimate(page, call);
+  await verifyTour(page, call);
   await verifyScope(page, call);
   await verifyMotion(page, call);
   const gpu = await call("gpu.inspect");
@@ -183,6 +184,59 @@ export async function verify(page) {
   console.log("PASS HELIOGRAPH · full configuration", gpu.frame, "frames");
   await verifyReduced(page, call);
 }
+async function verifyTour(page, call) {
+  const ui = () => call("survey.ui");
+  const state = () => call("survey.state");
+  const step = (count = 1) => call("game.step", { count });
+  const queue = (action) => call("survey.input", { action });
+  const all = await call("survey.views");
+  assert.ok(all.length >= 14);
+  const item = await call("survey.views", { id: "scree", progress: 0.5 });
+  assert.equal(item.frame, item.frames / 2);
+  assert.ok(item.position[1] > 520);
+  const button = (await ui()).targets.find((t) => t.action === "tour");
+  assert.ok(button);
+  await page.mouse.click(button.x + button.width / 2, button.y + button.height / 2);
+  await step(18);
+  assert.equal((await state()).tour.id, "harbour");
+  const stats = await call("survey.stats");
+  assert.ok(stats.districts.relic.instances > 10);
+  assert.equal(stats.observer.hour, 17);
+  assert.ok(stats.observer.position[0] < -820 && stats.observer.position[0] > -1700);
+  assert.equal(stats.observer.viewProjection.length, 16);
+  await page.keyboard.press("Period");
+  await step(1);
+  assert.equal((await state()).tour.id, "salvage");
+  await page.keyboard.press("Space");
+  await step(2);
+  const here = (await state()).tour;
+  assert.equal(here.playing, false);
+  await step(30);
+  assert.deepEqual((await state()).tour, here);
+  await queue({ type: "view", id: "scree", progress: 0.5, playing: false });
+  await step(8);
+  await page.keyboard.press("k");
+  await page.keyboard.press("[");
+  await step(6);
+  assert.equal((await ui()).scope.channel, "residency");
+  assert.equal((await state()).tour.frame, item.frame);
+  const rock = (await call("survey.stats")).observer;
+  assert.deepEqual(rock.position, item.position);
+  assert.equal(rock.hour, item.hour);
+  await page.keyboard.press("k");
+  await queue({ type: "view", id: "freight", progress: 0.4 });
+  await step(18);
+  const train = await call("survey.stats");
+  assert.ok(train.districts.rail.instances > 100);
+  assert.ok(train.partition.active > 0 && !train.partition.failed);
+  await page.keyboard.press("j");
+  await step(5);
+  const end = await state();
+  assert.ok(!end.tour && !end.practice && end.phase === "dock" && end.elapsed === 0);
+  assert.equal((await call("survey.stats")).districts.rail.instances, 0);
+  console.log("PASS HELIOGRAPH · tour cameras, separated observer and live inspection");
+}
+
 async function verifyScope(page, call) {
   const ui = () => call("survey.ui");
   const step = () => call("game.step", { count: 2 });

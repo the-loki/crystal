@@ -1,12 +1,15 @@
 import { type Color, transform, type Vec3 } from "@crystal/geometry";
 import type { Collider, HeightAt } from "../flight/terrain.ts";
+import { supports } from "./bays.ts";
 import type { Build } from "./lift.ts";
+import { blocks, pitch } from "./plots.ts";
 import { cistern, serviceFloor, skeleton } from "./scars.ts";
 import {
   ash,
   bone,
   cement,
   chalk,
+  districtMeshes,
   Frame,
   iron,
   jade,
@@ -21,60 +24,8 @@ import {
   yaw,
 } from "./yard.ts";
 
-// The height count follows the descending banks. Gaps are streets and stripped floors.
-const streets = [
-  [1470, -229, 5, 9, 13, 0, 6, 7, 0, 4, 11, 6],
-  [1427, -312, 8, 12, 11, 17, 8, 0, 4, 19, 36, 0, 9, 11, 7, 0, 13],
-  [738, -233, 10, 5, 0, 14, 17, 7],
-  [1371, -553, 0, 13, 15, 0, 4, 18, 17, 24, 32, 0, 12, 14, 8, 16, 14],
-  [1404, -638, 6, 9, 14, 13, 0, 6, 12, 17, 6, 10, 0, 16],
-  [1230, -777, 0, 11, 23, 17, 7, 11, 0, 13],
-  [356, -673, 10, 5, 0, 17, 0, 13],
-  [284, -581, 10, 17, 6, 13, 11, 6, 4, 6],
-  [-286, -344, 7, 4, 12, 16, 9, 0, 7, 6],
-  [-284, -241, 6, 5, 16, 8],
-] as const;
-export const pitch = 5.24;
 const plaster = [bone, cement, chalk, cement, slate, bone, cement] as const;
 const blackglass: Color = [0.025, 0.049, 0.051, 0.6];
-
-export function blocks(heightAt: HeightAt) {
-  const lots = [];
-  for (const [row, [start, z, ...levels]] of streets.entries()) {
-    for (const [i, n] of levels.entries()) {
-      if (!n) continue;
-      const u = start - i * 76;
-      const v = z + Math.round(9 * Math.sin(u * 0.009 + z));
-      const w = 48 + ((i * 9 + row * 11) % 17),
-        d = 37 + ((i * 5 + row * 7) % 18);
-      let lo = Infinity,
-        hi = -Infinity;
-      for (const a of [-0.5, 0, 0.5])
-        for (const b of [-0.5, 0, 0.5]) {
-          const [x, , z] = world(u + a * w, 0, v + b * d);
-          const h = heightAt(x, z);
-          lo = Math.min(lo, h);
-          hi = Math.max(hi, h);
-        }
-      const base = Math.ceil((hi + 3) / pitch) * pitch;
-      const style = (row * 3 + i * 5 + n) % 7;
-      lots.push({
-        u,
-        v,
-        w,
-        d,
-        lo: Math.floor(lo) - 8,
-        base,
-        n,
-        stripped: style % 3 === 1 ? [2, 5, 3][n % 3] : 0,
-        top: base + n * pitch,
-        style,
-        tanks: style === 2 || style === 0,
-      });
-    }
-  }
-  return lots;
-}
 
 export function cisternHulls(heightAt: HeightAt, hulls: Collider[]) {
   for (const { u, w, v, d, top, tanks } of blocks(heightAt)) {
@@ -136,10 +87,9 @@ export function terraces(yard: Yard) {
     services = [],
     ceilings = [],
     storeys = [];
-  const f = new Frame();
-  for (const { u, v, w, d, base, n, top, style, stripped, tanks: hasTanks } of blocks(
-    yard.heightAt,
-  )) {
+  const streets = districtMeshes();
+  for (const lot of blocks(yard.heightAt)) {
+    const { u, v, w, d, base, n, top, style, stripped, tanks: hasTanks } = lot;
     const matrix = (y: number) => transform(world(u, y, v), [0, yaw, 0], [w / 64, 1, d / 36]);
     if (stripped) {
       const models = cages.get(stripped) ?? [];
@@ -154,6 +104,8 @@ export function terraces(yard: Yard) {
       storeys.push(m);
       if (i > 0 && (i + style) % 5 === 0) services.push(m);
     }
+    const f = streets.at(u, v);
+    supports(f, lot, yard.heightAt);
     const stripe = (style % 2 ? -1 : 1) * w * 0.275;
     const h = top - base;
     f.block([u, base + 0.7, v], [w + 6.2, 1.7, d + 6.3], ash);
@@ -177,5 +129,5 @@ export function terraces(yard: Yard) {
   yard.add(serviceFloor(), services, 2103);
   yard.add(floor(), storeys, 2103);
   yard.add(roof(), ceilings, 2103);
-  yard.add(f.finish(), undefined, 2103);
+  streets.upload(yard, 2103);
 }

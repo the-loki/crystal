@@ -33,6 +33,7 @@ async function install(engine: Engine<SurveyInput>, screen: Screen) {
         (visible &&
           !state.session.map &&
           !state.session.scope &&
+          !state.session.tour &&
           (phase === "dock" || phase === "report"));
       if (link) link.hidden = !show;
       audio.visible(show);

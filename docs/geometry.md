@@ -54,3 +54,25 @@ const view = camera({
 - `multiply(parent, local)` 先对点施加 `local`，再施加 `parent`。`transformPoint(matrix, point)` 进行齐次除法，可用于对象到世界或世界到标准化设备坐标的映射。
 - `bake(mesh, model, color)` 烘焙单个网格，`merge(parts)` 接受多项 `{mesh, model?, color?}`。两者生成新数组，保留 UV，颜色与 AO 逐项相乘。法线按逆转置方向归一化。镜像时翻转三角形绕序。烘焙要求非奇异的仿射矩阵。
 - `lookAt(eye, target, up)` 生成视图矩阵，视线与上方向平行时自动替换参考轴。`perspective(fovY, aspect, near, far)` 与 `orthographic(left, right, bottom, top, near, far)` 使用[反向 Z](renderer.md#反向-z)，近面映射到 1，远面映射到 0。`camera` 封装透视相机，默认垂直视角 π/3、近面 0.1、远面 1000。将完整结果作为帧相机传入可启用[相机相对投影](renderer.md#反向-z)，可减少远离世界原点时近景边缘的晃动。
+
+## 按时间取景
+
+把眼睛、注视点、垂直视角与滚转写成关键帧，调用 `cameraPath` 生成一条镜头路径。路径本身无时钟，游戏、回放和调试器可以按同一时刻采样。
+
+```ts
+import { camera, cameraPath } from "@crystal/geometry";
+
+const pass = cameraPath([
+  { time: 0, position: [8, 3, 16], target: [0, 2, 0], fovY: 0.8 },
+  { time: 4, position: [0, 5, 12], target: [0, 3, 0], fovY: 0.7, roll: 0.07 },
+  { time: 9, position: [-8, 6, 6], target: [0, 2, 0], fovY: 0.6 },
+]);
+
+function observe(time: number, aspect: number) {
+  return camera({ ...pass.sample(time % pass.duration), aspect, near: 0.1, far: 2000 });
+}
+```
+
+至少给两个关键帧，时间从 0 严格递增。时间单位可选秒或模拟步，采样时保持一致。越界采样停在首尾。构造时复制输入。上例的末尾跳回起点是一次切镜，切镜时需在视图设置 `resetHistory`。
+
+坐标逐轴使用保持单调的三次插值，在局部极值减速，镜头仍可能碰到关键帧之间的障碍。视角通过焦距的对数插值，滚转按传入的弧度连续插值。跨越一圈的镜头可使用超过 2π 的角度。视线垂直时换用负 Z 作为参考上方。眼睛和注视点在任何采样位置都不能重合，重合会抛出 `RangeError`。

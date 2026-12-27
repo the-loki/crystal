@@ -147,3 +147,30 @@ test("The flight scope keeps its controls separated on portrait and landscape sc
       }
     }
 });
+test("Cinematic cameras remain operable on small displays without covering adjacent controls", () => {
+  const s = create();
+  for (const [width, height] of sizes)
+    for (const touch of [false, true]) {
+      const v = viewport(width, height, touch);
+      s.tour = undefined;
+      assert.ok(buttons(v, s, false).some((b) => b.action === "tour"));
+      s.tour = { id: "harbour", frame: 150, playing: true, lighting: true };
+      const panel = buttons(v, s, false);
+      for (const action of ["scope", "sun", "weather", "tour", "lastView", "scan", "nextView"])
+        assert.ok(
+          panel.some((b) => b.action === action),
+          action,
+        );
+      for (const [i, a] of panel.entries()) {
+        assert.ok(a.x >= 0 && a.y >= 0 && a.x + a.width <= v.w && a.y + a.height <= v.h);
+        for (const b of panel.slice(i + 1))
+          assert.ok(
+            a.x + a.width <= b.x ||
+              b.x + b.width <= a.x ||
+              a.y + a.height <= b.y ||
+              b.y + b.height <= a.y,
+            JSON.stringify([width, height, a, b]),
+          );
+      }
+    }
+});

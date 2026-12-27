@@ -5,6 +5,7 @@ import { carrierHulls } from "./carrier.ts";
 import { hangingHulls } from "./collapse.ts";
 import { crown, shoulderHulls } from "./crown.ts";
 import { signs } from "./ledger.ts";
+import { marketHulls } from "./market.ts";
 import { portico, stairHulls, stairways } from "./promenade.ts";
 import { plantHulls, switchyard } from "./pump.ts";
 import { unloaderHulls, wharf } from "./quay.ts";
@@ -20,6 +21,7 @@ import {
   bone,
   cement,
   chalk,
+  districtMeshes,
   Frame,
   jade,
   ochre,
@@ -97,6 +99,7 @@ export function relicColliders(heightAt: HeightAt): readonly Collider[] {
   shoulderHulls(hulls);
   inclineHulls(hulls);
   stairHulls(hulls);
+  marketHulls(hulls);
   coolerHulls(hulls);
   plantHulls(hulls);
   carrierHulls(hulls);
@@ -109,10 +112,11 @@ export function relicColliders(heightAt: HeightAt): readonly Collider[] {
   return hulls;
 }
 export function skyline(yard: Yard) {
-  const f = new Frame();
+  const shells = districtMeshes();
   for (const { at, size, color } of works(yard.heightAt)) {
     const [x, y, z] = at,
       [w, h, d] = size;
+    const f = shells.at(x, z);
     if (h > 51)
       f.hull(
         [
@@ -124,9 +128,9 @@ export function skyline(yard: Yard) {
       );
     else f.block(at, size, color);
   }
-  embankment(f);
-  stairways(f);
-  yard.add(f.finish());
+  embankment(shells.at(810, -434));
+  stairways(shells.at(643, -175));
+  shells.upload(yard);
 }
 
 export function braces(yard: Yard) {

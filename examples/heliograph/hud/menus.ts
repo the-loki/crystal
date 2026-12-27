@@ -44,10 +44,14 @@ const times = {
   cycle: "流转",
 };
 const skies = { local: "分区", clear: "晴朗", rain: "降雨", mist: "浓雾", dust: "沙尘" };
-function climate(p: Pen, v: View, state: Screen, t: Button) {
+export function climate(p: Pen, v: View, state: Screen, t: Button) {
   const { x, y, width: w, height: h } = t;
   const daylight = t.action === "sun";
-  const name = daylight ? times[state.dial.sun] : skies[state.dial.weather];
+  const name = daylight
+    ? state.session.tour?.lighting
+      ? "预设"
+      : times[state.dial.sun]
+    : skies[state.dial.weather];
   const amount = daylight ? state.dial.daylight : state.dial.blend;
   const r = y + h * 0.5;
   const start = v.touch ? 13 : 38;
@@ -75,15 +79,16 @@ export function choices(p: Pen, v: View, state: Screen, controls: Button[]) {
   p.label("航图", map.x + 27, py, 14, white, "left", 1.3);
   if (!v.touch) keycap(p, "M", map.x + 73, py);
   for (const t of controls.slice(3)) {
-    if (t.action !== "scope") {
+    if (t.action !== "scope" && t.action !== "tour") {
       climate(p, v, state, t);
       continue;
     }
     const center = t.y + t.height / 2;
     p.rect(t.x, t.y, t.width, t.height, tint(night, 0.64), 4);
-    p.mark("scope", t.x + 18, center, 18, aqua);
-    p.label("机载分析", t.x + 34, center, 14, white, "left", 0.9);
-    if (t.width > 115 && !v.touch) keycap(p, "K", t.x + t.width - 18, center);
+    const tour = t.action === "tour";
+    p.mark(tour ? "go" : "scope", t.x + 18, center, 18, tour ? honey : aqua);
+    p.label(tour ? "全域巡览" : "机载分析", t.x + 34, center, 14, white, "left", 0.9);
+    if (t.width > 115 && !v.touch) keycap(p, tour ? "J" : "K", t.x + t.width - 18, center);
   }
 }
 function shade(p: Pen, { w, h, portrait: v }: View) {
