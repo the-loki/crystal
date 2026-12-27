@@ -1,4 +1,5 @@
 import { transformPoint, type Vec3 } from "@crystal/geometry";
+import { gantry, sights } from "./apron.ts";
 import { towers } from "./cooling.ts";
 import { instruments } from "./domes.ts";
 import { receiver } from "./field.ts";
@@ -25,6 +26,8 @@ function serviceLights() {
     worklight(offset(solarSite, 25, -24, 32), lamp, 83, 1270),
     worklight(offset(solarSite, -19, -15, 44), arc, 65, 333),
     worklight(offset(origin, -196, 35, 380), white, 136, 3800),
+    worklight(offset(origin, gantry.x + gantry.lift - 7, 24, gantry.z + 10), arc, 63, 846),
+    worklight(offset(origin, sights[0][0] - 8, 14, sights[0][1] + 9), white, 47, 534),
     worklight(offset(origin, 177, 76, 367), arc, 164, 4700),
     worklight(offset(origin, 309, 81, 310), lamp, 110, 1560),
 

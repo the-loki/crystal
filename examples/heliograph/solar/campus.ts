@@ -1,4 +1,5 @@
 import { surface, transform, type Vec3 } from "@crystal/geometry";
+import { loadingCrane, serviceCourts } from "./apron.ts";
 import {
   amber,
   ceramic,
@@ -155,5 +156,7 @@ export function campus(site: Site) {
   site.add(laboratories(), [at(183, 278)]);
   const link = new Frame();
   transfer(link);
+  serviceCourts(link);
+  loadingCrane(link);
   site.add(link.finish());
 }

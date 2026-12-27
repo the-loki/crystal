@@ -1,4 +1,5 @@
 import type { Vec3 } from "@crystal/geometry";
+import { courts, gantry, runout, sights, slope } from "./apron.ts";
 import { towers } from "./cooling.ts";
 import { instruments } from "./domes.ts";
 import { belts, receiver, spacing } from "./field.ts";
@@ -105,6 +106,17 @@ function campus(box: Box) {
   box(183, 52, 272, 200, 32, 114);
   box(225, 81, 254, 36, 30, 46);
   box(304, 54, 287, 119, 16, 27);
+  for (const { x, z, height } of courts) {
+    for (let step = 0; step < 4; step++) {
+      const top = height - ((height - 0.27) * step) / 4;
+      box(x, top / 2, z + ((step + 0.5) * slope) / 4, 162, top, slope / 4);
+    }
+    box(x, 0.135, z + (runout + slope) / 2, 162, 0.27, runout - slope);
+  }
+  for (const side of [-1, 1]) box(gantry.x + side * 60, 13, gantry.z, 6, 26, 36);
+  box(gantry.x, 30, gantry.z, 143, 12, 14);
+  for (const [x, z] of sights) box(x, 6, z, 8.5, 12, 8.5);
+  box(gantry.x + gantry.lift, 12, gantry.z, 21, 24, 9);
   for (const x of [285, 337]) box(x, 24, 287, 6, 48, 13);
 }
 
