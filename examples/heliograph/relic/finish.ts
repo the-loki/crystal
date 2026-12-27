@@ -11,7 +11,7 @@ if(materialVariant()>=2100u&&materialVariant()<2200u){
  let front=abs(dot(s.normal.xz,axis))>.71;
  let tile=select(at,at.yx,front);
  let tower=materialVariant()==2104u;
- let rotating=materialVariant()==2101u||materialVariant()==2106u;
+ let rotating=materialVariant()==2101u||materialVariant()==2106u||materialVariant()==2110u;
  let wall=select(select(vec2f(tile.x,f.world.y),at,top),uv,rotating);
  let q=select(wall,vec2f(abs(uv.x),f.world.y),tower);
  let w=clamp(max(length(worldDx),length(worldDy))*.71,.006,12.);

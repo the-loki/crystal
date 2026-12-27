@@ -5,6 +5,7 @@ import { carrierHulls } from "./carrier.ts";
 import { crown, shoulderHulls } from "./crown.ts";
 import { signs } from "./ledger.ts";
 import { plantHulls, switchyard } from "./pump.ts";
+import { unloaderHulls, wharf } from "./quay.ts";
 import { coolerHulls } from "./quench.ts";
 import { riggingHulls } from "./rigging.ts";
 import { race } from "./sluice.ts";
@@ -81,6 +82,7 @@ function works(heightAt: HeightAt) {
   settlement(heightAt, add);
   transfer(heightAt, add);
   switchyard(add);
+  wharf(add);
   return pieces;
 }
 
@@ -94,6 +96,7 @@ export function relicColliders(heightAt: HeightAt): readonly Collider[] {
   carrierHulls(hulls);
   freightHulls(hulls);
   riggingHulls(hulls);
+  unloaderHulls(hulls);
   cisternHulls(heightAt, hulls);
   return hulls;
 }

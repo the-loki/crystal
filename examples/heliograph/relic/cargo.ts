@@ -1,8 +1,9 @@
 import { multiply, transform, type Vec3 } from "@crystal/geometry";
 import type { Collider } from "../flight/terrain.ts";
 import { keel, onboard, wrecks } from "./carrier.ts";
-import { ash, bone, Frame, iron, ore, rust, sides, type Yard } from "./yard.ts";
+import { ash, bone, Frame, iron, model, ore, rust, sides, world, type Yard, yaw } from "./yard.ts";
 
+const pitch = 6.79;
 const stains: Vec3[] = [
   [0.821, 0.197, 0.082],
   [0.031, 0.233, 0.255],
@@ -36,6 +37,24 @@ const manifests = [
   ],
 ];
 
+const pallets = [
+  [1258, 42.5, 280, 3],
+  [1282, 42.5, 280, 2],
+  [1306, 42.5, 280, 4],
+  [1330, 42.5, 280, 3],
+  [1354, 42.5, 280, 1],
+  [1258, 42.5, 293, 1],
+  [1282, 42.5, 293, 2],
+  [1330, 42.5, 293, 3],
+  [1392, 42.5, 308, 2],
+  [1416, 42.5, 308, 4],
+  [1440, 42.5, 308, 1],
+  [1464, 42.5, 308, 2],
+  [987, 64, 271, 2],
+  [1011, 64, 271, 3],
+  [1035, 64, 271, 2],
+  [1100, 64, 271, 2],
+];
 function container() {
   const f = new Frame();
   f.block([0, 0, 0], [22.2, 6.51, 10.51], [0.73, 0.76, 0.81, 0.7]);
@@ -55,9 +74,12 @@ function container() {
   return f.finish();
 }
 export function freightHulls(hulls: Collider[]) {
+  for (const [x, y, z, n] of pallets)
+    hulls.push({ center: world(x, y + n * pitch * 0.5, z), size: [22.93, n * pitch, 10.85], yaw });
   for (const [j, p] of wrecks.entries()) {
     const add = onboard(p, hulls);
-    for (const [x, z, n] of manifests[j]) add([x, -16.5 + n * 3.44, z], [22.93, n * 6.88, 10.85]);
+    for (const [x, z, n] of manifests[j])
+      add([x, -16.5 + n * pitch * 0.5, z], [22.93, n * pitch, 10.85]);
   }
 }
 
@@ -108,8 +130,10 @@ export function cargo(yard: Yard) {
     yard.add(fracture(p), [matrix]);
     for (const [x, z, n] of manifests[j])
       for (let i = 0; i < n; i++)
-        items.push(multiply(matrix, transform([x, -13.05 + i * 6.88, z])));
+        items.push(multiply(matrix, transform([x, -16.5 + (i + 0.5) * pitch, z])));
   }
+  for (const [x, y, z, n] of pallets)
+    for (let i = 0; i < n; i++) items.push(model(x, y + (i + 0.5) * pitch, z));
   const row = yard.add(container(), items);
   for (const [i, item] of row.instances.entries())
     item.tint = stains[(i * 7 + Math.floor(i / 3)) % 5];

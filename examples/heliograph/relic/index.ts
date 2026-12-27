@@ -13,6 +13,8 @@ import { fixture, localLights } from "./lamps.ts";
 import { ledger } from "./ledger.ts";
 import { braces, skyline } from "./lift.ts";
 import { pressure } from "./pump.ts";
+import { unloader } from "./quay.ts";
+import { quayside } from "./quayside.ts";
 import { quench } from "./quench.ts";
 import { rigging } from "./rigging.ts";
 import { sluice } from "./sluice.ts";
@@ -70,6 +72,8 @@ export function createRelic(renderer: Factory, heightAt: HeightAt) {
     layer(5540, draft),
     layer(3780, transit),
     layer(5720, carrier),
+    layer(6590, unloader),
+    layer(3630, quayside),
     layer(5130, rigging),
     layer(3840, cargo),
     layer(6950, ledger),
