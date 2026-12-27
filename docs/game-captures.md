@@ -1,6 +1,22 @@
-# 两个游戏示例的实机画面对照
+# 三款游戏的实机画面对照
 
 下图均取自 2560 × 1440 的 WebGPU 画布。序号从模拟起点算起，步长为 1/60 秒。执行 `pnpm dev` 后可从[示例集](http://127.0.0.1:4173/)选取游戏和回放。录制命令见[导出视频](recording.md)。
+
+## 日冕荒原
+
+[2K 全域短片 · 57.4 秒](https://raw.githubusercontent.com/the-loki/crystal/25f70516aff0defaba1147c971d2d8ee21ef5c1f/video/heliograph-reel.mp4?raw=1) · [连续六站飞行 · 355.7 秒](recording.md#完整飞行分章) · [选择实时回放](http://127.0.0.1:4173/#heliograph)
+
+| 全域短片第 2,389 帧 | 六站飞行第 11,687 步 |
+| --- | --- |
+| [![从货运线切到岩壁的第一帧](images/heliograph-reel-wall.webp)](https://raw.githubusercontent.com/the-loki/crystal/25f70516aff0defaba1147c971d2d8ee21ef5c1f/video/heliograph-reel.mp4?raw=1) | ![驶向泄洪城闸口](images/heliograph-flight-lock.webp) |
+| 六站飞行第 20,720 步 | 六站飞行第 21,300 步 |
+| ![观测环中央的日全食](images/heliograph-totality.webp) | ![航程 82.18 公里，评级 A，得分 8,653](images/heliograph-flight-report.webp) |
+
+### 核对岩壁切镜
+
+第一次录制的第 2,389 至 2,391 帧能看到[没有岩壁的沙坡](images/heliograph-reel-empty.webp)。相机跨越分区时，碰撞几何仍在，绘制却要等分区加载。现在[切换后的第一帧](images/heliograph-reel-wall.webp)即按常驻碰撞数据提交岩壁。圆石和碎屑在预算允许时临时生成，内存紧张时连同对应投影一起撤下。
+
+用相同输入重新录制。将两个原片各缩至 480 × 270，比较切换后前七帧的六次相邻变化。灰度绝对差超过 38 的像素占比峰值从 24.28% 降至 1.45%。这项检查针对该机位的短时跳变。日常测试另查[首帧提交与资源释放](../examples/heliograph/test/browser.mjs)。
 
 ## 风切海岸
 

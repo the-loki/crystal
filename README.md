@@ -21,9 +21,9 @@ pnpm dev
 
 [![HR-07 飞抵日全食观测阵列](examples/previews/heliograph-cover.webp)](examples/heliograph/)
 
-[驾驶科考机](http://127.0.0.1:4173/heliograph/) · [看六站回放](http://127.0.0.1:4173/#heliograph) · [查看飞行手册](examples/heliograph/README.md#起飞)
+[驾驶科考机](http://127.0.0.1:4173/heliograph/) · [回放主线、委托或巡览](http://127.0.0.1:4173/#heliograph) · [下载 2K 全域短片](https://raw.githubusercontent.com/the-loki/crystal/25f70516aff0defaba1147c971d2d8ee21ef5c1f/video/heliograph-reel.mp4?raw=1) · [六站完整飞行](docs/recording.md#完整飞行分章) · [查看飞行手册](examples/heliograph/README.md#起飞)
 
-在 32 × 32 公里的盐盆上空追踪日食。Enter 领航起飞，抵达观测点并锁定后按住空格。按 M 打开地形航图。自由飞行可接[八项委托](examples/heliograph/survey/README.md#自由飞行委托)，包括贴水测深、穿闸制停、跟踪移动列车和悬停采光。连按两次 C 切入[驾驶舱](examples/heliograph/README.md#机内视角)，沿湖探索[泄洪城、重载铁路、群瀑与流翠泽](examples/heliograph/README.md#航线之外)。在机坪按 J 开始[全域巡览](examples/heliograph/README.md#全域巡览)，按 K 检查实时渲染通道。
+在 32 × 32 公里的盐盆上空追踪日食。画面含短暂闪电，可[关闭闪光](http://127.0.0.1:4173/heliograph/?lightning=off)。Enter 领航起飞，抵达观测点并锁定后按住空格。按 M 打开地形航图。自由飞行可接[八项委托](examples/heliograph/survey/README.md#自由飞行委托)，包括贴水测深、穿闸制停、跟踪移动列车和悬停采光。连按两次 C 切入[驾驶舱](examples/heliograph/README.md#机内视角)，沿湖探索[泄洪城、重载铁路、群瀑与流翠泽](examples/heliograph/README.md#航线之外)。在机坪按 J 开始[全域巡览](examples/heliograph/README.md#全域巡览)，按 K 检查实时渲染通道。
 
 ### [风切海岸 · SALTLINE](examples/saltline/README.md)
 
