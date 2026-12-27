@@ -107,10 +107,10 @@ function pit(f: Frame, x: number, h: number) {
   const height = -53 - h;
   for (const s of sides)
     for (const t of sides) {
-      f.block([x + s * 15.93, h + height * 0.5, t * 15.627], [2.836, height, 5.467], steel);
-      f.block([x + s * 16.726, h + height * 0.5, t * 16.226], [2.827, height, 5.632], sea);
-      f.block([x + s * 17.948, h + height * 0.5, t * 16.222], [1.162, height, 3.586], zinc);
-      f.drum([x + s * 10.304, h + height * 0.5, t * 12.19], 0.536, height, iron, 0.536, 8);
+      f.block([x + s * 15.93, h + height * 0.5, t * 15.627], [2.836, height - 0.2, 5.467], steel);
+      f.block([x + s * 16.726, h + height * 0.5, t * 16.226], [2.827, height - 0.42, 5.632], sea);
+      f.block([x + s * 17.948, h + height * 0.5, t * 16.222], [1.162, height - 0.79, 3.586], zinc);
+      f.drum([x + s * 10.304, h + height * 0.5, t * 12.19], 0.536, height - 0.56, iron, 0.536, 8);
     }
   for (const s of sides)
     for (let i = 0; i < 6; i++) {

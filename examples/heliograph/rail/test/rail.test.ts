@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { assertDistinctFaces } from "../../test/faces.ts";
 import { createRail, railSurfaceWGSL } from "../index.ts";
 import { railPoint } from "../line.ts";
 import { workshop } from "./mesh.ts";
@@ -136,6 +137,16 @@ test("Both arch ribs bear on wider shoes and share cross bracing under the crown
       JSON.stringify(bearings),
     );
     assert.ok(ribs > 8);
+  } finally {
+    rail.destroy();
+  }
+});
+
+test("Both terminal models and rolling stock keep differently painted panels at distinct depths", () => {
+  const g = workshop();
+  const rail = createRail(g.renderer, heightAt);
+  try {
+    for (const mesh of g.meshes.values()) assertDistinctFaces(mesh, 0.1);
   } finally {
     rail.destroy();
   }

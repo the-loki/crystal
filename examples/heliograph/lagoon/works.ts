@@ -43,7 +43,7 @@ function pump() {
       wheel.block(here(14.8, side * 5.11), [1.6, 1, 0.6], ivory, "enamel", [0, 0, angle]);
     }
     wheel.block(here(15.4, 0), [2.81, 0.32, 9.6], ochre, "enamel", [0, 0, angle + 0.35]);
-    wheel.block(here(14.2, 0), [0.47, 1.32, 9.6], steel, "alloy", [0, 0, angle + 0.35]);
+    wheel.block(here(14.2, 0), [0.47, 1.32, 9.34], steel, "alloy", [0, 0, angle + 0.35]);
   }
   return wheel;
 }
@@ -116,7 +116,7 @@ function cylinderBank(p: Parts, x: number, z: number, height: number) {
     p.line(
       [
         [xx, 4.8, zz],
-        [xx, height + 8, zz],
+        [xx, height + 8.2, zz],
       ],
       0.19,
       copper,
@@ -187,10 +187,10 @@ function apron(p: Parts) {
     cylinderBank(p, -83 + (i % 3) * 26, i < 3 ? -31 : -6, i < 3 ? 32 : 21);
   heap(p);
   p.block([-6, 14.3, -7], [19, 19, 69], tide, "enamel", origin, 2.1);
-  p.block([-6, 23, -7], [20, 8, 69], glass, "visor", origin, 1.6);
+  p.block([-6, 23, -7], [20, 8, 70.2], glass, "visor", origin, 1.6);
   p.block([-6, 27, -7], [23, 1.2, 72], ivory, "enamel", origin, 0.52);
   p.block([-6, 13.14, 27.63], [14.6, 6.57, 0.49], carbon, "sign");
-  p.block([-6, 20, -7], [21, 0.53, 70], cyan, "lamp");
+  p.block([-6, 20, -7], [21, 0.53, 71], cyan, "lamp");
   for (let i = -39; i < 29; i += 4) p.block([-6, 23, i], [20.55, 7.2, 0.35], ivory);
 }
 

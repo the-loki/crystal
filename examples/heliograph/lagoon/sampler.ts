@@ -74,7 +74,7 @@ function outriggers(kit: Parts) {
     kit.ring([x, 0.05, -4.39], 0.184, 0.042, steel, "alloy", [Math.PI / 2, 0, 0]);
     kit.block([x, 0.05, -4.378], [0.31, 0.318, 0.035], carbon);
     for (const z of [-3, -1.3, 0.8, 2.39]) {
-      kit.block([1.46 * s, 0.79, z], [0.11, 0.059, 0.31], carbon);
+      kit.block([1.48 * s, 0.79, z], [0.11, 0.059, 0.31], carbon);
       kit.block([1.46 * s, 0.845, z], [0.082, 0.05, 0.19], steel);
     }
     kit.block([x, 0.61, 0.09], [0.63, 0.32, 7.69], ivory);

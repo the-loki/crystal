@@ -87,11 +87,11 @@ function east(f: Frame, site: Terminal) {
   f.drum([0, 58, 153], 62, 6, chalk, 62, 16);
   for (let i = 0; i < 20; i++) {
     const a = i * Math.PI * 0.1;
-    f.block([59 * Math.cos(a), 74, 153 + 59 * Math.sin(a)], [2.643, 27.554, 2.548], zinc);
+    f.block([59 * Math.cos(a), 75, 153 + 59 * Math.sin(a)], [2.643, 32, 2.548], zinc);
   }
   f.drum([0, 94, 153], 61, 7, sea, 61, 16);
-  f.drum([0, 98, 153], 61, 3, ice, 61, 16);
-  f.drum([0, 131, 153], 28, 58, steel, 12, 10);
+  f.drum([0, 98, 153], 62, 3, ice, 62, 16);
+  f.drum([0, 128.5, 153], 28, 63, steel, 12, 10);
   f.drum([0, 181, 153], 5, 46, zinc, 3, 6);
 }
 

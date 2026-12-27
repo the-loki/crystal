@@ -83,7 +83,7 @@ function platform(f: Frame, site: Terminal) {
       dark,
       0.43,
     );
-    f.block([0, -0.895, z], [714.833, 1.256, 2 * d], iron);
+    f.block([0, -0.895, z], [714.833, 1.256, 2 * d + 0.16], iron);
     f.block([0, -1.491, s * half], [712, 0.967, 0.465], chalk);
     f.block([0, -0.212, s * (half - 1.529)], [711, 0.491, 0.587], main);
     f.block([0, -0.257, s * 10.96], [698, 0.061, 0.399], chalk);
