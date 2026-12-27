@@ -21,7 +21,14 @@ async function consumer(t, folder) {
 }
 
 test("Opt-in subpaths stay out of their host's browser bundle", async (t) => {
-  for (const [folder, feature, symbol] of [["packages/2d", "ui", "UI"]]) {
+  for (const [folder, feature, symbol] of [
+    ["packages/2d", "ui", "UI"],
+    ["packages/resources", "assets", "Assets"],
+    ["packages/pages", "texture", "VirtualTexture"],
+    ["packages/view", "motion", "MotionBlur"],
+    ["packages/view", "reflections", "Reflections"],
+    ["packages/lights", "baked", "bakeLightmap"],
+  ]) {
     const bundle = await consumer(t, folder);
     const addon = await bundle(`/${feature}`, symbol);
     const base = await bundle("");

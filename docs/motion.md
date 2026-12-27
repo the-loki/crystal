@@ -1,14 +1,14 @@
 # 速度缓冲运动模糊
 
-`@crystal/motion` 给相机和移动物体添加线性 HDR 运动模糊。它从当前帧的深度、速度与已解析颜色生成一层可合成的模糊颜色。保持 HUD 在 [SceneView](view.md) 之后绘制，文字、准星和仪表就不会进入快门采样。
+`@crystal/view/motion` 给相机和移动物体添加线性 HDR 运动模糊。它从当前帧的深度、速度与已解析颜色生成一层可合成的模糊颜色。保持 HUD 在 [SceneView](view.md) 之后绘制，文字、准星和仪表就不会进入快门采样。
 
 ## 接入
 
 以下代码插入已有的 3D 视图。每个视图使用一个独立的 `MotionBlur`。要求视图已启用原生 [TAA](taa.md) 或 [TSR](tsr.md)，包括 TSR 的 `native` 模式。
 
 ```ts
-import { MotionBlur } from "@crystal/motion";
-import { motionOperations } from "@crystal/motion/agent";
+import { MotionBlur } from "@crystal/view/motion";
+import { motionOperations } from "@crystal/view/motion/agent";
 
 const blur = new MotionBlur(engine.surface.device, {
   memory: engine.resources,
@@ -49,7 +49,7 @@ engine.use({
 | `targetFps` | 60     | 0 到 240 的整数。0 跟随实际帧率，正值补偿帧间隔，补偿倍数上限 4 |
 | `samples`   | 9      | 5 到 25 的奇数，包含中心的最大采样数。短向量自动减少采样        |
 
-可选的 `@crystal/motion/agent` 默认使用 `motion` 前缀。示例中用了 `stage.motion`。
+可选的 `@crystal/view/motion/agent` 默认使用 `motion` 前缀。示例中用了 `stage.motion`。
 
 | 操作                  | 权限    | 直接调用                  | 结果                                                                                                      |
 | --------------------- | ------- | ------------------------- | --------------------------------------------------------------------------------------------------------- |
@@ -73,4 +73,4 @@ engine.use({
 
 `motionSize(displayW, displayH, inputW, inputH, mode)` 计算模糊层、候选纹理与参数缓冲的字节数。2560×1440 原生输入下，半尺寸约占 7.14 MiB 显存，全尺寸约占 28.23 MiB 显存，另有 128 字节 CPU 数组。按需采样会短时申请每侧 8 或 12 字节。切换尺寸先申请新布局，预算不足时保留旧布局并拒绝本帧，可降低质量或关闭。已提交的分配在 GPU 队列完成后退还预算。
 
-运行 `node --conditions=crystal --test 'packages/motion/test/*.test.ts'` 验证设置、计时与尺寸，`pnpm test:gpu` 验证原生 TAA 和 TSR、双向深度、HDR 像素、透明遮罩、帧中止、预算、重配置、卸载与授权。速度诊断以及计时可用 `trace.frame` 的 `Motion tiles`、`Motion gather`、`Motion composite` 三条 GPU 记录。
+运行 `node --conditions=crystal --test 'packages/view/test/motion/*.test.ts'` 验证设置、计时与尺寸，`pnpm test:gpu` 验证原生 TAA 和 TSR、双向深度、HDR 像素、透明遮罩、帧中止、预算、重配置、卸载与授权。速度诊断以及计时可用 `trace.frame` 的 `Motion tiles`、`Motion gather`、`Motion composite` 三条 GPU 记录。

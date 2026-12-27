@@ -1,11 +1,11 @@
 # 动态物体的体积光照贴图
 
-车辆进入隧道、角色走到彩墙边时，同一个网格的不同部位可接收到不同颜色的反弹光。`@crystal/lightmap/volume` 复用[平面光照贴图](lightmap.md)的面片、遮挡检测和一次漫反射积分。运行时在片元位置按材质法线查询世界空间辐照度。省略 `irradiance` 时，渲染器不创建体积纹理、绑定或相关的着色指令。
+车辆进入隧道、角色走到彩墙边时，同一个网格的不同部位可接收到不同颜色的反弹光。`@crystal/lights/baked/volume` 复用[平面光照贴图](lightmap.md)的面片、遮挡检测和一次漫反射积分。运行时在片元位置按材质法线查询世界空间辐照度。省略 `irradiance` 时，渲染器不创建体积纹理、绑定或相关的着色指令。
 
 ## 接入渲染器
 
 ```ts
-import { bakeIrradiance, IrradianceVolume, irradianceSize } from "@crystal/lightmap/volume";
+import { bakeIrradiance, IrradianceVolume, irradianceSize } from "@crystal/lights/baked/volume";
 import { Renderer } from "@crystal/renderer";
 
 const options = { grid: [8, 4, 8] as const, capacity: 4, memory };
@@ -55,7 +55,7 @@ volume.load("garage", cell, 0.75);
 - `sampleIrradiance(brick, point, normal)` 在 CPU 侧检查一块数据。`await volume.sample(point, normal)` 在 GPU 侧执行渲染时相同的查询，包含渐变、法线偏移和强度，返回材质计算前的线性 RGB。调试时临时占用 48 字节 RAM 和 48 字节 VRAM。避免在绘制循环中等待读回。
 
 ```ts
-import { irradianceOperations } from "@crystal/lightmap/agent";
+import { irradianceOperations } from "@crystal/lights/baked/agent";
 
 const remove = catalog.install(
   irradianceOperations(volume, "garage", new Map([["garage", () => cell]])),
@@ -66,7 +66,7 @@ const remove = catalog.install(
 
 ## 实测
 
-[回归测试](../packages/lightmap/test/irradiance.ts)覆盖单元格边缘、多分区过渡、卸载回退、环境反射、控制权限及预算。两枚探针分别在墙两侧 0.5 米处，亮侧红通道为 2。在暗侧距墙 0.05 米处，单一区域跨墙插值得到 0.9，沿墙拆区后 GPU 读数为 0。
+[回归测试](../packages/lights/test/baked/irradiance.ts)覆盖单元格边缘、多分区过渡、卸载回退、环境反射、控制权限及预算。两枚探针分别在墙两侧 0.5 米处，亮侧红通道为 2。在暗侧距墙 0.05 米处，单一区域跨墙插值得到 0.9，沿墙拆区后 GPU 读数为 0。
 
 用边长 2、中心在原点的立方体测量插值误差。单位反射面片中心在 `[0, 2, 0]`，朝下，反照率为 1，入射辐照度为 π，每面一个采样点。接收法线朝上，三个坐标分别从 -0.75 至 0.75 取 13 个等距样本，共 2,197 个点。与同一单点积分的解析值相比，GPU 辐照度的均方根误差如下。
 

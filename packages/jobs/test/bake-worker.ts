@@ -1,5 +1,5 @@
 import { serve } from "@crystal/jobs/worker";
-import { type BakeOptions, bakeLightmap } from "@crystal/lightmap";
+import { type BakeOptions, bakeLightmap } from "@crystal/lights/baked";
 
 // Only the test pair rendezvous. A serial dispatcher could never complete this exchange.
 async function meet(pair: string) {

@@ -14,6 +14,21 @@
       "crystal": "./src/agent.ts",
       "types": "./dist/agent.d.ts",
       "default": "./dist/agent.js"
+    },
+    "./baked": {
+      "crystal": "./src/baked/index.ts",
+      "types": "./dist/baked/index.d.ts",
+      "default": "./dist/baked/index.js"
+    },
+    "./baked/volume": {
+      "crystal": "./src/baked/volume.ts",
+      "types": "./dist/baked/volume.d.ts",
+      "default": "./dist/baked/volume.js"
+    },
+    "./baked/agent": {
+      "crystal": "./src/baked/agent.ts",
+      "types": "./dist/baked/agent.d.ts",
+      "default": "./dist/baked/agent.js"
     }
   },
   "files": [

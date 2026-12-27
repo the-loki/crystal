@@ -8,7 +8,7 @@
 
 ```ts
 import { serve } from "@crystal/jobs/worker";
-import { bakeLightmap, type BakeOptions } from "@crystal/lightmap";
+import { bakeLightmap, type BakeOptions } from "@crystal/lights/baked";
 
 serve((input: BakeOptions) => {
   const { width, height, pixels } = bakeLightmap(input);
@@ -20,7 +20,7 @@ serve((input: BakeOptions) => {
 
 ```ts
 import { Jobs } from "@crystal/jobs";
-import type { BakeOptions, Lightmap } from "@crystal/lightmap";
+import type { BakeOptions, Lightmap } from "@crystal/lights/baked";
 import { Memory } from "@crystal/resources";
 
 type Baked = Pick<Lightmap, "width" | "height" | "pixels">;

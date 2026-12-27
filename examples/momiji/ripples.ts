@@ -1,5 +1,5 @@
 import type { Memory } from "@crystal/engine";
-import { proceduralTiles, VirtualTexture } from "@crystal/virtual-texture";
+import { proceduralTiles, VirtualTexture } from "@crystal/pages/texture";
 import { noise } from "./mountains.ts";
 
 export function lakeTiles(device: GPUDevice, memory: Memory) {

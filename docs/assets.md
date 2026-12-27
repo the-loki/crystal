@@ -1,11 +1,11 @@
 # 共享异步资产
 
-`@crystal/assets` 管理异步读取、解码和上传。宿主给内容分配稳定的 ID，再注册加载函数。多个场景、分区或预热请求使用同一 ID 时共享一次加载，每个调用方各持有一份租约。不同 ID 即使使用同一个函数也会分别加载。
+`@crystal/resources/assets` 管理异步读取、解码和上传。宿主给内容分配稳定的 ID，再注册加载函数。多个场景、分区或预热请求使用同一 ID 时共享一次加载，每个调用方各持有一份租约。不同 ID 即使使用同一个函数也会分别加载。
 
 ## 从两份租约开始
 
 ```ts
-import { Assets } from "@crystal/assets";
+import { Assets } from "@crystal/resources/assets";
 import { Memory } from "@crystal/resources";
 
 const memory = new Memory({ ram: 12 });
@@ -36,7 +36,7 @@ assets.dispose();
 下面的安装函数接收宿主的引擎、已有渲染器和一份本地 GLB。渲染器也应使用 `engine.resources`。两个相邻单元共用一次解析和网格上传，同一模型中的 PBR 材质和贴图也随模型租约共享。每个实例的位置、开关和动画时间可保留在各自的 ECS 组件上。
 
 ```ts
-import { Assets } from "@crystal/assets";
+import { Assets } from "@crystal/resources/assets";
 import { component, type Engine } from "@crystal/engine";
 import { type LoadedGLB, loadGLB } from "@crystal/gltf";
 import { Partition, source } from "@crystal/partition";
@@ -100,7 +100,7 @@ export function installGates<Input>(engine: Engine<Input>, renderer: Renderer, b
 ## 允许 Agent 检查和预热
 
 ```ts
-import { assetOperations } from "@crystal/assets/agent";
+import { assetOperations } from "@crystal/resources/assets/agent";
 
 engine.use({
   name: "asset-inspection",

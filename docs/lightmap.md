@@ -1,6 +1,6 @@
 # 烘焙一次漫反射间接光
 
-`@crystal/lightmap` 在 CPU 上把静态反射面片贡献的辐照度烘焙成可过滤的 `rgba16float` 纹理。适合把彩墙、屋檐或地面反射的颜色叠加到另一个平面上。游戏世界可以保留面片参数，贴图由呈现层在加载时生成并复用。
+`@crystal/lights/baked` 在 CPU 上把静态反射面片贡献的辐照度烘焙成可过滤的 `rgba16float` 纹理。适合把彩墙、屋檐或地面反射的颜色叠加到另一个平面上。游戏世界可以保留面片参数，贴图由呈现层在加载时生成并复用。
 
 ## 随时段调整亮度
 
@@ -9,7 +9,7 @@
 ## 接入网格
 
 ```ts
-import { bakeLightmap, uploadLightmap } from "@crystal/lightmap";
+import { bakeLightmap, uploadLightmap } from "@crystal/lights/baked";
 
 const baked = bakeLightmap({
   width: 48,

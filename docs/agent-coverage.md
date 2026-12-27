@@ -63,7 +63,7 @@ pnpm test:agent
 在宿主已有的 `engine` 和 `assets` 上，可以单独挂载资产诊断，让授权连接看到登记过的资源，写操作仅管理宿主显式选定的 ID。
 
 ```ts
-import { assetOperations } from "@crystal/assets/agent";
+import { assetOperations } from "@crystal/resources/assets/agent";
 
 engine.use({
   name: "harbor-assets",

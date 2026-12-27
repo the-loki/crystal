@@ -44,7 +44,7 @@ test("Offline discovery follows source exports and finds public members through 
     "@crystal/agent/stdio",
     "@crystal/agent/dev",
     "@crystal/agent/dev/stdio",
-    "@crystal/assets/agent",
+    "@crystal/resources/assets/agent",
     "@crystal/physics/worker",
   ])
     assert.ok(entries.includes(entry), entry);

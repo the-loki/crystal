@@ -39,6 +39,6 @@
   "devDependencies": {
     "@crystal/agent": "workspace:*",
     "@crystal/gpu": "workspace:*",
-    "@crystal/lightmap": "workspace:*"
+    "@crystal/lights": "workspace:*"
   }
 }

@@ -24,5 +24,8 @@
     "@crystal/geometry": "workspace:*",
     "@crystal/renderer": "workspace:*",
     "@crystal/resources": "workspace:*"
+  },
+  "devDependencies": {
+    "@crystal/partition": "workspace:*"
   }
 }

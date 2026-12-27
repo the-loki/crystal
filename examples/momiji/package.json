@@ -9,15 +9,14 @@
     "@crystal/geometry": "workspace:*",
     "@crystal/2d": "workspace:*",
     "@crystal/streaming": "workspace:*",
-    "@crystal/lightmap": "workspace:*",
     "@crystal/effects": "workspace:*",
     "@crystal/post": "workspace:*",
     "@crystal/taa": "workspace:*",
     "@crystal/shadows": "workspace:*",
-    "@crystal/virtual-texture": "workspace:*",
     "@crystal/lights": "workspace:*",
     "@crystal/view": "workspace:*",
     "@crystal/fog": "workspace:*",
-    "@crystal/volumes": "workspace:*"
+    "@crystal/volumes": "workspace:*",
+    "@crystal/pages": "workspace:*"
   }
 }

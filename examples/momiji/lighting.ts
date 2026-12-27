@@ -1,7 +1,7 @@
 import type { Memory, Reservation } from "@crystal/engine";
 import { plane, transform, type Vec3 } from "@crystal/geometry";
-import { bakeLightmap, uploadLightmap } from "@crystal/lightmap";
 import { ForwardPlus, type Light } from "@crystal/lights";
+import { bakeLightmap, uploadLightmap } from "@crystal/lights/baked";
 import type { Batch, Renderer } from "@crystal/renderer";
 import { riverLights } from "./drift.ts";
 import { sites } from "./landmarks.ts";

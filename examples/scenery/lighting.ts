@@ -1,12 +1,12 @@
 import { Jobs } from "@crystal/jobs";
 import { jobOperations } from "@crystal/jobs/agent";
-import { irradianceOperations } from "@crystal/lightmap/agent";
+import { irradianceOperations } from "@crystal/lights/baked/agent";
 import {
   type IrradianceBake,
   type IrradianceBrick,
   IrradianceVolume,
   irradianceSize,
-} from "@crystal/lightmap/volume";
+} from "@crystal/lights/baked/volume";
 import type { Vec3 } from "@crystal/renderer";
 import { type Memory, ResourceScope } from "@crystal/resources";
 

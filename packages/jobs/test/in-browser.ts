@@ -1,6 +1,11 @@
 import { openGPU } from "@crystal/gpu";
 import { Jobs } from "@crystal/jobs";
-import { type BakeOptions, bakeLightmap, type Lightmap, uploadLightmap } from "@crystal/lightmap";
+import {
+  type BakeOptions,
+  bakeLightmap,
+  type Lightmap,
+  uploadLightmap,
+} from "@crystal/lights/baked";
 import { Memory } from "@crystal/resources";
 
 function verify(ok: unknown, message: string): asserts ok {

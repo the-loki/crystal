@@ -24,6 +24,26 @@
       "crystal": "./src/standard.ts",
       "types": "./dist/standard.d.ts",
       "default": "./dist/standard.js"
+    },
+    "./motion": {
+      "crystal": "./src/motion/index.ts",
+      "types": "./dist/motion/index.d.ts",
+      "default": "./dist/motion/index.js"
+    },
+    "./motion/agent": {
+      "crystal": "./src/motion/agent.ts",
+      "types": "./dist/motion/agent.d.ts",
+      "default": "./dist/motion/agent.js"
+    },
+    "./reflections": {
+      "crystal": "./src/reflections/index.ts",
+      "types": "./dist/reflections/index.d.ts",
+      "default": "./dist/reflections/index.js"
+    },
+    "./reflections/agent": {
+      "crystal": "./src/reflections/agent.ts",
+      "types": "./dist/reflections/agent.d.ts",
+      "default": "./dist/reflections/agent.js"
     }
   },
   "files": [

@@ -2,6 +2,7 @@ import type { Optional, World } from "@crystal/core";
 import { LocalReflections } from "@crystal/environment/local";
 import { plane, transform } from "@crystal/geometry";
 import type { GPUFrame, Surface } from "@crystal/gpu";
+import { virtualTextureOperations } from "@crystal/pages/texture/agent";
 import { partitionOperations } from "@crystal/partition/agent";
 import {
   type Batch,
@@ -23,7 +24,6 @@ import { aerialOperations, auroraOperations, cloudShadowOperations } from "@crys
 import { Aurora } from "@crystal/sky/aurora";
 import { CloudShadows } from "@crystal/sky/shadows";
 import { inspectionOperations } from "@crystal/view/agent";
-import { virtualTextureOperations } from "@crystal/virtual-texture/agent";
 import { rainRipplesWGSL, waterWGSL } from "@crystal/water";
 import { clear } from "./atmosphere.ts";
 import { createCockpit, type Instruments } from "./cockpit/index.ts";

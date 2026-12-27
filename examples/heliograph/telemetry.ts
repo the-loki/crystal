@@ -1,10 +1,10 @@
 import type { Optional, Step } from "@crystal/core";
+import type { VirtualTexture } from "@crystal/pages/texture";
 import type { Memory } from "@crystal/resources";
 import type { Scans } from "@crystal/scenery/scans";
 import type { VirtualShadows } from "@crystal/shadows";
 import type { SceneView } from "@crystal/view";
 import { SurfaceInspector } from "@crystal/view/inspection";
-import type { VirtualTexture } from "@crystal/virtual-texture";
 import { type SurveyInput, survey } from "./survey/index.ts";
 import { scopeCommand } from "./survey/scope.ts";
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bakeIrradiance, sampleIrradiance } from "@crystal/lightmap/volume";
+import { bakeIrradiance, sampleIrradiance } from "@crystal/lights/baked/volume";
 import { grid, indirect } from "../lighting.ts";
 import { itinerary } from "../survey/route.ts";
 

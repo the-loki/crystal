@@ -251,9 +251,9 @@ importers:
       '@crystal/input':
         specifier: workspace:*
         version: link:../../packages/input
-      '@crystal/lightmap':
+      '@crystal/lights':
         specifier: workspace:*
-        version: link:../../packages/lightmap
+        version: link:../../packages/lights
       '@crystal/pages':
         specifier: workspace:*
         version: link:../../packages/pages
@@ -284,9 +284,6 @@ importers:
       '@crystal/view':
         specifier: workspace:*
         version: link:../../packages/view
-      '@crystal/virtual-texture':
-        specifier: workspace:*
-        version: link:../../packages/virtual-texture
       '@crystal/volumes':
         specifier: workspace:*
         version: link:../../packages/volumes
@@ -314,12 +311,12 @@ importers:
       '@crystal/geometry':
         specifier: workspace:*
         version: link:../../packages/geometry
-      '@crystal/lightmap':
-        specifier: workspace:*
-        version: link:../../packages/lightmap
       '@crystal/lights':
         specifier: workspace:*
         version: link:../../packages/lights
+      '@crystal/pages':
+        specifier: workspace:*
+        version: link:../../packages/pages
       '@crystal/post':
         specifier: workspace:*
         version: link:../../packages/post
@@ -338,9 +335,6 @@ importers:
       '@crystal/view':
         specifier: workspace:*
         version: link:../../packages/view
-      '@crystal/virtual-texture':
-        specifier: workspace:*
-        version: link:../../packages/virtual-texture
       '@crystal/volumes':
         specifier: workspace:*
         version: link:../../packages/volumes
@@ -422,9 +416,6 @@ importers:
       '@crystal/physics':
         specifier: workspace:*
         version: link:../../packages/physics
-      '@crystal/reflections':
-        specifier: workspace:*
-        version: link:../../packages/reflections
       '@crystal/renderer':
         specifier: workspace:*
         version: link:../../packages/renderer
@@ -476,21 +467,12 @@ importers:
       '@crystal/jobs':
         specifier: workspace:*
         version: link:../../packages/jobs
-      '@crystal/lightmap':
-        specifier: workspace:*
-        version: link:../../packages/lightmap
       '@crystal/lights':
         specifier: workspace:*
         version: link:../../packages/lights
-      '@crystal/motion':
-        specifier: workspace:*
-        version: link:../../packages/motion
       '@crystal/post':
         specifier: workspace:*
         version: link:../../packages/post
-      '@crystal/reflections':
-        specifier: workspace:*
-        version: link:../../packages/reflections
       '@crystal/renderer':
         specifier: workspace:*
         version: link:../../packages/renderer
@@ -667,28 +649,6 @@ importers:
         specifier: workspace:*
         version: link:../agent
 
-  packages/assets:
-    dependencies:
-      '@crystal/core':
-        specifier: workspace:*
-        version: link:../core
-      '@crystal/resources':
-        specifier: workspace:*
-        version: link:../resources
-    devDependencies:
-      '@crystal/agent':
-        specifier: workspace:*
-        version: link:../agent
-      '@crystal/gltf':
-        specifier: workspace:*
-        version: link:../gltf
-      '@crystal/partition':
-        specifier: workspace:*
-        version: link:../partition
-      '@crystal/renderer':
-        specifier: workspace:*
-        version: link:../renderer
-
   packages/audio:
     dependencies:
       '@crystal/agent':
@@ -815,6 +775,10 @@ importers:
       '@crystal/resources':
         specifier: workspace:*
         version: link:../resources
+    devDependencies:
+      '@crystal/partition':
+        specifier: workspace:*
+        version: link:../partition
 
   packages/gpu: {}
 
@@ -856,28 +820,9 @@ importers:
       '@crystal/gpu':
         specifier: workspace:*
         version: link:../gpu
-      '@crystal/lightmap':
+      '@crystal/lights':
         specifier: workspace:*
-        version: link:../lightmap
-
-  packages/lightmap:
-    dependencies:
-      '@crystal/core':
-        specifier: workspace:*
-        version: link:../core
-      '@crystal/renderer':
-        specifier: workspace:*
-        version: link:../renderer
-      '@crystal/resources':
-        specifier: workspace:*
-        version: link:../resources
-    devDependencies:
-      '@crystal/agent':
-        specifier: workspace:*
-        version: link:../agent
-      '@crystal/environment':
-        specifier: workspace:*
-        version: link:../environment
+        version: link:../lights
 
   packages/lights:
     dependencies:
@@ -901,37 +846,6 @@ importers:
         specifier: workspace:*
         version: link:../shadows
 
-  packages/motion:
-    dependencies:
-      '@crystal/core':
-        specifier: workspace:*
-        version: link:../core
-      '@crystal/gpu':
-        specifier: workspace:*
-        version: link:../gpu
-      '@crystal/graph':
-        specifier: workspace:*
-        version: link:../graph
-      '@crystal/renderer':
-        specifier: workspace:*
-        version: link:../renderer
-      '@crystal/resources':
-        specifier: workspace:*
-        version: link:../resources
-      '@crystal/view':
-        specifier: workspace:*
-        version: link:../view
-    devDependencies:
-      '@crystal/agent':
-        specifier: workspace:*
-        version: link:../agent
-      '@crystal/geometry':
-        specifier: workspace:*
-        version: link:../geometry
-      '@crystal/taa':
-        specifier: workspace:*
-        version: link:../taa
-
   packages/pages:
     dependencies:
       '@crystal/core':
@@ -943,6 +857,13 @@ importers:
       '@crystal/resources':
         specifier: workspace:*
         version: link:../resources
+    devDependencies:
+      '@crystal/agent':
+        specifier: workspace:*
+        version: link:../agent
+      '@crystal/renderer':
+        specifier: workspace:*
+        version: link:../renderer
 
   packages/partition:
     dependencies:
@@ -995,37 +916,6 @@ importers:
         specifier: workspace:*
         version: link:../renderer
 
-  packages/reflections:
-    dependencies:
-      '@crystal/core':
-        specifier: workspace:*
-        version: link:../core
-      '@crystal/geometry':
-        specifier: workspace:*
-        version: link:../geometry
-      '@crystal/gpu':
-        specifier: workspace:*
-        version: link:../gpu
-      '@crystal/graph':
-        specifier: workspace:*
-        version: link:../graph
-      '@crystal/renderer':
-        specifier: workspace:*
-        version: link:../renderer
-      '@crystal/resources':
-        specifier: workspace:*
-        version: link:../resources
-      '@crystal/view':
-        specifier: workspace:*
-        version: link:../view
-    devDependencies:
-      '@crystal/agent':
-        specifier: workspace:*
-        version: link:../agent
-      '@crystal/taa':
-        specifier: workspace:*
-        version: link:../taa
-
   packages/renderer:
     dependencies:
       '@crystal/core':
@@ -1046,6 +936,10 @@ importers:
       '@crystal/core':
         specifier: workspace:*
         version: link:../core
+    devDependencies:
+      '@crystal/agent':
+        specifier: workspace:*
+        version: link:../agent
 
   packages/shadows:
     dependencies:
@@ -1244,28 +1138,6 @@ importers:
       '@crystal/agent':
         specifier: workspace:*
         version: link:../agent
-
-  packages/virtual-texture:
-    dependencies:
-      '@crystal/core':
-        specifier: workspace:*
-        version: link:../core
-      '@crystal/pages':
-        specifier: workspace:*
-        version: link:../pages
-      '@crystal/resources':
-        specifier: workspace:*
-        version: link:../resources
-    devDependencies:
-      '@crystal/agent':
-        specifier: workspace:*
-        version: link:../agent
-      '@crystal/gpu':
-        specifier: workspace:*
-        version: link:../gpu
-      '@crystal/renderer':
-        specifier: workspace:*
-        version: link:../renderer
 
   packages/volumes:
     dependencies:

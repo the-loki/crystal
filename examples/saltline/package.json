@@ -19,7 +19,6 @@
     "@crystal/input": "workspace:*",
     "@crystal/lights": "workspace:*",
     "@crystal/physics": "workspace:*",
-    "@crystal/reflections": "workspace:*",
     "@crystal/renderer": "workspace:*",
     "@crystal/resources": "workspace:*",
     "@crystal/scenery": "workspace:*",

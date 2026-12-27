@@ -9,6 +9,16 @@
       "crystal": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./assets": {
+      "crystal": "./src/assets/index.ts",
+      "types": "./dist/assets/index.d.ts",
+      "default": "./dist/assets/index.js"
+    },
+    "./assets/agent": {
+      "crystal": "./src/assets/agent.ts",
+      "types": "./dist/assets/agent.d.ts",
+      "default": "./dist/assets/agent.js"
     }
   },
   "files": [
@@ -16,5 +26,16 @@
   ],
   "dependencies": {
     "@crystal/core": "workspace:*"
+  },
+  "peerDependencies": {
+    "@crystal/agent": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@crystal/agent": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@crystal/agent": "workspace:*"
   }
 }

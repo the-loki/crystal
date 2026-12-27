@@ -1,3 +1,5 @@
+export { checkIrradianceEnvironment } from "./irradiance.ts";
+
 /// <reference lib="es2025.float16" />
 import { EnvironmentProbe, probeSize } from "@crystal/environment";
 import { submitCommands } from "@crystal/gpu";
