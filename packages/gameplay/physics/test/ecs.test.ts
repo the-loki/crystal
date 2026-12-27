@@ -8,7 +8,7 @@ import {
   force,
   physicsSystem,
   pose,
-} from "../src/index.ts";
+} from "@crystal/physics";
 
 test("Jolt commands and contacts run at the ECS step and update only linked entities", async () => {
   const game = new Game();

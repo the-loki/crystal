@@ -1,6 +1,6 @@
 import type Jolt from "jolt-physics";
-import type { Contact, PhysicsOptions } from "./types.ts";
-import type { State } from "./world.ts";
+import type { Contact, PhysicsOptions } from "../types.ts";
+import type { State } from "./index.ts";
 
 type Watched = { a: number; b: number; first: Jolt.BodyID; second: Jolt.BodyID; active: boolean };
 

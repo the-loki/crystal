@@ -1,12 +1,12 @@
 import type Jolt from "jolt-physics";
-import type { Quat, Vec3 } from "./types.ts";
+import type { Quat, Vec3 } from "../types.ts";
 import {
   type DriveCommand,
   defaults,
   type VehicleOptions,
   type VehicleState,
   type WheelState,
-} from "./vehicle.ts";
+} from "./config.ts";
 import { constraint } from "./wheels.ts";
 
 function vector(v: Jolt.Vec3): Vec3 {

@@ -1,5 +1,5 @@
 import type Jolt from "jolt-physics";
-import type { MeshShape } from "./types.ts";
+import type { MeshShape } from "../types.ts";
 
 function populate(
   J: typeof Jolt,
@@ -30,7 +30,7 @@ function populate(
   settings.Sanitize();
 }
 
-export function terrain(J: typeof Jolt, mesh: MeshShape) {
+export function createMeshShape(J: typeof Jolt, mesh: MeshShape) {
   const available = J.JoltInterface.prototype.sGetFreeMemory();
   const cost = mesh.positions.byteLength * 4 + mesh.indices.byteLength * 20;
   if (available < cost + 8 * 1024 * 1024)

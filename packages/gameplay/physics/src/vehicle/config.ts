@@ -1,4 +1,4 @@
-import type { BodyOptions, Quat, Vec3 } from "./types.ts";
+import type { BodyOptions, Quat, Vec3 } from "../types.ts";
 
 export interface VehicleOptions {
   id: number;

@@ -1,7 +1,7 @@
-import { validateCharacters } from "./character.ts";
-import { meshBytes, validateMesh } from "./terrain.ts";
-import type { BodyOptions, PhysicsOptions, Shape } from "./types.ts";
-import { validateVehicles } from "./vehicle.ts";
+import { validateCharacters } from "../character/config.ts";
+import type { BodyOptions, PhysicsOptions, Shape } from "../types.ts";
+import { validateVehicles } from "../vehicle/config.ts";
+import { meshBytes, validateMesh } from "./mesh.ts";
 
 export const maxBodies = 10240;
 

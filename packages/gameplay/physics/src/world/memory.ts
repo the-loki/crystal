@@ -1,7 +1,6 @@
 import type { Memory, Reservation } from "@crystal/resources";
-import { meshBytes, validateMesh } from "./terrain.ts";
-import type { PhysicsOptions, Shape, StaticChanges } from "./types.ts";
-
+import type { PhysicsOptions, Shape, StaticChanges } from "../types.ts";
+import { meshBytes, validateMesh } from "./mesh.ts";
 import { maxBodies } from "./validate.ts";
 
 export const initialMemoryBytes = 128 * 1024 ** 2;

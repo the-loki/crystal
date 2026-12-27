@@ -1,7 +1,7 @@
 import type { Nullable } from "@crystal/core";
 import type { Memory } from "@crystal/resources";
-import type { CharacterOptions, CharacterState, WalkCommand } from "./character.ts";
-import type { DriveCommand, VehicleOptions, VehicleState } from "./vehicle.ts";
+import type { CharacterOptions, CharacterState, WalkCommand } from "./character/config.ts";
+import type { DriveCommand, VehicleOptions, VehicleState } from "./vehicle/config.ts";
 
 export type Vec3 = readonly [number, number, number];
 export type Quat = readonly [number, number, number, number];

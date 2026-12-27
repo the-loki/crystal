@@ -1,7 +1,7 @@
 import type { Optional } from "@crystal/core";
-import type { Message, Request } from "./messages.ts";
 import type { PhysicsWorld } from "./types.ts";
-import { createWorld } from "./world.ts";
+import type { Message, Request } from "./worker/messages.ts";
+import { createWorld } from "./world/index.ts";
 
 let world: Optional<PhysicsWorld>;
 

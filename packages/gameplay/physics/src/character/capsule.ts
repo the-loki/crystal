@@ -1,5 +1,5 @@
 import type Jolt from "jolt-physics";
-import type { CharacterOptions } from "./character.ts";
+import type { CharacterOptions } from "./config.ts";
 
 export function capsule(J: typeof Jolt, engine: Jolt.JoltInterface, c: Required<CharacterOptions>) {
   const settings = new J.CharacterVirtualSettings();

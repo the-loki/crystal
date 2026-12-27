@@ -1,9 +1,10 @@
 import { inputCommand, inspectComponent, schema as s } from "@crystal/agent";
 import type { World } from "@crystal/core";
-import type { WalkCommand } from "./character.ts";
+import type { WalkCommand } from "../character/config.ts";
+import type { DriveCommand } from "../vehicle/config.ts";
 import { driver, walker } from "./controls.ts";
-import { characterState, vehicleState } from "./ecs.ts";
-import type { DriveCommand } from "./vehicle.ts";
+import { vehicleState } from "./interpolate.ts";
+import { characterState } from "./system.ts";
 
 const id = s.integer({ minimum: 1, maximum: 0xffffffff }),
   axis = s.number({ minimum: -1, maximum: 1 }),

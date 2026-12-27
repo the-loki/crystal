@@ -1,8 +1,8 @@
 import type { Optional } from "@crystal/core";
-import { type PhysicsBudget, reservePhysics } from "./memory.ts";
+import type { PhysicsWorker, PhysicsWorkerOptions } from "../types.ts";
+import { type PhysicsBudget, reservePhysics } from "../world/memory.ts";
+import { validateOptions } from "../world/validate.ts";
 import type { Reply, Request } from "./messages.ts";
-import type { PhysicsWorker, PhysicsWorkerOptions } from "./types.ts";
-import { validateOptions } from "./validate.ts";
 
 class Connection {
   #worker: Worker;

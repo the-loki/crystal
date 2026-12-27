@@ -6,8 +6,7 @@ import {
   type Plugin,
   type World,
 } from "@crystal/core";
-import type { CharacterState } from "./character.ts";
-import { pose, previousPose, previousWheels, vehicleState } from "./interpolate.ts";
+import type { CharacterState } from "../character/config.ts";
 import type {
   BodyVelocity,
   Contact,
@@ -16,12 +15,12 @@ import type {
   PhysicsWorker,
   PhysicsWorld,
   StaticCollider,
-} from "./types.ts";
+} from "../types.ts";
+import { pose, previousPose, previousWheels, vehicleState } from "./interpolate.ts";
 
 export const bodyVelocity = component<BodyVelocity>("physics.velocity");
 export const characterState = component<CharacterState>("physics.character");
 export const staticBody = component<StaticCollider>("physics.staticBody");
-export { pose, vehicleState };
 export const force = event<PhysicsCommand>("physics.command");
 export const collision = event<Contact>("physics.contact");
 

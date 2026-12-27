@@ -1,5 +1,5 @@
 import type Jolt from "jolt-physics";
-import type { VehicleOptions } from "./vehicle.ts";
+import type { VehicleOptions } from "./config.ts";
 
 type Config = Required<VehicleOptions>;
 

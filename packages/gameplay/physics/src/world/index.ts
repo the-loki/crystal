@@ -1,22 +1,23 @@
 import type { Optional } from "@crystal/core";
 import type Jolt from "jolt-physics";
-import { applyCommands } from "./commands.ts";
-import { pollContacts, watch } from "./contacts.ts";
-import { type Vehicle, vehicle } from "./drive.ts";
-import { addBody, createEngine, loadJolt, readVelocity, snapshot } from "./jolt.ts";
-import { bodyBytes, type PhysicsBudget, reservePhysics } from "./memory.ts";
-import { castRay, casts } from "./ray.ts";
-import { removeBody, updateStatics } from "./statics.ts";
+import { type Character, character } from "../character/walk.ts";
+import { createEngine, loadJolt } from "../jolt.ts";
 import type {
   Contact,
   PhysicsCommand,
   PhysicsOptions,
   PhysicsWorld,
   StaticChanges,
-} from "./types.ts";
+} from "../types.ts";
+import { defaults } from "../vehicle/config.ts";
+import { type Vehicle, vehicle } from "../vehicle/drive.ts";
+import { addBody, readVelocity, snapshot } from "./bodies.ts";
+import { applyCommands } from "./commands.ts";
+import { pollContacts, watch } from "./contacts.ts";
+import { bodyBytes, type PhysicsBudget, reservePhysics } from "./memory.ts";
+import { castRay, casts } from "./ray.ts";
+import { removeBody, updateStatics } from "./statics.ts";
 import { validateCount, validateOptions } from "./validate.ts";
-import { defaults } from "./vehicle.ts";
-import { type Character, character } from "./walk.ts";
 
 async function start(options: PhysicsOptions, threads: number, signal?: AbortSignal) {
   const J = await loadJolt(threads, options.moduleUrl, signal);

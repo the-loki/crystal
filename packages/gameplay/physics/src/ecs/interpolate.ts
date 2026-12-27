@@ -1,6 +1,6 @@
 import { component, type Entity, type Nullable, type Optional, type World } from "@crystal/core";
-import type { Quat, Vec3 } from "./types.ts";
-import type { VehicleState, WheelState } from "./vehicle.ts";
+import type { Quat, Vec3 } from "../types.ts";
+import type { VehicleState, WheelState } from "../vehicle/config.ts";
 
 export interface Pose {
   position: Vec3;

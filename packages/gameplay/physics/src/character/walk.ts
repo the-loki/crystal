@@ -1,12 +1,12 @@
 import type Jolt from "jolt-physics";
+import type { Quat, Vec3 } from "../types.ts";
 import { capsule, context } from "./capsule.ts";
 import {
   type CharacterOptions,
   type CharacterState,
   defaults,
   type WalkCommand,
-} from "./character.ts";
-import type { Quat, Vec3 } from "./types.ts";
+} from "./config.ts";
 
 function approach(t: number, current: number, maximum: number) {
   const delta = t - current;

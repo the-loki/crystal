@@ -1,5 +1,5 @@
 import type { Nullable } from "@crystal/core";
-import type { Vec3 } from "./types.ts";
+import type { Vec3 } from "../types.ts";
 
 export interface CharacterOptions {
   id: number;

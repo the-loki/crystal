@@ -1,4 +1,4 @@
-import type { PhysicsCommand, PhysicsWorkerOptions, Ray, StaticChanges } from "./types.ts";
+import type { PhysicsCommand, PhysicsWorkerOptions, Ray, StaticChanges } from "../types.ts";
 
 export type Request =
   | { type: "open"; options: Omit<PhysicsWorkerOptions, "memory" | "signal"> }

@@ -1,7 +1,7 @@
 import { component, type Optional, type Plugin, type World } from "@crystal/core";
-import { validateWalk, type WalkCommand } from "./character.ts";
-import { force } from "./ecs.ts";
-import { type DriveCommand, validateDrive } from "./vehicle.ts";
+import { validateWalk, type WalkCommand } from "../character/config.ts";
+import { type DriveCommand, validateDrive } from "../vehicle/config.ts";
+import { force } from "./system.ts";
 
 export type ControlInput = DriveCommand | WalkCommand;
 export const driver = component<Omit<DriveCommand, "id" | "type">>("physics.driver");

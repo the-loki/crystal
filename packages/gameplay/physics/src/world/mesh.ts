@@ -1,4 +1,4 @@
-import type { MeshShape, Shape } from "./types.ts";
+import type { MeshShape, Shape } from "../types.ts";
 
 function checkArray(a: Float32Array | Uint32Array, n: number, label: string) {
   if (

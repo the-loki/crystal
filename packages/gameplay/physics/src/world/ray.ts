@@ -1,7 +1,7 @@
 import type { Nullable } from "@crystal/core";
-import type { Ray, RayHit, RayOptions, Vec3 } from "./types.ts";
+import type { Ray, RayHit, RayOptions, Vec3 } from "../types.ts";
+import type { State } from "./index.ts";
 import { vector } from "./validate.ts";
-import type { State } from "./world.ts";
 
 export function casts(world: State, rays: readonly Ray[]) {
   if (!Array.isArray(rays) || rays.length > 256) throw RangeError("Expected up to 256 rays");

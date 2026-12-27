@@ -1,8 +1,8 @@
 import type Jolt from "jolt-physics";
-import { addBody } from "./jolt.ts";
-import type { BodyOptions, StaticBody, StaticChanges } from "./types.ts";
+import type { BodyOptions, StaticBody, StaticChanges } from "../types.ts";
+import { addBody } from "./bodies.ts";
+import type { State } from "./index.ts";
 import { validateBody } from "./validate.ts";
-import type { State } from "./world.ts";
 
 function definition(input: StaticBody): BodyOptions {
   for (const key of [

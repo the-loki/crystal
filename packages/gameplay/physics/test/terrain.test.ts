@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Game } from "@crystal/core";
-import { BudgetError, Memory } from "@crystal/resources";
 import {
   createPhysics,
   force,
@@ -12,7 +11,8 @@ import {
   type Ray,
   type Shape,
   triangleMesh,
-} from "../src/index.ts";
+} from "@crystal/physics";
+import { BudgetError, Memory } from "@crystal/resources";
 
 function slope() {
   const vertices = new Float32Array(4 * 12);

@@ -19,14 +19,14 @@
       "default": "./dist/worker.js"
     },
     "./controls": {
-      "crystal": "./src/controls.ts",
-      "types": "./dist/controls.d.ts",
-      "default": "./dist/controls.js"
+      "crystal": "./src/ecs/controls.ts",
+      "types": "./dist/ecs/controls.d.ts",
+      "default": "./dist/ecs/controls.js"
     },
     "./agent": {
-      "crystal": "./src/agent.ts",
-      "types": "./dist/agent.d.ts",
-      "default": "./dist/agent.js"
+      "crystal": "./src/ecs/agent.ts",
+      "types": "./dist/ecs/agent.d.ts",
+      "default": "./dist/ecs/agent.js"
     }
   },
   "files": [

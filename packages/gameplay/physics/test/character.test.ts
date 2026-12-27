@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { type CharacterOptions, createPhysics, type PhysicsWorld } from "@crystal/physics";
 import { Memory } from "@crystal/resources";
-import { type CharacterOptions, createPhysics, type PhysicsWorld } from "../src/index.ts";
 
 const actor = { id: 1, position: [0, 0, 0] } as const;
 const walk = { id: 1, type: "walk", x: 0, z: 1 } as const;

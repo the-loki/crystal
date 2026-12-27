@@ -1,9 +1,9 @@
 import type Jolt from "jolt-physics";
-import { validateWalk } from "./character.ts";
-import type { PhysicsCommand } from "./types.ts";
+import { validateWalk } from "../character/config.ts";
+import type { PhysicsCommand } from "../types.ts";
+import { validateDrive } from "../vehicle/config.ts";
+import type { State } from "./index.ts";
 import { validateRotation, vector } from "./validate.ts";
-import { validateDrive } from "./vehicle.ts";
-import type { State } from "./world.ts";
 
 function check(world: State, command: PhysicsCommand, count: number) {
   const body = world.bodies.get(command.id);
