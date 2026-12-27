@@ -2,6 +2,8 @@ import type { SpriteTextures } from "@crystal/2d";
 import { iconAtlas } from "@crystal/2d/vector";
 
 const paths = {
+  scope:
+    "M2 3H9V5H4V10H2ZM22 3H15V5H20V10H22ZM2 21H9V19H4V14H2ZM22 21H15V19H20V14H22ZM7 8H9V16H7ZM11 6H13V18H11ZM15 9H17V15H15Z",
   wing: "M12 1 23 20 12 16 1 20ZM12 7 7 16 12 14 17 16Z",
   go: "M5 3 21 12 5 21Z",
   forward: "M3 10.75H16L11 5L13 3L22 12L13 21L11 19L16 13.25H3Z",

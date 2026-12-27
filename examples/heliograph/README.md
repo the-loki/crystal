@@ -11,6 +11,7 @@
 | 手动驾驶   | W 推进，S 减速悬停，A、D 转向，Q 降低，E 上升，方向键上、下控制俯仰，Shift 加速 |
 | 交还领航   | F，手动输入会再次接管。G 单独切换飞行辅助                                       |
 | 看路和取景 | C 切换机位，拖动环视，H 隐藏仪表，V 开关声音                                    |
+| 机载分析   | K 打开或关闭[实时对照](#机载分析)，方括号切换通道，反斜杠调节分屏比例           |
 | 时段与气象 | N 轮换日落、午夜、晨曦、正午、昼夜循环与午后。B 轮换晴、雨、雾、沙尘与分区天气  |
 | 标记地点   | M 展开实测地形航图，点选位置，滚轮或加减键缩放，Home 清除标记                   |
 | 重新尝试   | R 恢复到安全位置，X 返回起点，Esc 暂停，Enter 跳过过场                          |
@@ -31,6 +32,22 @@
 | ![东港降落](../../docs/images/heliograph-deck.webp)    | ![环绕利维坦](../../docs/images/heliograph-orbit.webp)  |
 | ![四项委托](../../docs/images/heliograph-journal.webp) | ![观测完成](../../docs/images/heliograph-report.webp)   |
 
+## 机载分析
+
+在[机坪](../../docs/images/heliograph-controls.webp)或飞行中按 K，进入[机载分析](../../docs/images/heliograph-monitor.webp)。触摸屏可点通道两边的箭头切换。面板开启期间模拟继续运行。要看清切换前后的差别，先悬停或停在机坪。
+
+| 通道                                                                                                          | 观察方法                                                                                                                |
+| ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| 最终画面                                                                                                      | 读底部的提交实例、引擎登记的 RAM 与显存、三类缓存的驻留页和总页数。预算数值不含浏览器与驱动额外开销。                   |
+| [反向深度](../../docs/images/heliograph-range.webp)                                                           | 从反向 Z 恢复到相机的距离，用对数色带保留近处变化。黑色代表没有表面。按反斜杠轮换半屏、全屏、四分之一和四分之三分界线。 |
+| [世界法线](../../docs/images/heliograph-axes.webp)                                                            | 看机翼与进气口的曲面，RGB 分别编码法线分量。                                                                            |
+| [粗糙度](../../docs/images/heliograph-finish.webp)与[正入射反射率](../../docs/images/heliograph-fresnel.webp) | 在同一机位对照漆面、裸金属与地坪。                                                                                      |
+| [间接光](../../docs/images/heliograph-bounce-view.webp)                                                       | 读主通道保存的间接光。画面已抵消预曝光。                                                                                |
+| [运动矢量](../../docs/images/heliograph-velocity.webp)                                                        | 起飞后对照机身和湖面。位置相对画面稳定的部分较暗。                                                                      |
+| 几何簇、几何分页、驻留状态                                                                                    | 仅对虚拟岩石着色。叶页为绿、父页为蓝，等待细节时显示橙色回退。用固定网格启动时自动略过三个通道。                        |
+
+底部的 Y、U、I、O、L 分别调整时域重建、大气雾、环境遮蔽、辉光和曝光。每次调整都通过渲染图生效。关闭面板恢复进入前的表面和几何显示模式，保留选定的画质。允许看着分屏调节画质，分屏两边共用同一份画质设置。
+
 ## 让智能体操作
 
 用 `node --conditions=crystal scripts/agent.mjs heliograph --write --debug` 建立暂停会话。查看 [MCP 连接方法](../../docs/agent.md#从-stdio-连接一个运行中的示例)。按需搜索 `survey.`，拿到操作说明和版本再调用。仅查询时去掉两项授权。
@@ -45,7 +62,19 @@
 | `survey.ground`、`survey.jump`     | 按 X 和 Z 查地形，调试时可以指定有净空的坐标与弧度航向。调试跳转会进入练习状态，无法写入玩家回放      |
 | `survey.stats`、`gpu.preview`      | 检查当前视图的显存、可见实例、选簇量和小尺寸截图。使用 `resources.status` 核对整体预算                |
 
-主线和委托都以 60 Hz 固定步推进。一次连接需按站点持续采样。不要在锁定前持续按住扫描。游戏暂停时可通过 `game.step` 推进，`gpu.preview` 只重绘。
+主线和委托都以 60 Hz 固定步推进。一次连接需按站点持续采样。不要在锁定前持续按住扫描。游戏暂停时可通过 `game.step` 推进，`gpu.preview` 只重绘。要保留运动矢量，使用 [`game.stepPreview`](../../docs/agent.md#检查一次真实的运动)。
+
+`survey.input` 的 `action.type` 可用 `scope`、`previous`、`next`、`divide`，也可直接发送 `resolution`、`fog`、`ao`、`bloom` 和 `exposure` 切换选项。推进后用 `survey.ui` 读取 `scope`。在无需操作界面时，用 [`stage.inspect.set`](../../docs/view.md#用同一帧检查表面) 设置通道，用 `stage.inspect.stats` 复核。
+
+### 在同一块岩壁上检查细节
+
+调试会话中调用 `survey.jump` 并传入 `{"x":2164.5,"y":523.58,"z":8409.16,"heading":0.7025}`。再用 `survey.input` 发送 `{"action":{"type":"sun","preset":"noon"}}`。推进约三秒，连续呈现几帧，让几何页到达显存。按 K 后每次按左方括号，依次得到驻留、分页、簇。下图左上角是材质原貌。
+
+| 最终画面                                                             | 驻留状态                                                        |
+| -------------------------------------------------------------------- | --------------------------------------------------------------- |
+| ![正午朝向盐湖的岩壁](../../docs/images/heliograph-field-shade.webp) | ![粗页与细节页](../../docs/images/heliograph-field-leaves.webp) |
+| 几何分页                                                             | 几何簇                                                          |
+| ![分页边界](../../docs/images/heliograph-field-pages.webp)           | ![几何簇边界](../../docs/images/heliograph-field-meshlets.webp) |
 
 ## 实景检查
 
@@ -145,3 +174,6 @@
 | ![全食时只剩灯带和发光刻度](../../docs/images/heliograph-unlit.webp) | ![实灯照亮塔架和仪器](../../docs/images/heliograph-lit.webp) |
 
 ![观测站外围的定日镜阵列](../../docs/images/heliograph-field.webp)
+44. 在起飞和飞行中加入机载分析。用同一份表面、运动与虚拟几何数据对照十个通道。单次推进后再抓图会丢失位移，改为直接捕获[推进时的画面](../../docs/images/heliograph-velocity.webp)。
+45. 复查 393 × 852、852 × 393 和 2560 × 1440 下的按钮、分屏、背景对比度与[距离图例](../../docs/images/heliograph-range.webp)。完整航程后文字图集曾耗尽，现会清理旧帧并在原来的纹理内重新排布。
+46. 沿第三段航线检查 14 个机位，再到南岸岩壁两侧悬停，比较午后、晨曦与[正午](../../docs/images/heliograph-field-shade.webp)。近看时分页与绘制簇的差别更容易分辨。

@@ -71,7 +71,10 @@ async function complete(page, call) {
 export async function verify(page) {
   const call = async (id, args = {}) => {
     const reply = await page.evaluate(([id, args]) => window.crystal.invoke(id, args), [id, args]);
-    assert.ok(reply.ok, JSON.stringify(reply));
+    if (!reply.ok) {
+      const details = await page.evaluate(() => window.crystal.invoke("game.status", {}));
+      assert.fail(JSON.stringify({ id, reply, details }));
+    }
     return reply.value;
   };
   await page.setViewportSize({ width: 2560, height: 1440 });
@@ -160,6 +163,8 @@ export async function verify(page) {
   await verifyChart(page, call);
   await verifyAssignments(page, call);
   await verifyClimate(page, call);
+  await verifyScope(page, call);
+  await verifyMotion(page, call);
   const gpu = await call("gpu.inspect");
   assert.deepEqual(gpu.issues, []);
   assert.ok(!gpu.lost);
@@ -167,9 +172,103 @@ export async function verify(page) {
   console.log("PASS HELIOGRAPH · full configuration", gpu.frame, "frames");
   await verifyReduced(page, call);
 }
+async function verifyScope(page, call) {
+  const ui = () => call("survey.ui");
+  const step = () => call("game.step", { count: 2 });
+  async function tap(action) {
+    const control = (await ui()).targets.find((x) => x.action === action);
+    assert.ok(control, action);
+    await page.mouse.click(control.x + control.width * 0.5, control.y + control.height * 0.5);
+    await step();
+  }
+  assert.equal((await call("stage.inspect.stats")).active, false);
+  await tap("scope");
+  const overview = (await ui()).scope;
+  assert.equal(overview.channel, "shaded");
+  assert.equal(overview.size.width, 2560);
+  assert.ok(overview.vram > 1048576 && overview.ram > 1024);
+  assert.equal(overview.texture.capacity, 40);
+  assert.equal(overview.shadow.capacity, 96);
+  assert.ok(overview.geometry.pages > 0 && overview.geometry.resident > 0);
+  const stored = (await call("stage.graph.stats")).selection;
+  await tap("next");
+  assert.equal((await ui()).scope.channel, "depth");
+  assert.equal((await call("stage.inspect.stats")).split, 0.5);
+  await tap("divide");
+  assert.equal((await call("stage.inspect.stats")).split, 0);
+  const revision = (await call("stage.graph.stats")).revision;
+  for (const channel of ["normal", "roughness", "fresnel", "indirect", "motion"]) {
+    await page.keyboard.press("]");
+    await step();
+    assert.equal((await ui()).scope.channel, channel);
+    assert.equal((await call("stage.graph.stats")).revision, revision);
+  }
+  for (const channel of ["meshlets", "pages", "residency"]) {
+    await call("survey.input", { action: { type: "next" } });
+    await step();
+    assert.equal((await ui()).scope.channel, channel);
+    assert.ok((await call("stage.geometry.stats")).parts.every((p) => p.display === channel));
+    assert.equal((await call("stage.inspect.stats")).active, false);
+  }
+  await tap("previous");
+  assert.equal((await ui()).scope.channel, "pages");
+  for (const key of ["resolution", "fog", "bloom", "ao", "exposure"]) {
+    await tap(key);
+    const scope = (await ui()).scope;
+    assert.notEqual(scope.selection[key], stored[key]);
+    assert.equal(scope.selection[key], (await call("stage.graph.stats")).selection[key]);
+    assert.equal(scope.size.width, 1707);
+  }
+  await page.keyboard.press("k");
+  await step();
+  assert.ok(!("scope" in (await ui())));
+  assert.ok((await call("stage.geometry.stats")).parts.every((p) => p.display === "shaded"));
+  const graph = await call("stage.graph.stats");
+  assert.equal(graph.selection.resolution, "quality");
+  await call("stage.graph.select", { selection: stored, revision: graph.revision });
+  await call("stage.inspect.set", { mode: "indirect", split: 0.31, range: 471 });
+  await page.keyboard.press("k");
+  await step();
+  assert.equal((await ui()).scope.channel, "indirect");
+  await tap("next");
+  await tap("scope");
+  const saved = await call("stage.inspect.stats");
+  assert.equal(saved.mode, "indirect");
+  assert.equal(saved.range, 471);
+  assert.equal(saved.split, 0.31);
+  await call("stage.inspect.set", { mode: "off" });
+  console.log("PASS HELIOGRAPH · 10 live channels, graph controls and restoration");
+}
+async function verifyMotion(page, call) {
+  await call("stage.inspect.set", { mode: "motion", split: 0.5 });
+  await page.keyboard.press("k");
+  await page.keyboard.press("Enter");
+  await call("game.step", { count: 320 });
+  await call("game.step", { count: 1 });
+  assert.equal((await call("survey.ui")).scope.channel, "motion");
+  const before = (await call("gpu.inspect")).frame;
+  const shot = await call("game.stepPreview", { count: 1, maxWidth: 960, maxHeight: 540 });
+  assert.equal(shot.frame, before + 1);
+  assert.equal(shot.frame, (await call("gpu.inspect")).frame);
+  assert.equal(shot.tick, (await call("game.status")).tick);
+  assert.equal(shot.width, 960);
+  assert.equal(shot.height, 540);
+  const blue = await page.evaluate(async (data) => {
+    const bytes = Uint8Array.from(atob(data), (ch) => ch.charCodeAt(0));
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+    const ctx = new OffscreenCanvas(1, 1).getContext("2d");
+    ctx.drawImage(bitmap, -750, -345);
+    bitmap.close();
+    return ctx.getImageData(0, 0, 1, 1).data[2];
+  }, shot.data);
+  assert.ok(blue > 60, `Expected moving water in the motion channel, got ${blue}`);
+  console.log("PASS HELIOGRAPH · motion survives a single agent presentation");
+}
+
 async function verifyReduced(page, call) {
   const url = new URL(page.url());
-  url.search = "?paused&bounce=off&reflections=sky&rain=off&aurora=off&lightning=off";
+  url.search =
+    "?paused&bounce=off&reflections=sky&rain=off&aurora=off&lightning=off&geometry=classic";
   await page.goto(url.href, { waitUntil: "networkidle" });
   await page.waitForFunction(
     () => document.documentElement.dataset.ready === "true" && window.crystal,
@@ -186,6 +285,13 @@ async function verifyReduced(page, call) {
   const weather = await call("survey.weather");
   assert.equal(weather.rain, 1);
   assert.equal(weather.hour, 0);
+  await page.keyboard.press("k");
+  await page.keyboard.press("[");
+  await call("game.step", { count: 2 });
+  const { scope } = await call("survey.ui");
+  assert.equal(scope.count, 7);
+  assert.equal(scope.channel, "motion");
+  assert.equal(scope.geometry.pages, 0);
   console.log("PASS HELIOGRAPH · reduced rendering configuration");
 }
 

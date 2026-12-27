@@ -3,6 +3,7 @@ import { pose, type Vec3 } from "@crystal/physics";
 import { flight, type Warp } from "../flight/index.ts";
 import type { Choice } from "../weather/cycle.ts";
 import { aim, bearing, distance, gates, itinerary, routeLength } from "./route.ts";
+import type { ScopeAction } from "./scope.ts";
 import { type Journal, logbook, type Site } from "./trials.ts";
 
 export interface Axes {
@@ -15,6 +16,7 @@ export interface Axes {
 }
 export type SurveyInput =
   | Choice
+  | { type: ScopeAction }
   | {
       type:
         | "launch"
@@ -53,6 +55,7 @@ export interface Mission {
   blockedUntil: number;
   locked: boolean;
   hud: boolean;
+  scope: boolean;
   map: boolean;
   zoom: number;
   marker: Optional<{ x: number; z: number }>;
@@ -117,6 +120,7 @@ export function start(pilot: Entity, stations: Entity[], position: Vec3): Missio
     blockedUntil: 0,
     locked: false,
     hud: true,
+    scope: false,
     map: false,
     zoom: 0,
     marker: undefined,

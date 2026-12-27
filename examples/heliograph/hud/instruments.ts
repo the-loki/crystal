@@ -80,7 +80,7 @@ function speedometer(p: Pen, v: View, state: Screen) {
 function timer(p: Pen, v: View, state: Screen, buttons: Button[]) {
   const s = state.session;
   const y = v.portrait || v.compact ? 39 : 48;
-  const last = buttons.find((t) => t.action === "map");
+  const last = buttons.find((t) => t.action === "scope");
   if (!v.portrait && last) {
     p.code(
       chrono(s.phase === "flight" ? s.elapsed : s.age),
@@ -92,7 +92,7 @@ function timer(p: Pen, v: View, state: Screen, buttons: Button[]) {
     );
   }
   for (const t of buttons) {
-    if (t.action !== "pause" && t.action !== "map") continue;
+    if (t.action !== "pause" && t.action !== "map" && t.action !== "scope") continue;
     const x = t.x + 0.5 * t.width;
     p.disk(x, y, 19, tint(black, 0.57));
     p.mark(t.action, x, y, 19, white);

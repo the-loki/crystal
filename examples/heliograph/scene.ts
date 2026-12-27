@@ -66,6 +66,7 @@ function observation(engine: Engine<SurveyInput>, basin: Basin, sight: Landscape
     return {
       view,
       dial: basin.climate.dial(),
+      ...(s.scope && { scope: basin.readout(frame.width, frame.height) }),
       session: s,
       vehicle: aircraft,
       links,
@@ -121,7 +122,11 @@ export async function installScene(engine: Engine<SurveyInput>, screen: Screen) 
   engine.use({
     name: "heliograph.route",
     requires: ["heliograph.survey", "heliograph.basin"],
-    systems: [{ phase: "late", run: follow }, ...basin.climate.systems],
+    systems: [
+      { phase: "late", run: follow },
+      ...basin.climate.systems,
+      { phase: "late", run: basin.tune },
+    ],
     operations: surveyOperations(engine, basin, canWarp, moving),
   });
   engine.use(basin.partition);

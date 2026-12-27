@@ -71,7 +71,7 @@ test("Compass, survey and drone controls stay accessible from touch alone", () =
   const v = viewport(932, 430, true);
   const s = create();
   const available = () => buttons(v, s, false).map((t) => t.action);
-  for (const action of ["launch", "roam", "map", "sun", "weather"] as const)
+  for (const action of ["launch", "roam", "map", "sun", "weather", "scope"] as const)
     assert.ok(available().includes(action));
   for (const action of ["sun", "weather"]) {
     assert.ok(buttons(v, s, true).some((t) => t.action === action));
@@ -81,6 +81,7 @@ test("Compass, survey and drone controls stay accessible from touch alone", () =
     "pause",
     "left",
     "right",
+    "scope",
     "thrust",
     "brake",
     "boost",
@@ -100,4 +101,49 @@ test("Compass, survey and drone controls stay accessible from touch alone", () =
   s.map = false;
   s.phase = "report";
   assert.ok(available().includes("restart") && available().includes("roam"));
+});
+
+test("The flight scope keeps its controls separated on portrait and landscape screens", () => {
+  const s = create();
+  s.scope = true;
+  for (const [w, h] of sizes)
+    for (const touch of [true, false]) {
+      const v = viewport(w, h, touch);
+      const row = buttons(v, s, false);
+      for (const action of [
+        "scope",
+        "next",
+        "previous",
+        "divide",
+        "resolution",
+        "fog",
+        "bloom",
+        "ao",
+        "exposure",
+      ])
+        assert.ok(
+          row.some((t) => t.action === action),
+          action,
+        );
+      for (const a of row) {
+        assert.ok(
+          a.x >= 0 &&
+            a.y >= 0 &&
+            a.x + a.width <= v.w &&
+            a.y + a.height <= v.h &&
+            a.width >= 36 &&
+            a.height >= 34,
+        );
+        for (const b of row) {
+          if (a === b) continue;
+          assert.ok(
+            a.x >= b.x + b.width ||
+              b.x >= a.x + a.width ||
+              a.y >= b.y + b.height ||
+              b.y >= a.y + a.height,
+            JSON.stringify({ w, h, a, b }),
+          );
+        }
+      }
+    }
 });

@@ -22,6 +22,7 @@ import { AerialClouds } from "@crystal/sky/aerial";
 import { aerialOperations, auroraOperations, cloudShadowOperations } from "@crystal/sky/agent";
 import { Aurora } from "@crystal/sky/aurora";
 import { CloudShadows } from "@crystal/sky/shadows";
+import { inspectionOperations } from "@crystal/view/agent";
 import { virtualTextureOperations } from "@crystal/virtual-texture/agent";
 import { rainRipplesWGSL, waterWGSL } from "@crystal/water";
 import { clear } from "./atmosphere.ts";
@@ -29,6 +30,7 @@ import { type Controls, craftSurfaceWGSL, createCraft } from "./craft/index.ts";
 import { createFlora, floraSurfaceWGSL } from "./flora/index.ts";
 import { grid, indirect } from "./lighting.ts";
 import { createStations, type Readings, stationHulls, stationMaterials } from "./stations.ts";
+import { telemetry } from "./telemetry.ts";
 import { desertMaterials, rockDirectory } from "./terrain/content.ts";
 import { stoneSurfaceWGSL } from "./terrain/earth.ts";
 import { createGround } from "./terrain/ground.ts";
@@ -155,68 +157,123 @@ async function setup(
   return { stage, shadow, relief, light, clouds, renderer, aurora };
 }
 
+async function loadBasin(
+  surface: Pick<Surface, "device" | "format">,
+  memory: Memory,
+  options: Options,
+  scope: ResourceScope,
+) {
+  const { device } = surface;
+  const { stage, shadow, relief, light, clouds, renderer, aurora } = await setup(
+    surface,
+    memory,
+    scope,
+    options,
+  );
+  const scans = scope.own(
+    await loadScans(device, memory, stage, desertMaterials, rockDirectory, {
+      geometry: options.geometry ?? "virtual",
+      progress: (v) => options.progress?.(v * 0.42),
+    }),
+  );
+  const instruments = scope.own(
+    telemetry(device, surface.format, { memory, view: stage.view, scans, shadow, relief }),
+  );
+  const ground = scope.own(await createGround(device, renderer, memory, scans.art));
+  const { heightAt } = ground;
+  const climate = scope.own(createClimate(options.world, memory, heightAt));
+  const districts = scope.own(createScree(options.world, memory, heightAt));
+  const rocks = rockBatches(scans.art, districts);
+  options.progress?.(0.69);
+  const flora = scope.own(createFlora(renderer, heightAt, allowsRock, memory));
+  const stations = scope.own(createStations(renderer, heightAt));
+  const rain = options.rain === false ? undefined : scope.own(shower(device, renderer, memory));
+  const bolts =
+    options.lightning === false ? undefined : scope.own(lightning(renderer, climate.front, memory));
+  const wake = scope.own(createWake(renderer, heightAt, memory));
+  const craft = scope.own(createCraft(renderer));
+  const water = stage.local
+    ? scope.own(renderer.createMesh(plane(132, 132, [0.061, 0.244, 0.31, 1])))
+    : undefined;
+  function reflection(position: Vec3, structures: Batch[]) {
+    const batches = structures.filter(
+      (row) => row !== stations.water && !row.shadowOnly && !row.transparent,
+    );
+    const [x, y, z] = position;
+    if (water && y < 62 && heightAt(x, z) < 0)
+      batches.push({ mesh: water, instances: [{ model: transform([x, 0, z]) }] });
+    return { position, threshold: 6, batches };
+  }
+  options.progress?.(1);
+  const operations = [
+    ...stage.operations(),
+    ...inspectionOperations(instruments.lens, "stage.inspect"),
+    ...climate.operations,
+    ...(aurora ? auroraOperations(aurora, "stage.aurora", stage.invalidateSky) : []),
+    ...(light?.operations ?? []),
+    ...(stage.cloudShadows ? cloudShadowOperations(stage.cloudShadows, "stage.clouds.shadow") : []),
+    ...scans.operations,
+    ...ground.operations,
+    ...partitionOperations(districts.partition),
+    ...virtualTextureOperations(relief, "terrain.relief"),
+    ...shadowOperations(shadow, "stage.shadows"),
+    ...aerialOperations(clouds, "stage.clouds"),
+  ];
+  return {
+    stage,
+    shadow,
+    relief,
+    light,
+    clouds,
+    renderer,
+    aurora,
+    scans,
+    instruments,
+    ground,
+    climate,
+    districts,
+    rocks,
+    flora,
+    stations,
+    rain,
+    bolts,
+    wake,
+    craft,
+    reflection,
+    operations,
+  };
+}
+
 export function createBasin(
   surface: Pick<Surface, "device" | "format">,
   memory: Memory,
   options: Options,
 ) {
   return ResourceScope.load(async (scope) => {
-    const { device } = surface;
-    const { stage, shadow, relief, light, clouds, renderer, aurora } = await setup(
-      surface,
-      memory,
-      scope,
-      options,
-    );
-    const scans = scope.own(
-      await loadScans(device, memory, stage, desertMaterials, rockDirectory, {
-        geometry: options.geometry ?? "virtual",
-        progress: (v) => options.progress?.(v * 0.42),
-      }),
-    );
-    const ground = scope.own(await createGround(device, renderer, memory, scans.art));
+    const {
+      stage,
+      shadow,
+      relief,
+      light,
+      clouds,
+      renderer,
+      aurora,
+      scans,
+      instruments,
+      ground,
+      climate,
+      districts,
+      rocks,
+      flora,
+      stations,
+      rain,
+      bolts,
+      wake,
+      craft,
+      reflection,
+      operations,
+    } = await loadBasin(surface, memory, options, scope);
     const { heightAt } = ground;
-    const climate = scope.own(createClimate(options.world, memory, heightAt));
-    const districts = scope.own(createScree(options.world, memory, heightAt));
-    const rocks = rockBatches(scans.art, districts);
-    options.progress?.(0.69);
-    const flora = scope.own(createFlora(renderer, heightAt, allowsRock, memory));
-    const stations = scope.own(createStations(renderer, heightAt));
-    const rain = options.rain === false ? undefined : scope.own(shower(device, renderer, memory));
-    const bolts =
-      options.lightning === false
-        ? undefined
-        : scope.own(lightning(renderer, climate.front, memory));
-    const wake = scope.own(createWake(renderer, heightAt, memory));
-    const craft = scope.own(createCraft(renderer));
-    const water = stage.local
-      ? scope.own(renderer.createMesh(plane(132, 132, [0.061, 0.244, 0.31, 1])))
-      : undefined;
-    function reflection(position: Vec3, structures: Batch[]) {
-      const batches = structures.filter(
-        (row) => row !== stations.water && !row.shadowOnly && !row.transparent,
-      );
-      const [x, y, z] = position;
-      if (water && y < 62 && heightAt(x, z) < 0)
-        batches.push({ mesh: water, instances: [{ model: transform([x, 0, z]) }] });
-      return { position, threshold: 6, batches };
-    }
-    options.progress?.(1);
-    const operations = [
-      ...stage.operations(),
-      ...climate.operations,
-      ...(aurora ? auroraOperations(aurora, "stage.aurora", stage.invalidateSky) : []),
-      ...(light?.operations ?? []),
-      ...(stage.cloudShadows
-        ? cloudShadowOperations(stage.cloudShadows, "stage.clouds.shadow")
-        : []),
-      ...scans.operations,
-      ...ground.operations,
-      ...partitionOperations(districts.partition),
-      ...virtualTextureOperations(relief, "terrain.relief"),
-      ...shadowOperations(shadow, "stage.shadows"),
-      ...aerialOperations(clouds, "stage.clouds"),
-    ];
     let displayed: readonly Batch[] = [];
     let pending: Promise<unknown> = Promise.resolve();
     function render(frame: GPUFrame, shot: Observation) {
@@ -311,6 +368,14 @@ export function createBasin(
     return {
       operations,
       stage,
+      tune: instruments.tune,
+      readout(width: number, height: number) {
+        return instruments.read(
+          width,
+          height,
+          displayed.reduce((sum, b) => sum + b.instances.length, 0),
+        );
+      },
       heightAt,
       render,
       settle,
