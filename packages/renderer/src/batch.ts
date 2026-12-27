@@ -29,7 +29,8 @@ function pack(out: Float32Array, i: number, item: Instance, surface: number) {
   out[offset + 20] = item.roughness ?? 0.65;
   out[offset + 21] = item.metallic ?? 0;
   out[offset + 22] = surface;
-  for (let j = offset; j < offset + 22; j++) {
+  out[offset + 23] = item.parameter ?? 0;
+  for (let j = offset; j < offset + instanceFloats; j++) {
     if (!Number.isFinite(out[j])) throw RangeError(`Instance ${i} values must be finite`);
   }
 }

@@ -102,6 +102,42 @@ function setup(device: GPUDevice, surfaceWGSL = "", motion = false) {
   return { renderer, memory, mesh, batch, draw, texture, dispose };
 }
 
+export async function checkInstanceParameter(device: GPUDevice) {
+  for (const motion of [false, true]) {
+    const { batch, draw, dispose } = setup(
+      device,
+      "s.emission=vec3f(abs(f.parameter), f.material.z, frame.surfaceParams.x);",
+      motion,
+    );
+    try {
+      const row = batch({});
+      row.surface = "custom";
+      const painted = { model: model(), parameter: -2.375, emissive: 0.125 };
+      row.instances = [{ model: model(4), parameter: 42 }, painted];
+      const rgb = await draw([row], { surfaceParams: [0.625, 0, 0, 0] });
+      close(rgb[0], 2.375);
+      close(rgb[1], 0.125);
+      close(rgb[2], 0.625);
+      row.revision = 1;
+      row.instances = [{ model: model(4) }, { model: model() }];
+      const reset = await draw([row]);
+      close(reset[0], 0);
+      close(reset[1], 0);
+      row.revision = 2;
+      row.instances = [{ model: model(), parameter: Number.NaN }];
+      let rejected = false;
+      try {
+        await draw([row]);
+      } catch (error) {
+        rejected = error instanceof RangeError;
+      }
+      check(rejected, "Invalid instance parameter reached the GPU");
+    } finally {
+      await dispose();
+    }
+  }
+}
+
 export async function checkFrameSurfaceParams(device: GPUDevice) {
   for (const motion of [false, true]) {
     const { renderer, draw, batch, dispose } = setup(
