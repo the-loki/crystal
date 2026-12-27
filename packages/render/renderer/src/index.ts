@@ -3,12 +3,12 @@ export type {
   IndirectDraw,
   IndirectMesh,
   IndirectOcclusion,
-} from "./indirect.ts";
-export { type IndexedGeometry, indexedGeometry } from "./mesh.ts";
-export { worldNoiseWGSL } from "./noise.ts";
-export type { Variant as SurfaceVariant } from "./pbr.ts";
+} from "./draw/indirect.ts";
+export { type IndexedGeometry, indexedGeometry } from "./draw/mesh.ts";
+export { worldNoiseWGSL } from "./materials/noise.ts";
+export type { Variant as SurfaceVariant } from "./materials/pbr.ts";
+export { shared as instanceWGSL } from "./materials/shaders.ts";
 export { Renderer } from "./renderer.ts";
-export { shared as instanceWGSL } from "./shaders.ts";
 export type {
   Batch,
   DynamicMesh,

@@ -1,9 +1,8 @@
 import type { Optional } from "@crystal/core";
 import { type Memory, textureBytes } from "@crystal/resources";
-import { Allocation } from "./allocation.ts";
-import type { DrawBatch } from "./batch.ts";
-import { reduceSource, testBounds, visibleBounds } from "./hiz.ts";
-import { cullSource } from "./shaders.ts";
+import { Allocation } from "../allocation.ts";
+import type { DrawBatch } from "../draw/batch.ts";
+import { cullSource, reduceSource, testBounds, visibleBounds } from "./cull.ts";
 
 interface Mode {
   blockers: GPURenderPipeline;

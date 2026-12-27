@@ -1,6 +1,6 @@
 import type { Memory } from "@crystal/resources";
+import type { Frame, Mesh } from "../types.ts";
 import type { Geometry } from "./mesh.ts";
-import type { Frame, Mesh } from "./types.ts";
 
 /** Stable bindings for one batch, shared with its regular instance culling pass. */
 export interface IndirectBindings {

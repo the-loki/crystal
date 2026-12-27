@@ -1,6 +1,6 @@
 import type { Optional } from "@crystal/core";
 import type { Memory, Reservation } from "@crystal/resources";
-import type { DrawBatch } from "./batch.ts";
+import type { DrawBatch } from "./draw/batch.ts";
 import type { Frame, Instance, Mesh } from "./types.ts";
 
 // The first 64 floats are also consumed by the unchanged camera culling shader.

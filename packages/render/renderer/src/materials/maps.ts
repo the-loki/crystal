@@ -1,7 +1,7 @@
 import type { Optional } from "@crystal/core";
-import type { Allocation } from "./allocation.ts";
+import type { Allocation } from "../allocation.ts";
+import type { IndirectLight, Irradiance, LightPass, Material, SunFilter } from "../types.ts";
 import { MappedMaterial } from "./material.ts";
-import type { IndirectLight, Irradiance, LightPass, Material, SunFilter } from "./types.ts";
 
 type Groups = WeakMap<GPUTextureView, WeakMap<GPUTextureView, GPUBindGroup>>;
 type Maps = MappedMaterial["bindings"];

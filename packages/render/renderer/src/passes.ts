@@ -1,15 +1,15 @@
 import type { Optional } from "@crystal/core";
 import { timedPass } from "@crystal/graph";
-import { type DrawBatch, drawStride } from "./batch.ts";
+import { type DrawBatch, drawStride } from "./draw/batch.ts";
+import { indirect } from "./draw/indirect.ts";
+import { Geometry } from "./draw/mesh.ts";
 import { lightMatrix } from "./frame.ts";
-import { indirect } from "./indirect.ts";
-import { MappedMaterial } from "./material.ts";
-import { Geometry } from "./mesh.ts";
-import type { Occlusion } from "./occlusion.ts";
-import { stripSize } from "./ordered.ts";
+import { MappedMaterial } from "./materials/material.ts";
 import type { Pipelines } from "./pipeline.ts";
 import type { Targets } from "./targets.ts";
 import type { Frame } from "./types.ts";
+import type { Occlusion } from "./visibility/occlusion.ts";
+import { stripSize } from "./visibility/ordered.ts";
 
 export interface PassContext {
   separate: boolean;

@@ -1,7 +1,6 @@
-import { expandVisibility, orderedCamera, orderedVisibility } from "./ordered.ts";
+import type { ShadowMap } from "../types.ts";
 import { mappedSurface, mappedVertex, type Variant } from "./pbr.ts";
 import { surfaces } from "./surfaces.ts";
-import type { ShadowMap } from "./types.ts";
 
 export function shared(motion = false) {
   return /* wgsl */ `
@@ -41,68 +40,6 @@ fn instanceClip(vp:mat4x4f,model:mat4x4f,camera:bool)->mat4x4f{
   return clip;
 }
 `;
-}
-
-export function cullSource(test = "") {
-  return (
-    shared() +
-    /* wgsl */ `
-struct Draw {
-  indexCount: u32,
-  count: atomic<u32>,
-  firstIndex: u32,
-  baseVertex: i32,
-  firstInstance: u32,
-}
-struct Bounds {
-  center: vec4f, // .w stores the number of active instances.
-  extent: vec4f, // Both (0), camera (-1), ordered camera (-2), sun (1).
-}
-@group(0) @binding(2) var<storage, read_write> visible: array<u32>;
-struct Commands {
-  draw:array<Draw,2>,
-  ${test ? "hidden:atomic<u32>," : ""}
-}
-@group(0) @binding(3) var<storage, read_write> commands: Commands;
-@group(0) @binding(4) var<uniform> bounds: Bounds;
-
-${test}
-fn intersects(plane: vec4f) -> bool {
-  let centerDistance = dot(plane.xyz, bounds.center.xyz) + plane.w;
-  return centerDistance + dot(abs(plane.xyz), bounds.extent.xyz) >= 0.0;
-}
-
-fn inside(clip: mat4x4f) -> bool {
-  let m = transpose(clip);
-  return intersects(m[3]+m[0]) && intersects(m[3]-m[0])
-    && intersects(m[3]+m[1]) && intersects(m[3]-m[1])
-    && intersects(m[2]) && intersects(m[3]-m[2]);
-}
-
-fn cameraVisible(index:u32)->bool {
-  let model=instances[index].model;
-  return inside(instanceClip(frame.camera,model,true))${test ? " && survives(model)" : ""};
-}
-${orderedVisibility}
-${test ? "" : expandVisibility}
-@compute @workgroup_size(64)
-fn cull(@builtin(global_invocation_id) id: vec3u) {
-  let count=u32(bounds.center.w);
-  if(bounds.extent.w == ${orderedCamera}.) {
-    retain(id.x,count);
-    return;
-  }
-  if(id.x>=count){return;}
-  // Even slots feed the camera. Odd slots keep off-camera shadow casters.
-  if (bounds.extent.w <= 0.0 && cameraVisible(id.x)) {
-    visible[2u*atomicAdd(&commands.draw[0].count,1u)] = id.x;
-  }
-  if (frame.sun.w>0.0 && bounds.extent.w >= 0.0 && inside(frame.light*instances[id.x].model)) {
-    visible[2u*atomicAdd(&commands.draw[1].count,1u)+1u] = id.x;
-  }
-}
-`
-  );
 }
 
 const velocity = /* wgsl */ `

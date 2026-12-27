@@ -1,7 +1,7 @@
 import type { Optional } from "@crystal/core";
 import type { Memory } from "@crystal/resources";
-import { Allocation } from "./allocation.ts";
-import type { DynamicMesh, Mesh, MeshData, Vec3 } from "./types.ts";
+import { Allocation } from "../allocation.ts";
+import type { DynamicMesh, Mesh, MeshData, Vec3 } from "../types.ts";
 
 const stride = 12;
 
