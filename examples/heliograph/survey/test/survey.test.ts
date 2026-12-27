@@ -137,7 +137,7 @@ test("Six station approaches complete the eclipse without teleporting or ignorin
     if (s.leg === 3 && Math.abs(position()[2] - 6392) < 7 && position()[1] < 320)
       underBridge = true;
     if (aircraft.crashed)
-      assert.fail(JSON.stringify({ at: position(), state: progress(game.world), i }));
+      assert.fail(JSON.stringify({ at: position(), state: progress(game.world, heightAt), i }));
   }
   assert.equal(s.phase, "report", JSON.stringify({ at: position(), s, aircraft }));
   assert.ok(s.distance > 80000);
@@ -181,9 +181,9 @@ test("The grade rewards taking the stick while low and resets after a new expedi
   s.manual = 0;
   s.peak = 309;
   s.low = 4200;
-  assert.notEqual(progress(game.world).score.grade, "S");
+  assert.notEqual(progress(game.world, heightAt).score.grade, "S");
   s.manual = 12600;
-  assert.equal(progress(game.world).score.grade, "S");
+  assert.equal(progress(game.world, heightAt).score.grade, "S");
   game.send({ type: "restart" });
   await game.step();
   assert.equal(s.manual, 0);
@@ -474,4 +474,43 @@ test("The published eight-assignment replay flies the entire route under pilot i
   assert.ok(s.map && s.journal.page === 0);
   assert.equal(log.filter((x) => x === "trial").length, 8);
   assert.deepEqual(s.journal.seals, Array(8).fill(true));
+});
+
+test("The agent fix follows the active assignment, moving car or custom marker instead of the last main leg", async (t) => {
+  const { game, s } = await launch(t);
+  const fix = () => progress(game.world, heightAt);
+  game.send({ type: "roam" });
+  await game.step();
+  assert.equal(fix().waypoint, undefined);
+  assert.equal(fix().target, undefined);
+  game.send({ type: "pin", x: 4912, z: 11104 });
+  await game.step();
+  assert.equal(fix().target?.code, "PIN");
+  assert.deepEqual(fix().waypoint?.position, [4912, 100, 11104]);
+  game.send({ type: "track", site: "convoy" });
+  await game.step(100);
+  assert.equal(fix().target?.station, "convoy");
+  assert.equal(fix().target?.code, "F07");
+  assert.deepEqual(fix().waypoint?.position, contracts[6].approach);
+  assert.equal(fix().target?.remaining, fix().waypoint?.range);
+  await game.step(4060);
+  assert.equal(s.journal.stage, "hold");
+  assert.ok(s.journal.subject);
+  assert.deepEqual(fix().waypoint?.position, s.journal.subject);
+  assert.deepEqual(fix().target?.position, s.journal.subject);
+});
+test("Recovery leaves the lake approach and suppresses unrelated boost cues until the pilot re-enters", async (t) => {
+  const { game, s } = await launch(t);
+  game.send({ type: "track", site: "transect" });
+  await game.step(2100);
+  assert.equal(progress(game.world, heightAt).field?.cue, "boost");
+  game.send({ type: "recover" });
+  await game.step(2);
+  assert.notEqual(s.journal.stage, "hold");
+  assert.equal(progress(game.world, heightAt).field, undefined);
+  assert.deepEqual(progress(game.world, heightAt).waypoint?.position, contracts[4].approach);
+  assert.equal(s.director, false);
+  game.send({ type: "guide" });
+  await game.step(1900);
+  assert.equal(progress(game.world, heightAt).field?.cue, "boost");
 });

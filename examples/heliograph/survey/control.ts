@@ -169,6 +169,8 @@ function command(
       if (s.phase === "flight" || s.phase === "roam") {
         if (s.phase === "roam") {
           p.reset = true;
+          delete p.warp;
+          s.journal.stage = "departure";
           resetPass(s.journal);
         } else p.warp = checkpoint(safety, s);
         s.director = s.phase === "flight";

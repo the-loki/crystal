@@ -105,9 +105,9 @@ export function surveyOperations(
       id: "survey.state",
       permission: "read",
       summary:
-        "Read mission, controls, altitude, speed, contact progress and next fix. X east, Y up, -Z north. Metres, seconds and clockwise radians.",
+        "Read flight controls, altitude, speed, mission, optional next fix and field task cues. X east, Y up, -Z north. Metres and clockwise radians.",
       input: s.object({}),
-      run: () => progress(engine.world),
+      run: () => progress(engine.world, basin.heightAt),
     }),
     operation({
       id: "survey.chart",
@@ -140,7 +140,7 @@ export function surveyOperations(
       id: "survey.weather",
       permission: "read",
       summary:
-        "Read solar time, weather transitions, wind, rain, sand, fog and lightning at a point in metres and the aircraft’s pending thunder count.",
+        "Read solar time, weather transitions, wind, rain, sand, fog and lightning at a point in metres and pending thunder at the listener.",
       input: s.object({ position: s.optional(s.vector(3)) }),
       run({ position }) {
         return basin.climate.report(position ?? engine.world.singleton(survey).last);

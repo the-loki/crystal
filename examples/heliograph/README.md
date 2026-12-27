@@ -138,7 +138,7 @@
 
 主线和委托都以 60 Hz 固定步推进。一次连接需按站点持续采样。不要在锁定前持续按住扫描。游戏暂停时可通过 `game.step` 推进，`gpu.preview` 只重绘。要保留运动矢量，使用 [`game.stepPreview`](../../docs/agent.md#检查一次真实的运动)。
 
-`survey.input` 的 `action.type` 可用 `scope`、`previous`、`next`、`divide`，也可直接发送 `resolution`、`fog`、`ao`、`bloom` 和 `exposure` 切换选项。推进后用 `survey.ui` 读取 `scope`。在无需操作界面时，用 [`stage.inspect.set`](../../docs/view.md#用同一帧检查表面) 设置通道，用 `stage.inspect.stats` 复核。
+向 `survey.input` 提交 `{"action":{"type":"scope"}}` 打开检查面板。面板打开时，`action.type` 可用 `previous`、`next`、`divide`，也可发送 `resolution`、`fog`、`ao`、`bloom` 和 `exposure` 切换选项。推进后用 `survey.ui` 读取 `scope`。在无需操作界面时，用 [`stage.inspect.set`](../../docs/view.md#用同一帧检查表面) 设置通道，用 `stage.inspect.stats` 复核。
 
 ### 从机坪检查远处的场景
 
@@ -169,23 +169,23 @@
 
 已合并[七号航站](port/README.md)、[鸣沙海](erg/README.md)、[空运线](traffic/README.md)、[风门峡](gorge/README.md)、地形、水体、矿区、镜阵、[风暴脊](ridge/README.md)和研究机。[六站任务](survey/README.md)已接入[飞行物理](flight/README.md)，仪表、任务卡、地图和扫描界面由 WebGPU 绘制。用 `node examples/heliograph/test/basin.browser.mjs` 在本地临时目录构建画面测试。也会随 `pnpm test:browser` 执行。测试统一用 2560 × 1440 的原生画幅，比较从南岸到矿坑和太阳冠的切镜，再在东北山地同一位置比较云内和晴空。每次重置相机历史都会更新环境探针，避免暂停时保留前一地带的天空光。
 
-| 系统                                                  | 运行方式                                                                                          | 复核位置                                            |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| [高程与地表](terrain/README.md)                       | 一份高程同时支持 CPU 查询、GPU 地形和固定的投影几何。九层同心网格合计 917504 个三角形。           | `terrain.stats`、`terrain.ring`                     |
-| [分区地表](terrain/README.md#分区落石)                | 大型岩壁保留碰撞位置，圆石和碎屑只在近景单元内生成。                                              | `partition.stats`、`partition.list`                 |
-| [生态群落](flora/README.md)                           | 河口、坡面和高台分布棕榈、金合欢、杜松、龙舌兰、芦苇与荒漠灌草。仅作景物，飞行碰撞不含树冠。      | `survey.stats` 中的 `flora`                         |
-| [采风站](erg/README.md)                               | E17 的浮台、塔基、输送廊和石门等使用 145 个静态碰撞盒。步行船、滑沙船、运输机和风帆作为动态景物。 | `ergColliders()`、`ergSite`                         |
-| [空运与系留](traffic/README.md)                       | 四个货运地标、七条航线、补给站和浮标。近距离更新绞盘、旋翼、货梯和航灯，远处切换到简化网格。      | `trafficSites`、`courierAt()`                       |
-| [尾流](wake/README.md)                                | 喷流、贴水飞行的浪花、下洗扬尘和接收信号的扫描波纹共享一批动态网格。                              | `survey.stats` 中的 `wake`                          |
-| [虚拟几何](../../docs/virtual-geometry.md)            | 岩壁、圆石、碎石分别在 GPU 选页和间接绘制，视图和阴影使用不同的选簇结果。                         | `stage.geometry.stats`                              |
-| [地形阴影](../../docs/clipmap.md)                     | 全域 64 个投影分块，矿区加 16 个 8 米间距的细块。只向阴影传递。                                   | `terrain.shadows.stats`、`terrain.pit.stats`        |
-| [稀疏阴影](../../docs/shadows.md)                     | 跟随相机移动，最多驻留 96 页，每帧最多重画 12 页。                                                | `stage.shadows.stats`、`stage.shadows.probe`        |
-| [地表遮蔽和沉积](../../docs/virtual-texture.md)       | 根据像素足迹选择层级，缺页回退到父页，每帧最多上传四页。                                          | `terrain.relief.stats`、`terrain.relief.probe`      |
-| [间接光](../../docs/irradiance-volume.md)             | 两个 Worker 用投影立体角积分烘焙九块 12 × 9 × 12 探针体积，每个探针保留六个方向。                 | `stage.irradiance.stats`、`stage.irradiance.sample` |
-| [局部反射](../../docs/environment.md)                 | 以飞机为中心，在附近收集场站建筑的辐射亮度，六面各 128 × 128。水上只为反射绘制局部平面。          | `stage.local.stats`                                 |
-| [区域天气](weather/README.md)                         | ECS 体积控制积雨云、沙尘和沿地表的薄雾。采矿设施按真实位置发尘，阴影与灯光参与散射。              | `survey.sound`                                      | 查询当前听者、环境声层、解码字节数和分配失败次数。用 `audio.mix` 调节 `field` 组 |
-| `survey.weather`、`volumes.stats`、`stage.fog.sample` |
-| [高空云层](../../docs/aerial-clouds.md)               | 全分辨率在场景深度前积分，允许穿云。日食同时改变直射光、雾和天空反射。                            | `stage.sky.stats`、`stage.clouds.stats`             |
+| 系统                                            | 运行方式                                                                                          | 复核位置                                              |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| [高程与地表](terrain/README.md)                 | 一份高程同时支持 CPU 查询、GPU 地形和固定的投影几何。九层同心网格合计 917504 个三角形。           | `terrain.stats`、`terrain.ring`                       |
+| [分区地表](terrain/README.md#分区落石)          | 大型岩壁保留碰撞位置，圆石和碎屑只在近景单元内生成。                                              | `partition.stats`、`partition.list`                   |
+| [生态群落](flora/README.md)                     | 河口、坡面和高台分布棕榈、金合欢、杜松、龙舌兰、芦苇与荒漠灌草。仅作景物，飞行碰撞不含树冠。      | `survey.stats` 中的 `flora`                           |
+| [采风站](erg/README.md)                         | E17 的浮台、塔基、输送廊和石门等使用 145 个静态碰撞盒。步行船、滑沙船、运输机和风帆作为动态景物。 | `ergColliders()`、`ergSite`                           |
+| [空运与系留](traffic/README.md)                 | 四个货运地标、七条航线、补给站和浮标。近距离更新绞盘、旋翼、货梯和航灯，远处切换到简化网格。      | `trafficSites`、`courierAt()`                         |
+| [尾流](wake/README.md)                          | 喷流、贴水飞行的浪花、下洗扬尘和接收信号的扫描波纹共享一批动态网格。                              | `survey.stats` 中的 `wake`                            |
+| [虚拟几何](../../docs/virtual-geometry.md)      | 岩壁、圆石、碎石分别在 GPU 选页和间接绘制，视图和阴影使用不同的选簇结果。                         | `stage.geometry.stats`                                |
+| [地形阴影](../../docs/clipmap.md)               | 全域 64 个投影分块，矿区加 16 个 8 米间距的细块。只向阴影传递。                                   | `terrain.shadows.stats`、`terrain.pit.stats`          |
+| [稀疏阴影](../../docs/shadows.md)               | 跟随相机移动，最多驻留 96 页，每帧最多重画 12 页。                                                | `stage.shadows.stats`、`stage.shadows.probe`          |
+| [地表遮蔽和沉积](../../docs/virtual-texture.md) | 根据像素足迹选择层级，缺页回退到父页，每帧最多上传四页。                                          | `terrain.relief.stats`、`terrain.relief.probe`        |
+| [间接光](../../docs/irradiance-volume.md)       | 两个 Worker 用投影立体角积分烘焙九块 12 × 9 × 12 探针体积，每个探针保留六个方向。                 | `stage.irradiance.stats`、`stage.irradiance.sample`   |
+| [局部反射](../../docs/environment.md)           | 以飞机为中心，在附近收集场站建筑的辐射亮度，六面各 128 × 128。水上只为反射绘制局部平面。          | `stage.local.stats`                                   |
+| [区域天气](weather/README.md)                   | ECS 体积控制积雨云、沙尘和沿地表的薄雾。采矿设施按真实位置发尘，阴影与灯光参与散射。              | `survey.weather`、`volumes.stats`、`stage.fog.sample` |
+| [空间声音](audio/README.md)                     | 镜头和机体共享听觉朝向，声部随观察点、地形和天气改变。                                            | `survey.sound`、`audio.mix`                           |
+| [高空云层](../../docs/aerial-clouds.md)         | 全分辨率在场景深度前积分，允许穿云。日食同时改变直射光、雾和天空反射。                            | `stage.sky.stats`、`stage.clouds.stats`               |
 
 ### 画质、资源与声音
 

@@ -1,10 +1,12 @@
 import { component, type Entity, event, type Optional, type World } from "@crystal/core";
 import { pose, type Vec3 } from "@crystal/physics";
 import { flight, type Warp } from "../flight/index.ts";
+import type { HeightAt } from "../flight/terrain.ts";
 import type { Tour, TourInput } from "../tour/control.ts";
 import type { Choice } from "../weather/cycle.ts";
+import { navigation } from "./destination.ts";
 import { instrument } from "./instrument.ts";
-import { aim, bearing, distance, gates, itinerary, routeLength } from "./route.ts";
+import { gates } from "./route.ts";
 import type { ScopeAction } from "./scope.ts";
 import { type Journal, logbook, type Site } from "./trials.ts";
 
@@ -169,14 +171,12 @@ export function score(s: Mission) {
   return { grade, total };
 }
 
-export function progress(world: World) {
+export function progress(world: World, heightAt: HeightAt) {
   const s = world.singleton(survey);
   const at = world.require(s.pilot, pose).position;
   const aircraft = world.require(s.pilot, flight);
   const field = instrument(s.journal, aircraft, at, s.locked);
-  const current = itinerary[s.leg];
-  const node = aim(s.leg, s.node);
-  const remaining = distance(at, node) + routeLength(s.leg, s.node + 1);
+  const fix = navigation(s, at, heightAt);
   const stationData = s.stations.map((id) => ({ ...world.require(id, station) }));
   const { last: _, stations: __, marker, tour, ...session } = s;
   return {
@@ -187,14 +187,7 @@ export function progress(world: World) {
     position: at,
     flight: aircraft,
     ...(field && { field }),
-    waypoint: { position: node, heading: bearing(at, node), range: distance(at, node) },
-    target: {
-      station: current.key,
-      code: current.code,
-      position: current.target,
-      range: distance(at, current.target),
-      remaining,
-    },
+    ...fix,
     score: score(s),
     gates,
   };
