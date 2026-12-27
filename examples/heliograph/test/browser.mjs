@@ -102,7 +102,18 @@ export async function verify(page) {
   assert.ok(status.visible > 0 && status.occluded >= 0 && status.instances >= status.visible);
   assert.equal(status.geometry.mode, "virtual");
   const { moving } = status;
-  assert.equal(moving.length, 3);
+  assert.equal(moving.filter((item) => item.route === "sampler").length, 3);
+  const train = moving.filter((item) => item.route.startsWith("rail-"));
+  assert.equal(train.length, 29);
+  assert.equal(new Set(train.map((item) => item.route)).size, 25);
+  const [a, b, c] = train[0].position;
+  const obstructed = await page.evaluate((args) => window.crystal.invoke("survey.jump", args), {
+    x: a,
+    y: b,
+    z: c,
+    heading: 0,
+  });
+  assert.ok(!obstructed.ok, "The locomotive must occupy its current track position");
   const boat = moving.find((item) => item.route === "sampler" && item.part === 0);
   assert.ok(boat?.size[2] > 9);
   const [x, , z] = boat.position;

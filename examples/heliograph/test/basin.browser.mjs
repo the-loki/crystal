@@ -46,6 +46,23 @@ async function checkFlight(page) {
       fov: 0.767,
       hide: true,
     },
+    { eye: [-940, 49, 4796], look: [-830, 27, 4550], hide: true },
+    {
+      eye: [-3494.48, 453.99, -6372.65],
+      look: [-3474.39, 448.67, -6352.49],
+      fov: 0.525,
+      time: 306,
+      hide: true,
+    },
+    { eye: [-6402.31, 56, 5378.86], look: [-6411.1, 61, 5233.79], fov: 1.14, hour: 12, hide: true },
+    {
+      eye: [-2016, 391, 4626],
+      look: [-2843, 425, 4835],
+      fov: 0.809,
+      hour: 0,
+      active: 1,
+      hide: true,
+    },
     { eye: [7120, 67.6, 7040], look: [7138, 64, 7010], fov: 1.017, hide: true },
     { eye: [12830, 1939, -1489], look: [12848, 1935, -1568], active: 0.6 },
     { eye: [12804, 1938, -1564], look: [12248, 1980, -2920], time: 9.75, hide: true },
@@ -86,11 +103,25 @@ async function checkFlight(page) {
     assert.equal(s.partition.failed + s.partition.blocked, 0);
     if (shot.eye[0] === -1340) {
       assert.ok(!s.weather.rain.active && s.weather.rain.updates === 0);
-      assert.ok(s.local.triangles === 2, "Water reflections must use a local two-triangle surface");
+      assert.ok(s.local.triangles > 2, "The shipyard must be in range of the shore reflection");
       assert.ok(s.flora?.trees > 120 && s.flora.shadows > 100, "Missing oasis canopy or shadows");
       assert.ok(s.flora.ram > 0 && s.flora.ram < 6 * 1024 * 1024);
     }
     assert.equal(s.flora.blocked, 0);
+    if (shot.eye[0] === -940) {
+      assert.equal(s.local.triangles, 2, "Water reflections must use a local two-triangle surface");
+    }
+    if (shot.time === 306) {
+      assert.ok(s.districts.rail.instances > 120);
+      assert.ok(s.local.triangles > 0 && s.local.omitted === 0);
+    }
+    if (shot.fov === 1.14) assert.ok(s.districts.cascade.instances > 0);
+    if (shot.eye[0] === -2016) {
+      assert.ok(s.districts.relic.batches > 10);
+      assert.ok(s.lights > 0, "Unlit floodgate");
+    }
+    if (shot.eye[0] === 15360)
+      for (const key of ["rail", "relic", "cascade"]) assert.equal(s.districts[key].instances, 0);
     if (shot.eye[0] === 7120) {
       assert.ok(
         s.stones.every((n) => n > 0),

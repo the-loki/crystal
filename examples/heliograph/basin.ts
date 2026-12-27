@@ -186,7 +186,7 @@ async function loadBasin(
   const rocks = rockBatches(scans.art, districts);
   options.progress?.(0.69);
   const flora = scope.own(createFlora(renderer, heightAt, allowsRock, memory));
-  const stations = scope.own(createStations(renderer, heightAt));
+  const stations = scope.own(createStations(renderer, heightAt, memory));
   const rain = options.rain === false ? undefined : scope.own(shower(device, renderer, memory));
   const bolts =
     options.lightning === false ? undefined : scope.own(lightning(renderer, climate.front, memory));
@@ -349,6 +349,7 @@ export function createBasin(
         ...(light && { irradiance: light.volume.inspect() }),
         map: ground.map.stats(),
         partition: districts.partition.stats(),
+        districts: stations.inspect(),
         stones: rocks.counts(),
         flora: flora.inspect(),
         wake: wake.inspect(),

@@ -4,8 +4,10 @@ import { type Cell, Partition, source } from "@crystal/partition";
 import type { Batch, Instance, Vec3 } from "@crystal/renderer";
 import type { Memory } from "@crystal/resources";
 import type { Library } from "@crystal/scenery";
+import { allowsCascadePlant } from "../cascade/placement.ts";
 import { reconcile, type ShadowBatch } from "../casters.ts";
 import type { Collider, HeightAt } from "../flight/terrain.ts";
+import { allowsDebris } from "../relic/placement.ts";
 
 const edge = 1024;
 const cells = Array.from({ length: 32 * 32 }, (_, i) => {
@@ -35,6 +37,7 @@ const harbours = [
   [5872, 7224, 100],
 ];
 export function allowsRock(x: number, z: number, r: number) {
+  if (!allowsDebris(x, z, r) || !allowsCascadePlant(x, z, r)) return false;
   for (const [a, b, c] of harbours)
     if (Math.abs(a - x) < c + r && (x - a) ** 2 + (z - b) ** 2 < (c + r) ** 2) return false;
   if (Math.abs(x - 8304) < 26 + r && Math.abs(z + 1766) < 130 + r) return false;
