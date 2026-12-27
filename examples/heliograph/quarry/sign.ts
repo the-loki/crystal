@@ -6,10 +6,10 @@ const letters: Record<string, string> = {
   "0": "100105163645413010",
   "1": "012026 0646",
   "2": "0110304142050646",
-  "3": "004022334445361605 1233",
+  "3": "0040224445361605 1233",
   "4": "3036 30400444",
   "5": "400003334445361605",
-  "6": "4030100105163644433303",
+  "6": "401001051636444303",
   "7": "00401216",
   "8": "100102133342413010 1304051636454433",
   "9": "063645411001021343",
@@ -34,6 +34,7 @@ export function sign(text: string, height: number, color: Color) {
   const k = height / 6;
   const first = -(text.length - 1) * 3.39 - 2;
   for (const [index, char] of Array.from(text).entries()) {
+    let depth = 0.089;
     for (const stroke of letters[char].split(" ")) {
       for (let j = 2; j < stroke.length; j += 2) {
         const x = Number(stroke[j - 2]),
@@ -42,9 +43,11 @@ export function sign(text: string, height: number, color: Color) {
           v = Number(stroke[j + 1]);
         const length = Math.hypot(u - x, v - y);
         if (!length) continue;
+        // Lap each strip over its predecessor, including crossbars.
+        depth += 0.016;
         d.block(
           [(first + 6.78 * index + (x + u) / 2) * k, (3 - (v + y) / 2) * k, 0],
-          [(length + 0.413) * k, 1.16 * k, 0.132 * k],
+          [(length + 0.413) * k, 1.16 * k, depth * k],
           color,
           [0, 0, Math.atan2(y - v, u - x)],
         );
