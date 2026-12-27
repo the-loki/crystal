@@ -14,6 +14,7 @@ import { hall } from "./hall.ts";
 import { fixture, localLights } from "./lamps.ts";
 import { ledger } from "./ledger.ts";
 import { braces, skyline } from "./lift.ts";
+import { promenade } from "./promenade.ts";
 import { pressure } from "./pump.ts";
 import { unloader } from "./quay.ts";
 import { quayside } from "./quayside.ts";
@@ -74,6 +75,7 @@ export function createRelic(renderer: Factory, heightAt: HeightAt) {
     layer(7590, pressure),
     layer(5540, draft),
     layer(3780, transit),
+    layer(4830, promenade),
     layer(5720, carrier),
     layer(6590, unloader),
     layer(8130, rupture),

@@ -5,6 +5,7 @@ import { carrierHulls } from "./carrier.ts";
 import { hangingHulls } from "./collapse.ts";
 import { crown, shoulderHulls } from "./crown.ts";
 import { signs } from "./ledger.ts";
+import { portico, stairHulls, stairways } from "./promenade.ts";
 import { plantHulls, switchyard } from "./pump.ts";
 import { unloaderHulls, wharf } from "./quay.ts";
 import { coolerHulls } from "./quench.ts";
@@ -83,6 +84,7 @@ function works(heightAt: HeightAt) {
   signs(add);
   settlement(heightAt, add);
   transfer(heightAt, add);
+  portico(heightAt, add);
   switchyard(add);
   wharf(add);
   siphon(add);
@@ -94,6 +96,7 @@ export function relicColliders(heightAt: HeightAt): readonly Collider[] {
   winchHulls(hulls);
   shoulderHulls(hulls);
   inclineHulls(hulls);
+  stairHulls(hulls);
   coolerHulls(hulls);
   plantHulls(hulls);
   carrierHulls(hulls);
@@ -122,6 +125,7 @@ export function skyline(yard: Yard) {
     else f.block(at, size, color);
   }
   embankment(f);
+  stairways(f);
   yard.add(f.finish());
 }
 

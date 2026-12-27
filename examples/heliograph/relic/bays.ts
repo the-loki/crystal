@@ -3,6 +3,7 @@ import { blocks, pitch } from "./ward.ts";
 import {
   ash,
   bone,
+  cement,
   chalk,
   Frame,
   iron,
@@ -92,6 +93,45 @@ export function porches(yard: Yard) {
 
 export function supports(yard: Yard) {
   const f = new Frame();
-  for (const lot of blocks(yard.heightAt)) fins(f, lot);
+  for (const lot of blocks(yard.heightAt)) {
+    fins(f, lot);
+    const { u, v, w, d } = lot;
+    for (const side of sides) {
+      const [a, , b] = world(u + w * 0.364 * side, 0, v + d * 0.5 + 10.9);
+      lot.lo = Math.min(lot.lo, Math.floor(yard.heightAt(a, b)) - 6);
+    }
+    plinth(f, lot);
+  }
   yard.add(f.finish(), undefined, 2103);
+}
+
+// Old service entrances sit below the occupied floors, recessed between
+// battered buttresses that widen as they run down the escarpment.
+function plinth(f: Frame, { u, v, base, d, w, style, lo }: Lot) {
+  if (base - lo < 33) return;
+  const z = v + d * 0.5 + 2.5;
+  const h = base - lo;
+  const col = style % 2 === 1 ? rust : jade;
+  f.block([u, base - 5.61, z], [w + 5.1, 3.23, 3.56], bone);
+  f.block([u, base - 7.19, z + 0.52], [w + 5.4, 1.02, 3.11], col);
+  f.block([u, base - 15.42, z], [w * 0.57, 12.61, 1.17], iron);
+  for (const s of sides) {
+    const x = u + s * w * 0.364;
+    f.beam([x, lo, z + 5.36], [x, base - 2, z], 4.29, 6.14, style % 3 === 1 ? slate : bone);
+    f.block([x, base - 9, z + 1.21], [7.71, 9.24, 6.41], ash);
+    f.block([x, base - 8, z + 4.21], [5.61, 4.37, 1.87], col);
+    f.block([u + s * w * 0.149, base - 17, z + 0.46], [w * 0.214, 9.89, 1.25], slate);
+    if (h > 46) {
+      const y = base - h * 0.5;
+      const x = u + s * (w * 0.5 + 2);
+      f.block([x, y, v + d * 0.18], [4.13, h + 0.31, 5.77], cement);
+      f.block([x, y, v - d * 0.17], [5.63, h - 0.61, 8.44], slate);
+      f.block([x, base - 5, v], [4.21, 6, d + 1.12], ash);
+    }
+  }
+  if (h > 52) {
+    f.block([u, base - 26, z + 1.1], [w + 5.4, 4.01, 4.86], cement);
+    f.block([u, base - 23.91, z + 2.87], [w + 5.6, 1.07, 2], ore);
+    f.block([u, base - 13, z + 1.63], [w * 0.641, 1.44, 3.2], col);
+  }
 }

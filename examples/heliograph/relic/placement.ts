@@ -23,6 +23,7 @@ const footprints = [
   [90, 505, 446, 877], // pressure transfer and cooling shelf
   [-910, -177, -402, -184], // rear terraces
   [-302, 1509, -844, -174], // worker ward
+  [485, 1003, -178, -156], // hillside market
 ] as const;
 
 export function allowsDebris(x: number, z: number, r: number) {
