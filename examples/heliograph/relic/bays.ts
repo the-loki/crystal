@@ -1,5 +1,6 @@
 import { type Color, transform } from "@crystal/geometry";
-import { blocks, pitch } from "./ward.ts";
+import type { HeightAt } from "../flight/terrain.ts";
+import { blocks, pitch } from "./plots.ts";
 import {
   ash,
   bone,
@@ -91,18 +92,15 @@ export function porches(yard: Yard) {
   yard.add(loggia(false), open, 2111);
 }
 
-export function supports(yard: Yard) {
-  const f = new Frame();
-  for (const lot of blocks(yard.heightAt)) {
-    fins(f, lot);
-    const { u, v, w, d } = lot;
-    for (const side of sides) {
-      const [a, , b] = world(u + w * 0.364 * side, 0, v + d * 0.5 + 10.9);
-      lot.lo = Math.min(lot.lo, Math.floor(yard.heightAt(a, b)) - 6);
-    }
-    plinth(f, lot);
+export function supports(f: Frame, lot: Lot, heightAt: HeightAt) {
+  fins(f, lot);
+  const { u, v, w, d } = lot;
+  let lo = lot.lo;
+  for (const side of sides) {
+    const [a, , b] = world(u + w * 0.364 * side, 0, v + d * 0.5 + 10.9);
+    lo = Math.min(lo, Math.floor(heightAt(a, b)) - 6);
   }
-  yard.add(f.finish(), undefined, 2103);
+  plinth(f, { ...lot, lo });
 }
 
 // Old service entrances sit below the occupied floors, recessed between
