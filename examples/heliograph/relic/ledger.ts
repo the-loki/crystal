@@ -88,8 +88,8 @@ function name() {
   f.block([6, 0, 0], [2, 35, 247], iron);
   for (const d of sides) {
     f.block([6, d * 19.4, 0], [5, 4.1, 257], jade);
-    f.block([7, d * 17.4, 0], [3.31, 1.26, 247], ore);
-    f.block([6, 0, d * 124], [5, 40, 3.7], ash);
+    f.block([7, d * 17.4, 0], [3.31, 1.26, 246.6], ore);
+    f.block([6, 0, d * 124], [5.4, 40, 3.7], ash);
     for (const z of [101, 109, 117])
       f.beam([8, -11, d * (z + 1)], [8, 11, d * (z - 5)], 3.11, 3.62, ochre);
   }
@@ -98,7 +98,7 @@ function name() {
 function plaque() {
   const f = new Frame();
   f.block([4, 0, 0], [1.31, 72, 56], sea);
-  f.block([4.62, 29, 0], [1.67, 10, 56], ore);
+  f.block([4.62, 29, 0], [1.67, 10, 56.8], ore);
   f.block([4.62, -27, 0], [1.71, 12, 57], jade);
   for (const z of [-13, -5, 3, 11]) f.beam([5.6, -33, z], [5.6, -22, z + 5], 1.22, 4, ochre);
   return f.finish();

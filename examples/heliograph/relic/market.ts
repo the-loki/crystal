@@ -108,7 +108,7 @@ function pavilion(f: Frame, sheet: Sheet) {
   for (const i of [0, 1])
     for (const j of [0, 1]) {
       const [x, h, z] = point(sheet, i, j);
-      f.drum([x, (h + 253) * 0.5, z], 0.47, h - 250, ash, 0.217, 6);
+      f.drum([x, (h + 253) * 0.5, z], 0.47, h - 251, ash, 0.217, 6);
       f.drum([x, 253.62, z], 0.93, 3.71, ore, 0.656, 6);
       f.drum([x, h + 0.2, z], 0.56, 0.77, y > 275 ? ochre : jade, 0.62, 6);
       f.block([x, h + 1.18, z], [0.42, 0.64, 0.42], bone);

@@ -1,8 +1,19 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { assertDistinctFaces } from "../../test/faces.ts";
 import { relicSites } from "../index.ts";
 import { world } from "../placement.ts";
 import { field } from "./field.ts";
+
+test("Lift walls, turbine halls and cooling stacks have one finish per exposed surface", () => {
+  const { city, meshes } = field();
+  try {
+    for (const { position } of relicSites) city.update(position, 21, 1, position, 0);
+    for (const mesh of meshes.values()) assertDistinctFaces(mesh);
+  } finally {
+    city.destroy();
+  }
+});
 
 test("no single shell or residential mesh covers both shore approaches", () => {
   const { city, meshes } = field();

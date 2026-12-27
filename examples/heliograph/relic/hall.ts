@@ -58,7 +58,7 @@ function harbor(f: Frame) {
     f.block([x, 48, 169], [8.71, 12.1, 39], slate);
     f.beam([x, 52, 182], [x, 40, 208], 6.87, 4.75, sea);
     f.block([x, 45, 234], [9, 35, 15], bone);
-    f.block([x, 58, 231], [10.12, 4, 21], jade);
+    f.block([x, 58, 231], [10.12, 4, 21.54], jade);
   }
   f.block([727, 58, 228], [119, 9.2, 16], sea);
   f.block([727, 57, 221], [122, 2.2, 4], rust);
@@ -110,7 +110,7 @@ function mill(f: Frame) {
     f.drum([x, 113, 296], 5.27, 2.2, sea, 5.27, 9);
   }
   f.block([768, 112, 362], [54, 37.1, 2.11], corrugated);
-  f.block([767, 133, 415], [67, 4.1, 98.1], slate);
+  f.block([767, 133, 415], [67.6, 4.1, 98.1], slate);
   f.block([802, 111, 414], [3.12, 27.42, 87], shutter);
 }
 function vent(f: Frame) {
@@ -159,7 +159,7 @@ function headers(f: Frame) {
     f.block([702, 225, z], [4.6, 115, 9.7], ore);
   }
   const stages = [
-    [677, 292, 504, 73, 4, 133, ore],
+    [677, 292, 504, 73, 4.8, 133, ore],
     [677, 280, 504, 70, 3, 130, jade],
     [677, 258, 504, 63, 7, 122, slate],
     [674, 311, 507, 58, 4, 93, ochre],
@@ -186,7 +186,7 @@ function headers(f: Frame) {
   }
   for (let i = 0; i < 4; i++) {
     const x = 659 + i * 12;
-    f.block([x, 204, 452], [7, 106, 8], shutter);
+    f.block([x, 204, 452], [7.6, 106, 8], shutter);
     f.block([x, 251, 446], [8.8, 3.61, 8.75], ochre);
   }
   f.block([671, 265, 440], [57.84, 19, 5.1], sea);

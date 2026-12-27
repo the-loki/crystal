@@ -128,7 +128,7 @@ function arches(f: Frame, heightAt: HeightAt) {
         y = 221.5 + 18.75 * Math.sin(a);
       const key = i === 7;
       f.block(
-        [u, y, -163.53],
+        [u, y, i % 2 ? -163.39 : -163.53],
         [key ? 5.02 : 3.81, key ? 7.74 : 4.64, key ? 4.41 : 3.31],
         key ? rust : i % 3 === 0 ? chalk : cement,
         0,
@@ -164,7 +164,7 @@ function spur(f: Frame) {
     [680.72, 72.41],
   ]) {
     f.block([x, 252.71, -187.08], [w, 1.86, 1.17], bone);
-    f.block([x, 253.62, -187.08], [w, 0.33, 1.24], rust);
+    f.block([x, 253.62, -187.08], [w + 0.17, 0.33, 1.24], rust);
   }
 }
 
@@ -176,7 +176,7 @@ function steps(f: Frame) {
       const t = (i + 0.5) / n;
       f.block(
         [x + (a - x) * t, y + (b - y) * t - 0.54, -172],
-        [w + 0.011, 1.07, 14.86],
+        [w, 1.07, 14.86],
         i % 9 === 0 ? bone : slate,
       );
     }
@@ -207,7 +207,7 @@ export function promenade(yard: Yard) {
     f.block([x, y - 4, -162.12], [w, 3.1, 1.72], sea);
     f.block([x, y - 1, -162.14], [w, 2.01, 1.69], ore);
     f.block([x, y + 1.76, -163.19], [w, 0.43, 0.61], jade);
-    f.block([x, y + 0.52, -163.35], [w, 1.25, 0.89], cement);
+    f.block([x, y + 0.52, -163.35], [w + 0.26, 1.25, 0.89], cement);
     const count = Math.ceil(w / 7);
     for (let j = 0; j <= count; j++) {
       const u = x - w * 0.5 + (j * w) / count;

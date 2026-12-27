@@ -34,7 +34,7 @@ export function siphon(add: Build) {
     add([cross, 414, v], [71, 34, 58], bone);
   }
   for (const [a, b] of spans) {
-    add([cross, 437, (a + b) / 2], [71, 23, b - a], slate);
+    add([cross, 437, (a + b) / 2], [73, 23, b - a], slate);
   }
   add([cross, 422, 298], [106, 128, 154], cement);
   add([cross, 480, 292], [129, 39, 147], slate);
@@ -136,7 +136,7 @@ function siphonPipe(f: Frame, a: number, b: number) {
         axial,
       );
     }
-    f.block([cross + 35.11 * side, 437, (a + b) / 2], [4.31, 11.12, b - a], ochre);
+    f.block([cross + 35.11 * side, 437, (a + b) / 2], [4.31, 11.12, b - a + 0.4], ochre);
   }
 }
 export function rupture(yard: Yard) {

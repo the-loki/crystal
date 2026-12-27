@@ -39,7 +39,7 @@ export function transfer(heightAt: HeightAt, add: Build) {
   }
   add([788, 503, -431], [18, 11, 178], ore);
   add([791, 350, -434], [268, 11, 28], cement);
-  add([788, 510, -431], [15, 9, 178], sea);
+  add([788, 510, -431], [15, 9, 176], sea);
   add([788, 503, -431], [31, 16, 33], sea);
   for (const s of sides) {
     add([788, 351, -434 + s * 52], [46, 12, 76], slate);
@@ -88,11 +88,11 @@ function rails(f: Frame) {
       const z = -434 + s * 12;
       f.beam([x, y + 5, z], [u, h + 5, z], 2.3, 5.2, sea);
       f.beam([x, y - 2, z + s * 0.8], [u, h - 2, z + s * 0.8], 1.65, 2.5, ore);
-      f.beam([x, y + 6, z + s * 1.1], [u, h + 6, z + s * 1.1], 0.43, 1.15, ochre);
+      f.beam([x + 0.09, y + 6, z + s * 1.1], [u - 0.09, h + 6, z + s * 1.1], 0.43, 1.15, ochre);
       for (const q of [3.1, 8.2]) {
         const z = -434 + s * q;
         f.beam([x, y + 6, z], [u, h + 6, z], 1.18, 2, iron);
-        f.beam([x, y + 7, z], [u, h + 7, z], 1.44, 0.56, ash);
+        f.beam([x + 0.1, y + 7, z], [u - 0.1, h + 7, z], 1.44, 0.56, ash);
       }
     }
     const sleepers = Math.ceil((u - x) / 6.1);
@@ -106,7 +106,7 @@ function bridge(f: Frame) {
   for (const sign of sides) {
     const x = 788 + sign * 8.86;
     f.block([x, 505, -431], [2.6, 3.81, 178], jade);
-    f.block([x, 507.1, -431], [3.1, 1.1, 178], ochre);
+    f.block([x, 507.1, -431], [3.1, 1.1, 178.6], ochre);
     f.block([x, 498, -431], [4.12, 1.32, 178], iron);
     for (let i = 0; i < 12; i++) {
       const z = -515 + 14 * i;
@@ -172,7 +172,7 @@ function platforms(f: Frame) {
     f.block([x, 371, -434], [7.32, 4.3, 39], rust);
     f.block([x, 369, -434], [7.62, 0.72, 37], ochre);
     f.block([788, 373.3, -434 + s * 12], [44, 1.24, 5.92], ash);
-    f.block([788, 356.72, -434 + s * 58], [28, 1.53, 74], cement);
+    f.block([788, 356.72, -434 + s * 58], [28.67, 1.53, 74], cement);
     for (const d of sides) {
       f.beam([x, 354, -434 + s * 20], [788 + d * 17, 366, -434 + s * 14], 2.05, 3.13, ore);
       f.beam([788 + s * 8, 497, -431 + d * 55], [788 + s * 9, 470, -431 + d * 83], 4.15, 4.2, ore);

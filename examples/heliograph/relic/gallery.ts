@@ -50,7 +50,7 @@ function control(f: Frame, x: number, y: number, d: number) {
   for (const k of sides) {
     f.block([x + k * 17.62, y + 8.6, z(58.74)], [0.794, 7.34, 9.71], iron);
     f.block([x + k * 17.98, y + 9.26, z(57.85)], [0.34, 4.42, 7.17], [0.109, 0.065, 0.031, 0.5]);
-    f.block([x + k * 18.19, y + 9.53, z(56.93)], [0.37, 5.48, 0.58], rust);
+    f.block([x + k * 18.19, y + 9.53, z(56.93)], [0.37, 5.38, 0.58], rust);
   }
 }
 

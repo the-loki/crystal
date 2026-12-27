@@ -62,7 +62,7 @@ function container(fine: boolean) {
   for (const d of sides) {
     f.block([0, 3.02, d * 5.16], [22.61, 0.66, 0.65], bone);
     f.block([0, -3.1, d * 5.16], [22.61, 0.61, 0.63], ash);
-    f.block([d * 11.17, 0, 0], [0.47, 6.82, 10.72], ash);
+    f.block([d * 11.17, 0, 0], [0.47, 6.76, 10.72], ash);
     for (const k of sides) {
       f.block([d * 11.44, 0, k * 3], [0.31, 5.84, 0.4], iron);
       f.block([d * 11.45, 0, k * 0.61], [0.33, 5.74, 0.58], bone);
@@ -70,7 +70,7 @@ function container(fine: boolean) {
   }
   for (let i = 0; i < 9; i++) {
     const x = -10 + i * 2.5;
-    f.block([x, 0.01, 0], [0.39, 6.82, 10.86], i === 0 ? ash : bone);
+    f.block([x, 0.01, 0], [0.39, 6.76, 10.86], i === 0 ? ash : bone);
   }
   return f.finish();
 }

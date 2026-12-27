@@ -116,7 +116,7 @@ export function coolerHulls(hulls: Collider[]) {
   }
 }
 function foundation(f: Frame, p: Stack) {
-  f.drum([p.x, p.deck - 159, p.z], p.r * 1.023, 318, cement, p.r * 1.046, 48);
+  f.drum([p.x, p.deck - 163, p.z], p.r * 1.023, 310, cement, p.r * 1.046, 48);
   f.drum([p.x, p.deck - 5, p.z], p.r * 1.09, 10, slate, p.r * 1.091, 48);
   const count = 22;
   const leg = (a: number): Vec3 => [

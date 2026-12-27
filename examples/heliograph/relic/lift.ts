@@ -113,11 +113,19 @@ export function relicColliders(heightAt: HeightAt): readonly Collider[] {
   cisternHulls(heightAt, hulls);
   return hulls;
 }
+// Set the structural shells inside their nominal envelope, leaving room for
+// the cast trim and cladding. Collision still uses the full exterior dimensions.
+function core(size: Vec3, color: Color): Vec3 {
+  const inset =
+    color === cement ? 0.36 : color === ash || color === bone || color === chalk ? 0.14 : 0.27;
+  return [size[0] - inset, size[1] - inset, size[2] - inset];
+}
+
 export function skyline(yard: Yard) {
   const shells = districtMeshes();
   for (const { at, size, color } of works(yard.heightAt)) {
     const [x, y, z] = at,
-      [w, h, d] = size;
+      [w, h, d] = core(size, color);
     const f = shells.at(x, z);
     if (h > 51)
       f.hull(
@@ -128,7 +136,7 @@ export function skyline(yard: Yard) {
         color,
         0.163,
       );
-    else f.block(at, size, color);
+    else f.block(at, [w, h, d], color);
   }
   embankment(shells.at(810, -434));
   stairways(shells.at(643, -175));

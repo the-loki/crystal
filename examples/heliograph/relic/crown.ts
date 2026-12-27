@@ -96,9 +96,9 @@ function lookout(f: Frame) {
       f.block([x, y + a * 8, z], [w + 5.4, 2, d + 6], ochre);
       f.block([x, y + a * 10.5, z], [w + 3, 3.3, d + 4], iron);
       for (let i = 0; i < w - 4; i += 9)
-        f.block([x - w / 2 + i + 4, y, z + (a * d) / 2], [1.4, 16, 3.1], ash);
+        f.block([x - w / 2 + i + 4, y, z + (a * d) / 2], [1.4, 16.4, 3.1], ash);
       for (let i = 0; i < d - 4; i += 7)
-        f.block([x + (a * w) / 2, y, z - d / 2 + i + 4], [3.1, 16, 1.3], ash);
+        f.block([x + (a * w) / 2, y, z - d / 2 + i + 4], [3.1, 16.4, 1.3], ash);
     }
   }
   f.beam([238, 548, -129], [183, 514, -160], 7, 8, iron);
@@ -126,7 +126,7 @@ function transfer(f: Frame) {
     }
     for (let i = 0; i <= 4; i++) f.block([u, 650, -186 + i * 93], [14, 20, 18], slate);
   }
-  f.block([50, 665, -7], [46, 9, 435], ash);
+  f.block([50, 665, -7], [47.3, 9, 435], ash);
   for (const side of sides) {
     f.pipe(
       [
@@ -139,7 +139,7 @@ function transfer(f: Frame) {
       jade,
       12,
     );
-    f.block([57, 705, 255 + side * 46], [322, 27, 9], iron);
+    f.block([57, 705, 255 + side * 46], [322, 27.6, 9], iron);
     for (let i = 0; i < 11; i++) f.block([-94 + 30 * i, 705, 255 + side * 51], [6, 24, 5], ochre);
   }
   for (let i = 0; i < 10; i++) {

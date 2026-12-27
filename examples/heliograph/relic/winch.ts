@@ -50,7 +50,7 @@ function wheel(fine: boolean) {
   const f = new Frame();
   f.hoop(71, 11, 0, 14, iron, rim);
   for (const d of sides) {
-    f.hoop(72, 12, d * 8, 3.8, ore, rim);
+    f.hoop(72, 11.5, d * 8, 3.8, ore, rim);
     f.hoop(70, 4, d * 9, 3, jade, rim);
     f.hoop(81, 3, d * 9, 3.5, rust, rim);
   }

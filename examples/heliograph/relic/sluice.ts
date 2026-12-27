@@ -43,7 +43,7 @@ export function race(add: Build) {
 
 function carriage() {
   const f = new Frame();
-  f.block([0, 124, 77], [44, 127, 30], cement);
+  f.block([0, 124, 77], [44.67, 127.6, 30.8], cement);
   for (const side of sides) {
     const x = side * 15;
     f.block([x, 95, 62], [6.26, 197, 8], jade);
@@ -77,7 +77,7 @@ function carriage() {
   }
   f.block([0, 28, 57], [7.11, 54, 8.84], sea);
   for (let i = 0; i < 10; i++) {
-    f.block([i % 2 ? 0.91 : 0, 7 + i * 4.42, 51.9], [i % 2 ? 3.78 : 6, 0.99, 0.53], bone);
+    f.block([i % 2 ? 0.91 : 0, 7 + i * 4.42, 51.9], [i % 2 ? 3.78 : 6, 0.99, 0.67], bone);
   }
   return f.finish();
 }
@@ -109,7 +109,7 @@ function vault(f: Frame) {
   for (const d of sides) {
     f.block([64, 137, 73 + d * 43], [301, 6.26, 18], sea);
     f.block([63, 135, 73 + d * 28], [311, 3.26, 5.67], iron);
-    f.drum([65, 134, 73 + d * 34], 3.74, 303, ash, 3.74, 10, across);
+    f.drum([65, 134, 73 + d * 34], 3.74, 302.6, ash, 3.74, 10, across);
     f.drum([65, 139, 73 + d * 7.36], 2.96, 308, jade, 2.96, 10, across);
     for (let i = 0; i < 7; i++) {
       const x = -77 + i * 45;
@@ -146,7 +146,7 @@ function cradle(f: Frame) {
     f.block([65, 204, v], [278, 7.61, 6.92], jade);
     f.block([65, 210, v], [279, 4.17, 3.19], ochre);
     f.block([65, 198, v + d * 9], [284, 8.77, 13.95], slate);
-    f.block([65, 204, v + d * 9], [284, 5.23, 12.5], sea);
+    f.block([65, 204, v + d * 9], [285, 5.23, 12.5], sea);
     for (let j = 0; j < 22; j++) {
       const x = -64 + j * 12;
       f.block([x, 207, v], [3.77, 11.35, 9.1], ash);

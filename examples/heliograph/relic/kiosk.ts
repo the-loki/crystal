@@ -25,7 +25,13 @@ function icon(f: Frame, x: number, style: number) {
     z = 4.27;
   const bulb = style === 0 ? melt : amber;
   const pen = (a: number, b: number, c: number, d: number, col: Color = bulb) => {
-    f.beam([x, y + a, z + b], [x, y + c, z + d], 0.159, 0.151, col);
+    f.beam(
+      [x, y + a, z + b],
+      [x, y + c, z + d],
+      col === bone ? 0.19 : 0.159,
+      col === bone ? 0.18 : 0.151,
+      col,
+    );
   };
   if (style === 0) {
     const loop: Vec3[] = [[x, y + 0.87, z]];

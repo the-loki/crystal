@@ -139,7 +139,7 @@ function boarding(f: Frame, p: Wreck) {
       const A: Vec3 = [a, y0, w0 * d],
         B: Vec3 = [b, y1, w1 * d];
       f.beam(A, B, 2.51, 4.37, ore);
-      f.beam([a, y0 + 2, w0 * d], [b, y1 + 2, w1 * d], 2.7, 1.38, bone);
+      f.beam([a + 0.1, y0 + 2, w0 * d], [b - 0.1, y1 + 2, w1 * d], 2.7, 1.38, bone);
     }
   }
 }

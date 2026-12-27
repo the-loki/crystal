@@ -31,7 +31,7 @@ export function quayHulls(hulls: Collider[]) {
 
 function piling(f: Frame, d: number) {
   const z = (v: number) => 73 + d * v;
-  f.block([61, 12, z(57.5)], [417, 43, 17.6], cement);
+  f.block([61, 10, z(57.5)], [417, 39, 17.6], cement);
   f.block([61, 31, z(56)], [419, 5, 22], bone);
   f.block([61, 33.45, z(56.3)], [417, 1.17, 22.1], slate);
   f.block([61, 31.56, z(45.02)], [420, 0.69, 0.77], ore);

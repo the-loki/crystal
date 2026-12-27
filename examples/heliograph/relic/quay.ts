@@ -62,13 +62,14 @@ export function unloaderHulls(hulls: Collider[]) {
 function boom(f: Frame) {
   for (const s of sides) {
     const x = 1196 + 17 * s;
-    f.block([x, 157, 271], [6.4, 5.76, 318], ochre);
+    f.block([x, 157, 271], [7.08, 5.76, 318], ochre);
     f.block([x, 181, 268], [4.8, 4.7, 310], bone);
     for (let i = 0; i < 21; i++) {
       const z = 116 + i * 14.5;
+      const rib = x + s * (i % 2 ? 1.1 : 1.53);
       f.beam(
-        [x + s * 1.3, i % 2 ? 158 : 181, z],
-        [x + s * 1.3, i % 2 ? 181 : 158, z + 14.5],
+        [rib, i % 2 ? 158 : 181, z],
+        [rib, i % 2 ? 181 : 158, z + 14.5],
         3.8,
         3.6,
         i % 3 ? rust : ochre,
@@ -101,13 +102,13 @@ function boom(f: Frame) {
   f.block([1198, 238, 277], [40, 4.53, 32], ochre);
   f.block([1198, 241, 277], [8, 4, 14], amber);
   f.block([1198, 194, 362], [51, 6.2, 58], jade);
-  f.block([1198, 197, 357], [51, 2.72, 49], ochre);
+  f.block([1198, 197, 357], [52.12, 2.72, 49], ochre);
 }
 
 function trolley(f: Frame) {
   f.block([1200, 149, 218], [43.44, 14, 21], jade);
   f.block([1200, 143, 218], [45.62, 6, 23], iron);
-  f.block([1213, 139, 218], [13.7, 10, 23], bone);
+  f.block([1213, 139, 218], [13.7, 10, 24.1], bone);
   f.block([1213, 138, 218], [14.56, 5, 24], sea);
 }
 function grab(yard: Yard) {
