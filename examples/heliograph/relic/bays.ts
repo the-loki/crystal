@@ -1,4 +1,4 @@
-import { type Color, transform } from "@crystal/geometry";
+import { type Color, surface, transform } from "@crystal/geometry";
 import type { HeightAt } from "../flight/terrain.ts";
 import { blocks, pitch } from "./plots.ts";
 import {
@@ -67,7 +67,22 @@ function fins(f: Frame, { u, v, w, d, style, base, top, n }: Lot) {
   }
 }
 
-export function porches(yard: Yard) {
+function distantPorch(enclosed: boolean) {
+  const f = new Frame();
+  // Only the projecting sill, fascia and sloping top read across the valley.
+  f.add(surface(1, 1, (u, v) => [10.72 * u - 5.36, 0.29 + 1.16 * v, 3.97], enclosed ? sea : rust));
+  f.add(surface(1, 1, (u, v) => [10.72 * u - 5.36, 0.12, 4.02 * v], bone));
+  if (enclosed) {
+    f.add(surface(1, 1, (u, v) => [10.9 * u - 5.45, 3.96 + v * 0.37, 4.31 * (1 - v)], iron));
+    f.add(surface(1, 1, (u, v) => [0.65 + 4.47 * u, 1.42 + v * 2.32, 3.94], bone));
+  } else {
+    f.add(surface(1, 1, (u, v) => [5.85 * u - 5.34, 3.39 + v * 1.12, 4.39 * (1 - v)], rust));
+    f.add(surface(1, 1, (u, v) => [4.83 * u + 0.41, 3.38 + v * 1.03, 3.9 * (1 - v)], chalk));
+  }
+  return f.finish();
+}
+
+export function porches(yard: Yard, fine = true) {
   const open: Float32Array[] = [],
     blind: Float32Array[] = [];
   for (const { u, v, d, w, n, style, base } of blocks(yard.heightAt)) {
@@ -88,8 +103,10 @@ export function porches(yard: Yard) {
       (key % 7 < 3 ? blind : open).push(m);
     }
   }
-  yard.add(loggia(true), blind, 2111);
-  yard.add(loggia(false), open, 2111);
+  const mesh = fine ? loggia : distantPorch;
+  const variant = fine ? 2111 : 2113;
+  yard.add(mesh(true), blind, variant);
+  yard.add(mesh(false), open, variant);
 }
 
 export function supports(f: Frame, lot: Lot, heightAt: HeightAt) {

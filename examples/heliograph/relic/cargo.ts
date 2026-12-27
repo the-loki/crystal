@@ -55,9 +55,10 @@ const pallets = [
   [1035, 64, 271, 2],
   [1100, 64, 271, 2],
 ];
-function container() {
+function container(fine: boolean) {
   const f = new Frame();
-  f.block([0, 0, 0], [22.2, 6.51, 10.51], [0.73, 0.76, 0.81, 0.7]);
+  f.block([0, 0, 0], fine ? [22.2, 6.51, 10.51] : [22.72, 6.69, 10.7], [0.73, 0.76, 0.81, 0.7]);
+  if (!fine) return f.finish();
   for (const d of sides) {
     f.block([0, 3.02, d * 5.16], [22.61, 0.66, 0.65], bone);
     f.block([0, -3.1, d * 5.16], [22.61, 0.61, 0.63], ash);
@@ -123,18 +124,18 @@ function fracture(p: (typeof wrecks)[number]) {
   }
   return f.finish();
 }
-export function cargo(yard: Yard) {
+export function cargo(yard: Yard, fine = true) {
   const items = [];
   for (const [j, p] of wrecks.entries()) {
     const matrix = keel(p);
-    yard.add(fracture(p), [matrix]);
+    if (fine) yard.add(fracture(p), [matrix]);
     for (const [x, z, n] of manifests[j])
       for (let i = 0; i < n; i++)
         items.push(multiply(matrix, transform([x, -16.5 + (i + 0.5) * pitch, z])));
   }
   for (const [x, y, z, n] of pallets)
     for (let i = 0; i < n; i++) items.push(model(x, y + (i + 0.5) * pitch, z));
-  const row = yard.add(container(), items);
+  const row = yard.add(container(fine), items);
   for (const [i, item] of row.instances.entries())
     item.tint = stains[(i * 7 + Math.floor(i / 3)) % 5];
 }

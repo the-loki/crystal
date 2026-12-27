@@ -14,7 +14,7 @@ import { hall } from "./hall.ts";
 import { fixture, localLights } from "./lamps.ts";
 import { ledger } from "./ledger.ts";
 import { braces, skyline } from "./lift.ts";
-import { market } from "./market.ts";
+import { awnings, market } from "./market.ts";
 import { promenade } from "./promenade.ts";
 import { pressure } from "./pump.ts";
 import { unloader } from "./quay.ts";
@@ -65,8 +65,16 @@ function load(renderer: Factory, heightAt: HeightAt, make: (yard: Yard) => void)
   });
 }
 const center = world(0, 420, 0);
-function layer(range: number, make: (yard: Yard) => void) {
-  return { range, make, resident: undefined as Optional<ReturnType<typeof load>> };
+const dock = world(1195, 85, 242);
+const street = world(746, 268, -182);
+const upper = world(816, 348, -414);
+const windlass = world(65, 740, 0);
+const wheelDetail = 1950;
+const freightDetail = 1370;
+const marketDetail = 1580;
+const balconyDetail = 1150;
+function layer(range: number, make: (yard: Yard) => void, origin = center, near = 0) {
+  return { range, make, origin, near, resident: undefined as Optional<ReturnType<typeof load>> };
 }
 
 export function createRelic(renderer: Factory, heightAt: HeightAt) {
@@ -75,24 +83,28 @@ export function createRelic(renderer: Factory, heightAt: HeightAt) {
     layer(11400, quench),
     layer(7590, pressure),
     layer(5540, draft),
-    layer(3780, transit),
-    layer(3130, market),
-    layer(4830, promenade),
-    layer(5720, carrier),
-    layer(6590, unloader),
+    layer(3050, transit, upper),
+    layer(3130, awnings, street, marketDetail),
+    layer(marketDetail, market, street),
+    layer(3360, promenade, street),
+    layer(4530, carrier, dock),
+    layer(5390, unloader, dock),
     layer(8130, rupture),
     layer(5730, collapse),
-    layer(3630, quayside),
-    layer(5130, rigging),
-    layer(3840, cargo),
+    layer(2700, quayside, dock),
+    layer(3840, rigging, dock),
+    layer(3130, (yard) => cargo(yard, false), dock, freightDetail),
+    layer(freightDetail, cargo, dock),
     layer(6950, ledger),
     layer(4130, sluice),
     layer(3800, hall),
     layer(6180, braces),
-    layer(7900, gear),
+    layer(7900, (yard) => gear(yard, false), windlass, wheelDetail),
+    layer(wheelDetail, gear, windlass),
     layer(5610, headworks),
     layer(4030, terraces),
-    layer(1810, porches),
+    layer(2220, (yard) => porches(yard, false), upper, balconyDetail),
+    layer(balconyDetail, porches, upper),
   ];
   const rows: Row[] = [];
   const lamps = localLights();
@@ -120,17 +132,21 @@ export function createRelic(renderer: Factory, heightAt: HeightAt) {
       !(active >= 0 && active <= 1 && darkness >= 0 && darkness <= 1)
     )
       throw RangeError("Invalid relic view");
-    const range = Math.hypot(eye[0] - center[0], eye[1] - center[1], eye[2] - center[2]);
     rows.length = 0;
     lamps.clear();
     try {
       for (const level of levels) {
-        if (range < level.range) {
+        const [x, y, z] = level.origin;
+        const distance = (eye[0] - x) ** 2 + (eye[1] - y) ** 2 + (eye[2] - z) ** 2;
+        if (distance < level.range ** 2 && distance >= level.near ** 2) {
           level.resident ??= load(renderer, heightAt, level.make);
           for (const tick of level.resident.ticks) tick(time, active, craft, darkness);
           lamps.collect(level.resident.fixtures, eye);
           rows.push(...level.resident.rows);
-        } else if (level.resident && range > level.range + 480) {
+        } else if (
+          level.resident &&
+          (distance > (level.range + 480) ** 2 || distance < Math.max(0, level.near - 480) ** 2)
+        ) {
           level.resident.destroy();
           level.resident = undefined;
         }

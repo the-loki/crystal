@@ -148,7 +148,7 @@ function counter(style: number) {
   return f.finish();
 }
 
-function lanterns(yard: Yard, f: Frame) {
+function lanterns(yard: Yard, f: Frame, fine: boolean) {
   const lantern = new Frame();
   for (const [i, sheet] of sheets.entries()) {
     const [x, w] = sheet;
@@ -167,9 +167,11 @@ function lanterns(yard: Yard, f: Frame) {
     for (let i = 0; i < n; i++) {
       const [u, h, z] = line((i + 0.5) / n);
       f.block([u, h - 0.41, z], [0.113, 0.97, 0.125], ash);
-      f.drum([u, h - 0.73, z], 0.54, 0.18, ore, 0.28, 7);
       lantern.drum([u, h - 1.23, z], 0.32, 0.97, glow, 0.49, 7);
-      f.drum([u, h - 1.79, z], 0.31, 0.22, iron, 0.38, 7);
+      if (fine) {
+        f.drum([u, h - 0.73, z], 0.54, 0.18, ore, 0.28, 7);
+        f.drum([u, h - 1.79, z], 0.31, 0.22, iron, 0.38, 7);
+      }
     }
     yard.lamp([x + w * 0.5, y - 2.13, -166.76], i % 4 === 3 ? ice : i % 3 === 2 ? pearl : warm, 34);
   }
@@ -184,10 +186,24 @@ function lanterns(yard: Yard, f: Frame) {
   });
 }
 
+export function awnings(yard: Yard) {
+  const f = new Frame();
+  for (const sheet of sheets) {
+    f.add(surface(6, 5, (u, v) => point(sheet, u, v), sheet[4]));
+    for (const i of [0, 1])
+      for (const j of [0, 1]) {
+        const [x, h, z] = point(sheet, i, j);
+        f.block([x, (h + 253) * 0.5, z], [0.671, h - 250, 0.671], ash);
+      }
+  }
+  lanterns(yard, f, false);
+  yard.add(f.finish(), undefined, 2112);
+}
+
 export function market(yard: Yard) {
   const f = new Frame();
   for (const sheet of sheets) pavilion(f, sheet);
-  lanterns(yard, f);
+  lanterns(yard, f, true);
   yard.add(f.finish(), undefined, 2112);
   for (let i = 0; i < 3; i++) {
     const poses = stalls.filter((_, j) => j % 3 === i).map((x) => model(x, 252, -182));
