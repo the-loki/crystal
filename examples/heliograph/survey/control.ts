@@ -86,6 +86,16 @@ function animate(s: Mission, input: SurveyInput) {
   }
 }
 
+function interruptPass(s: Mission) {
+  if (s.phase === "roam") {
+    s.journal.stage = "departure";
+    resetPass(s.journal);
+  }
+  s.axes = rest();
+  s.locked = false;
+  s.scanning = false;
+}
+
 function command(
   step: Step<SurveyInput>,
   s: Mission,
@@ -170,14 +180,10 @@ function command(
         if (s.phase === "roam") {
           p.reset = true;
           delete p.warp;
-          s.journal.stage = "departure";
-          resetPass(s.journal);
         } else p.warp = checkpoint(safety, s);
         s.director = s.phase === "flight";
-        s.axes = rest();
+        interruptPass(s);
         s.recoveries++;
-        s.locked = false;
-        s.scanning = false;
         step.events.emit(surveyEvent, { type: "recover", leg: s.leg, point: at });
       }
       break;
@@ -188,8 +194,7 @@ function command(
       s.practice = true;
       s.age = 0;
       s.director = false;
-      s.locked = false;
-      s.axes = rest();
+      interruptPass(s);
       break;
     default:
       animate(s, input);

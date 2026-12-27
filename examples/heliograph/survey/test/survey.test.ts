@@ -429,6 +429,9 @@ test("Tour cameras only move the observer and cut temporal history on camera cha
   game.send({ type: "lastView" });
   await game.step();
   assert.equal(s.tour?.id, "harbour");
+  game.send({ type: "hud" });
+  await game.step();
+  assert.equal(s.hud, false);
   game.send({ type: "view", id: "freight", progress: 1, playing: true });
   await game.step();
   assert.equal(s.tour?.id, "freight");
@@ -436,6 +439,7 @@ test("Tour cameras only move the observer and cut temporal history on camera cha
   await game.step();
   assert.equal(s.cut, cut + 1);
   assert.notEqual(s.tour?.id, "freight");
+  assert.equal(s.hud, false);
   assert.ok(!s.practice && !s.distance && !s.scanning);
   const b = position();
   assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 1);
@@ -446,7 +450,7 @@ test("Tour cameras only move the observer and cut temporal history on camera cha
   assert.equal(s.tour?.id, "scree");
   game.send({ type: "map" });
   await game.step();
-  assert.ok(s.map && !s.scope && !s.tour);
+  assert.ok(s.hud && s.map && !s.scope && !s.tour);
   game.send({ type: "tour" });
   game.send({ type: "launch" });
   await game.step(3);
@@ -513,4 +517,20 @@ test("Recovery leaves the lake approach and suppresses unrelated boost cues unti
   game.send({ type: "guide" });
   await game.step(1900);
   assert.equal(progress(game.world, heightAt).field?.cue, "boost");
+});
+
+test("A debug jump cannot keep the scanner, prior exposure or a remote go signal", async (t) => {
+  const { game, s } = await launch(t);
+  game.send({ type: "track", site: "prism" });
+  await game.step(5600);
+  assert.ok(s.locked);
+  game.send({ type: "scan", down: true });
+  await game.step(10);
+  assert.ok(s.scanning && s.journal.progress > 0);
+  game.send({ type: "jump", warp: { position: [2164.5, 523.58, 8409.16], heading: 0.7025 } });
+  await game.step(2);
+  const snapshot = progress(game.world, heightAt);
+  assert.ok(s.practice && !s.scanning && !s.locked && !snapshot.field);
+  assert.equal(s.journal.progress, 0);
+  assert.deepEqual(snapshot.waypoint?.position, contracts[7].approach);
 });

@@ -253,7 +253,7 @@ async function play(name, { write, read, debug }) {
     assert.equal((await read("survey.chart")).length, 6);
     assert.equal((await read("survey.trials")).length, 8);
     const views = await read("survey.views");
-    assert.equal(views.length, 19);
+    assert.equal(views.length, 22);
     const lens = await read("survey.views", { id: "scree", progress: 0.5 });
     assert.equal(lens.frame, lens.frames / 2);
     assert.ok((await read("survey.ui")).sprites > 0);

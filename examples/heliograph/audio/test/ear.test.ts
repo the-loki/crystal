@@ -31,6 +31,7 @@ test("Every tour listens from the sampled eye, including a running train under a
     assert.equal(sample.hush, v.id === "umbra" ? 1 : 0);
     const speed = Math.hypot(...sample.velocity);
     if (v.id === "freight") assert.ok(speed > 34 && speed < 38);
+    else if (v.id === "migration") assert.ok(speed > 11 && speed < 21);
     else assert.equal(speed, 0);
     s.tour.lighting = false;
     const manual = ear(s, f, stand, 8400, 1 / 60, 3);

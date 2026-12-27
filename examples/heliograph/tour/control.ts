@@ -15,6 +15,7 @@ export interface Tour {
 
 function open(s: Mission, id: Spot, progress = 0, playing = true) {
   const { frames } = viewOf(id);
+  if (!s.tour) s.hud = true;
   s.tour = {
     id,
     frame: Math.round(frames * progress),
@@ -22,7 +23,6 @@ function open(s: Mission, id: Spot, progress = 0, playing = true) {
     lighting: s.tour?.lighting ?? true,
   };
   s.map = false;
-  s.hud = true;
   s.cut++;
 }
 
