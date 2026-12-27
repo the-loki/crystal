@@ -15,7 +15,7 @@ import { createRidge, ridgeColliders, ridgeSurfaceWGSL } from "./ridge/index.ts"
 import { createSolar, solarColliders, solarSurfaceWGSL } from "./solar/index.ts";
 import type { itinerary } from "./survey/route.ts";
 import { allowsRock } from "./terrain/rocks.ts";
-import { sandstoneHulls } from "./terrain/sandstone.ts";
+import { sandstoneHulls, shoals } from "./terrain/sandstone.ts";
 import { createTraffic, trafficColliders, trafficSurfaceWGSL } from "./traffic/index.ts";
 export const stationMaterials = [
   quarrySurfaceWGSL,
@@ -63,7 +63,7 @@ interface Activity {
 export function createStations(renderer: Renderer, wetland: Wetland, memory: Memory) {
   const { terrain: heightAt } = wetland;
   return ResourceScope.build((scope) => {
-    const lagoon = scope.own(createLagoon(renderer, heightAt));
+    const lagoon = scope.own(createLagoon(renderer, shoals(heightAt)));
     const solar = scope.own(createSolar(renderer, heightAt));
     const quarry = scope.own(createQuarry(renderer, heightAt));
     const port = scope.own(createPort(renderer, heightAt));

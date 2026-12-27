@@ -1,8 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { stationHulls } from "../stations.ts";
-import { arch, formations, sandstoneHulls } from "../terrain/sandstone.ts";
+import { arch, formations, sandstoneHulls, shoals } from "../terrain/sandstone.ts";
 import { heightAt } from "../traffic/test/field.ts";
+
+test("shoals surround the stone feet and preserve the channel and distant elevations", () => {
+  const wet = shoals(heightAt);
+  for (const u of [-214, 206]) {
+    const [x, , z] = arch(u, 0, 0);
+    assert.ok(wet(x, z) > -1 && wet(x, z) < 0);
+  }
+  for (const [x, , z] of [arch(0, 0, 0), [4500, 0, 2800], [2048, 0, 8480], [-4200, 0, 5018]])
+    assert.equal(wet(x, z), heightAt(x, z));
+});
 
 test("the rock arch leaves a flyable passage between two solid shores", () => {
   const hulls = sandstoneHulls(heightAt);

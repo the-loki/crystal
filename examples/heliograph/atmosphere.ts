@@ -42,9 +42,9 @@ export const haze = {
 } satisfies ViewFrame["fog"];
 
 export const post = {
-  bloom: 0.05,
+  bloom: 0.046,
   threshold: 1.2,
-  exposure: 0.96,
-  contrast: 1.028,
+  exposure: 0.867,
+  contrast: 1.066,
   saturation: 1.01,
 };

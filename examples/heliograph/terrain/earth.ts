@@ -48,7 +48,7 @@ fn earth(s:Surface,w:vec3f,dx:vec3f,dy:vec3f)->Surface{
  let grit=erosion(q,dx.xz,dy.xz,66.);
  let chip=low.b*.44+high.b*.38+grit.b*.22;
  let stratum=w.y+4.*veins+67.*deposits+chip*.9;
- let seam=sin(stratum*.063)+.68*sin(stratum*.197)+.48*sin(stratum*.68);
+ let seam=sin(stratum*.063)+.68*sin(stratum*.197)+.48*sin(stratum*.68)*(1.-smoothstep(1.,4.2,footprint));
  let pale=smoothstep(.31,.764,aridity*.62+.33*veins+seam*.119+.16*chip);
  let red=vec3f(.283,.102,.051);
  let buff=vec3f(.53,.376,.256);
@@ -70,6 +70,14 @@ fn earth(s:Surface,w:vec3f,dx:vec3f,dy:vec3f)->Surface{
  var color=mix(valley,stone,cliff);
  let shale=smoothstep(.12,.93,veins+chip*.19+.11*seam)*smoothstep(.3,.85,mask.b*1.1+cliff*.7);
  color=mix(color,vec3f(.093,.071,.062),shale*.78);
+ // Bands are broken by gullies and disappear under the pale alluvium.
+ let gully=smoothstep(.13,.84,mask.a+.42*chip-.2*deposits);
+ let stain=worldNoise(q*.0024+vec2f(deposits,veins)*.41);
+ let scarp=smoothstep(21.,157.,w.y)*(1.-smoothstep(900.,1660.,w.y))*(1.-dunes)*(1.-pit);
+ let ledge=smoothstep(.56,1.45,seam+gully*.48);
+ let exposedRock=mix(vec3f(.183,.057,.032),vec3f(.591,.324,.164),.69*stain+.27*ledge);
+ color=mix(color,exposedRock,scarp*(.27+.38*cliff+.13*stain));
+ color*=1.+scarp*(.47*(gully-.55)+.26*(stain-.52)-.14*ledge);
  color=mix(color,chalk,salt);
  let fade=apron*(1.-.76*dunes)*(1.-salt*.55);
  color*=(1.+.56*chip*fade);
@@ -183,13 +191,15 @@ if(materialVariant()==1103u){
  let rock=mix(faceZ.reflectance,faceX.reflectance,mixX);
  let scale=clamp(dot(rock,vec3f(2.2,4.93,2.2)),.25,1.65);
  let relief=mix(vec3f(faceZ.slope,0.),vec3f(0.,faceX.slope.yx),mixX);
- let brine=(1.-smoothstep(1.,8.,tide))*(1.-smoothstep(2.,10.,w.y));
+ let brine=(1.-smoothstep(1.,10.,tide))*(1.-smoothstep(2.,10.,w.y));
  let salt=1.-smoothstep(.5,3.,abs(w.y+.88*b-2.8));
  s.albedo=mix(bed,vec3f(.752,.625,.507),.68*salt)*(.67+.19*wear+.17*a+.32*b);
  s.albedo*=mix(1.,scale,.7)*(1.-.26*crack*fine)*(1.-.53*brine)*(.58+.5*drips+.25*stain);
  let normal=s.normal;
  s.normal=unit(normal+.66*(relief-normal*dot(normal,relief)));
- s.occlusion=.65+.35*smoothstep(-1.,.38,normal.y);
+ let crevice=pow(1.-smoothstep(-.25,.84,normal.y),2.);
+ s.occlusion=1.-.36*crevice;
+ s.albedo*=1.-.23*crevice-.14*crack*fine;
  s.metallic=0.;
  s.roughness=.89-.52*brine;
  return s;

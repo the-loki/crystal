@@ -127,15 +127,15 @@ async function setup(
         },
       }),
       grade: {
-        kelvin: 6660,
-        shadows: [-0.045, 0.065, 0.139],
+        kelvin: 6890,
+        shadows: [-0.094, 0.083, 0.168],
         highlights: [0.023, 0.008, -0.026],
-        saturation: 0.978,
+        saturation: 1.041,
         toe: 0.484,
-        shoulder: 0.613,
-        bleach: 0.491,
-        vignette: 0.122,
-        grain: 0.007,
+        shoulder: 0.699,
+        bleach: 0.277,
+        vignette: 0.147,
+        grain: 0.003,
       },
       cloudShadows: (sky) =>
         new CloudShadows(device, sky, {
@@ -152,6 +152,13 @@ async function setup(
       surfaceWGSL: materials,
     }),
   );
+  stage.reflections.configure({
+    steps: 100,
+    strength: 0.86,
+    thickness: 1.25,
+    distance: 2750,
+    maxRoughness: 0.462,
+  });
   const { renderer } = stage.view;
   const clouds = scope.own(
     new AerialClouds(device, stage.sky, { memory, mode: "full", steps: 56 }),

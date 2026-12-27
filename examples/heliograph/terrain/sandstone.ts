@@ -66,6 +66,46 @@ for (const [x, z, y, w, d] of [
   stacks.push([a, b, y, w, d, heading]);
 }
 
+// A submerged talus shelf bends the breakers around the fins. Limit the
+// search to the current water column and keep dry land and open channels.
+export function shoals(heightAt: HeightAt): HeightAt {
+  const banks = stacks.map(([x, z, , w, d, yaw]) => ({
+    x,
+    z,
+    w,
+    d,
+    cos: Math.cos(yaw),
+    sin: Math.sin(yaw),
+    reach: Math.max(w, d) * 1.83 + 59,
+  }));
+  let column = NaN;
+  let near: typeof banks = [];
+  return (x, z) => {
+    let h = heightAt(x, z);
+    if (h >= 0) return h;
+    if (column !== x) {
+      column = x;
+      near = banks.filter((b) => Math.abs(x - b.x) < b.reach);
+    }
+    for (const b of near) {
+      if (Math.abs(z - b.z) >= b.reach) continue;
+      const u = (b.cos * (x - b.x) - b.sin * (z - b.z)) / b.w;
+      const v = (b.sin * (x - b.x) + b.cos * (z - b.z)) / b.d;
+      const r = Math.hypot(u, v);
+      const slope = Math.max(0, (r - 1.03) * Math.min(b.w, b.d));
+      const edge = 0.18 + 0.014 * slope + 0.00163 * slope * slope;
+      const fade = smoothRise((r - 1.33) / (0.5 + 59 / Math.max(b.w, b.d)));
+      if (h < -edge) h += (1 - fade) * (-edge - h);
+    }
+    return h;
+  };
+}
+
+function smoothRise(x: number) {
+  const t = Math.min(1, Math.max(0, x));
+  return t * t * (3 - 2 * t);
+}
+
 function foot(height: HeightAt, x: number, z: number, w: number, d: number) {
   const base = height(x, z);
   const bottom = Math.min(

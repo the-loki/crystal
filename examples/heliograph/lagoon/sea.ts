@@ -39,8 +39,13 @@ const swell = /* wgsl */ `
     slope*=.59+.74*gust;
   }
   if(strength>0.){
-    let breeze=vec2f(.95578,.294086)*strength;
-    let waves=waterWaves(w,worldDx.xz,worldDy.xz,time,breeze);
+    // Broad shifts in wind direction break up coherent crests across the
+    // whole lake without injecting per-frame noise into the reflection.
+    let eddy=worldNoise(wind*vec2f(.005,.008)-time*vec2f(.018,.007));
+    let zone=worldNoise(scud*.017-time*.047);
+    let breeze=vec2f(.95578,.294086)*strength*(.67+.55*eddy+.15*zone);
+    let packet=w+vec2f(eddy+zone*.26,zone+eddy*.4)*12.;
+    let waves=waterWaves(packet,worldDx.xz,worldDy.xz,time,breeze);
     let drift=worldNoise(w*.23+vec2f(.074,-.048)*time);
     let shelfOffset=smoothstep(.037,.56,length(f.uv))*(drift-.5)*1.06;
     let tide=waterDepth+.51*waves.z+.16*(drift-.5);
@@ -48,7 +53,7 @@ const swell = /* wgsl */ `
     slope=mix(slope,-waves.xy-surf.xy,windMix);
     swellHeight=(waves.z+surf.z+shelfOffset)*windMix;
     seaFoam=surf.w;
-    surfaceWidth=waves.w;
+    surfaceWidth=waves.w+.041*smoothstep(.55,4.5,pixel);
   }
 `;
 
@@ -114,7 +119,7 @@ const optics = /* wgsl */ `
     let caustic=pow(max(0.,1.-abs(light)),6.)*(1.-smoothstep(.36,1.,pixel));
     let chalk=mix(vec3f(.56,.68,.54),vec3f(.88,.82,.63),channel)*(.79+.24*stones+.31*caustic);
     let transmission=exp(-path*vec3f(.56,.215,.18));
-    let basin=mix(vec3f(.005,.075,.102),vec3f(.022,.31,.318),saturate(channel*.44+.83-.043*depth));
+    let basin=mix(vec3f(.005,.058,.102),vec3f(.022,.31,.318),saturate(channel*.44+.83-.043*depth));
     let sprayLine=1.-smoothstep(.16,.82,abs(depth+.13*light+.37*ripple));
     foam=saturate(wash+swash*(.56+1.08*stones)+sprayLine*(.26+.84*stones));
     color=mix(basin,chalk,transmission);
@@ -149,8 +154,8 @@ const brine = /* wgsl */ `
     let bar=worldNoise(w*.0027);
     let gulf=worldNoise(w*.0087+bar*.68);
     let terrace=worldNoise(w*.037+gulf);
-    let shelf=1.-smoothstep(4.,22.,depth+7.4*(bar-.5)+3.9*(gulf-.5));
-    let water=mix(vec3f(.004,.059,.122),vec3f(.012,.29,.299),shelf);
+    let shelf=1.-smoothstep(1.,17.,depth+9.4*(bar-.5)+4.4*(gulf-.5)+1.7*(terrace-.5));
+    let water=mix(vec3f(.003,.026,.061),vec3f(.005,.207,.216),shelf);
     // The sediment plume follows the lower canyon and widens into the salt pan.
     let head=max(0.,w.x);
     let bank=w.y-4760.-.177*max(0.,w.x+760.)-.331*head;
