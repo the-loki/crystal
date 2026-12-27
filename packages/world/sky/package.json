@@ -46,7 +46,6 @@
   "devDependencies": {
     "@crystal/agent": "workspace:*",
     "@crystal/fog": "workspace:*",
-    "@crystal/post": "workspace:*",
     "@crystal/view": "workspace:*",
     "@crystal/geometry": "workspace:*"
   },

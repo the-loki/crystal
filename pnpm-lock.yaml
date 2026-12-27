@@ -1137,9 +1137,6 @@ importers:
       '@crystal/geometry':
         specifier: workspace:*
         version: link:../../content/geometry
-      '@crystal/post':
-        specifier: workspace:*
-        version: link:../../screen/post
       '@crystal/view':
         specifier: workspace:*
         version: link:../../render/view
