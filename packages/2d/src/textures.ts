@@ -31,7 +31,8 @@ export class SpriteTextures {
     try {
       vram = this.#memory?.reserve(label, { vram: bytes });
       source = new OffscreenCanvas(width, height);
-      const ctx = source.getContext("2d");
+      // Some accelerated canvas backends silently copy transparent pixels into WebGPU.
+      const ctx = source.getContext("2d", { willReadFrequently: true });
       if (!ctx) throw Error("Offscreen texture painting is unavailable");
       ctx.lineJoin = "round";
       ctx.lineCap = "round";

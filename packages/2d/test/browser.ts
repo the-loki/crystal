@@ -459,7 +459,9 @@ export async function checkPaintedTextures(device: GPUDevice) {
     if (memory.status().ram.pinned !== bytes)
       throw Error("Canvas memory was not reserved before painting");
     ctx.fillStyle = "red";
-    ctx.fillRect(0, 0, 32, 24);
+    ctx.fillRect(0, 0, 16, 24);
+    ctx.fillStyle = "#00ff0080";
+    ctx.fillRect(16, 0, 16, 24);
     draws++;
   }
   const failed = Error("Missing glyph");
@@ -483,7 +485,8 @@ export async function checkPaintedTextures(device: GPUDevice) {
     { texture: red, x: 0, y: 0, width: 64, height: 64 },
   ]);
   const pixel = await pixels(device, encoder, target);
-  pixel(1, 1, [255, 0, 0]);
+  pixel(1, 1, [255, 0, 0, 255]);
+  pixel(48, 16, [0, 128, 0, 128]);
   gallery.release(red);
   gallery.release(red);
   if (memory.status().vram.pending !== bytes) throw Error("Wrong texture retired");

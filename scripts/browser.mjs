@@ -19,7 +19,7 @@ export async function withBrowser(run, signal) {
   try {
     const context = await chromium.launchPersistentContext(dir, {
       executablePath: process.env.CHROMIUM_PATH ?? chromium.executablePath(),
-      headless: true,
+      headless: process.env.CHROMIUM_HEADED !== "1",
       // Let an interruptible caller finish cleanup before its process exits.
       ...(signal && {
         handleSIGINT: false,
