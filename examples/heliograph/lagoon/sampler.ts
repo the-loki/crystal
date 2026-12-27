@@ -113,7 +113,7 @@ function solarPanels(kit: Parts) {
     kit.block([x, 1.644, -1.14], [1.041, 0.051, 2.72], [0.025, 0.074, 0.112], "visor");
     for (let k = -4; k <= 4; k++)
       kit.block([x, 1.677, -1.14 + k * 0.27], [1.035, 0.018, 0.012], steel);
-    kit.block([x, 1.675, -1.14], [0.014, 0.014, 2.723], chalk);
+    kit.block([x, 1.678, -1.14], [0.014, 0.024, 2.723], chalk);
     for (let i = 0; i < 9; i++)
       kit.block([1.13 * side, 1.14, -1.1 + i * 0.077], [0.075, 0.21, 0.034], carbon);
   }
@@ -183,7 +183,7 @@ function deck(kit: Parts) {
     );
     kit.block([sign * 0.9, 1.394, -2.69], [0.16, 0.06, 0.049], sign === 1 ? ochre : cyan, "lamp");
     kit.block([sign * 0.57, 1.018, -3.43], [0.43, 0.083, 0.53], carbon);
-    kit.block([sign * 0.7, 0.902, 3.16], [0.28, 0.084, 0.68], carbon);
+    kit.block([sign * 0.7, 0.902, 3.09], [0.28, 0.084, 0.82], carbon);
     kit.line(
       [
         [sign * 0.7, 0.91, 3.1],
@@ -195,7 +195,7 @@ function deck(kit: Parts) {
       ivory,
     );
     for (let k = 0; k < 3; k++)
-      kit.block([sign * 0.7, 0.96, 2.73 + k * 0.062], [0.28, 0.035, 0.036], ochre);
+      kit.block([sign * 0.7, 0.96, 2.73 + k * 0.062], [0.228, 0.035, 0.036], ochre);
   }
   kit.drum([0, 0.98, 3.27], 0.24, 0.18, ivory, "enamel", 0.22, 16);
   kit.drum([0, 1.09, 3.27], 0.18, 0.09, glass, "visor", 0.18, 16);
