@@ -278,13 +278,14 @@ function bridgeCut(
   sample: HeightAt,
   emit: (row: District) => void,
 ) {
-  if (!missing.size) return;
+  if (!missing.size) return true;
   const { ram } = memory.status();
-  if (ram.limit - ram.used < seedBytes) return;
+  if (ram.limit - ram.used < seedBytes) return false;
   const lease = memory.reserve("Cut stone seeds", { ram: seedBytes });
   try {
     const page = new Float32Array(seedBytes / 4);
     for (const key of missing) emit({ key, stones: boulders(cells[key], sample, page) });
+    return true;
   } finally {
     lease.release();
   }
@@ -304,6 +305,7 @@ export function createScree(
   }
   const observer = world.create();
   let revision = 0;
+  let complete = true;
   const partition = new Partition<District>({
     cells,
     cellSize: edge,
@@ -337,7 +339,12 @@ export function createScree(
     current.each((_, row) => {
       if (missing.delete(row.key)) emit(row);
     });
-    bridgeCut(memory, missing, sample, emit);
+    // A stationary camera can lose or regain loose casters between ECS steps.
+    const ready = bridgeCut(memory, missing, sample, emit);
+    if (ready !== complete) {
+      complete = ready;
+      revision++;
+    }
     breakage(chips, eye, stoneHeight, large);
     return [nearest(cliffs, 128), nearest(large, 192), nearest(chips, 384)];
   }
