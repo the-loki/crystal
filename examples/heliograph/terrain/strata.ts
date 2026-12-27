@@ -56,12 +56,12 @@ export function fin(seed: number, small = false) {
       0.045 * smooth((h - 0.83) / 0.047);
     const cap = 1 - smooth((v - 0.864) / 0.136);
     const r = cap * (0.79 - 0.16 * h + talus + shelf + lobes + lip - 0.17 * crack);
-    const top = v - 0.079 * smooth((v - 0.87) / 0.13);
-    const y =
-      top - 0.051 * r * crack + 0.069 * cap * cos(a - seed) + 0.014 * cap * sin(9 * a + seed);
+    const top = (v - 0.079 * smooth((v - 0.87) / 0.13)) / 0.921;
+    const wear = -0.051 * r * crack + 0.069 * cap * cos(a - seed) + 0.014 * cap * sin(9 * a + seed);
+    const y = top + wear * Math.min(1, top * 5, (1 - top) * 8);
     return [
       square(cos(a)) * r + 0.107 * h * cos(seed),
-      y / 0.921,
+      y,
       -square(sin(a)) * r + 0.093 * h * sin(seed),
     ];
   }

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { transformPoint } from "@crystal/geometry";
 import { stationHulls } from "../stations.ts";
 import { arch, formations, sandstoneHulls, shoals } from "../terrain/sandstone.ts";
 import { heightAt } from "../traffic/test/field.ts";
@@ -34,6 +35,24 @@ test("the rock arch leaves a flyable passage between two solid shores", () => {
     for (let v = -330; v <= 330; v += 10)
       for (const y of [8, 65, 105]) assert.ok(!solid(u, y, v), `${u} ${y} ${v}`);
   assert.ok(solid(-208, 64, 0) && solid(208, 64, 0) && solid(0, 208, 0));
+});
+
+test("all open sandstone rims sit inside the terrain or below water", () => {
+  for (const { mesh, instances } of formations(heightAt)) {
+    const v = mesh.vertices;
+    // The lintel is seated inside the towers at both ends.
+    if (instances.length === 1) continue;
+    const columns = mesh.indices[2];
+    for (const { model } of instances) {
+      for (let i = 0; i < columns; i++) {
+        const offset = i * 12;
+        const [x, y, z] = transformPoint(model, [v[offset], v[offset + 1], v[offset + 2]]);
+        assert.ok(y < Math.max(0, heightAt(x, z)), `exposed foot at ${[x, y, z]}`);
+      }
+    }
+    for (let i = 1; i < v.length; i += 12)
+      assert.ok(v[i] <= 1.001, "summit exceeds its nominal height");
+  }
 });
 
 test("the striated fins share closed seams, unit normals and a bounded mesh budget", () => {

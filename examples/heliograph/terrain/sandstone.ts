@@ -106,16 +106,22 @@ function smoothRise(x: number) {
   return t * t * (3 - 2 * t);
 }
 
-function foot(height: HeightAt, x: number, z: number, w: number, d: number) {
+// The flared base can reach 1.46 radii. Cover its rotated perimeter in
+// terrain-cell steps, including the corners on steep slopes.
+function foot(height: HeightAt, x: number, z: number, w: number, d: number, yaw: number) {
   const base = height(x, z);
-  const bottom = Math.min(
-    base,
-    height(x - w, z),
-    height(x + w, z),
-    height(x, z - d),
-    height(x, z + d),
-  );
-  return Math.min(base - 19, bottom - 15);
+  if (base <= 0) return base - 19;
+  const c = Math.cos(yaw),
+    s = Math.sin(yaw);
+  let bottom = base;
+  function sample(u: number, v: number) {
+    bottom = Math.min(bottom, height(x + c * u + s * v, z + c * v - s * u));
+  }
+  for (const side of [-1, 1]) {
+    for (let a = -w * 1.46; a <= w * 1.46; a += 8) sample(a, side * d * 1.46);
+    for (let b = -d * 1.46; b <= d * 1.46; b += 8) sample(side * w * 1.46, b);
+  }
+  return bottom - 15;
 }
 
 function outliers(heightAt: HeightAt) {
@@ -175,7 +181,7 @@ function tideLine(heightAt: HeightAt) {
 
 function sites(heightAt: HeightAt) {
   const towers = [...stacks, ...outliers(heightAt)].map(([x, z, top, w, d, yaw], i) => {
-    const low = foot(heightAt, x, z, w, d);
+    const low = foot(heightAt, x, z, w, d, yaw);
     return { x, z, low, w, d, h: top - low, yaw, shape: i < stacks.length ? i % 3 : 3 };
   });
   return towers.concat(tideLine(heightAt));
@@ -201,13 +207,13 @@ export function sandstoneHulls(heightAt: HeightAt) {
   const hulls: Collider[] = [];
   for (const { x, z, low, w, h, d, yaw, shape } of sites(heightAt)) {
     if (shape >= 3) {
-      hulls.push({ center: [x, low + h * 0.47, z], size: [1.38 * w, h * 0.94, 1.38 * d], yaw });
+      hulls.push({ center: [x, low + h * 0.5, z], size: [1.38 * w, h, 1.38 * d], yaw });
       continue;
     }
     for (const [a, b, r] of [
       [0, 0.26, 1.07],
       [0.26, 0.71, 0.78],
-      [0.71, 0.96, 0.62],
+      [0.71, 1, 0.62],
     ]) {
       hulls.push({
         center: [x, low + h * (a + b) * 0.5, z],
