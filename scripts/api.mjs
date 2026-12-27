@@ -36,7 +36,10 @@ function describe(checker, symbol, node, kind) {
       ? checker.getDeclaredTypeOfSymbol(symbol)
       : checker.getTypeOfSymbolAtLocation(symbol, node);
   const sig = kind === "class" ? type.getConstructSignatures()[0] : type.getCallSignatures()[0];
-  return sig ? checker.signatureToString(sig, node) : checker.typeToString(type, node);
+  const flags = ts.TypeFormatFlags.UseAliasDefinedOutsideCurrentScope;
+  return sig
+    ? checker.signatureToString(sig, node, flags)
+    : checker.typeToString(type, node, flags);
 }
 
 function page(rows, offset, size) {

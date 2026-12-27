@@ -52,6 +52,11 @@ test("Offline discovery follows source exports and finds public members through 
     api.entries.find((row) => row.from === "@crystal/physics/worker").source,
     "packages/gameplay/physics/src/worker.ts",
   );
+  const {
+    items: [skin],
+  } = api.lookup("gpuSkin", { from: "@crystal/gltf/gpu" });
+  assert.match(skin.signature, /target: SkinTarget\): Deformation/);
+  assert.doesNotMatch(skin.signature, /import\("\./);
   const result = api.lookup("world.singleton", { from: "@crystal/engine" });
   assert.equal(result.total, 1);
   const [hit] = result.items;
