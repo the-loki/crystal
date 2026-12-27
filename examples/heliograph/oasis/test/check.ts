@@ -103,6 +103,17 @@ async function replay({ renderer, frame }: ReturnType<typeof lab>, memory: Memor
     const night = await shoot(eye, aim, 18, [0, 0, 0]);
     const again = await shoot(eye, aim, 18);
     if (!a.every((x, i) => x === again[i])) throw Error("Oasis seek diverged");
+    const low: Vec3 = [6032, 72.7, 11869];
+    const reeds: Vec3 = [6020, 70.5, 11849];
+    const canopy = (craft?: Vec3) =>
+      frame(stage.update(low, 21, craft, 0.78), low, reeds, 0.84, 21, sun, day);
+    const rest = await canopy();
+    const gust = await canopy([6024, 72.5, 11856]);
+    const clear = await canopy();
+    if (!rest.every((a, i) => a === clear[i])) throw Error("Late vegetation draw reused downwash");
+    let bent = 0;
+    for (let i = 0; i < rest.length; i += 4) if (Math.abs(rest[i + 1] - gust[i + 1]) > 7) bent++;
+    if (bent < 0.012 * width * height) throw Error(`Sparse low pass response: ${bent}`);
     let blue = 0,
       red = 0,
       dynamic = 0,

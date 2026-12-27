@@ -1,4 +1,5 @@
 import type { MeshData } from "@crystal/renderer";
+import { cover } from "./fringe.ts";
 import { lakes, step, type Wetland } from "./placement.ts";
 import { springTint } from "./springs.ts";
 
@@ -108,7 +109,7 @@ function surface(wetland: Wetland, index: number, tiles: Set<number>) {
         lake.salt,
         0.48 + 0.42 * ridge,
         edge ? 0 : 1,
-        0.89,
+        edge ? 0 : cover(x, z, h - lake.level, inv, lake.salt),
       ],
       i,
     );

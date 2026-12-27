@@ -1,10 +1,10 @@
 export const oasisSurfaceWGSL = /* wgsl */ `
 {
  let kind=materialVariant();
- if(kind==2503u){
+ if(kind==2503u||kind==2504u){
     let section=u32(round(f.color.a*10.));
     let lodFade=1.-smoothstep(.041,.351,max(uvWidth.x,uvWidth.y));
-    if(section==1u){
+    if(section==1u&&kind==2503u){
        s.occlusion=.891;
        let bark=worldNoise(uv*vec2f(37.,15.));
        let thread=worldNoise(uv*vec2f(178.,41.)+.914*bark);
@@ -14,6 +14,17 @@ export const oasisSurfaceWGSL = /* wgsl */ `
        s.albedo=base*(.819+.494*bark+pattern)*peat;
        s.normal=unit(s.normal+vec3f(0.,pattern,0.));
        s.roughness=.864;
+       return s;
+    }
+    if(section==5u){
+       let spikes=worldNoise(uv*vec2f(43.,92.));
+       let coat=worldNoise(uv*vec2f(17.,32.)+spikes);
+       let fleece=lodFade*(.63*(spikes-.5)+.47*(coat-.5));
+       let rim=1.-smoothstep(.13,.33,min(uv.y,1.-uv.y));
+       s.albedo=base*(.871+.42*rim+fleece);
+       s.normal=unit(s.normal+.413*vec3f(fleece,coat-.5,spikes-.5)*lodFade);
+       s.occlusion=.91;
+       s.roughness=.942;
        return s;
     }
     let view=unit(frame.eye.xyz-f.world);
@@ -27,9 +38,15 @@ export const oasisSurfaceWGSL = /* wgsl */ `
     let fibre=.5+.5*cos(uv.x*46.1+uv.y*2.73+.746*grain);
     let veins=.342*(grain-.5)+.234*(filament-.5)+.152*vein+.156*(fibre-.5);
     s.occlusion=.857;
-    let leaf=base*(.957+lodFade*veins);
+    let wetland=kind==2504u;
+    let sunlet=select(.957, .73+.35*uv.y,wetland);
+    let leaf=base*(sunlet+lodFade*veins);
+    if(wetland){
+       let edge=.43+.57*smoothstep(-.04,.571,uv.y);
+       s.occlusion=.887*edge;
+    }else{s.occlusion=.857;}
     s.albedo=leaf;
-    s.normal=unit(normal+vec3f(.07,.389,0.));
+    s.normal=unit(normal+vec3f(.07,select(.389,.611,wetland),0.));
     s.emission=leaf*frame.radiance.rgb*(.089*light+.036*rim*rim)*wax;
     s.roughness=.741-.167*wax+.102*grain;
     s.metallic=0.;
@@ -101,7 +118,13 @@ export const oasisSurfaceWGSL = /* wgsl */ `
    let sand=mix(vec3f(.317,.186,.109),vec3f(.501,.36,.217),mottle);
    let mineral=saturate((.129+.936*salt+.191*bars)*(.47+.44*mottle+.183*band+.28*dust));
    let crust=mix(moss,brine,mineral);
-   let material=mix(crust,sand,land);
+   let growth=smoothstep(.014,.911,f.color.a+.171*(mottle-.45)+.103*dust);
+   let bed=mix(vec3f(.088,.126,.022),vec3f(.187,.226,.053),bars);
+   let marsh=mix(bed,vec3f(.376,.16,.036),smoothstep(.46,.79,mottle+.23*salt-.19));
+   let sedum=mix(vec3f(.325,.084,.041),vec3f(.471,.184,.039),mottle);
+   let organic=select(marsh,sedum,salt>.67);
+   let material=mix(mix(crust,sand,land),organic,growth*(1.-.32*salt));
+   s.occlusion=.899-.19*growth;
    let fine=.77+.15*mottle+.13*grit+.18*dust;
    s.albedo=material*fine*(.61+.39*dry)*(.79+.21*smoothBank);
    let detail=vec3f(dust,.19*band,mottle-.5)*.29;

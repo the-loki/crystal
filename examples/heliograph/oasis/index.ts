@@ -2,7 +2,9 @@ import { transform } from "@crystal/geometry";
 import type { Batch, Renderer, Vec3 } from "@crystal/renderer";
 import { type Memory, ResourceScope } from "@crystal/resources";
 import { canopy } from "./canopy.ts";
+import { fringe } from "./fringe.ts";
 import { palmHulls } from "./grove.ts";
+import { marsh } from "./marsh.ts";
 import { lakes, type Wetland } from "./placement.ts";
 import { springHulls } from "./springs.ts";
 import { chimneys } from "./tufa.ts";
@@ -18,7 +20,8 @@ export function createOasis(renderer: Port, wetland: Wetland, memory?: Memory) {
     const pbr = scope.own(renderer.createMaterial({ variant: 2500 }));
     const substrate = scope.own(renderer.createMaterial({ variant: 2501 }));
     const banks: Batch[] = [];
-    const pools: Batch[] = waterGeometry(wetland).map(({ mesh, index, shore }) => {
+    const water = waterGeometry(wetland);
+    const pools: Batch[] = water.map(({ mesh, index, shore }) => {
       const { name, salt } = lakes[index];
       banks.push({
         pbr: substrate,
@@ -38,6 +41,7 @@ export function createOasis(renderer: Port, wetland: Wetland, memory?: Memory) {
     });
     const stacks = chimneys(renderer, scope, wetland);
     const palms = canopy(renderer, scope, wetland, memory);
+    const grass = marsh(renderer, scope, fringe(water), wetland, memory);
     const batches: Batch[] = [];
     let active = true;
     scope.defer(() => {
@@ -58,13 +62,15 @@ export function createOasis(renderer: Port, wetland: Wetland, memory?: Memory) {
       )
         throw RangeError("Invalid Oasis frame");
       batches.length = 0;
+      const speed = Math.max(0, Math.min(1, wind));
+      grass(batches, eye, time, speed, craft);
       if (Math.hypot(eye[0] - 6630, eye[1] - 68, eye[2] - 11060) > 12900) return batches;
       batches.push(...banks, ...stacks);
       for (const pool of pools) {
         pool.instances[0].roughness = Math.max(0.04, Math.min(1, wind));
         batches.push(pool);
       }
-      palms(batches, eye, time, Math.max(0, Math.min(1, wind)));
+      palms(batches, eye, time, speed);
       return batches;
     }
     return { update };
