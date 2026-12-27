@@ -2,12 +2,14 @@ import type { Color, Vec3 } from "@crystal/geometry";
 import type { Collider, HeightAt } from "../flight/terrain.ts";
 import { freightHulls } from "./cargo.ts";
 import { carrierHulls } from "./carrier.ts";
+import { hangingHulls } from "./collapse.ts";
 import { crown, shoulderHulls } from "./crown.ts";
 import { signs } from "./ledger.ts";
 import { plantHulls, switchyard } from "./pump.ts";
 import { unloaderHulls, wharf } from "./quay.ts";
 import { coolerHulls } from "./quench.ts";
 import { riggingHulls } from "./rigging.ts";
+import { siphon, siphonHulls } from "./siphon.ts";
 import { race } from "./sluice.ts";
 import { embankment, inclineHulls, transfer } from "./transfer.ts";
 import { cisternHulls, settlement } from "./ward.ts";
@@ -83,6 +85,7 @@ function works(heightAt: HeightAt) {
   transfer(heightAt, add);
   switchyard(add);
   wharf(add);
+  siphon(add);
   return pieces;
 }
 
@@ -97,6 +100,8 @@ export function relicColliders(heightAt: HeightAt): readonly Collider[] {
   freightHulls(hulls);
   riggingHulls(hulls);
   unloaderHulls(hulls);
+  siphonHulls(hulls);
+  hangingHulls(hulls);
   cisternHulls(heightAt, hulls);
   return hulls;
 }

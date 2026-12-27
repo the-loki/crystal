@@ -6,6 +6,7 @@ import type { HeightAt } from "../flight/terrain.ts";
 import type { Row } from "../solar/frame.ts";
 import { cargo } from "./cargo.ts";
 import { carrier } from "./carrier.ts";
+import { collapse } from "./collapse.ts";
 import { headworks } from "./crown.ts";
 import { draft } from "./draft.ts";
 import { hall } from "./hall.ts";
@@ -17,6 +18,7 @@ import { unloader } from "./quay.ts";
 import { quayside } from "./quayside.ts";
 import { quench } from "./quench.ts";
 import { rigging } from "./rigging.ts";
+import { rupture } from "./siphon.ts";
 import { sluice } from "./sluice.ts";
 import { transit } from "./transfer.ts";
 import { terraces } from "./ward.ts";
@@ -73,6 +75,8 @@ export function createRelic(renderer: Factory, heightAt: HeightAt) {
     layer(3780, transit),
     layer(5720, carrier),
     layer(6590, unloader),
+    layer(8130, rupture),
+    layer(5730, collapse),
     layer(3630, quayside),
     layer(5130, rigging),
     layer(3840, cargo),
