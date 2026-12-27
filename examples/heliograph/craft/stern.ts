@@ -26,14 +26,60 @@ function fairing(u: number, v: number): Vec3 {
   return skin(a * radius, t, lift);
 }
 
+// Recessed access trunk between the two banks of heat vanes. Two short locks
+// sit proud of the rails, with their ends turned into the surrounding ceramic.
+function trunk(kit: Kit) {
+  for (const [start, end] of [
+    [0.169, 0.348],
+    [0.359, 0.711],
+    [0.722, 0.937],
+  ]) {
+    const rail = surface(
+      12,
+      22,
+      (u, v) => {
+        const span = (u - 0.5) * 0.436;
+        const endCap = Math.min(1, v * 22, (1 - v) * 22);
+        const lip = ease(0.08, 0.157, Math.abs(span));
+        const width = 1 - ease(0.164, 0.218, Math.abs(span));
+        const [x, y, z] = fairing(0.5 + span, mix(start, end, v));
+        return [x, y - 0.017 + endCap * width * (0.034 + 0.036 * lip), z];
+      },
+      (u, v) => {
+        const ridge = Math.abs(u - 0.5);
+        if (v === 0 || v === 1 || ridge < 0.16) return black;
+        if (ridge > 0.29 && ridge < 0.416) return titanium;
+        return carbon;
+      },
+    );
+    kit.add("alloy", rail, [1, 1, 1]);
+  }
+  for (const middle of [0.353, 0.716]) {
+    const lock = surface(
+      14,
+      8,
+      (u, v) => {
+        const a = Math.abs(u - 0.5) * 2;
+        const [x, y, z] = fairing(
+          0.5 + (u - 0.5) * 0.61,
+          middle + (v - 0.5) * 0.039 + 0.016 * a * a,
+        );
+        const bevel = Math.min(1, u * 7, (1 - u) * 7, v * 6, (1 - v) * 6);
+        return [x, y - 0.018 + (0.094 - 0.035 * a * a) * bevel, z];
+      },
+      (u, v) => {
+        if (u < 0.12 || u > 0.88 || v < 0.13 || v > 0.87) return black;
+        if (Math.abs(u - 0.5) < 0.22) return vermilion;
+        return titanium;
+      },
+    );
+    kit.add("alloy", lock, [1, 1, 1]);
+  }
+}
+
 export function spinePanel(kit: Kit) {
   kit.add("ceramic", surface(30, 56, fairing), ivory);
-  kit.line(
-    "graphite",
-    path(36, (t) => fairing(0.5, mix(0.17, 0.92, t))),
-    0.018,
-    carbon,
-  );
+  trunk(kit);
   const shroud = surface(44, 12, (u, v) => {
     const a = 2 * u - 1;
     const [x, y, z] = skin(a * 1.419, 0.941 + 0.059 * v);
@@ -81,26 +127,39 @@ export function spinePanel(kit: Kit) {
 function radiator(kit: Kit) {
   const profile = [
     [0, -0.014],
-    [0.088, 0.034],
-    [0.612, 0.096],
-    [0.773, 0.108],
-    [0.815, 0.104],
-    [0.845, 0.075],
+    [0.183, 0.032],
+    [0.508, 0.081],
+    [0.627, 0.09],
+    [0.682, 0.083],
+    [0.732, 0.096],
+    [0.793, 0.107],
+    [0.824, 0.102],
+    [0.852, 0.072],
+    [0.601, 0.003],
     [0.321, -0.019],
   ];
+  const cuts = profile.length - 1;
   for (let i = 0; i < 8; i++) {
     const t = 0.556 + i * 0.0412;
     const blade = surface(
-      17,
-      6,
+      24,
+      cuts,
       (u, v) => {
-        const [depth, h] = profile[Math.round(v * 6)];
-        const s = t + 0.042 * u + 0.041 * depth;
-        const bevel = ease(0, 0.086, u) * (1 - ease(0.893, 1, u));
-        const lift = (h + 0.01) * bevel - 0.01;
+        const [depth, h] = profile[Math.round(v * cuts)];
+        const scallop = ease(0.14, 0.26, u) * (1 - ease(0.71, 0.926, u));
+        const s = t + 0.042 * u + 0.041 * depth - 0.009 * scallop;
+        const bevel = ease(0, 0.094, u) * (1 - ease(0.912, 1, u));
+        const lift = (h + 0.01) * bevel * (1 + 0.17 * scallop) - 0.01;
         return skin(mix(spine(s), outside(s), u), s, lift);
       },
-      (_, v) => (v > 0.69 ? carbon : v === 0.5 ? silver : titanium),
+      (u, v) => {
+        const n = Math.round(v * cuts);
+        if (n >= 8 || n === 4 || u <= 0.042 || u >= 0.958) return carbon;
+        if (n === 6) return [0.326, 0.347, 0.357];
+        if (u < 0.126 && (i === 2 || i === 6)) return [0.566, 0.298, 0.108];
+        if (n === 1 || n === 5) return [0.112, 0.14, 0.154];
+        return titanium;
+      },
     );
     kit.add("alloy", blade, [1, 1, 1]);
   }
@@ -141,16 +200,20 @@ export function stern(kit: Kit) {
   );
   kit.line("graphite", path(24, running), 0.071, carbon);
   for (let i = 0; i < 4; i++) {
-    kit.line(
-      "light",
-      path(8, (t) => {
-        const [x, y, z] = running(0.25 * i + 0.206 * t);
-        return [x, y, z - 0.063];
-      }),
-      0.026,
-      [1, 0.049, 0.004],
+    const lens = surface(
       8,
+      6,
+      (u, v) => {
+        const [x, y, z] = running(0.025 + 0.244 * i + 0.196 * u);
+        const crown = Math.sin(Math.PI * v) * Math.min(1, u * 5, (1 - u) * 5);
+        return [x, y + 0.035 * Math.cos(Math.PI * v), z - 0.055 - 0.043 * crown];
+      },
+      (u, v) => {
+        const core = Math.sin(Math.PI * v) * Math.min(1, u * 4, (1 - u) * 4);
+        return [0.39 + 0.61 * core, 0.009 + 0.074 * core ** 4, 0.003];
+      },
     );
+    kit.add("light", lens, [1, 1, 1]);
   }
   kit.line(
     "ceramic",

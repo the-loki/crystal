@@ -27,14 +27,12 @@ export function objective(kit: Kit, model: Float32Array) {
     multiply(model, transform([0, 0.071, 0], [0, 0, 0], [0.715, 0.078, 0.715])),
   );
   for (let i = 0; i < 3; i++) {
-    const ring = path(10, (t) => {
-      const a = tau * (i / 3 + t * 0.19);
-      return [0.812 * Math.cos(a), 0.092, 0.812 * Math.sin(a)];
-    });
-    const arc = surface(10, 1, (u, v) => {
-      const [x, y, z] = ring[Math.round(u * 10)];
-      const r = 1 + v * 0.069;
-      return [x * r, y, z * r];
+    const arc = surface(12, 4, (u, v) => {
+      const a = tau * (i / 3 + u * 0.19);
+      const r = 0.839 - 0.03 * Math.cos(Math.PI * v);
+      const cap = Math.min(1, u * 12, (1 - u) * 12);
+      const h = 0.064 + (0.012 + 0.035 * Math.sin(Math.PI * v)) * cap;
+      return [r * Math.cos(a), h, r * Math.sin(a)];
     });
     kit.add("light", arc, frost, model);
   }

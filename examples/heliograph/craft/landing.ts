@@ -55,6 +55,31 @@ export function arm(kit: Kit) {
   }
   const shaft = (t: number): Vec3 => [offset * t, 0, -reach * t];
   kit.line("alloy", path(3, shaft), 0.053, silver, 12);
+  // The flexible line runs clear of the polished sliding section.
+  kit.line(
+    "graphite",
+    path(16, (t) => {
+      const [x, y, z] = shaft(0.088 + 0.838 * t);
+      const curve = Math.sin(t * Math.PI);
+      return [x + 0.044 + 0.106 * curve, y + 0.017 * curve, z + 0.013];
+    }),
+    0.023,
+    black,
+    8,
+  );
+  for (const t of [0.248, 0.674]) {
+    const [x, y, z] = shaft(t);
+    kit.line(
+      "alloy",
+      [
+        [x + 0.053, y, z],
+        [x + 0.131, y + 0.013, z + 0.014],
+      ],
+      0.022,
+      titanium,
+      8,
+    );
+  }
   kit.line("graphite", [shaft(0.046), shaft(0.691)], 0.074, carbon, 12);
   for (const t of [0.113, 0.606, 0.876]) {
     kit.line("alloy", [shaft(t), shaft(t + 0.047)], 0.079, titanium, 12);
@@ -75,6 +100,7 @@ export function arm(kit: Kit) {
 // The front shoe curves up to clear small changes of grade on the flats.
 export function skid(kit: Kit) {
   const stations = [
+    [2.071, 0.197, 0, 0],
     [2.057, 0.19, 0.043, 0.011],
     [1.897, 0.073, 0.083, 0.034],
     [1.594, -0.052, 0.109, 0.061],
@@ -83,6 +109,7 @@ export function skid(kit: Kit) {
     [-1.714, -0.057, 0.108, 0.066],
     [-1.906, 0.01, 0.09, 0.046],
     [-1.993, 0.039, 0.056, 0.013],
+    [-2.009, 0.044, 0, 0],
   ];
   const runner = surface(
     20,
@@ -96,6 +123,21 @@ export function skid(kit: Kit) {
   );
   kit.add("graphite", runner, [1, 1, 1]);
   for (const z of [-1.282, 1.282]) {
+    const pad = surface(
+      14,
+      12,
+      (u, v) => {
+        const radius = 0.104 - 0.082 * (2 * v - 1) ** 4;
+        const shoulder = Math.max(-0.66, Math.min(0.86, Math.cos(u * tau)));
+        return [
+          radius * Math.sin(u * tau),
+          -0.034 + shoulder * radius * 0.682,
+          z + 0.535 * (0.5 - v),
+        ];
+      },
+      (_, v) => (Math.abs(v - 0.5) > 0.28 ? titanium : carbon),
+    );
+    kit.add("alloy", pad, [1, 1, 1]);
     kit.line(
       "alloy",
       [

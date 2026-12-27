@@ -1,21 +1,31 @@
 import { camera, plane, transform } from "@crystal/geometry";
-import { Renderer } from "@crystal/renderer";
+import { Renderer, worldNoiseWGSL } from "@crystal/renderer";
 import { ResourceScope } from "@crystal/resources";
 import { craftSurfaceWGSL, finish } from "../finish.ts";
 import { ivory } from "../kit.ts";
 
 // A 12 metre inspection plate keeps the lighting and texture footprint constant.
-async function chart(device: GPUDevice, size: number, kind: "wing" | "hull" = "wing") {
+async function chart(
+  device: GPUDevice,
+  size: number,
+  kind: "wing" | "hull" | "lowerWing" | "alloy" | "fin" = "wing",
+) {
   const scope = new ResourceScope();
   try {
     const renderer = scope.own(
-      new Renderer(device, "rgba8unorm", { surfaceWGSL: craftSurfaceWGSL, shadowSize: 4 }),
+      new Renderer(device, "rgba8unorm", {
+        surfaceWGSL: () => ({ functions: worldNoiseWGSL, body: craftSurfaceWGSL }),
+        shadowSize: 4,
+      }),
     );
     const data = plane(12, 12, ivory);
     const v = data.vertices;
+    // Small tubes sweep the full UV chart in under two pixels at the far distance.
+    const metric = kind === "hull" || kind === "fin" ? 1 / 12 : kind === "alloy" ? 9.843 : 1;
+    const origin = kind === "hull" || kind === "fin" ? 0.5 : 0;
     for (let i = 0; i < v.length; i += 12) {
-      v[i + 6] = kind === "wing" ? v[i] : 0.5 + v[i] / 12;
-      v[i + 7] = kind === "wing" ? v[i + 2] : 0.5 + v[i + 2] / 12;
+      v[i + 6] = origin + metric * v[i];
+      v[i + 7] = origin + metric * v[i + 2];
     }
     const mesh = renderer.createMesh(data);
     const [variant, roughness, metallic] = finish[kind];
@@ -91,6 +101,9 @@ export async function verify() {
     const near = await chart(device, 1536);
     const far = await chart(device, 192);
     const cabin = await chart(device, 1536, "hull");
+    const underside = await chart(device, 1536, "lowerWing");
+    const narrow = await chart(device, 192, "alloy");
+    const fin = await chart(device, 768, "fin");
     const failure = await device.popErrorScope();
     if (failure) throw Error(failure.message);
     const ceramic = Array.from({ length: 96 }, (_, i) => near(2.86 + i * 0.009, 1.389));
@@ -98,6 +111,18 @@ export async function verify() {
     check(
       range >= 5 && range < 24,
       "The ceramic surface needs controlled variation without salt-and-pepper noise",
+    );
+    check(
+      underside(5.54, -1.84) > underside(5.72, -1.84) + 45,
+      "The folded tip lost its ceramic stripe",
+    );
+    const metal = Array.from({ length: 80 }, (_, i) => narrow(-2.33 + i * 0.063, 0.35));
+    const shimmer = Math.max(...metal) - Math.min(...metal);
+    check(shimmer <= 1, `Unresolved brushed metal still modulates between pixels (${shimmer})`);
+    const hingeX = 12 * (Math.acos(-0.744) / (2 * Math.PI) - 0.5);
+    check(
+      fin(hingeX, 2.88) > fin(hingeX, 1.92) + 24,
+      "The top hinge cover must interrupt the rudder seam",
     );
     const seam = cabin(1.5, -0.105);
     check(seam + 24 < cabin(1.5, -0.056), "The forward inspection fairing lost its flush joint");

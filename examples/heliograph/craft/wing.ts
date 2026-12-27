@@ -1,5 +1,17 @@
-import { surface, type Vec3 } from "@crystal/geometry";
-import { carbon, ease, ivory, type Kit, mix, path, silver, spline, tau } from "./kit.ts";
+import { type MeshData, surface, type Vec3 } from "@crystal/geometry";
+import {
+  black,
+  carbon,
+  ease,
+  ivory,
+  type Kit,
+  mix,
+  path,
+  silver,
+  spline,
+  tau,
+  titanium,
+} from "./kit.ts";
 
 export const turbine: Vec3 = [3.512, 0.14, -0.26];
 // Closed perimeter of one wing, winding around the intake.
@@ -55,6 +67,14 @@ function cut(u: number) {
   const inner = turbine[0] + (1.043 * dx) / Math.hypot(dx, z - turbine[2]);
   return Math.acos(1 - (2 * (hinge[0] - inner)) / (x - inner)) / Math.PI;
 }
+function mapSkin(mesh: MeshData) {
+  const v = mesh.vertices;
+  for (let i = 0; i < v.length; i += 12) {
+    v[i + 6] = v[i];
+    v[i + 7] = v[i + 2];
+  }
+  return mesh;
+}
 function plate(kit: Kit, outer: boolean) {
   const n = outer ? tipSlices : slices;
   function point(t: number, v: number, top: boolean) {
@@ -63,16 +83,9 @@ function plate(kit: Kit, outer: boolean) {
     return wingPoint(u, outer ? mix(limit, 1, v) : limit * v, top);
   }
   const deck = surface(n, outer ? 10 : 21, (u, v) => point(u, v, true));
-  for (let i = 0; i < deck.vertices.length; i += 12) {
-    deck.vertices[i + 6] = deck.vertices[i];
-    deck.vertices[i + 7] = deck.vertices[i + 2];
-  }
-  kit.add("wing", deck, ivory);
-  kit.add(
-    "graphite",
-    surface(n, outer ? 8 : 15, (u, v) => point(1 - u, v, false)),
-    carbon,
-  );
+  const keel = surface(n, outer ? 8 : 15, (u, v) => point(1 - u, v, false));
+  kit.add("wing", mapSkin(deck), ivory);
+  kit.add("lowerWing", mapSkin(keel), carbon);
 }
 
 function axle(t: number, v: number): Vec3 {
@@ -96,8 +109,51 @@ export function tip(kit: Kit) {
   );
 }
 
+// Fairings taper into the flaps and end just aft of their knife edge.
+function drive(station: number) {
+  const [x, y, z] = wingPoint(station, 1, true);
+  const profile = [
+    [0.446, 0.017, 0.064],
+    [0.382, 0.081, 0.097],
+    [0.272, 0.098, 0.113],
+    [0.128, 0.096, 0.079],
+    [0.076, 0.091, 0.061],
+    [0.058, 0.085, 0.055],
+    [0.044, 0.083, 0.049],
+    [0.026, 0.086, 0.044],
+    [-0.058, 0.073, 0.014],
+    [-0.098, 0.069, 0.007],
+    [-0.112, 0.054, 0.007],
+    [-0.115, 0, 0.007],
+  ];
+  const steps = profile.length - 1;
+  return surface(
+    16,
+    steps,
+    (u, v) => {
+      const [dz, r, h] = profile[Math.round(v * steps)];
+      const fin = Math.sin(u * tau);
+      const arch = Math.max(-0.75, Math.min(0.76, Math.cos(u * tau)));
+      const width = dz > 0 ? 1.17 : 0.95;
+      return [
+        x + width * r * fin,
+        y + 0.78 * h + r * arch * (dz > 0 ? 0.81 : 0.57),
+        z + dz + 0.21 * r * fin,
+      ];
+    },
+    (_, v) => {
+      const n = Math.round(v * steps);
+      if (n === 5 || n === 6) return black;
+      if (n === 3 || n === 7) return titanium;
+      if (n > 9) return black;
+      return n < 5 ? [0.067, 0.081, 0.098] : [0.243, 0.204, 0.161];
+    },
+  );
+}
+
 export function wing(kit: Kit) {
   plate(kit, false);
+  for (const station of [0.471, 0.536]) kit.add("alloy", drive(station), [1, 1, 1]);
   kit.add("graphite", surface(tipSlices, 28, axle), carbon);
   for (const t of [0.165, 0.489, 0.825]) {
     kit.line(

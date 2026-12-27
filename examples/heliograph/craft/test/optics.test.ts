@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { transform } from "@crystal/geometry";
 import { Kit } from "../kit.ts";
-import { observatory } from "../optics.ts";
+import { objective, observatory } from "../optics.ts";
+import { stern } from "../stern.ts";
 
 test("The forward canopy carries its metal trim in a single symmetric gasket", () => {
   const kit = new Kit("body");
@@ -22,4 +24,25 @@ test("The forward canopy carries its metal trim in a single symmetric gasket", (
   assert.ok(side[0].size > 4);
   assert.equal(finishes.size, 2);
   assert.deepEqual(side[0], side[1]);
+});
+
+test("Objective lenses rise clear of their stops and return into the socket", () => {
+  const kit = new Kit("scanner");
+  objective(kit, transform([0, 0, 0], [0, 0, 0], 0.165));
+  const lights = [...kit.build()].find(({ kind }) => kind === "light");
+  assert.ok(lights);
+  const v = lights.data.vertices;
+  const height = [];
+  for (let i = 1; i < v.length; i += 12) height.push(v[i] - 0.081 * 0.165);
+  assert.ok(Math.min(...height) < 0);
+  assert.ok(Math.max(...height) > 0.003);
+});
+
+test("Stern signal lenses sit inside the carrier ends", () => {
+  const kit = new Kit("side");
+  stern(kit);
+  const lights = [...kit.build()].find(({ kind }) => kind === "light");
+  assert.ok(lights);
+  const v = lights.data.vertices;
+  for (let i = 0; i < v.length; i += 12) assert.ok(v[i] > 0.08 && v[i] < 0.57);
 });
