@@ -34,7 +34,7 @@ function blade(f: Frame, sign: number, side: number, ground: number, bed: number
     ],
     iron,
   );
-  f.block([x, 438, side * 38], [52, 4, 39], orange, 0.8);
+  f.block([x, 438, side * 38], [52, 4.72, 39], orange, 0.8);
   f.hull(
     [
       [439, x, side * 39, 19, 11],
@@ -47,8 +47,8 @@ function blade(f: Frame, sign: number, side: number, ground: number, bed: number
   f.hull(
     [
       [444, x, side * 49, 19, 3],
-      [535, x, side * 47, 14, 3],
-      [607, x, side * 40, 12, 3],
+      [535, x, side * 47, 13.5, 3],
+      [607, x, side * 40, 11.5, 3],
       [650, x, side * 40, 12, 3],
     ],
     ivory,

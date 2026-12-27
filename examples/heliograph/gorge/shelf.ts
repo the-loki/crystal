@@ -21,7 +21,7 @@ import {
 
 function corridor(f: Frame) {
   f.block([-622, 374, -145], [221, 17, 79], concrete);
-  f.block([-620, 380, -142], [224, 7, 85], iron);
+  f.block([-620, 380, -142], [224, 7, 86], iron);
   f.block([-614, 376, -97], [198, 4, 19], ceramic);
   for (const [x, v] of [
     [-709, -117],
@@ -31,8 +31,8 @@ function corridor(f: Frame) {
     [-534, -139],
   ]) {
     f.block([x, 331, v], [31, 85, 31], concrete);
-    f.block([x, 364, v], [37, 11, 37], steel);
-    f.block([x, 355, v], [34, 6, 34], enamel);
+    f.block([x, 364, v], [36, 11.6, 36], steel);
+    f.block([x, 355, v], [34, 6.5, 34], enamel);
   }
   f.hull(
     [
@@ -53,22 +53,22 @@ function corridor(f: Frame) {
     f.block([x, 388, -125], [3.16, 29, 17.54], steel);
     f.block([x, 396, -114], [3.52, 14.7, 4.23], j % 6 ? ivory : signal);
     f.block([x, 398, -111], [1.67, 1.32, 2.09], amber);
-    if (j % 2 === 0) f.block([x, 404, -186], [8, 1.12, 6.1], orange);
+    if (j % 2 === 0) f.block([x, 404, -186], [7.5, 1.12, 6.1], orange);
   }
   for (const k of sides) {
-    f.block([-550, 383, -176 + k * 7], [29, 47, 5], enamel);
+    f.block([-550, 383, -176 + k * 7], [29, 46.5, 5], enamel);
     f.block([-560, 365, -189 + k * 15], [5.7, 22.74, 5.4], iron);
     f.beam([-554, 365, -189 + k * 15], [-520, 393, -189 + k * 15], 4.9, 5.22, steel);
   }
   f.block([-534, 399, -180], [59, 17, 22], iron);
-  f.block([-519, 399, -180], [55, 10, 23], windowpane);
-  f.block([-534, 407, -180], [59, 3.1, 25], ivory);
+  f.block([-519, 399, -180], [55, 10, 23.6], windowpane);
+  f.block([-534, 407, -180], [62, 3.1, 25], ivory);
 }
 
 function transfer(f: Frame) {
   f.block([-708, 408, -89], [39, 99, 66], concrete);
   f.block([-709, 445, -89], [43, 19, 71], coal);
-  f.block([-710, 451, -89], [45, 6, 73], windowpane);
+  f.block([-710, 451, -89], [46, 6, 73], windowpane);
   f.block([-708, 457, -89], [51, 7, 74], enamel);
   f.block([-716, 462, -88], [32, 7, 52], steel);
   f.block([-716, 466, -88], [35, 3.47, 57], ivory);
@@ -83,7 +83,7 @@ function transfer(f: Frame) {
   }
   for (const k of sides) {
     f.beam([-693 + 12 * k, 430, -108], [-693 + 12 * k, 385, -143], 6, 6.1, iron);
-    f.block([-698 + 7 * k, 427, -117], [7, 37, 24], orange, 0.74);
+    f.block([-698 + 7 * k, 427, -117], [8, 37, 24], orange, 0.74);
   }
 }
 function service(f: Frame) {
@@ -129,7 +129,7 @@ function purifier(f: Frame) {
   f.drum([0, 409, 0], 8, 3.21, orange, 8, 18);
   for (let i = 0; i < 12; i++) {
     const a = (i * tau) / 12;
-    f.block([17 * Math.sin(a), 386, 17 * Math.cos(a)], [1.09, 22, 1.6], steel, 0.13, [0, a, 0]);
+    f.block([17 * Math.sin(a), 386, 17 * Math.cos(a)], [1.09, 22.8, 1.6], steel, 0.13, [0, a, 0]);
   }
 }
 export function shelf(yard: Yard) {

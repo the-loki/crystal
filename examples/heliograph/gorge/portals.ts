@@ -35,7 +35,7 @@ function abutment(f: Frame) {
     );
     f.block([804, 478, 25 * s], [140, 57, 5.4], concrete);
     f.block([772, 476, 20.65 * s], [64, 41, 3.48], iron);
-    f.block([746, 477, 20.41 * s], [8.12, 43, 3.86], enamel);
+    f.block([746, 477, 20.41 * s], [8.12, 44, 3.86], enamel);
     f.block([819, 487, 17 * s], [92, 36, 4.14], concrete);
   }
   f.block([777, 452, 0], [60, 34, 2.4], iron);
@@ -48,14 +48,14 @@ function abutment(f: Frame) {
 }
 
 function arch(f: Frame, y: number) {
+  f.block([739.68, y, 0], [6.6, 2.77, 42], enamel);
   for (const s of sides) {
     for (const z of [1.5, 18.67]) {
-      f.block([740, y - 8, s * z], [3.2, 17, 1.33], steel);
+      f.block([740, y - 8, s * z], [3.2, 17.6, 1.33], steel);
       f.block([738, y - 8, s * z], [1.38, 14, 0.52], signal);
       for (let j = 0; j < 5; j++)
         f.block([737.19, y - 12 + j * 2.31, s * z], [0.42, 1.02, 0.59], iron);
     }
-    f.block([739.68, y, 10 * s], [6.6, 2.77, 21], enamel);
     f.block([735.87, y - 0.33, 10 * s], [2.17, 1.69, 19], steel);
     f.block([734.69, y - 0.4, 10 * s], [0.32, 0.83, 12], amber);
     for (const z of [1.84, 18.4]) {
@@ -76,14 +76,14 @@ function gallery(f: Frame) {
   for (let j = -4; j <= 4; j++) {
     const z = j * 6.4;
     f.block([743, 519, z], [6, 21, 5.62], steel, 0.42);
-    f.block([739, 520, z], [2.51, 13, 4.33], coal);
+    f.block([739, 520, z], [2.51, 12.6, 4.33], coal);
     for (let i = 0; i < 5; i++) f.block([737.46, 515 + i * 2.5, z], [1.5, 0.82, 4.78], enamel);
     f.block([738, 510, z], [3.8, 5.8, 6.07], j % 2 ? ivory : orange);
   }
   f.block([763, 523, 0], [22, 16, 66], enamel, 2);
   for (const s of sides) {
     f.block([828, 510, 33 * s], [124, 12, 7], steel);
-    f.block([751, 514, 35 * s], [28, 35, 7.8], concrete, 1);
+    f.block([751, 514, 35 * s], [29, 35, 7.8], concrete, 1);
     f.block([737, 518, 35 * s], [7.42, 19, 8.31], orange, 0.74);
     f.block([746, 532, 35 * s], [33, 2.43, 11.34], iron);
     f.drum([741, 536, 35 * s], 0.91, 6.44, steel);

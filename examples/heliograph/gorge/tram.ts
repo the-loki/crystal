@@ -66,10 +66,10 @@ function station() {
 
 function walkway() {
   const f = new Frame();
-  f.block([0, 399, -43], [16, 7, 67], iron);
-  f.block([0, 406, -43], [13, 11, 67], windowpane);
-  f.block([0, 412, -43], [18, 5, 67], enamel);
-  f.block([0, 414, -43], [19, 2, 67], ivory);
+  f.block([0, 399, -43], [16, 6.4, 67], iron);
+  f.block([0, 406, -43], [13, 11, 66], windowpane);
+  f.block([0, 412, -43], [18, 5, 68], enamel);
+  f.block([0, 414, -43], [19, 2, 69], ivory);
   for (const k of sides) {
     f.beam([k * 6, 399, -61], [k * 6, 362, -19], 3.38, 4.3, iron);
     f.beam([k * 6, 399, -36], [k * 6, 366, -79], 3.38, 4.3, iron);
