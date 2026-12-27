@@ -103,7 +103,7 @@ export function inspectionProgram(
   format: GPUTextureFormat,
   view: SceneView,
   memory: Optional<Memory>,
-) {
+): { draw(ctx: ViewContext, settings: Inspection, mode: number): void; destroy(): void } {
   return ResourceScope.build((scope) => {
     const label = "Surface inspection";
     const reservation = memory?.reserve(label, { ram: bytes, vram: bytes });
