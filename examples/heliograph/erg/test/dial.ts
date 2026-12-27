@@ -1,7 +1,8 @@
 import { camera } from "@crystal/geometry";
 import { openGPU } from "@crystal/gpu";
-import { Renderer } from "@crystal/renderer";
+import { type Batch, Renderer } from "@crystal/renderer";
 import { ResourceScope } from "@crystal/resources";
+import { checkBevel } from "../../test/bevel.ts";
 import { createErg, ergSite, ergSurfaceWGSL } from "../index.ts";
 
 export async function verify() {
@@ -24,29 +25,32 @@ export async function verify() {
       near: 1,
       far: 7000,
     });
-    async function scan(reading: number) {
+    async function scan(camera: typeof lens, batches: readonly Batch[]) {
       const { data } = await gpu.capture(({ encoder, view, width, height }) => {
         renderer.render(encoder, view, {
           width,
           height,
           msaa: false,
           shadows: false,
-          camera: lens,
+          camera,
           environment: {
             exposure: 0.4,
-            ambient: [0.04, 0.04, 0.04],
+            ambient: camera === lens ? [0.04, 0.04, 0.04] : [0.4, 0.4, 0.4],
             sunColor: [0, 0, 0],
             skyTop: [0, 0, 0],
             skyHorizon: [0, 0, 0],
             fogDensity: 0,
           },
-          batches: station.update(eye, 8.25, reading, [x, y + 2, z], 0),
+          batches,
         });
       });
       return data;
     }
-    const ready = await scan(0),
-      reading = await scan(1);
+    const dial = (reading: number) =>
+      scan(lens, station.update(eye, 8.25, reading, [x, y + 2, z], 0));
+    const ready = await dial(0),
+      reading = await dial(1);
+    await checkBevel(scope, renderer, scan, 1950, [x + 14, y + 6, z + 24], [0.85, 0.83, 0.72, 0.7]);
     const failure = await gpu.device.popErrorScope();
     if (failure) throw Error(failure.message);
     let switched = 0;

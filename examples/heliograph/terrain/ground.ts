@@ -54,7 +54,6 @@ export function createGround(device: GPUDevice, renderer: Renderer, memory: Memo
       pbr: sandstone,
       albedoMap: art.map("ground-base"),
       surface: "custom" as const,
-      occluder: true,
       revision: 0,
     }));
     const map = scope.own(
