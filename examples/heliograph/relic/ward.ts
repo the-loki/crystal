@@ -34,7 +34,7 @@ const streets = [
   [-286, -344, 7, 4, 12, 16, 9, 0, 7, 6],
   [-284, -241, 6, 5, 16, 8],
 ] as const;
-const pitch = 5.24;
+export const pitch = 5.24;
 const plaster = [bone, cement, chalk, cement, slate, bone, cement] as const;
 const blackglass: Color = [0.025, 0.049, 0.051, 0.6];
 

@@ -4,6 +4,7 @@ import type { Material, Renderer } from "@crystal/renderer";
 import { ResourceScope } from "@crystal/resources";
 import type { HeightAt } from "../flight/terrain.ts";
 import type { Row } from "../solar/frame.ts";
+import { porches, supports } from "./bays.ts";
 import { cargo } from "./cargo.ts";
 import { carrier } from "./carrier.ts";
 import { collapse } from "./collapse.ts";
@@ -87,6 +88,8 @@ export function createRelic(renderer: Factory, heightAt: HeightAt) {
     layer(7900, gear),
     layer(5610, headworks),
     layer(4030, terraces),
+    layer(3300, supports),
+    layer(1810, porches),
   ];
   const rows: Row[] = [];
   const lamps = localLights();
