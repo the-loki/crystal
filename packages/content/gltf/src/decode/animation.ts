@@ -1,4 +1,5 @@
-import { check, type Document, index, type Storage } from "./document.ts";
+import { check } from "../check.ts";
+import { type Document, index, type Storage } from "./document.ts";
 import { type Pose, type Tree, update } from "./nodes.ts";
 import { type Rig, updatePalette } from "./skin.ts";
 import { clipsOf, crossfade, sample } from "./tracks.ts";

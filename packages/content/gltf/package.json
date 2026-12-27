@@ -11,9 +11,9 @@
       "default": "./dist/index.js"
     },
     "./gpu": {
-      "crystal": "./src/gpu.ts",
-      "types": "./dist/gpu.d.ts",
-      "default": "./dist/gpu.js"
+      "crystal": "./src/skinning/gpu.ts",
+      "types": "./dist/skinning/gpu.d.ts",
+      "default": "./dist/skinning/gpu.js"
     }
   },
   "files": [

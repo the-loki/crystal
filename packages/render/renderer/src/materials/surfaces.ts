@@ -1,5 +1,5 @@
+import { surfaceIds } from "../types.ts";
 import type { Variant } from "./pbr.ts";
-import { surfaceIds } from "./types.ts";
 
 export function surfaces(custom: string, variant: Variant) {
   return /* wgsl */ `

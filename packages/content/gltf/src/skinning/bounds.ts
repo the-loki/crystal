@@ -1,5 +1,5 @@
 import type { Vec3 } from "@crystal/math";
-import type { SkinData } from "./skin.ts";
+import type { SkinData } from "../decode/skin.ts";
 
 // Every convex combination is inside the union's enclosing box.
 export function jointBounds(vertices: Float32Array, { rig, joints, weights }: SkinData) {

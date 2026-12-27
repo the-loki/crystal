@@ -1,15 +1,7 @@
 import type { Quat, Vec3 } from "@crystal/math";
+import { check } from "../check.ts";
 import { accessor } from "./accessor.ts";
-import {
-  check,
-  type Document,
-  entry,
-  index,
-  list,
-  object,
-  optional,
-  type Storage,
-} from "./document.ts";
+import { type Document, entry, index, list, object, optional, type Storage } from "./document.ts";
 import type { Pose, Tree } from "./nodes.ts";
 
 function channel(doc: Document, tree: Tree, samplers: unknown, value: unknown, storage: Storage) {

@@ -1,4 +1,5 @@
-import { bufferView, check, type Document, entry, optional, uint } from "./document.ts";
+import { check } from "../check.ts";
+import { bufferView, type Document, entry, optional, uint } from "./document.ts";
 
 const types: Record<string, number> = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
 const sizes: Record<number, number> = { 5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4 };

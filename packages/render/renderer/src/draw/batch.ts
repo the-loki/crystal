@@ -1,10 +1,10 @@
 import type { Optional } from "@crystal/core";
 import type { Memory, Reservation } from "@crystal/resources";
-import { Allocation } from "./allocation.ts";
+import { Allocation } from "../allocation.ts";
+import type { Pipelines } from "../pipeline.ts";
+import { type Batch, type Instance, surfaceIds } from "../types.ts";
+import { groupSize, orderedCamera } from "../visibility/ordered.ts";
 import { type Drawable, type IndirectDraw, indirect } from "./indirect.ts";
-import { groupSize, orderedCamera } from "./ordered.ts";
-import type { Pipelines } from "./pipeline.ts";
-import { type Batch, type Instance, surfaceIds } from "./types.ts";
 
 const instanceFloats = 24;
 const instanceSize = instanceFloats * Float32Array.BYTES_PER_ELEMENT;

@@ -1,11 +1,12 @@
 import type { Optional } from "@crystal/core";
 import type { Allocation } from "./allocation.ts";
-import type { IndirectMesh } from "./indirect.ts";
-import { lightmaps } from "./maps.ts";
-import { Occlusion } from "./occlusion.ts";
-import type { Variant } from "./pbr.ts";
-import { cullSource, meshSource, skySource } from "./shaders.ts";
+import type { IndirectMesh } from "./draw/indirect.ts";
+import { lightmaps } from "./materials/maps.ts";
+import type { Variant } from "./materials/pbr.ts";
+import { meshSource, skySource } from "./materials/shaders.ts";
 import type { LightPass, RendererOptions, ShadowPass, SurfaceProgram } from "./types.ts";
+import { cullSource } from "./visibility/cull.ts";
+import { Occlusion } from "./visibility/occlusion.ts";
 
 const vertexLayout: GPUVertexBufferLayout = {
   arrayStride: 48,

@@ -1,6 +1,6 @@
+import { check } from "../check.ts";
 import {
   bufferView,
-  check,
   type Document,
   entry,
   index,

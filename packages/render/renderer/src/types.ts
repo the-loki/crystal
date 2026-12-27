@@ -1,6 +1,6 @@
 import type { Optional } from "@crystal/core";
 import type { Memory } from "@crystal/resources";
-import type { Variant } from "./pbr.ts";
+import type { Variant } from "./materials/pbr.ts";
 export type Vec3 = readonly [number, number, number];
 export interface MeshData {
   vertices: Float32Array;

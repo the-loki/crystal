@@ -1,9 +1,9 @@
 import { compileGraph, type Pass } from "@crystal/graph";
 import { lightMatrix } from "./frame.ts";
-import type { Occlusion } from "./occlusion.ts";
 import { cull, forward, lightTiles, type PassContext, shadows } from "./passes.ts";
 import type { Pipelines } from "./pipeline.ts";
 import type { RendererOptions, ShadowPass } from "./types.ts";
+import type { Occlusion } from "./visibility/occlusion.ts";
 
 function culling(occlusion?: Occlusion): Pass<PassContext>[] {
   if (!occlusion) return [{ name: "Cull", writes: ["visible"], run: (ctx) => cull(ctx, "all") }];

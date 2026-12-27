@@ -1,6 +1,6 @@
 import type { Vec3 } from "@crystal/renderer";
+import { check } from "../check.ts";
 import {
-  check,
   type Document,
   entry,
   numbers,

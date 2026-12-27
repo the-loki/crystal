@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseGLB } from "../src/index.ts";
+import { parseGLB } from "@crystal/gltf";
 import { rig } from "./rig.ts";
 
 function clipFixture() {

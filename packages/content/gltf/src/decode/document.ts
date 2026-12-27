@@ -1,12 +1,9 @@
 import type { Memory, Reservation } from "@crystal/resources";
+import { check } from "../check.ts";
 
 export type RecordData = Record<string, unknown>;
 export type Source = ArrayBuffer | Uint8Array;
 export const MiB = 1024 * 1024;
-export function check(ok: unknown, message: string): asserts ok {
-  if (!ok) throw new Error(`GLB: ${message}`);
-}
-
 export function object(value: unknown, label: string): RecordData {
   check(
     value !== null && typeof value === "object" && !Array.isArray(value),

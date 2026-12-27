@@ -1,7 +1,7 @@
 import type { Optional } from "@crystal/core";
 import type { Memory } from "@crystal/resources";
-import { Allocation } from "./allocation.ts";
-import type { Material, MaterialOptions } from "./types.ts";
+import { Allocation } from "../allocation.ts";
+import type { Material, MaterialOptions } from "../types.ts";
 
 function settings(options: MaterialOptions) {
   const {
