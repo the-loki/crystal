@@ -56,7 +56,7 @@ function collar() {
       d.block(radial(a, 49.41, 1.02), [20.52, 0.16, 0.47], ochre, [0, a, 0]);
     } else {
       d.block(radial(a, 43.71, 0.973), [0.273, 0.197, 19.33], ash, [0, a, 0]);
-      d.block(radial(a, 53.36, 1.04), [2.41, 0.26, 5.61], chalk, [0, a, 0]);
+      d.block(radial(a, 53.36, 1.098), [2.41, 0.26, 5.61], chalk, [0, a, 0]);
     }
   }
   return d.mesh();

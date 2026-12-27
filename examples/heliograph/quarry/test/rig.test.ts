@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Batch, MaterialOptions, Mesh, MeshData } from "@crystal/renderer";
+import { assertDistinctFaces } from "../../test/faces.ts";
 import { createQuarry, quarryHeight, quarrySite } from "../index.ts";
 
 function recorder(failOn = Infinity) {
@@ -328,4 +329,14 @@ test("a work light fades before it leaves the active radius and recovers on appr
   assert.equal(pool.values()[0].intensity, 1000);
   pool.select([0, 1381, 0]);
   assert.equal(pool.values().length, 0);
+});
+
+test("Treads, transfer galleries and paired pipelines have distinct depths", () => {
+  const port = recorder();
+  const pit = createQuarry(port, quarryHeight);
+  try {
+    for (const data of port.meshes.values()) assertDistinctFaces(data);
+  } finally {
+    pit.destroy();
+  }
 });

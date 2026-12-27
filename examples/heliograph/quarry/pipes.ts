@@ -39,9 +39,9 @@ export const galleries: readonly Span[] = [
 function enclosed() {
   const d = new Draft();
   d.block([0, 0, 60], [13.24, 9.45, 120], chalk);
-  d.block([0, 0.47, 60], [13.56, 4.24, 120], ribbon);
-  d.block([0, 5.33, 60], [15.41, 1.73, 120], iron);
-  d.block([0, -5.16, 60], [14.81, 1.69, 120], red);
+  d.block([0, 0.47, 60], [13.56, 4.24, 117], ribbon);
+  d.block([0, 5.33, 60], [15.41, 1.73, 119], iron);
+  d.block([0, -5.16, 60], [14.81, 1.69, 119], red);
   for (let i = 0; i < 12; i++) {
     const z = 5 + i * 10;
     for (const s of sides) {
@@ -107,10 +107,10 @@ function pipework() {
       d,
       [
         [96, 42, 2208 + s * 4],
-        [134, 42, 2208 + s * 4],
-        [162, 42, 2182 + s * 4],
-        [162, 42, 2073 + s * 4],
-        [180, 42, 2055 + s * 4],
+        [134 + s * 1.6, 42, 2208 + s * 4],
+        [162 + s * 4, 42, 2182 + s * 1.72],
+        [162 + s * 4, 42, 2073 + s * 1.66],
+        [180 + s * 1.66, 42, 2055 + s * 4],
         [262, 42, 2055 + s * 4],
         [371, 42, 2055 + s * 4],
         [421, 42, 2042 + s * 4],
@@ -130,21 +130,24 @@ function pipework() {
       s === 1 ? ochre : iron,
     );
   }
-  for (const [x, z, h] of [
+  for (const [x, z, h, across] of [
     [-878, 2171, 63],
     [-644, 2171, 63],
     [-359, 2189, 73],
     [-194, 2220, 116],
-    [162, 2097, 42],
+    [162, 2097, 42, true],
     [349, 2055, 42],
     [-335, 2087, 27],
-  ]) {
-    d.block([x, h - 4, z], [8.63, 3.98, 23.7], ash);
+  ] as const) {
+    const support = (y: number, side: number): Vec3 =>
+      across ? [x + side, y, z] : [x, y, z + side];
+    const turn: Vec3 = [0, across ? Math.PI / 2 : 0, 0];
+    d.block(support(h - 4, 0), [8.63, 3.98, 23.7], ash, turn);
     for (const s of sides) {
-      d.block([x, h * 0.5 - 1, z + s * 8], [4.66, h, 4.18], concrete);
-      d.block([x, 6, z + s * 8], [6.41, 12.14, 6.11], iron);
-      d.block([x, 11, z + s * 8], [7.04, 3.47, 6.87], warning);
-      d.block([x, h - 2, z + s * 11.48], [5.72, 6.24, 3.21], ochre);
+      d.block(support(h * 0.5 - 1, s * 8), [4.66, h, 4.18], concrete, turn);
+      d.block(support(6, s * 8), [6.41, 12.14, 6.11], iron, turn);
+      d.block(support(11, s * 8), [7.04, 3.47, 6.87], warning, turn);
+      d.block(support(h - 2, s * 11.48), [5.72, 6.24, 3.21], ochre, turn);
     }
   }
   for (const x of [-74, 3, 80]) {
@@ -154,7 +157,7 @@ function pipework() {
   }
   for (const z of [2133, 2212]) {
     d.beam([-74, 103, z], [80, 103, z], 13.79, enamel, 6.72);
-    d.beam([-74, 104, z], [80, 104, z], 14.16, black, 3.1);
+    d.beam([-73, 104, z], [79, 104, z], 14.16, black, 3.1);
     d.beam([-74, 108, z], [80, 108, z], 15.31, zinc, 1.64);
   }
   d.block([-933, 44.17, 2170.71], [28.72, 35.91, 22.76], red);

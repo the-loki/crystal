@@ -6,7 +6,7 @@ import type { Yard } from "./yard.ts";
 function tread() {
   const d = new Draft();
   d.block([0, 6.13, 0], [26, 11.99, 15.8], black);
-  for (const sign of sides) d.disc([sign * 13, 6.13, 0], 6.13, 15.8, ash, 16);
+  for (const sign of sides) d.disc([sign * 13, 6.13, 0], 6.13, 16.04, ash, 16);
   d.block([0, 13.54, 0], [28.65, 3.64, 12.26], red);
   d.block([0, 16.24, 0], [17.6, 4.15, 17], iron);
   return d.mesh();

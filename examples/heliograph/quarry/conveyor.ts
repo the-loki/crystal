@@ -44,12 +44,12 @@ const stand = 75;
 function girder() {
   const d = new Draft();
   d.block([0, -3, span / 2], [16.51, 3.19, span], ash);
-  d.block([0, 0.12, span / 2], [11.67, 3.17, span], black);
-  d.block([0, 1.74, span / 2], [10.17, 0.316, span], [0.24, 0.109, 0.073, 8 / 16]);
+  d.block([0, 0.12, span / 2], [11.67, 3.17, span - 0.4], black);
+  d.block([0, 1.74, span / 2], [10.17, 0.316, span - 0.6], [0.24, 0.109, 0.073, 8 / 16]);
   for (const s of sides) {
-    d.block([s * 7.22, 1.31, span / 2], [1.59, 10.41, span], teal);
-    d.block([s * 8.11, 5.46, span / 2], [1.31, 2.18, span], chalk);
-    d.block([s * 8.26, -3.31, span / 2], [1.64, 2.62, span], ochre);
+    d.block([s * 7.22, 1.31, span / 2], [1.59, 10.41, span - 0.6], teal);
+    d.block([s * 8.11, 5.46, span / 2], [1.31, 2.18, span - 1], chalk);
+    d.block([s * 8.26, -3.31, span / 2], [1.64, 2.62, span - 1], ochre);
     for (let i = 0; i < 12; i++) {
       const p = (n: number): Vec3 => [8.48 * s, n % 2 ? 5.16 : -3.71, (span * n) / 12];
       d.beam(p(i), p(i + 1), 0.86, ash, 1.13);
