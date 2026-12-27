@@ -45,6 +45,28 @@ const box = (action: Key, x: number, y: number, width: number, height: number): 
   action,
 });
 
+function touring({ w, h, edge, portrait, compact }: View) {
+  const right = w - edge,
+    small = portrait || compact;
+  const top = small ? 22 : 38;
+  const y = h - (small ? 72 : 108);
+  const span = small ? 45 : 56;
+  const d = span + 7;
+  const base = right - (d * 3 + 4);
+  const sky = portrait ? y - 86 : top;
+  const left = edge;
+  const width = small ? 108 : 127;
+  return [
+    box("lastView", base, y, span, span),
+    box("scan", base + d, y, span, span),
+    box("nextView", base + 2 * d, y, span, span),
+    box("tour", right - (small ? 88 : 106), top, small ? 88 : 106, 44),
+    box("scope", right - (small ? 211 : 251), top, small ? 115 : 136, 44),
+    box("sun", left, sky, width, 40),
+    box("weather", left + width + 9, sky, width, 40),
+  ];
+}
+
 function menu({ w, h, compact: c, portrait: v, start: x }: View, report: boolean) {
   const small = c || v;
   const y = v ? h - 133 : c ? h * 0.715 : h * 0.687;
@@ -59,6 +81,7 @@ function menu({ w, h, compact: c, portrait: v, start: x }: View, report: boolean
     box("map", x, y + height + 10, side, 38),
     box("sun", x + side + 6, y + height + 10, cell, 38),
     box("weather", x + side + 12 + cell, y + height + 10, cell, 38),
+    box("tour", w - (v ? 311 : c ? 324 : 378), v ? 15 : c ? 17 : 22, v || c ? 110 : 132, 42),
     box("scope", w - (v ? 194 : c ? 207 : 238), v ? 15 : c ? 17 : 22, v || c ? 110 : 132, 42),
   ];
 }
@@ -156,6 +179,7 @@ export function buttons(v: View, s: Mission, paused: boolean): Button[] {
   }
   if (!s.hud) return touch ? [pause] : [];
   if (s.scope) return consoleButtons(v);
+  if (s.tour) return touring(v);
   if (s.phase === "dock" || s.phase === "report") return menu(v, s.phase === "report");
   if (s.phase === "link" || s.phase === "totality") return [box("skip", w - 142, h - 65, 112, 43)];
   const chart = box("map", w - (compact || portrait ? 117 : 141), 16, 46, 46);

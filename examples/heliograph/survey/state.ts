@@ -1,6 +1,7 @@
 import { component, type Entity, event, type Optional, type World } from "@crystal/core";
 import { pose, type Vec3 } from "@crystal/physics";
 import { flight, type Warp } from "../flight/index.ts";
+import type { Tour, TourInput } from "../tour/control.ts";
 import type { Choice } from "../weather/cycle.ts";
 import { aim, bearing, distance, gates, itinerary, routeLength } from "./route.ts";
 import type { ScopeAction } from "./scope.ts";
@@ -14,7 +15,9 @@ export interface Axes {
   pitch: number;
   boost: boolean;
 }
+
 export type SurveyInput =
+  | TourInput
   | Choice
   | { type: ScopeAction }
   | {
@@ -56,6 +59,7 @@ export interface Mission {
   locked: boolean;
   hud: boolean;
   scope: boolean;
+  tour: Optional<Tour>;
   map: boolean;
   zoom: number;
   marker: Optional<{ x: number; z: number }>;
@@ -121,6 +125,7 @@ export function start(pilot: Entity, stations: Entity[], position: Vec3): Missio
     locked: false,
     hud: true,
     scope: false,
+    tour: undefined,
     map: false,
     zoom: 0,
     marker: undefined,
@@ -169,10 +174,11 @@ export function progress(world: World) {
   const node = aim(s.leg, s.node);
   const remaining = distance(at, node) + routeLength(s.leg, s.node + 1);
   const stationData = s.stations.map((id) => ({ ...world.require(id, station) }));
-  const { last: _, stations: __, marker, ...session } = s;
+  const { last: _, stations: __, marker, tour, ...session } = s;
   return {
     ...session,
     ...(marker && { marker }),
+    ...(tour && { tour: { ...tour } }),
     stationData,
     position: at,
     flight: world.require(s.pilot, flight),

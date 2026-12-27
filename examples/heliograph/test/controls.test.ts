@@ -57,6 +57,9 @@ test("Keyboard, touch and gamepad share axes and the scan needs a release", () =
     KeyG: "assist",
     KeyT: "roam",
     KeyK: "scope",
+    KeyJ: "tour",
+    Comma: "lastView",
+    Period: "nextView",
     BracketLeft: "previous",
     BracketRight: "next",
     Backslash: "divide",
@@ -74,7 +77,13 @@ test("Keyboard, touch and gamepad share axes and the scan needs a release", () =
     assert.equal(validate(surveyCommand, cmd), undefined);
 });
 test("Player commands exclude debug jumps, impossible axes and unknown inputs", () => {
+  assert.equal(
+    validate(surveyCommand, { type: "view", id: "freight", progress: 0.5, playing: false }),
+    undefined,
+  );
   for (const bad of [
+    { type: "view", id: "harbour", progress: 1.1 },
+    { type: "view", id: "custom", progress: 0.5 },
     { type: "jump", warp: { position: [0, 600, 0], heading: 0 } },
     { type: "look", yaw: 0, pitch: 2 },
     { type: "axes", ...rest(), turn: NaN },

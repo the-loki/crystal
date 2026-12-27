@@ -1,4 +1,4 @@
-import type { World } from "@crystal/core";
+import type { Optional, World } from "@crystal/core";
 import { LocalReflections } from "@crystal/environment/local";
 import { plane, transform } from "@crystal/geometry";
 import type { GPUFrame, Surface } from "@crystal/gpu";
@@ -52,6 +52,7 @@ export interface Observation extends Pick<Frame, "camera" | "resetHistory"> {
   active: number;
   readings?: Readings;
   transit?: number;
+  hour?: number;
   sky?: SkyOptions;
   craft?: Surveyor;
   onboard?: boolean;
@@ -275,6 +276,17 @@ export function createBasin(
     } = await loadBasin(surface, memory, options, scope);
     const { heightAt } = ground;
     let displayed: readonly Batch[] = [];
+    let observer: Optional<{
+      position: Vec3;
+      viewProjection: number[];
+      time: number;
+      hour: number;
+      width: number;
+      height: number;
+      eclipse: number;
+      rain: number;
+      sand: number;
+    }>;
     let pending: Promise<unknown> = Promise.resolve();
     function render(frame: GPUFrame, shot: Observation) {
       const { camera, time, active, craft: pose, transit } = shot;
@@ -283,6 +295,7 @@ export function createBasin(
       relief.update();
       const eclipse = transit === undefined ? 0 : 1 - Math.abs(2 * transit - 1);
       const region = climate.sample(eye);
+      if (shot.hour !== undefined) region.hour = shot.hour;
       const { darkness, ...weather } = forecast(region, eclipse, transit);
       const structures = stations.update({
         eye,
@@ -330,6 +343,17 @@ export function createBasin(
       });
       const read = relief.capture(frame.encoder);
       frame.afterSubmit(() => {
+        observer = {
+          position: [...eye],
+          viewProjection: Array.from(camera.viewProjection),
+          time,
+          hour: transit === undefined ? region.hour : 17,
+          width: frame.width,
+          height: frame.height,
+          eclipse,
+          rain: region.rain,
+          sand: region.sand,
+        };
         pending = Promise.all([shadow.collect(), read()]);
         pending.catch(() => {});
       });
@@ -341,7 +365,7 @@ export function createBasin(
     async function stats() {
       const { visibleByBatch, ...stats } = await renderer.readStats();
       const geometry = await scans.measure(displayed, visibleByBatch);
-      return { ...inspect(), ...stats, geometry };
+      return { ...inspect(), ...stats, geometry, ...(observer && { observer }) };
     }
     function inspect() {
       return {

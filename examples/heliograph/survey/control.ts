@@ -2,6 +2,7 @@ import type { Step } from "@crystal/core";
 import { pose, type Vec3 } from "@crystal/physics";
 import { flight, type Pilot, pilot } from "../flight/index.ts";
 import { neutral } from "../flight/state.ts";
+import { direct, rollFilm } from "../tour/control.ts";
 import { approach, checkpoint, cruiseLevels, type Safety, steer } from "./director.ts";
 import { optics } from "./scope.ts";
 import {
@@ -81,6 +82,7 @@ function animate(s: Mission, input: SurveyInput) {
       break;
   }
 }
+
 function command(
   step: Step<SurveyInput>,
   s: Mission,
@@ -89,7 +91,7 @@ function command(
   input: SurveyInput,
   safety: Safety,
 ) {
-  if (optics(s, step.events, input.type)) return;
+  if (direct(s, input) || optics(s, step.events, input.type)) return;
   function track(site: (typeof contracts)[number]["id"]) {
     enter(s.journal, site, at);
     Object.assign(s.journal, cruiseLevels(safety, at, contracts[s.journal.selected].approach));
@@ -195,6 +197,7 @@ export function control(step: Step<SurveyInput>, safety: Safety) {
   const p = world.require(s.pilot, pilot);
   const f = world.require(s.pilot, flight);
   const at = world.require(s.pilot, pose).position;
+  rollFilm(s);
   for (const input of step.inputs) command(step, s, p, at, input, safety);
   if (p.reset || p.warp || f.crashed) return;
   if (s.phase === "flight" && s.director) steer(s, f, p, at);

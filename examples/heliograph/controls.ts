@@ -24,6 +24,9 @@ const flightKeys = {
   sun: ["key:KeyN"],
   weather: ["key:KeyB"],
   scope: ["key:KeyK"],
+  tour: ["key:KeyJ"],
+  lastView: ["key:Comma"],
+  nextView: ["key:Period"],
   previous: ["key:BracketLeft"],
   next: ["key:BracketRight"],
   divide: ["key:Backslash"],
@@ -107,6 +110,11 @@ export function flightBindings(send: (input: SurveyInput) => void, pause: () => 
       case "eastport":
       case "beacon":
         if (down) send({ type: "track", site: action });
+        break;
+      case "lastView":
+      case "nextView":
+      case "tour":
+        if(down)send({type:action});
         break;
       case "scan":
         send({ type: "scan", down });

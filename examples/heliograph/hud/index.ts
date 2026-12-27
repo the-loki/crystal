@@ -13,6 +13,7 @@ import { atlas } from "./map.ts";
 import { pause, report, title } from "./menus.ts";
 import { createRelief, type Relief } from "./relief.ts";
 import { scopeScreen } from "./scope.ts";
+import { tourScreen } from "./tour.ts";
 
 function compose(
   p: Pen,
@@ -26,6 +27,7 @@ function compose(
   else if (s.map) return { chart: atlas(p, v, state, targets, relief) };
   else if (!s.hud) return {};
   else if (state.scope) scopeScreen(p, v, state.scope, targets);
+  else if (s.tour) tourScreen(p, v, state, s.tour, targets);
   else if (s.phase === "dock") title(p, v, state, targets);
   else if (s.phase === "report") report(p, v, state, targets);
   else if (s.phase === "link" || s.phase === "totality") contact(p, v, state, targets);

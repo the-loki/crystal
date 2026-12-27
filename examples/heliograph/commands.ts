@@ -8,10 +8,13 @@ import { itinerary } from "./survey/route.ts";
 import { scopeActions } from "./survey/scope.ts";
 import { contracts } from "./survey/trials.ts";
 
+import { tourActions } from "./tour/control.ts";
+import { ids, shotAt, viewOf, views } from "./tour/views.ts";
 import { skies, times } from "./weather/cycle.ts";
 
 const actions = [
   ...scopeActions,
+  ...tourActions,
   "launch",
   "guide",
   "recover",
@@ -31,6 +34,12 @@ const coordinate = s.number({ minimum: -limit, maximum: limit });
 const angle = s.number({ minimum: -Math.PI, maximum: Math.PI });
 export const surveyCommand = s.anyOf([
   s.object({ type: s.enum(actions) }),
+  s.object({
+    type: s.enum(["view"]),
+    id: s.enum(ids),
+    progress: s.optional(s.number({ minimum: 0, maximum: 1 })),
+    playing: s.optional(s.boolean()),
+  }),
   s.object({ type: s.enum(["sun"]), preset: s.optional(s.enum(times)) }),
   s.object({ type: s.enum(["weather"]), preset: s.optional(s.enum(skies)) }),
   s.object({ type: s.enum(["track"]), site: s.enum(contracts.map((t) => t.id)) }),
@@ -59,6 +68,29 @@ export function surveyOperations(
   moving: ReturnType<typeof createFlight>["moving"],
 ) {
   return [
+    operation({
+      id: "survey.views",
+      permission: "read",
+      summary:
+        "Discover tour cameras and shot lengths. Inspect a camera at an optional fraction. Queue survey.input view from the apron or report.",
+      input: s.object({
+        id: s.optional(s.enum(ids)),
+        progress: s.optional(s.number({ minimum: 0, maximum: 1 })),
+      }),
+      run({ id, progress = 0 }) {
+        if (!id)
+          return views.map(({ id, title, feature, frames, hour }) => ({
+            id,
+            title,
+            feature,
+            frames,
+            hour,
+          }));
+        const { frames } = viewOf(id);
+        const frame = Math.round(progress * frames);
+        return { id, frame, frames, ...shotAt(id, frame, engine.tick / engine.hz, 16 / 9) };
+      },
+    }),
     operation({
       id: "survey.trials",
       permission: "read",
@@ -144,7 +176,7 @@ export function surveyOperations(
       id: "survey.stats",
       permission: "debug",
       summary:
-        "Inspect moving hulls, terrain, resident detail, shadow pages, sky and streaming budgets.",
+        "Inspect the last submitted camera and weather, moving hulls, terrain, resident detail, shadow pages and streaming budgets.",
       input: s.object({}),
       async run() {
         return { ...(await basin.stats()), moving: moving() };

@@ -11,6 +11,7 @@
 | 手动驾驶   | W 推进，S 减速悬停，A、D 转向，Q 降低，E 上升，方向键上、下控制俯仰，Shift 加速 |
 | 交还领航   | F，手动输入会再次接管。G 单独切换飞行辅助                                       |
 | 看路和取景 | C 切换机位，拖动环视，H 隐藏仪表，V 开关声音                                    |
+| 全域巡览   | 机坪或结算时按 J，逗号和句号切换镜头，空格定格或继续，再按 J 返回                      |
 | 机载分析   | K 打开或关闭[实时对照](#机载分析)，方括号切换通道，反斜杠调节分屏比例           |
 | 时段与气象 | N 轮换日落、午夜、晨曦、正午、昼夜循环与午后。B 轮换晴、雨、雾、沙尘与分区天气  |
 | 标记地点   | M 展开实测地形航图，点选位置，滚轮或加减键缩放，Home 清除标记                   |
@@ -31,6 +32,20 @@
 | ![六站航线](../../docs/images/heliograph-chart.webp)   | ![气象球视角](../../docs/images/heliograph-beacon.webp) |
 | ![东港降落](../../docs/images/heliograph-deck.webp)    | ![环绕利维坦](../../docs/images/heliograph-orbit.webp)  |
 | ![四项委托](../../docs/images/heliograph-journal.webp) | ![观测完成](../../docs/images/heliograph-report.webp)   |
+
+## 全域巡览
+
+在机坪或结算画面按 **J**。15 条[相机路径](../../docs/geometry.md#按时间取景)会在 152 秒内循环一次。沿断船推进，穿过帆布灯市、上闸和泄洪道，从跌水和彩池转到列车、虚拟岩壁与峡谷桥，再登上雷达站，最后观察日食和盐湖极光。
+
+- 用逗号和句号或左右按钮换镜头。空格定格相机路径。列车继续运行，伴行视角跟着它移动。需要世界也静止时按 Esc。
+- 按 H 隐去界面，或按 K 直接分析正在看的区域。N 可覆盖分镜时段，B 可改变天气。手动时段影响后续镜头，重新进入巡览恢复预设。日食镜头需要预设时段。
+- 巡览期间，地形与分区流送、气象观察会跟随镜头，飞行器保留原位置。返回机坪后可正常起飞，巡览不会代替飞行完成勘测。
+
+| [机坪入口](../../docs/images/heliograph-tour-menu.webp)与西岸 | [移动列车](../../docs/images/heliograph-tour-freight.webp)与山脊 |
+| ---- | ---- |
+| ![码头与泄洪城](../../docs/images/heliograph-tour-harbour.webp) | ![探空气球和雷达站](../../docs/images/heliograph-tour-weather.webp) |
+| ![灯市](../../docs/images/heliograph-tour-market.webp) | ![泄洪道](../../docs/images/heliograph-tour-lock.webp) |
+| ![日食](../../docs/images/heliograph-tour-umbra.webp) | ![极光](../../docs/images/heliograph-tour-curtain.webp) |
 
 ## 三条支线景观
 
@@ -78,6 +93,7 @@
 | 操作                               | 用途                                                                                                  |
 | ---------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | `survey.weather`、`volumes.sample` | 查询研究机位置或指定世界坐标的天气强度、局部雾区和体积权重                                            |
+| `survey.views`                     | 列出镜头名称、时长、时段和对应特性。传入 `id` 和 `progress` 可预览该机位的构图参数       |
 | `survey.chart`、`survey.trials`    | 读取六段航程和四项委托                                                                                |
 | `survey.input`                     | 传入 `{"action":{"type":"launch"}}` 起飞。委托可用 `{"action":{"type":"track","site":"beacon"}}`      |
 | `game.step`、`survey.state`        | 每次推进 1 至 600 步。锁定后发送 `{"action":{"type":"scan","down":true}}`，连接后再发送 `down: false` |
@@ -88,6 +104,12 @@
 主线和委托都以 60 Hz 固定步推进。一次连接需按站点持续采样。不要在锁定前持续按住扫描。游戏暂停时可通过 `game.step` 推进，`gpu.preview` 只重绘。要保留运动矢量，使用 [`game.stepPreview`](../../docs/agent.md#检查一次真实的运动)。
 
 `survey.input` 的 `action.type` 可用 `scope`、`previous`、`next`、`divide`，也可直接发送 `resolution`、`fog`、`ao`、`bloom` 和 `exposure` 切换选项。推进后用 `survey.ui` 读取 `scope`。在无需操作界面时，用 [`stage.inspect.set`](../../docs/view.md#用同一帧检查表面) 设置通道，用 `stage.inspect.stats` 复核。
+
+### 从机坪检查远处的场景
+
+在机坪或结算时，向 `survey.input` 发送 `{"action":{"type":"view","id":"scree","progress":0.5,"playing":false}}`。用 `game.step` 推进数步，待近处几何流入再观察。可将镜头改为 `market` 检查局部光照，或用 `freight` 检查运动。发送 `{"action":{"type":"tour"}}` 退出。
+
+`survey.state` 报告飞机与任务，`tour` 给出镜头进度。`survey.views` 的单镜头预览按 16∶9 计算，`progress` 取 0 至 1。实际提交的镜头在 `survey.stats.observer`，可读取未抖动的列主序视图投影矩阵、视口像素、观察位置、时间及当地天气。手动时段与画幅会改变最终画面。需要单独查询机坪和远处天气时，把对应位置传给 `survey.weather`，其中时刻来自世界时钟。
 
 ### 在同一块岩壁上检查细节
 
@@ -205,3 +227,6 @@
 49. 在西峡与盐湖加入跌水、分叉急流、雾滴与彩池。水花和岩壁共用主场景的光照与遮挡。对照夜间探针和屏幕反射，移除误作发光值传入的材质标记。
 50. 用独立的[实例参数](../../docs/renderer.md)驱动扫描、翼片、粒子密度与机械动作，保留真实灯具的发光强度。对比同一处峡谷站的[原画面](../../docs/images/heliograph-vanes-before.webp)和[修正后的金属表面](../../docs/images/heliograph-vanes-after.webp)，再从上空检查[扫描光圈](../../docs/images/heliograph-vanes-live.webp)。实例仍占 96 字节。
 51. 从水面到山坡拍摄九个住区机位，加入[拱街](../../docs/images/heliograph-ward-arches.webp)和[跨沟坡台](../../docs/images/heliograph-ward-steps.webp)，对照[日光下的百叶与外廊](../../docs/images/heliograph-ward-facade.webp)和[夜间分户灯光](../../docs/images/heliograph-ward-facadenight.webp)。
+52. 从被动远观泄洪城改为可沿街穿过帆布、悬灯和木摊。按街区距离控制细部，测量六条飞行路线。反射探针平均三角形从 37,039 减至 16,365，GPU 整帧中位耗时仍约为 11 毫秒。
+53. 加入[全域巡览](#全域巡览)。让世界分区跟随观测位置、机体留在原地。用[灯市法线](../../docs/images/heliograph-tour-diagnostic.webp)与[列车运动向量](../../docs/images/heliograph-tour-freight-motion.webp)验证巡览中的实时分析。
+54. 沿全部路径检查地形、建筑和洞口净空。缩短泄洪道的暗段，重新选择雷达站的接近方向，移动列车覆盖进站、停车和出站。

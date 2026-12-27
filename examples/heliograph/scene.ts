@@ -12,6 +12,7 @@ import { navigable } from "./lagoon/patrol.ts";
 import { railTraffic } from "./rail/index.ts";
 import { type SurveyInput, startSurvey, station, survey } from "./survey/index.ts";
 import { itinerary } from "./survey/route.ts";
+import { shotAt } from "./tour/views.ts";
 
 function observation(engine: Engine<SurveyInput>, basin: Basin, sight: Landscape["sight"]) {
   const { world } = engine;
@@ -25,16 +26,29 @@ function observation(engine: Engine<SurveyInput>, basin: Basin, sight: Landscape
     const alpha = engine.inspect().paused || s.cut !== history ? 1 : frame.alpha;
     const point = interpolatePose(world, s.pilot, alpha);
     const seconds = Math.max(0, frame.time - (1 - alpha) / engine.hz);
-    const shot = viewpoint(
-      s,
-      aircraft,
-      point.position,
-      frame.width / frame.height,
-      sight,
-      seconds * engine.hz,
-    );
+    const { tour } = s;
+    const guided =
+      tour &&
+      shotAt(
+        tour.id,
+        tour.frame - (tour.playing ? 1 - alpha : 0),
+        seconds,
+        frame.width / frame.height,
+      );
+    const shot = guided
+      ? { ...guided, hide: true }
+      : viewpoint(
+          s,
+          aircraft,
+          point.position,
+          frame.width / frame.height,
+          sight,
+          seconds * engine.hz,
+        );
     const view = camera(shot);
-    const active = s.phase === "roam" ? (s.scanning ? s.journal.progress : 0) : links[s.leg].signal;
+    const active =
+      guided?.active ??
+      (s.phase === "roam" ? (s.scanning ? s.journal.progress : 0) : links[s.leg].signal);
     const readings = Object.fromEntries(itinerary.map(({ key }, leg) => [key, links[leg].signal]));
     const { gear, bank, pitch, throttle, boost, hover } = aircraft;
     const craft = {
@@ -53,13 +67,13 @@ function observation(engine: Engine<SurveyInput>, basin: Basin, sight: Landscape
       history !== s.cut || hidden !== shot.hide || Math.abs(seconds - time) > 0.125;
     basin.render(frame, {
       camera: view,
-      craft,
       active,
-      readings,
+      ...(!guided && { craft, readings }),
+      ...(guided && tour?.lighting && { hour: guided.hour }),
       resetHistory,
       onboard: shot.hide,
       time: seconds,
-      ...(shot.transit !== undefined && { transit: shot.transit }),
+      ...(shot.transit !== undefined && (!guided || tour?.lighting) && { transit: shot.transit }),
     });
     history = s.cut;
     hidden = shot.hide;
@@ -121,8 +135,14 @@ export async function installScene(engine: Engine<SurveyInput>, screen: Screen) 
   });
   engine.use(physicsSystem(worker)).use(plugin);
   engine.use(startSurvey(world, id, { heightAt, canWarp, colliders: basin.boxes }));
-  const follow = () => basin.follow(world.require(id, pose).position);
-  follow();
+  const follow = ({ tick }: { tick: number }) => {
+    const { tour } = world.singleton(survey);
+    const target = tour
+      ? shotAt(tour.id, tour.frame, tick / engine.hz, 16 / 9).position
+      : world.require(id, pose).position;
+    basin.follow(target);
+  };
+  follow(engine);
   engine.use({
     name: "heliograph.route",
     requires: ["heliograph.survey", "heliograph.basin"],
