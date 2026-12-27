@@ -141,7 +141,12 @@ export interface Frame {
   width: number;
   height: number;
   /** WebGPU reverse Z, near 1 and far 0, including custom projections. */
-  camera: { viewProjection: Float32Array; position: Vec3 };
+  camera: {
+    viewProjection: Float32Array;
+    position: Vec3;
+    /** For perspective cameras mapping the eye to (0,0,eyeDepth,0) before division. */
+    eyeDepth?: number;
+  };
   batches: readonly Batch[];
   msaa?: boolean;
   shadows?: boolean;

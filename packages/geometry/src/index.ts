@@ -1,4 +1,11 @@
-export { type CameraOptions, camera, lookAt, orthographic, perspective } from "./camera.ts";
+export {
+  type CameraOptions,
+  type CameraTransform,
+  camera,
+  lookAt,
+  orthographic,
+  perspective,
+} from "./camera.ts";
 export { box, plane } from "./flat.ts";
 export { invert, multiply, quaternion, transform, transformPoint } from "./matrix.ts";
 export { bake, merge } from "./merge.ts";

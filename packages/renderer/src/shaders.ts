@@ -12,11 +12,11 @@ struct Frame {
   radiance: vec4f,
   ambient: vec4f,
   zenith: vec4f,
-  horizon: vec4f,
+  horizon: vec4f, // w stores clip-space depth at the eye for relative projection
   fog: vec4f,
   light: mat4x4f,
   clipPlane:vec4f,
-  ${motion ? "previousCamera:mat4x4f, pixels:vec4f," : ""}
+  ${motion ? "previousCamera:mat4x4f, pixels:vec4f, previousEye:vec4f," : ""}
   surfaceParams:vec4f,
 }
 struct Instance {
@@ -26,6 +26,20 @@ struct Instance {
 }
 @group(0) @binding(0) var<uniform> frame: Frame;
 @group(0) @binding(1) var<storage, read> instances: array<Instance>;
+fn relativeClip(vp:mat4x4f, anchor:vec4f, model:mat4x4f, point:vec3f)->vec4f{
+  // New instances have a zero history matrix and must keep w=0.
+  if (anchor.w==0. || model[3].w!=1.) {return vp*(model*vec4f(point,1.));}
+  let local=(model*vec4f(point,0.)).xyz+(model[3].xyz-anchor.xyz);
+  return vp*vec4f(local,0.)+vec4f(0.,0.,anchor.w,0.);
+}
+fn observer()->vec4f{
+  return vec4f(frame.eye.xyz,frame.horizon.w);
+}
+fn instanceClip(vp:mat4x4f,model:mat4x4f,camera:bool)->mat4x4f{
+  var clip=vp*model;
+  if(camera&&frame.horizon.w!=0.){clip[3]=relativeClip(vp,observer(),model,vec3f(0.));}
+  return clip;
+}
 `;
 }
 
@@ -67,7 +81,7 @@ fn inside(clip: mat4x4f) -> bool {
 
 fn cameraVisible(index:u32)->bool {
   let model=instances[index].model;
-  return inside(frame.camera*model)${test ? " && survives(model)" : ""};
+  return inside(instanceClip(frame.camera,model,true))${test ? " && survives(model)" : ""};
 }
 ${orderedVisibility}
 ${test ? "" : expandVisibility}
@@ -224,9 +238,9 @@ fn casterPosition(v:Vertex,i:u32)->vec4f{
   let color=vec4f(v.color.rgb*instance.tint.rgb,v.color.a);
   let material=vec4f(instance.material.xy,instance.tint.a,instance.material.z);
   ${mappedVertex(attributes)}
-  return Fragment(frame.camera*world,world.xyz,normalWorld(instance.model,v.normal),v.uv,color,material,instance.material.w
+  return Fragment(relativeClip(frame.camera,observer(),instance.model,v.position),world.xyz,normalWorld(instance.model,v.normal),v.uv,color,material,instance.material.w
     ${attributes ? ",tangent,v.opacity" : ""}
-    ${motion ? ",frame.previousCamera*(previous[index]*vec4f(v.position,1))" : ""});
+    ${motion ? ",relativeClip(frame.previousCamera,frame.previousEye,previous[index],v.position)" : ""});
 }
 
 struct Surface {

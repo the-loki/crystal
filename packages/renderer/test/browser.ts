@@ -600,6 +600,7 @@ export {
   checkMotionPerspective,
   checkMotionValidation,
   checkMotionVisibility,
+  checkRelativeMotion,
   checkSkinMotion,
 } from "./motion.ts";
 
@@ -610,6 +611,7 @@ export {
   checkOcclusionChanges,
   checkOcclusionEdges,
   checkOcclusionWorkload,
+  checkRelativeOcclusion,
   checkReverseZLayers,
 } from "./occlusion.ts";
 
