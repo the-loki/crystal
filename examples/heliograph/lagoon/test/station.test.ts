@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { type MeshPart, merge, transformPoint } from "@crystal/geometry";
 import type { Instance, MaterialOptions, Mesh, MeshData } from "@crystal/renderer";
+import { arch } from "../../terrain/sandstone.ts";
 import { assertDistinctFaces } from "../../test/faces.ts";
-import { createLagoon, lagoonSite } from "../index.ts";
+import { createLagoon, lagoonColliders, lagoonSite } from "../index.ts";
 
 function recorder(failAt = Infinity) {
   let count = 0;
@@ -35,6 +36,31 @@ function recorder(failAt = Infinity) {
 }
 const water = () => -24;
 const eye = [4560, 60, 3040] as const;
+
+test("the watch platforms face the passage and put both signal houses in the flight scene", () => {
+  const port = recorder(),
+    lagoon = createLagoon(port, water);
+  try {
+    const rows = lagoon
+      .update(eye, 6, 0, eye)
+      .filter((b) => String(b.instances[0]?.motionId).includes("/narrows/"));
+    assert.ok(rows.length >= 3 && rows.length <= 5);
+    const hulls = lagoonColliders();
+    for (const s of [-1, 1]) {
+      const anchor = arch(124 * s, 64, 109);
+      assert.ok(hulls.some((h) => h.center.every((v, k) => Math.abs(v - anchor[k]) < 1)));
+    }
+    for (const row of rows) {
+      const data = port.meshes.get(row.mesh);
+      assert.ok(data);
+      for (let i = 0; i < data.vertices.length; i += 12)
+        if (Math.abs(data.vertices[i]) < 62 && data.vertices[i + 1] < 122)
+          assert.fail("the arch passage is obstructed");
+    }
+  } finally {
+    lagoon.destroy();
+  }
+});
 
 test("The lagoon keeps the observation dome, wheel blades and works glazing at distinct depths", () => {
   const port = recorder(),
@@ -172,7 +198,6 @@ test("paired lift wheels retain their axles and turn without dirtying sun pages"
 });
 
 test("service barges, booms and pontoons receive bounded hulls clear of the approach", async () => {
-  const { lagoonColliders } = await import("../index.ts");
   const hulls = lagoonColliders();
   assert.ok(hulls.length < 180);
   for (const { center, size, yaw = 0 } of hulls) {

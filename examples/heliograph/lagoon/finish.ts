@@ -8,6 +8,27 @@ export const finish = /* wgsl */ `
   s.metallic=.12;
   s.coat=.41;
   s.coatRoughness=.24;
+  // Salt corrosion, patch repairs and long runs of rust on the watch piers.
+  if ((kind==1501u||kind==1502u) && f.world.z>4180.) {
+    let field=f.world.xz-vec2f(4610.,5020.);
+    let q=vec2f(dot(field,vec2f(.77757,.62879)),dot(field,vec2f(-.62879,.77757)));
+    let wall=vec2f(q.x+q.y,f.world.y);
+    let streak=worldNoise(wall*vec2f(.88,.058));
+    let rain=worldNoise(wall*vec2f(2.37,.31)+streak*.6);
+    let repairs=worldNoise(wall*.136);
+    let pixel=max(length(worldDx),length(worldDy));
+    let uv=wall/vec2f(6.15,3.54);
+    let seam=abs(fract(uv)-.5);
+    let fine=1.-smoothstep(.16,.83,pixel);
+    let joint=fine*smoothstep(.476-.069*pixel,.498,max(seam.x,seam.y));
+    let patina=smoothstep(.55,.93,.23*repairs+.49*streak+.21*rain+.07*wash);
+    let stain=saturate(patina*.82+.36*(1.-smoothstep(1.,12.,wall.y+3.*rain)));
+    let tint=mix(s.albedo,vec3f(.157,.044,.013),stain);
+    s.albedo=tint*(.47+.35*repairs+.26*streak+.13*rain-.41*joint);
+    s.occlusion*=.884+.11*streak-.28*joint;
+    s.roughness=saturate(.49+.29*stain+.13*rain-.28*splash);
+    s.coat=.21;
+  }
   if (kind==1502u) {
     s.metallic=.72;
     s.roughness=.24+.15*wash;

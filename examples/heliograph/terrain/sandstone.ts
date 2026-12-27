@@ -3,7 +3,7 @@ import { transform, type Vec3 } from "@crystal/geometry";
 import type { Collider, HeightAt } from "../flight/terrain.ts";
 import { archStone, bridgeLimits, fin, shale } from "./strata.ts";
 
-const heading = -0.68;
+export const heading = -0.68;
 const c = Math.cos(heading),
   s = Math.sin(heading);
 export function arch(u: number, y: number, v: number): Vec3 {
@@ -14,7 +14,7 @@ export function arch(u: number, y: number, v: number): Vec3 {
 // below the talus keep the exposed spires connected to the surrounding rock.
 type Stack = [x: number, z: number, top: number, rx: number, rz: number, yaw: number];
 const shores: Stack[] = [
-  [1390, 7890, 851, 143, 236, -0.26],
+  [1130, 7820, 748, 103, 139, -0.26],
   [1784, 7840, 573, 49, 118, -0.25],
   [1798, 7620, 521, 49, 58, -0.35],
   [1395, 7550, 638, 116, 202, -0.48],

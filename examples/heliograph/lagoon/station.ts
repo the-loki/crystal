@@ -3,6 +3,7 @@ import type { Batch, Instance, Material, Renderer } from "@crystal/renderer";
 import type { ResourceScope } from "@crystal/resources";
 import { channel } from "./channel.ts";
 import { dock } from "./dock.ts";
+import { narrows } from "./narrows.ts";
 import { observatory } from "./observatory.ts";
 import { pans } from "./pans.ts";
 import { finishes, type Place } from "./parts.ts";
@@ -44,6 +45,7 @@ export function station(renderer: Port, scope: ResourceScope, batches: Batch[], 
       batches.push(batch);
     }
   };
+  narrows(place);
   dock(place);
   pans(place);
   const survey = route ? sampler(place) : undefined;

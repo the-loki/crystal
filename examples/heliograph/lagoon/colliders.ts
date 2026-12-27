@@ -1,6 +1,7 @@
 import { transformPoint } from "@crystal/geometry";
 import type { Vec3 } from "@crystal/renderer";
 import { link } from "./channel.ts";
+import { narrowsHulls } from "./narrows.ts";
 import { bearing, center, mast, yaw } from "./observatory.ts";
 import { beds, shoreline } from "./pans.ts";
 import { pose } from "./parts.ts";
@@ -88,7 +89,7 @@ function terraces(block: Block) {
 }
 
 export function lagoonColliders(): readonly Hull[] {
-  const out: Hull[] = [];
+  const out: Hull[] = narrowsHulls();
   const block = hulls(out);
   pier(block, 2.5, 46, 5.68);
   deck(block, center[0], center[2], 44, 47);
