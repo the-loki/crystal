@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { cascadeColliders, cascadeSurfaceWGSL } from "../cascade/index.ts";
 import { ergColliders, ergSite, ergSurfaceWGSL } from "../erg/index.ts";
+import { railColliders, railSurfaceWGSL } from "../rail/index.ts";
 import { relicColliders, relicSurfaceWGSL } from "../relic/index.ts";
 import { world } from "../relic/placement.ts";
 import { stationHulls, stationMaterials } from "../stations.ts";
@@ -11,6 +13,8 @@ import { heightAt } from "../traffic/test/field.ts";
 
 const districts = [
   ["shipping lanes", trafficColliders, trafficSurfaceWGSL],
+  ["waterfall", cascadeColliders, cascadeSurfaceWGSL],
+  ["railway", railColliders, railSurfaceWGSL],
   ["floodgate", relicColliders, relicSurfaceWGSL],
 ] as const;
 
@@ -37,6 +41,11 @@ test("Boulders and coastal trees leave the dry dock and the sluice approaches cl
     const [x, , z] = world(u, 0, v);
     assert.equal(allowsRock(x, z, 5), false);
   }
+});
+
+test("Rocks and palms leave waterfall streams and terraced salt pools clear", () => {
+  assert.equal(allowsRock(-10840, 7816, 2), false);
+  assert.equal(allowsRock(2496, 2880, 2), false);
 });
 
 test("The aeolian fleet landing deck occupies the second contact and its hulls reach the physics worker", () => {

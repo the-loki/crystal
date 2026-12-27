@@ -9,6 +9,7 @@ import { createFlight, flight } from "./flight/index.ts";
 import type { Landscape } from "./flight/terrain.ts";
 import { boatAt, samplerHulls } from "./lagoon/index.ts";
 import { navigable } from "./lagoon/patrol.ts";
+import { railTraffic } from "./rail/index.ts";
 import { type SurveyInput, startSurvey, station, survey } from "./survey/index.ts";
 import { itinerary } from "./survey/route.ts";
 
@@ -106,7 +107,10 @@ export async function installScene(engine: Engine<SurveyInput>, screen: Screen) 
     memory,
     heightAt,
     colliders: basin.boxes,
-    moving: navigable(heightAt) ? [{ name: "sampler", at: boatAt, hulls: samplerHulls }] : [],
+    moving: [
+      ...railTraffic,
+      ...(navigable(heightAt) ? [{ name: "sampler", at: boatAt, hulls: samplerHulls }] : []),
+    ],
   });
   const worker = await createPhysicsWorker(new URL("./physics-worker.js", import.meta.url), {
     ...physics,

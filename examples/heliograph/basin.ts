@@ -186,7 +186,7 @@ async function loadBasin(
   const rocks = rockBatches(scans.art, districts);
   options.progress?.(0.69);
   const flora = scope.own(createFlora(renderer, heightAt, allowsRock, memory));
-  const stations = scope.own(createStations(renderer, heightAt));
+  const stations = scope.own(createStations(renderer, heightAt, memory));
   const rain = options.rain === false ? undefined : scope.own(shower(device, renderer, memory));
   const bolts =
     options.lightning === false ? undefined : scope.own(lightning(renderer, climate.front, memory));

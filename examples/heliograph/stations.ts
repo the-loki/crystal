@@ -1,11 +1,13 @@
 import type { Renderer, Vec3 } from "@crystal/renderer";
-import { ResourceScope } from "@crystal/resources";
+import { type Memory, ResourceScope } from "@crystal/resources";
+import { cascadeColliders, cascadeSurfaceWGSL, createCascade } from "./cascade/index.ts";
 import { createErg, ergColliders, ergSurfaceWGSL } from "./erg/index.ts";
 import type { HeightAt } from "./flight/terrain.ts";
 import { createGorge, gorgeColliders, gorgeSurfaceWGSL } from "./gorge/index.ts";
 import { createLagoon, lagoonColliders, lagoonSurfaceWGSL } from "./lagoon/index.ts";
 import { createPort, portColliders, portSurfaceWGSL } from "./port/index.ts";
 import { createQuarry, quarryColliders, quarrySurfaceWGSL } from "./quarry/index.ts";
+import { createRail, railColliders, railSurfaceWGSL } from "./rail/index.ts";
 import { createRelic, relicColliders, relicSurfaceWGSL } from "./relic/index.ts";
 import { createRidge, ridgeColliders, ridgeSurfaceWGSL } from "./ridge/index.ts";
 import { createSolar, solarColliders, solarSurfaceWGSL } from "./solar/index.ts";
@@ -22,6 +24,8 @@ export const stationMaterials = [
   portSurfaceWGSL,
   trafficSurfaceWGSL,
   relicSurfaceWGSL,
+  railSurfaceWGSL,
+  cascadeSurfaceWGSL,
 ];
 export type Readings = Partial<Record<(typeof itinerary)[number]["key"], number>>;
 export function stationHulls(heightAt: HeightAt) {
@@ -35,6 +39,8 @@ export function stationHulls(heightAt: HeightAt) {
     ...portColliders(),
     ...trafficColliders(heightAt),
     ...relicColliders(heightAt),
+    ...railColliders(heightAt),
+    ...cascadeColliders(heightAt),
   ];
 }
 interface Activity {
@@ -48,7 +54,7 @@ interface Activity {
   throttle: number;
   readings: Readings;
 }
-export function createStations(renderer: Renderer, heightAt: HeightAt) {
+export function createStations(renderer: Renderer, heightAt: HeightAt, memory: Memory) {
   return ResourceScope.build((scope) => {
     const lagoon = scope.own(createLagoon(renderer, heightAt));
     const solar = scope.own(createSolar(renderer, heightAt));
@@ -58,6 +64,8 @@ export function createStations(renderer: Renderer, heightAt: HeightAt) {
     const traffic = scope.own(createTraffic(renderer, heightAt, allowsRock));
     const erg = scope.own(createErg(renderer, heightAt));
     const relic = scope.own(createRelic(renderer, heightAt));
+    const rail = scope.own(createRail(renderer, heightAt));
+    const cascade = scope.own(createCascade(renderer, heightAt, memory));
     const ridge = scope.own(createRidge(renderer, heightAt));
     function update({
       eye,
@@ -74,6 +82,8 @@ export function createStations(renderer: Renderer, heightAt: HeightAt) {
         ...solar.update(eye, time, readings.solar ?? active, eclipse, darkness),
         ...quarry.update(eye, time, readings.quarry ?? active),
         ...lagoon.update(eye, time, readings.lagoon ?? active, craft, wind),
+        ...cascade.update(eye, time, craft),
+        ...rail.update(eye, time, darkness),
         ...gorge.update(eye, time, readings.gorge ?? active, craft),
         ...relic.update(eye, time, active, craft, darkness),
         ...traffic.update(eye, time, active, craft, darkness),
@@ -92,6 +102,7 @@ export function createStations(renderer: Renderer, heightAt: HeightAt) {
         ...erg.lights(),
         ...traffic.lights(),
         ...relic.lights(),
+        ...rail.lights(),
       ];
     }
     return { update, lights, water: lagoon.water };
