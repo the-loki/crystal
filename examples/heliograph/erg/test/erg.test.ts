@@ -1,8 +1,20 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { assertDistinctFaces } from "../../test/faces.ts";
 import { createErg, ergSite } from "../index.ts";
 import { heightAt } from "./dunes.ts";
 import { points, recorder } from "./recorder.ts";
+
+test("Spars, rotor fittings and carrier panels have distinct outer surfaces", () => {
+  const render = recorder();
+  const field = createErg(render, heightAt);
+  try {
+    field.update(ergSite, 1, 0, ergSite, 0);
+    for (const part of render.meshes.values()) assertDistinctFaces(part, 0.12);
+  } finally {
+    field.destroy();
+  }
+});
 
 test("the wind station rises above the ridge and leaves the survey deck clear across the north approach", () => {
   assert.deepEqual(ergSite, [11712, 132, 12544]);

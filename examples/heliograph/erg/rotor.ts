@@ -39,7 +39,7 @@ function shaft() {
     const a = (i * tau) / 12,
       x = Math.sin(a),
       z = Math.cos(a);
-    d.block([36 * x, 328, 36 * z], [2.49, 12, 5.5], carbon, 0, [0, a, 0]);
+    d.block([36 * x, 328, 36 * z], [2.49, 12.6, 5.5], carbon, 0, [0, a, 0]);
     d.beam(
       [13 * x, 51, 13 * z],
       [7.87 * x, 315, 7.87 * z],

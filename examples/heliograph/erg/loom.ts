@@ -1,4 +1,4 @@
-import { surface, type Vec3 } from "@crystal/geometry";
+import { surface, tube, type Vec3 } from "@crystal/geometry";
 import { joint } from "../craft/joint.ts";
 import { Frame, iron, ivory } from "../solar/frame.ts";
 import {
@@ -66,7 +66,7 @@ function spars(s: number, d: Frame) {
   for (const edge of [0, 1]) {
     const n = 28,
       points = Array.from({ length: n + 1 }, (_, i) => contour(s, edge, i / n));
-    d.pipe(points, edge ? 5.324 : 8.5, carbon, 9);
+    d.add(tube(points, edge ? 5.324 : 8.5, 9, carbon, false));
     for (let i = 0; i < n; i++) {
       const [x, y, z] = points[i];
       const [u, v, w] = points[i + 1];
