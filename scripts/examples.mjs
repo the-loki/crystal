@@ -63,7 +63,7 @@ export async function buildExamples(
   const out = resolve(directory);
   const examples = join(root, "examples");
   const available = scenes(root);
-  if (available.every((name) => names.includes(name)))
+  if (available.every((name) => names.includes(name))) {
     await staticFiles(examples, out, [
       "index.html",
       "previews",
@@ -72,6 +72,15 @@ export async function buildExamples(
       "watch.js",
       "replays",
     ]);
+    if (available.includes("heliograph")) {
+      const source = join(examples, "heliograph");
+      await cp(
+        join(source, "survey/assignments.json"),
+        join(out, "replays/heliograph-assignments.json"),
+      );
+      await cp(join(source, "tour/reel.json"), join(out, "replays/heliograph-reel.json"));
+    }
+  }
   return Promise.all(
     names.map((name) => {
       if (!available.includes(name)) throw Error(`Unknown scene ${name}`);

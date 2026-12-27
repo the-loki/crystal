@@ -136,6 +136,12 @@ export async function verifyGallery(context, server, names) {
     await button(page, "查看实机截图").click();
     await viewer.locator("img").evaluate((img) => img.decode());
     assert.match(await viewer.locator("img").getAttribute("src"), /heliograph\.webp$/);
+    for (const label of ["日全食", "灯下市集", "驶过高架", "旋井矿区"]) {
+      await page.keyboard.press("ArrowLeft");
+      const image = viewer.getByRole("img", { name: `日冕荒原 · ${label}` });
+      assert.ok(await image.isVisible(), label);
+      await image.evaluate((img) => img.decode());
+    }
     await page.keyboard.press("Escape");
     await page.keyboard.press("ArrowRight");
     await checkCard(page, "momiji");
@@ -211,9 +217,16 @@ export async function verifyGallery(context, server, names) {
     await verifyReplay(page, "tidelight", 390, 844);
     assert.deepEqual(
       tapes,
-      ["momiji", "pinball", "saltline", "veilward", "heliograph", "tidelight"].map(
-        (id) => `${server.url}/replays/${id}.json`,
-      ),
+      [
+        "momiji",
+        "pinball",
+        "saltline",
+        "veilward",
+        "heliograph",
+        "heliograph-assignments",
+        "heliograph-reel",
+        "tidelight",
+      ].map((id) => `${server.url}/replays/${id}.json`),
     );
     await verifyInterruptedLoad(page);
     await verifyRecovery(page);
@@ -239,6 +252,29 @@ async function scene(page, id) {
   return result.value;
 }
 
+async function verifyFilmMenu(page) {
+  const select = page.getByRole("combobox", { name: "选择回放" });
+  assert.equal(await select.isVisible(), true);
+  const bar = page.getByRole("progressbar");
+  for (const [name, ticks, width, height] of [
+    ["八项委托", 27424, 320, 640],
+    ["全域短片", 3444, 568, 320],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await select.selectOption({ label: name });
+    await state(page, "playing");
+    assert.equal(await bar.evaluate((progress) => progress.max), ticks);
+    assert.equal(await page.locator("#film-state").textContent(), "回放中");
+    assert.equal(await page.locator("#player iframe").count(), 1);
+    assert.ok(
+      await page
+        .locator("#player")
+        .evaluate((d) => d.scrollWidth === innerWidth && d.scrollHeight === innerHeight),
+    );
+    assert.deepEqual((await scene(page, "gpu.inspect")).issues, []);
+  }
+}
+
 async function verifyReplay(page, id, width, height) {
   await page.setViewportSize({ width, height });
   await page.locator(`button[data-id="${id}"]`).click();
@@ -246,6 +282,7 @@ async function verifyReplay(page, id, width, height) {
   await button(page, "通关回放").click();
   const player = page.getByRole("dialog", { name: `${name} 通关回放` });
   assert.equal(await player.isVisible(), true);
+  assert.equal(await player.getByRole("combobox").isVisible(), id === "heliograph");
   const iframe = player.locator("iframe");
   assert.equal(await iframe.getAttribute("src"), `./${id}/?paused`);
   assert.ok(
@@ -312,6 +349,7 @@ async function verifyReplay(page, id, width, height) {
     assert.equal(run.phase, "report");
     assert.ok(run.distance > 80000 && run.contacts >= 44 && !run.recoveries && !run.practice);
     assert.ok(run.stationData.every((s) => s.signal === 1));
+    await verifyFilmMenu(page);
   } else if (id === "veilward") {
     const ward = await scene(page, "ward.state");
     assert.equal(ward.phase, "victory");
