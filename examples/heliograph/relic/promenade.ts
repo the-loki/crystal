@@ -65,12 +65,14 @@ export function portico(heightAt: HeightAt, add: Build) {
 
 export function stairHulls(hulls: Collider[]) {
   for (const [x, y, a, b] of flights) {
-    const n = Math.ceil((y - b) / 4);
+    const n = Math.ceil((y - b) / 2);
     for (let i = 0; i < n; i++) {
       const t = (i + 0.5) / n;
+      // End the slope at the landing, not the height of the next rail.
+      const top = i === n - 1 ? b : y + (b - y) * t;
       hulls.push({
-        center: world(x + (a - x) * t, y + (b - y) * t - 3, -175),
-        size: [(a - x) / n + 0.32, 8, 24],
+        center: world(x + (a - x) * t, top - 3.81, -175),
+        size: [(a - x) / n + 0.12, 7.62, 24],
         yaw,
       });
     }

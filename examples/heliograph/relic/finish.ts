@@ -118,6 +118,24 @@ if(materialVariant()>=2100u&&materialVariant()<2200u){
    s.metallic=.59;
    s.normal=unit(s.normal+along*ridge*.41);
  }
+ if(tag==1.){
+   let fold=worldNoise(uv*vec2f(71.4,4.1)+broad*1.13);
+   let bleed=smoothstep(.55,.83,.57*fold+.32*crust+.19*drip+.061*grain);
+   let edge=.5-abs(uv.y-.5);
+   let hem=.5-abs(uv.x-.5);
+   let livery=step(.033,edge)*step(edge,.081)+step(.097,edge)*step(edge,.11);
+   let thread=1.-smoothstep(.03,.13+.39*w,abs(fract(uv.x*7.81)-.5));
+   let rope=1.-smoothstep(.011,.018+.019*w,min(hem,edge));
+   let stamp=(1.-bleed*.27)*(.97+.21*fold-.26*drip);
+   s.albedo=mix(f.color.rgb,vec3f(.901,.773,.482),livery*.89);
+   s.albedo=mix(s.albedo,vec3f(.621,.429,.26),bleed*.47)*stamp*(.915-.27*thread);
+   s.albedo*=1.-.42*rope;
+   let cloth=unit(mix(f.normal,s.normal,.31));
+   s.normal=select(-cloth,cloth,dot(cloth,frame.eye.xyz-f.world)>=0.);
+   s.roughness=.83;
+   s.metallic=.012;
+   s.occlusion=.947;
+ }
  ${panes}
  if(tag==5.){
    s.emission=f.color.rgb*select(4.,f.material.z,materialVariant()==2107u);
