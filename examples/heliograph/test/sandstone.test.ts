@@ -1,0 +1,45 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { stationHulls } from "../stations.ts";
+import { arch, formations, sandstoneHulls } from "../terrain/sandstone.ts";
+import { heightAt } from "../traffic/test/field.ts";
+
+test("the rock arch leaves a flyable passage between two solid shores", () => {
+  const hulls = sandstoneHulls(heightAt);
+  const flight = new Set(stationHulls(heightAt).map((h) => JSON.stringify(h)));
+  for (const h of hulls) assert.ok(flight.has(JSON.stringify(h)));
+  function solid(u: number, y: number, v: number) {
+    const [x, , z] = arch(u, y, v);
+    return hulls.some(({ center: [a, b, c], size: [w, h, d], yaw = 0 }) => {
+      const dx = x - a,
+        dz = z - c;
+      return (
+        Math.abs(y - b) < h / 2 &&
+        Math.abs(Math.cos(yaw) * dx - Math.sin(yaw) * dz) < w / 2 &&
+        Math.abs(Math.sin(yaw) * dx + Math.cos(yaw) * dz) < d / 2
+      );
+    });
+  }
+  for (let u = -55; u <= 55; u += 5)
+    for (let v = -330; v <= 330; v += 10)
+      for (const y of [8, 65, 105]) assert.ok(!solid(u, y, v), `${u} ${y} ${v}`);
+  assert.ok(solid(-208, 64, 0) && solid(208, 64, 0) && solid(0, 208, 0));
+});
+
+test("the striated fins share closed seams, unit normals and a bounded mesh budget", () => {
+  let bytes = 0;
+  for (const {
+    mesh: { vertices: v, indices },
+    instances,
+  } of formations(heightAt)) {
+    bytes += v.byteLength + indices.byteLength;
+    assert.ok(instances.length > 0);
+    assert.ok(v.every(Number.isFinite));
+    for (let i = 0; i < v.length; i += 12)
+      assert.ok(Math.abs(Math.hypot(v[i + 3], v[i + 4], v[i + 5]) - 1) < 0.001);
+    const stride = indices[2] * 12;
+    for (let i = 0; i < v.length; i += stride)
+      assert.deepEqual(v.slice(i, i + 6), v.slice(i + stride - 12, i + stride - 6));
+  }
+  assert.ok(bytes > 0 && bytes < 3 * 1024 ** 2);
+});

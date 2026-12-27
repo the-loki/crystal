@@ -155,6 +155,45 @@ if(materialVariant()==1101u || materialVariant()==1102u) {
 `;
 
 export const terrainBody = /* wgsl */ `
+if(materialVariant()==1103u){
+ let w=f.world;
+ let dx=worldDx;
+ let dy=worldDy;
+ let reach=max(length(dx),length(dy));
+ let q=vec2f(w.x-.59*w.z,w.y);
+ let slope=smoothstep(.36,.94,s.normal.y);
+ let a=worldNoise(q*.008);
+ let b=worldNoise(q*.069+2.*a);
+ let wear=worldNoise(q*.32+b);
+ let tide=w.y+4.*a+1.17*b+.48*wear;
+ let depth=tide+.022*w.x-.034*w.z;
+ let fold=sin(depth*.056)+.52*sin(depth*.294+1.9)+.33*sin(depth*.93);
+ let drips=worldNoise(q*vec2f(.055,.004)+.23*a);
+ let stain=worldNoise(q*vec2f(.23,.023)+.16*drips);
+ let mineral=smoothstep(.37,1.59,fold+.42*a-.71*b+.46*drips);
+ let fine=1.-smoothstep(.31,2.,reach);
+ let joint=worldNoise(q*vec2f(.18,.019)+a*.8);
+ let crack=1.-smoothstep(.013,.081,abs(joint-.47));
+ let stripe=mix(vec3f(.252,.095,.046),vec3f(.504,.224,.112),min(1.,.52*mineral+.31*b+.35*drips));
+ let bed=mix(stripe,vec3f(.695,.441,.26),max(.68*slope,.45*smoothstep(.54,.93,a+.19*fold)));
+ let shift=vec2f(.87*a+.07*b,b*.25+.049*wear);
+ let faceX=soilMap(vec2f(w.z,-w.y)+shift,vec2f(dx.z,-dx.y),vec2f(dy.z,-dy.y),vec2f(0.),43.);
+ let faceZ=soilMap(vec2f(w.x,-w.y)+shift,vec2f(dx.x,-dx.y),vec2f(dy.x,-dy.y),vec2f(0.),43.);
+ let mixX=smoothstep(-.2,.2,abs(s.normal.x)-abs(s.normal.z));
+ let rock=mix(faceZ.reflectance,faceX.reflectance,mixX);
+ let scale=clamp(dot(rock,vec3f(2.2,4.93,2.2)),.25,1.65);
+ let relief=mix(vec3f(faceZ.slope,0.),vec3f(0.,faceX.slope.yx),mixX);
+ let brine=(1.-smoothstep(1.,8.,tide))*(1.-smoothstep(2.,10.,w.y));
+ let salt=1.-smoothstep(.5,3.,abs(w.y+.88*b-2.8));
+ s.albedo=mix(bed,vec3f(.752,.625,.507),.68*salt)*(.67+.19*wear+.17*a+.32*b);
+ s.albedo*=mix(1.,scale,.7)*(1.-.26*crack*fine)*(1.-.53*brine)*(.58+.5*drips+.25*stain);
+ let normal=s.normal;
+ s.normal=unit(normal+.66*(relief-normal*dot(normal,relief)));
+ s.occlusion=.65+.35*smoothstep(-1.,.38,normal.y);
+ s.metallic=0.;
+ s.roughness=.89-.52*brine;
+ return s;
+}
 if(materialVariant()==1100u){
  return earth(s,f.world,worldDx,worldDy);
 }

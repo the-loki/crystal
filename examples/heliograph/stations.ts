@@ -15,6 +15,7 @@ import { createRidge, ridgeColliders, ridgeSurfaceWGSL } from "./ridge/index.ts"
 import { createSolar, solarColliders, solarSurfaceWGSL } from "./solar/index.ts";
 import type { itinerary } from "./survey/route.ts";
 import { allowsRock } from "./terrain/rocks.ts";
+import { sandstoneHulls } from "./terrain/sandstone.ts";
 import { createTraffic, trafficColliders, trafficSurfaceWGSL } from "./traffic/index.ts";
 export const stationMaterials = [
   quarrySurfaceWGSL,
@@ -33,6 +34,7 @@ export const stationMaterials = [
 export type Readings = Partial<Record<(typeof itinerary)[number]["key"], number>>;
 export function stationHulls(heightAt: HeightAt, wetland?: Wetland) {
   return [
+    ...sandstoneHulls(heightAt),
     ...quarryColliders(),
     ...lagoonColliders(),
     ...ergColliders(),

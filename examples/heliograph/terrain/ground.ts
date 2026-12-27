@@ -9,6 +9,7 @@ import { createTerrainShadows } from "@crystal/terrain/shadows";
 import { decodeRelief } from "./codec.ts";
 import { terrainBody, terrainFunctions } from "./earth.ts";
 import { plateau, side } from "./layout.ts";
+import { formations } from "./sandstone.ts";
 import { survey } from "./survey.ts";
 
 async function loadHeight(memory: Memory, scope: ResourceScope) {
@@ -34,16 +35,27 @@ export function createGround(device: GPUDevice, renderer: Renderer, memory: Memo
   return ResourceScope.load(async (scope) => {
     const grid = await loadHeight(memory, scope);
     const field = scope.own(grid.upload(device, memory));
-    const pbr = scope.own(
-      renderer.createMaterial({
-        variant: 1100,
-        surfaceWGSL: earth,
-        sampler: art.sampler,
-        ormMap: art.map("beds"),
-        normalMap: art.map("ground-relief"),
-        normalScale: 0,
-      }),
-    );
+    const material = (variant: number) =>
+      scope.own(
+        renderer.createMaterial({
+          variant,
+          surfaceWGSL: earth,
+          sampler: art.sampler,
+          ormMap: art.map("beds"),
+          normalMap: art.map("ground-relief"),
+          normalScale: 0,
+        }),
+      );
+    const pbr = material(1100);
+    const sandstone = material(1103);
+    const fins = formations(grid.heightAt).map(({ mesh, instances }) => ({
+      mesh: scope.own(renderer.createMesh(mesh)),
+      instances,
+      pbr: sandstone,
+      albedoMap: art.map("ground-base"),
+      surface: "custom" as const,
+      occluder: true,
+    }));
     const map = scope.own(
       createClipmap(device, renderer, {
         field,
@@ -72,7 +84,12 @@ export function createGround(device: GPUDevice, renderer: Renderer, memory: Memo
       ...terrainShadowOperations(pit, "terrain.pit"),
     ];
     function update({ encoder }: GPUFrame, eye: Vec3) {
-      return [...map.update(encoder, eye), ...range.update(encoder), ...pit.update(encoder)];
+      return [
+        ...map.update(encoder, eye),
+        ...range.update(encoder),
+        ...pit.update(encoder),
+        ...fins,
+      ];
     }
     return { operations, update, map, heightAt: grid.heightAt };
   });
