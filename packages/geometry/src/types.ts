@@ -1,6 +1,4 @@
-export type Vec2 = readonly [number, number];
-export type Vec3 = readonly [number, number, number];
-export type Quat = readonly [number, number, number, number];
+import type { Vec3 } from "@crystal/math";
 
 export type Color = Vec3 | readonly [number, number, number, number];
 export type Paint = Color | ((u: number, v: number, position: Vec3) => Color);

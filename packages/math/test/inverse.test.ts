@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { camera, invert, transform, transformPoint } from "@crystal/geometry";
+import { camera, invert, transform, transformPoint } from "@crystal/math";
 
 test("Screen depth and position unproject to a world point", () => {
   const matrix = camera({ position: [5, 3, -4], target: [0, 0, 0], aspect: 1.5 }).viewProjection;

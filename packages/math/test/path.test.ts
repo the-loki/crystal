@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type CameraKey, camera, cameraPath, type Vec3 } from "../src/index.ts";
+import { type CameraKey, camera, cameraPath, type Vec3 } from "@crystal/math";
 
 function key(time: number, x: number, fovY = 0.9): CameraKey {
   return { time, position: [x, 3, 1], target: [x, 3, -5], fovY };

@@ -1,11 +1,11 @@
-import type { Color, MeshData, Paint, Vec3 } from "./types.ts";
-import { finite } from "./validate.ts";
+import { assertFloat32Values, type Vec3 } from "@crystal/math";
+import type { Color, MeshData, Paint } from "./types.ts";
 
 export const stride = 12;
 export const white: Color = [1, 1, 1];
 
 export function checkColor(color: Color) {
-  finite(color, color.length === 3 ? 3 : 4, "color");
+  assertFloat32Values(color, color.length === 3 ? 3 : 4, "color");
   const [r, g, b, ao = 1] = color;
   if (Math.min(r, g, b, ao) < 0 || ao > 1)
     throw new RangeError("Invalid color or ambient occlusion");
@@ -28,7 +28,7 @@ export class Builder {
   }
 
   vertex(p: Vec3, n: Vec3, u: number, v: number) {
-    finite(p, 3, "position");
+    assertFloat32Values(p, 3, "position");
     let color = this.paint;
     if (typeof color === "function") {
       color = color(u, v, p);

@@ -1,9 +1,9 @@
+import { addScaled, cross, dot, normalize, scale, subtract, type Vec3 } from "@crystal/math";
 import { Builder, white } from "./builder.ts";
 import { disc } from "./disc.ts";
 import { grid } from "./surface.ts";
-import type { Paint, Vec3 } from "./types.ts";
+import type { Paint } from "./types.ts";
 import { segments } from "./validate.ts";
-import { addScaled, cross, dot, normalize, scale, subtract } from "./vector.ts";
 
 type Radius = number | ((t: number) => number);
 

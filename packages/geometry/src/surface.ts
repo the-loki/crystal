@@ -1,7 +1,7 @@
+import { cross, dot, normalize, type Vec3 } from "@crystal/math";
 import { Builder, stride, white } from "./builder.ts";
-import type { Paint, Vec3 } from "./types.ts";
+import type { Paint } from "./types.ts";
 import { segments } from "./validate.ts";
-import { cross, dot, normalize } from "./vector.ts";
 
 function tangent(vertices: Float32Array, from: number, to: number): Vec3 {
   const a = from * stride,

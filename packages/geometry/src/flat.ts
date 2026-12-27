@@ -1,6 +1,7 @@
+import { assertFloat32Values, type Vec3 } from "@crystal/math";
 import { Builder, white } from "./builder.ts";
-import type { Paint, Vec3 } from "./types.ts";
-import { finite, positive } from "./validate.ts";
+import type { Paint } from "./types.ts";
+import { positive } from "./validate.ts";
 
 function face(out: Builder, center: Vec3, across: Vec3, up: Vec3, normal: Vec3) {
   const start = out.count;
@@ -33,7 +34,7 @@ export function plane(width = 1, depth = 1, color: Paint = white) {
 }
 
 export function box(size: Vec3 = [1, 1, 1], color: Paint = white) {
-  finite(size, 3, "size");
+  assertFloat32Values(size, 3, "size");
   for (const side of size) positive(side, "side length");
   const [x, y, z] = size;
   const out = new Builder(24, 12, color);

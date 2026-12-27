@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import * as g from "@crystal/geometry";
+import * as g from "@crystal/math";
 
 function close(actual: readonly number[], expected: readonly number[], epsilon = 1e-5) {
   assert.equal(actual.length, expected.length);

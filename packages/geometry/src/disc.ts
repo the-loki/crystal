@@ -1,6 +1,5 @@
+import { cross, type Vec3 } from "@crystal/math";
 import type { Builder } from "./builder.ts";
-import type { Vec3 } from "./types.ts";
-import { cross } from "./vector.ts";
 
 export function disc(
   out: Builder,
