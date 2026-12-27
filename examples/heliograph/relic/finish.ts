@@ -1,3 +1,4 @@
+import { aeration } from "./outflow.ts";
 import { panes } from "./panes.ts";
 import { paving } from "./paving.ts";
 import { yaw } from "./yard.ts";
@@ -9,6 +10,7 @@ if(materialVariant()>=2100u&&materialVariant()<2200u){
  let bank=vec2f(-axis.y,axis.x);
  let site=f.world.xz-vec2f(-2944.,4928.);
  let at=vec2f(dot(site,axis),dot(site,bank));
+ ${aeration}
  let top=abs(s.normal.y)>.72;
  let front=abs(dot(s.normal.xz,axis))>.71;
  let tile=select(at,at.yx,front);
@@ -101,6 +103,26 @@ if(materialVariant()>=2100u&&materialVariant()<2200u){
  let water=1.-smoothstep(1.34,9.1,f.world.y-1.21*salt);
  s.albedo=mix(s.albedo,s.albedo*vec3f(.293,.43,.32),water);
  s.roughness*=1.-.468*water;
+ if(materialVariant()==2118u){
+   // Old paint survives above a newer, much lower waterline on the cut wall.
+   let tide=f.world.y-8.1-2.46*crust-.96*grain-.59*pit;
+   let green=1.-smoothstep(-.54,3.37,tide+.84*salt);
+   let rim=1.-smoothstep(.17,1.39+w,abs(tide));
+   let film=smoothstep(.59,.98,.48*salt+.42*drip+.23*crust+.16*grain);
+   s.albedo=mix(s.albedo,vec3f(.059,.117,.058)*(.42+.53*salt+.34*grain),green*(.48+.45*film));
+   s.albedo+=vec3f(.484,.412,.289)*rim*(.38+.49*salt+.22*pit);
+   s.roughness=mix(s.roughness,.294+.181*drip,green);
+   if(f.world.y>29.&&f.world.y<34.5&&abs(abs(at.y-73.)-45.)<.89){
+     let stripe=step(.47,fract(.141*at.x-.142*f.world.y));
+     let dye=mix(vec3f(.054,.043,.038),vec3f(.96,.46,.058),stripe);
+     s.albedo=mix(s.albedo,dye,(1.-film)*.84);
+   }
+   if(abs(at.x-60.)>211.&&f.world.y>51.&&f.color.r>.75){
+     let retro=pow(saturate(dot(f.normal,unit(frame.eye.xyz-f.world))),3.);
+     s.albedo=mix(s.albedo,f.color.rgb,.59*(1.-film));
+     s.emission=s.albedo*.264*retro;
+   }
+ }
  let lateral=select(axis,bank,front&&!top);
  let along=vec3f(lateral.x,0.,lateral.y);
  let raised=select(sign(local.y),sign(local.x),edges.x<edges.y)*(.24*line-.07*ridge);
