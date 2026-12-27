@@ -349,6 +349,7 @@ export function createBasin(
         ...(light && { irradiance: light.volume.inspect() }),
         map: ground.map.stats(),
         partition: districts.partition.stats(),
+        districts: stations.inspect(),
         stones: rocks.counts(),
         flora: flora.inspect(),
         wake: wake.inspect(),

@@ -32,6 +32,29 @@
 | ![东港降落](../../docs/images/heliograph-deck.webp)    | ![环绕利维坦](../../docs/images/heliograph-orbit.webp)  |
 | ![四项委托](../../docs/images/heliograph-journal.webp) | ![观测完成](../../docs/images/heliograph-report.webp)   |
 
+## 三条支线景观
+
+六站航迹外也能自由飞行。下面的 X、Z 以米计。航图上方是北方。接近设施时用 S 减速，主线中按 F 可交还领航。在机坪按 T 则直接进入自由飞行。
+
+| 低飞经过                            | 方位与观察点                                                                                                                                                               |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 泄洪城 FALLREACH                    | 盐湖西岸的 (-2944, 4928)。从东边跨过断船和装卸吊臂。在海拔 389 米穿越上方闸门，海拔 55 米穿越下方泄洪道，或沿 455 米高的空中街区转向湖面。闸道两端的山体与建筑都有碰撞体。 |
+| [HX-25 重载线](rail/README.md)      | 位于 (-5352, -6656) 与 (-864, -6420) 两站之间。沿 5.42 公里轨道伴飞。发车前可看到供料和升降厢动作。25 节车厢共 29 个随车运动的碰撞盒，经过时与车顶保持距离。               |
+| [西峡群瀑和盐池](cascade/README.md) | 西峡 (-10816, 7904) 有落差约 320 米的瀑布、湿壁植物与雾滴。向东沿水系去 (-6424, 5240) 的三重瀑布，再到 (2496, 2880) 的盐泉阶地。背向太阳贴近雾幕可寻找虹彩。               |
+
+| 泄洪城与临水吊机                                               | 午夜航灯与闸道                                                 |
+| -------------------------------------------------------------- | -------------------------------------------------------------- |
+| ![泄洪城](../../docs/images/heliograph-waterworks.webp)        | ![夜间闸门](../../docs/images/heliograph-gate-night.webp)      |
+| ![拆船码头](../../docs/images/heliograph-split-hull.webp)      | ![夜间泄洪道](../../docs/images/heliograph-sluice.webp)        |
+| 重载线与西站                                                   | 跨径桥与东站                                                   |
+| ![HX-25 机车](../../docs/images/heliograph-locomotive.webp)    | ![高架桥上的列车](../../docs/images/heliograph-viaduct.webp)   |
+| ![日食期间的西站](../../docs/images/heliograph-ore-light.webp) | ![东站换热塔](../../docs/images/heliograph-exchange.webp)      |
+| 西峡与水雾                                                     | 盐泉与阶地                                                     |
+| ![峡口三瀑](../../docs/images/heliograph-falls.webp)           | ![阶地浅池](../../docs/images/heliograph-terrace.webp)         |
+| ![黎明瀑布](../../docs/images/heliograph-plume.webp)           | ![近处水雾中的虹彩](../../docs/images/heliograph-rainbow.webp) |
+
+用 `survey.stats` 查看 `districts` 各区域上次提交的批次与实例数。这是视锥和遮挡剔除之前的数量。远处可能只有简化轮廓。用 `moving` 读取列车与采样船各段碰撞盒当前的世界姿态。检查渲染层是否缺失时，可再核对 `local.omitted`、`shadows.feedbackErrors` 和 `partition.failed`。
+
 ## 机载分析
 
 在[机坪](../../docs/images/heliograph-controls.webp)或飞行中按 K，进入[机载分析](../../docs/images/heliograph-monitor.webp)。触摸屏可点通道两边的箭头切换。面板开启期间模拟继续运行。要看清切换前后的差别，先悬停或停在机坪。
@@ -177,3 +200,6 @@
 44. 在起飞和飞行中加入机载分析。用同一份表面、运动与虚拟几何数据对照十个通道。单次推进后再抓图会丢失位移，改为直接捕获[推进时的画面](../../docs/images/heliograph-velocity.webp)。
 45. 复查 393 × 852、852 × 393 和 2560 × 1440 下的按钮、分屏、背景对比度与[距离图例](../../docs/images/heliograph-range.webp)。完整航程后文字图集曾耗尽，现会清理旧帧并在原来的纹理内重新排布。
 46. 沿第三段航线检查 14 个机位，再到南岸岩壁两侧悬停，比较午后、晨曦与[正午](../../docs/images/heliograph-field-shade.webp)。近看时分页与绘制簇的差别更容易分辨。
+47. 在盐湖西部加入[主闸](../../docs/images/heliograph-floodgate.webp)、[空中街区](../../docs/images/heliograph-skywalk.webp)和拆船码头。保留岸边反射与开阔水面两个机位，分别确认局部建筑和两三角形水面的探针。
+48. 让[重载车组](../../docs/images/heliograph-carriages.webp)在采矿和换热站往返，加入装矿、卸料、沿线信号与[日食装车灯](../../docs/images/heliograph-ore-loading.webp)。用行驶中机车的物理姿态验证禁止重叠传送。
+49. 在西峡与盐湖加入跌水、分叉急流、雾滴与彩池。水花和岩壁共用主场景的光照与遮挡。对照夜间探针和屏幕反射，移除误作发光值传入的材质标记。
