@@ -1,5 +1,6 @@
 import { itinerary } from "../survey/route.ts";
 import { windowOn } from "./chart.ts";
+import { holdingPad, instructions, onboard, readings, scanLine, scanProgress } from "./cockpit.ts";
 import { compass, guidance, location, target } from "./guidance.ts";
 import { accent, aqua, black, full, honey, muted, night, type Pen, tint, white } from "./ink.ts";
 import type { Button, Screen, View } from "./layout.ts";
@@ -99,8 +100,24 @@ function timer(p: Pen, v: View, state: Screen, buttons: Button[]) {
   }
 }
 
+function scanKey(p: Pen, state: Screen, x: number, y: number, width: number, height: number) {
+  const ready = state.session.locked;
+  const level = ready ? scanProgress(state) : 0;
+  const ink = ready ? night : white;
+  const tall = height > width;
+  if (tall) {
+    const line = y - 15;
+    p.mark("lock", x, line, 20, ink);
+    p.arc(x, line, 19, 2, tint(ink, 0.38));
+    if (level > 0) p.arc(x, line, 19, 3, ink, -full * 0.25, full * level);
+  }
+  const label = level > 0 ? `${Math.floor(level * 100)}%` : ready ? "按住扫描" : "扫描";
+  if (level > 0) p.code(label, x, tall ? y + 23 : y, 17, ink, "center");
+  else p.label(label, x, tall ? y + 23 : y, width < 68 ? 12 : 15, ink, "center");
+}
 function pills(p: Pen, state: Screen, buttons: Button[]) {
   const { session: s, vehicle: f } = state;
+  const inside = onboard(s);
   for (const { action, x, y, width: w, height: h } of buttons) {
     if (action === "map" || action === "pause") continue;
     const a = x + w * 0.5,
@@ -125,8 +142,12 @@ function pills(p: Pen, state: Screen, buttons: Button[]) {
       (action === "thrust" && s.axes.thrust > 0);
     if (!(action in names)) continue;
     const ink = lit ? black : white;
-    p.rect(x, y, w, h, lit ? accent : tint(black, 0.71), 5);
+    p.rect(x, y, w, h, lit ? accent : tint(black, inside ? 0.55 : 0.71), 5);
     p.stroke(x, y, w, h, tint(white, 0.39), 5, 1.15);
+    if (inside && action === "scan") {
+      scanKey(p, state, a, b, w, h);
+      continue;
+    }
     if (action === "thrust") p.mark("wing", a, b - 16, 23, ink);
     p.label(
       names[action as keyof typeof names],
@@ -140,9 +161,9 @@ function pills(p: Pen, state: Screen, buttons: Button[]) {
 }
 function scan(p: Pen, v: View, screen: Screen) {
   const { session: s } = screen;
-  const level = s.phase === "roam" ? s.journal.progress : screen.links[s.leg].signal;
+  const level = scanProgress(screen);
   const x = v.w / 2,
-    y = v.touch ? (v.portrait ? v.h - 226 : 93) : v.h - 101;
+    y = onboard(s) ? scanLine(v) : v.touch ? (v.portrait ? v.h - 226 : 93) : v.h - 101;
   const width = v.touch ? 175 : 250;
   const height = v.touch ? 44 : 52;
   p.rect(
@@ -175,7 +196,7 @@ function prompt(p: Pen, v: View, screen: Screen) {
   const order = [
     "按住扫描开始绕飞",
     v.touch ? "按住加力穿过门架" : "按住 Shift 加力穿门",
-    v.touch ? "按住降键，停稳两秒" : "按住 Q 降落并停稳",
+    holdingPad(s) ? "保持停稳" : v.touch ? "按住降键，停稳两秒" : "按住 Q 降落并停稳",
     "按住扫描采样",
   ];
   const stages = { departure: "垂直起飞", cruise: "航线引导", align: "进近对准", hold: order[i] };
@@ -189,12 +210,28 @@ function prompt(p: Pen, v: View, screen: Screen) {
           : j.stage === "hold" && (i === 1 || i === 2)
             ? order[i]
             : "手动飞行";
-  const x = v.w * 0.5,
-    y = v.touch ? (v.portrait ? v.h - 225 : 93) : v.h - (v.portrait ? 115 : v.compact ? 36 : 46);
+  const inside = onboard(s);
+  const hold = i >= 0 && j.stage === "hold" && !finished;
+  if (inside && v.touch && !hold && !finished) return;
+  if (inside && !v.touch && !v.portrait && !hold) {
+    const tracked = i >= 0 && !finished;
+    const action = tracked ? (manual ? "领航" : "接管") : s.assist ? "避障开" : "避障关";
+    return instructions(p, v, s, mode, tracked ? "F" : "G", action);
+  }
+  const x = v.w * 0.5;
+  const y = inside
+    ? hold || v.touch
+      ? scanLine(v)
+      : v.h - 38
+    : v.touch
+      ? v.portrait
+        ? v.h - 225
+        : 93
+      : v.h - (v.portrait ? 115 : v.compact ? 36 : 46);
   const w = v.touch ? 222 : v.portrait ? 282 : 369;
   if (v.touch && s.locked) return;
   if (s.locked && v.portrait) return;
-  if (v.touch && s.director && j.stage !== "hold") return;
+  if (!inside && v.touch && s.director && j.stage !== "hold") return;
   p.rect(x - w / 2, y - 19, w, 38, tint(black, 0.7), 3);
   const ink = finished ? aqua : s.director ? honey : white;
   if (v.touch) p.label(finished ? "委托完成　查看航图" : mode, x, y, 14, ink, "center", 0.66);
@@ -227,11 +264,15 @@ function legend(p: Pen, v: View, screen: Screen) {
     );
     return;
   }
-  if (s.locked) scan(p, v, screen);
+  const inside = onboard(s);
+  if (s.locked) {
+    if (!inside || !v.touch) scan(p, v, screen);
+    if (inside) return;
+  }
   if (free) return prompt(p, v, screen);
   const blocked = s.elapsed < s.blockedUntil && !s.locked && !free;
   if (v.touch) {
-    if (blocked) p.label("尚未锁定", x, y, 14, honey, "center");
+    if (blocked) p.label("尚未锁定", x, inside ? scanLine(v) : y, 14, honey, "center");
     return;
   }
   if (v.portrait && s.locked) return;
@@ -243,8 +284,9 @@ function legend(p: Pen, v: View, screen: Screen) {
   const mode = blocked ? "尚未锁定" : arrival || (manual ? "手动飞行" : "航线引导");
   const key = limit && manual ? "S" : "F";
   const action = limit && manual ? "悬停" : manual ? "引导航线" : "接管";
+  if (inside && !v.portrait) return instructions(p, v, s, mode, key, action);
   const side = v.compact || v.portrait ? 147 : 190;
-  const yy = v.portrait ? y - 12 : y;
+  const yy = inside ? v.h - 38 : v.portrait ? y - 12 : y;
   p.rect(x - side, yy - 19, side * 2, 38, tint(black, 0.58), 3);
   p.disk(x - side + 18, yy, 3, manual ? honey : aqua);
   p.label(mode, x - side + 32, yy, 14, white, "left", 1);
@@ -255,16 +297,19 @@ function legend(p: Pen, v: View, screen: Screen) {
   p.label(right, x + side - 59, yy, 13, white);
 }
 export function instruments(p: Pen, v: View, state: Screen, buttons: Button[], relief: Relief) {
+  const inside = onboard(state.session);
   const fix = target(v, state, relief);
   const top = v.portrait ? 186 : v.compact ? 129 : 214;
   const base = v.touch ? 262 : v.compact ? 143 : 253;
-  p.gradient(0, 0, v.w, top, tint(black, 0.89), tint(black, 0), "vertical");
-  p.gradient(0, v.h - base, v.w, base, tint(black, 0), tint(black, 0.85), "vertical");
+  p.gradient(0, 0, v.w, top, tint(black, inside ? 0.63 : 0.89), tint(black, 0), "vertical");
+  if (!inside) p.gradient(0, v.h - base, v.w, base, tint(black, 0), tint(black, 0.85), "vertical");
   radar(p, v, state, relief);
   location(p, v, state, fix);
-  compass(p, v, state, fix);
-  guidance(p, v, state, fix);
-  speedometer(p, v, state);
+  const cue = holdingPad(state.session) ? undefined : fix;
+  compass(p, v, state, cue);
+  guidance(p, v, state, cue);
+  if (inside) readings(p, v, state);
+  else speedometer(p, v, state);
   timer(p, v, state, buttons);
   legend(p, v, state);
   if (v.touch) pills(p, state, buttons);

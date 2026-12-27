@@ -1,6 +1,7 @@
 import { destination } from "../survey/destination.ts";
 import { bearing, distance, itinerary, routeLength } from "../survey/route.ts";
 import { selectedTrial } from "../survey/trials.ts";
+import { onboard } from "./cockpit.ts";
 import { accent, aqua, black, full, honey, muted, night, type Pen, tint, white } from "./ink.ts";
 import type { Screen, View } from "./layout.ts";
 import { azimuth, locator, rangeText, two } from "./navigation.ts";
@@ -16,7 +17,7 @@ export function target(v: View, screen: Screen, relief: Relief) {
   const rest = distance(pos, point);
   const total = rest + (custom || task ? 0 : routeLength(s.leg, s.node + 1));
   return {
-    ...locator(v, view.viewProjection, point),
+    ...locator(v, view.viewProjection, point, onboard(s)),
     code: task?.code ?? (custom ? "PIN" : t.code),
     range: rest,
     total,
