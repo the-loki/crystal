@@ -455,3 +455,23 @@ test("Tour cameras only move the observer and cut temporal history on camera cha
   await game.step();
   assert.ok(!s.tour);
 });
+
+test("The published eight-assignment replay flies the entire route under pilot inputs", async (t) => {
+  const { game, s, aircraft, log } = await launch(t);
+  const tape = JSON.parse(readFileSync(new URL("../assignments.json", import.meta.url), "utf8"));
+  assert.equal(tape.scene, "heliograph/v1");
+  assert.equal(tape.hz, 60);
+  for (const entry of tape.events) {
+    if (entry.tick > game.tick + 1) await game.step(entry.tick - game.tick - 1);
+    assert.equal(entry.tick, game.tick + 1);
+    for (const input of entry.inputs) game.send(input);
+    await game.step();
+    assert.ok(!aircraft.crashed && !s.practice, JSON.stringify(entry));
+  }
+  await game.step(tape.endTick - game.tick);
+  assert.equal(game.tick, 27424);
+  assert.equal(s.recoveries, 0);
+  assert.ok(s.map && s.journal.page === 0);
+  assert.equal(log.filter((x) => x === "trial").length, 8);
+  assert.deepEqual(s.journal.seals, Array(8).fill(true));
+});

@@ -27,3 +27,22 @@ node examples/heliograph/flight/test/flight.browser.mjs
 键鼠、触控、手柄及 `survey.input` 使用同一份[操纵契约](../commands.ts)。手柄左右摇杆分别控制飞行和观察，扳机控制油门和制动。拖动画面可以绕机查看。键盘 Enter 使用航线引导，W 或 Shift 直接手飞，F 重新接管。A、D 转向，E、Q 垂直升降，方向键上下控制俯仰，S 悬停制动。靠近目标并锁定后按住空格扫描，提前按下需要松开重试。G 切换地形辅助，R 回到安全进近点，X 重置，V 从机坪或报告进入自由探索，M 地图，C 视角，H 仪表，Esc 暂停。
 
 Agent 用 `survey.chart` 获取站点或某一站的进近航线，用 `survey.state` 读航向、距离和锁定状态。例如提交 `survey.input` 的 `{"action":{"type":"launch"}}` 后，分批执行 `game.step`，每批最多 600 步。锁定后发送 `{"action":{"type":"scan","down":true}}`。离站后松开。用 `survey.ground` 读海拔和水面，`survey.stats` 读分区、光照和分页。只有调试权限可调用 `survey.jump`，坐标需在场地内、通过净空检测，且会结束计分。回放格式 `heliograph/v1` 排除该指令，限 36000 步、1024 个输入、128 KiB。
+
+## 自由飞行委托
+
+从机坪、结算或自由飞行提交 `survey.input`，例如 `{"action":{"type":"track","site":"spillway"}}`。用 `survey.trials` 获取八个地点的标识、进场点和航向。地图上的 `jobs` 可切换基础与进阶两页。
+
+领航到达后 `survey.state.journal.stage` 为 `hold`。进阶任务在此时提供 `field` 对象。画面提示和 Agent 从同一个[读数函数](instrument.ts)取得指令。完成后 `field` 消失，`journal.seals` 保留结果。已完成的印章在一轮内只发一次。
+
+| 标识       | 读数与动作                                                                                                                                     |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `transect` | `along` 和 `across` 为相对航道的纵向、横向米数。`boost` 提示加力，`remaining` 是到终点的米数。                                                 |
+| `spillway` | `stop` 是立即制动后预计停下的纵向位置，按飞行器的定步减速计算。入口在 725 米处，停机区为 1300 至 1540 米。按 `thrust`、`brake`、`hover` 执行。 |
+| `convoy`   | `subject` 为当前车厢坐标。`turn` 是到目标的最短水平转角，右正左负，单位为弧度。`locked` 后开始扫描，保持 96 步。                               |
+| `prism`    | `samples` 为完成的曝光次数。`level` 是目标海拔，`rest` 为松开垂直操纵后的预计海拔。每次保持锁定扫描 45 步。                                    |
+
+当 `cue` 为 `retry` 时用 `guide` 重新进近。预测不计未来碰撞和转弯。可用 [完整输入](assignments.json) 复现 27,424 步连续飞行，包括最后两次浏览航图。复现时每秒 60 步，时间约 7 分 37 秒。用 `replay.play` 载入这份 JSON，或从仓库根目录运行以下命令。
+
+```sh
+node scripts/record.mjs heliograph assignments.mp4 --tape examples/heliograph/survey/assignments.json --size 2560x1440 --fps 60 --audio
+```

@@ -257,6 +257,9 @@ async function play(name, { write, read, debug }) {
     const lens = await read("survey.views", { id: "scree", progress: 0.5 });
     assert.equal(lens.frame, lens.frames / 2);
     assert.ok((await read("survey.ui")).sprites > 0);
+    const sound = await read("survey.sound");
+    assert.equal(sound.denied, 0);
+    assert.ok(Array.isArray(sound.layers) && sound.bytes >= 0 && sound.clips >= 0);
     const sky = await read("survey.weather");
     assert.ok(sky.volumes > 0);
     const zones = await read("volumes.stats");

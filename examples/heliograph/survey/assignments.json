@@ -1,0 +1,339 @@
+{
+  "scene": "heliograph/v1",
+  "seed": 73021,
+  "hz": 60,
+  "plugins": [
+    "heliograph.basin",
+    "physics",
+    "heliograph.flight",
+    "heliograph.survey",
+    "heliograph.route",
+    "partition",
+    "heliograph.audio",
+    "heliograph.view",
+    "heliograph.input"
+  ],
+  "events": [
+    { "tick": 1, "inputs": [{ "type": "track", "site": "beacon" }] },
+    { "tick": 1339, "inputs": [{ "type": "scan", "down": true }] },
+    { "tick": 1519, "inputs": [{ "type": "scan", "down": false }] },
+    { "tick": 1666, "inputs": [{ "type": "track", "site": "eastport" }] },
+    {
+      "tick": 4338,
+      "inputs": [
+        {
+          "type": "axes",
+          "thrust": 0,
+          "turn": 0,
+          "lift": -1,
+          "pitch": 0,
+          "brake": false,
+          "boost": false
+        }
+      ]
+    },
+    {
+      "tick": 4649,
+      "inputs": [
+        {
+          "type": "axes",
+          "thrust": 0,
+          "turn": 0,
+          "lift": 0,
+          "pitch": 0,
+          "brake": false,
+          "boost": false
+        }
+      ]
+    },
+    { "tick": 4796, "inputs": [{ "type": "track", "site": "windgate" }] },
+    {
+      "tick": 7564,
+      "inputs": [
+        {
+          "type": "axes",
+          "thrust": 0,
+          "turn": 0,
+          "lift": 0,
+          "pitch": 0,
+          "brake": false,
+          "boost": true
+        }
+      ]
+    },
+    {
+      "tick": 7803,
+      "inputs": [
+        {
+          "type": "axes",
+          "thrust": 0,
+          "turn": 0,
+          "lift": 0,
+          "pitch": 0,
+          "brake": false,
+          "boost": false
+        }
+      ]
+    },
+    { "tick": 7950, "inputs": [{ "type": "track", "site": "leviathan" }] },
+    { "tick": 10416, "inputs": [{ "type": "scan", "down": true }] },
+    { "tick": 11191, "inputs": [{ "type": "scan", "down": false }] },
+    { "tick": 11338, "inputs": [{ "type": "track", "site": "transect" }] },
+    {
+      "tick": 14200,
+      "inputs": [
+        {
+          "type": "axes",
+          "thrust": 0,
+          "turn": 0,
+          "lift": 0,
+          "pitch": 0,
+          "brake": false,
+          "boost": true
+        }
+      ]
+    },
+    {
+      "tick": 14507,
+      "inputs": [
+        {
+          "type": "axes",
+          "thrust": 0,
+          "turn": 0,
+          "lift": 0,
+          "pitch": 0,
+          "brake": false,
+          "boost": false
+        },
+        {
+          "type": "axes",
+          "thrust": 0,
+          "turn": 0,
+          "lift": 0,
+          "pitch": 0,
+          "brake": true,
+          "boost": false
+        }
+      ]
+    },
+    {
+      "tick": 14634,
+      "inputs": [
+        {
+          "type": "axes",
+          "thrust": 0,
+          "turn": 0,
+          "lift": 0,
+          "pitch": 0,
+          "brake": false,
+          "boost": false
+        }
+      ]
+    },
+    { "tick": 14654, "inputs": [{ "type": "track", "site": "spillway" }] },
+    {
+      "tick": 17390,
+      "inputs": [
+        {
+          "type": "axes",
+          "thrust": 1,
+          "turn": 0,
+          "lift": 0,
+          "pitch": 0,
+          "brake": false,
+          "boost": false
+        }
+      ]
+    },
+    {
+      "tick": 17879,
+      "inputs": [
+        {
+          "type": "axes",
+          "thrust": 0,
+          "turn": 0,
+          "lift": 0,
+          "pitch": 0,
+          "brake": false,
+          "boost": false
+        },
+        {
+          "type": "axes",
+          "thrust": 0,
+          "turn": 0,
+          "lift": 0,
+          "pitch": 0,
+          "brake": true,
+          "boost": false
+        }
+      ]
+    },
+    {
+      "tick": 18204,
+      "inputs": [
+        {
+          "type": "axes",
+          "thrust": 0,
+          "turn": 0,
+          "lift": 0,
+          "pitch": 0,
+          "brake": false,
+          "boost": false
+        }
+      ]
+    },
+    { "tick": 18224, "inputs": [{ "type": "track", "site": "convoy" }] },
+    {
+      "tick": 22277,
+      "inputs": [
+        {
+          "type": "axes",
+          "thrust": 0,
+          "turn": -1,
+          "lift": 0,
+          "pitch": 0,
+          "brake": false,
+          "boost": false
+        }
+      ]
+    },
+    {
+      "tick": 22310,
+      "inputs": [
+        {
+          "type": "axes",
+          "thrust": 0,
+          "turn": 0,
+          "lift": 0,
+          "pitch": 0,
+          "brake": false,
+          "boost": false
+        }
+      ]
+    },
+    { "tick": 22313, "inputs": [{ "type": "scan", "down": true }] },
+    { "tick": 22426, "inputs": [{ "type": "scan", "down": false }] },
+    {
+      "tick": 22427,
+      "inputs": [
+        {
+          "type": "axes",
+          "thrust": 0,
+          "turn": 0,
+          "lift": 0,
+          "pitch": 0,
+          "brake": true,
+          "boost": false
+        }
+      ]
+    },
+    {
+      "tick": 22554,
+      "inputs": [
+        {
+          "type": "axes",
+          "thrust": 0,
+          "turn": 0,
+          "lift": 0,
+          "pitch": 0,
+          "brake": false,
+          "boost": false
+        }
+      ]
+    },
+    { "tick": 22574, "inputs": [{ "type": "track", "site": "prism" }] },
+    { "tick": 26810, "inputs": [{ "type": "scan", "down": true }] },
+    { "tick": 26859, "inputs": [{ "type": "scan", "down": false }] },
+    {
+      "tick": 26860,
+      "inputs": [
+        {
+          "type": "axes",
+          "thrust": 0,
+          "turn": 0,
+          "lift": -1,
+          "pitch": 0,
+          "brake": false,
+          "boost": false
+        }
+      ]
+    },
+    {
+      "tick": 26950,
+      "inputs": [
+        {
+          "type": "axes",
+          "thrust": 0,
+          "turn": 0,
+          "lift": 0,
+          "pitch": 0,
+          "brake": false,
+          "boost": false
+        }
+      ]
+    },
+    { "tick": 27012, "inputs": [{ "type": "scan", "down": true }] },
+    { "tick": 27061, "inputs": [{ "type": "scan", "down": false }] },
+    {
+      "tick": 27062,
+      "inputs": [
+        {
+          "type": "axes",
+          "thrust": 0,
+          "turn": 0,
+          "lift": -1,
+          "pitch": 0,
+          "brake": false,
+          "boost": false
+        }
+      ]
+    },
+    {
+      "tick": 27152,
+      "inputs": [
+        {
+          "type": "axes",
+          "thrust": 0,
+          "turn": 0,
+          "lift": 0,
+          "pitch": 0,
+          "brake": false,
+          "boost": false
+        }
+      ]
+    },
+    { "tick": 27214, "inputs": [{ "type": "scan", "down": true }] },
+    { "tick": 27263, "inputs": [{ "type": "scan", "down": false }] },
+    {
+      "tick": 27264,
+      "inputs": [
+        {
+          "type": "axes",
+          "thrust": 0,
+          "turn": 0,
+          "lift": 0,
+          "pitch": 0,
+          "brake": true,
+          "boost": false
+        }
+      ]
+    },
+    {
+      "tick": 27391,
+      "inputs": [
+        {
+          "type": "axes",
+          "thrust": 0,
+          "turn": 0,
+          "lift": 0,
+          "pitch": 0,
+          "brake": false,
+          "boost": false
+        }
+      ]
+    },
+    { "tick": 27411, "inputs": [{ "type": "map" }] },
+    { "tick": 27421, "inputs": [{ "type": "jobs" }] }
+  ],
+  "endTick": 27424
+}
