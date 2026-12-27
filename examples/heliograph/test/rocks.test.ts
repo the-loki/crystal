@@ -291,3 +291,35 @@ test("No terrain page can evict another resource to fill a transient camera gap"
   assert.equal(memory.status().count, 0);
   await game.dispose();
 });
+
+test("A stationary cut drops and restores loose stone shadows with its temporary seed budget", async (t) => {
+  const game = new Game();
+  const memory = new Memory({ ram: 16384 });
+  const rocks = createScree(game.world, memory, h);
+  const view = rockBatches(rockArt(), rocks);
+  const eye = [1753, h(1753, 7024) + 5, 7024] as const;
+  game.use(rocks.partition);
+  rocks.follow(eye);
+  t.after(async () => {
+    await game.dispose();
+    assert.equal(memory.status().count, 0);
+  });
+  const shadows = () =>
+    view
+      .update(eye)
+      .filter((b) => b.shadowOnly)
+      .map((b) => b.instances.map((i) => i.motionId));
+  const [walls, loose] = shadows();
+  assert.ok(walls?.length && loose?.length);
+  const pinned = memory.reserve("Busy", { ram: 4 });
+  try {
+    assert.deepEqual(shadows(), [walls]);
+    assert.equal(view.counts()[1], 0);
+  } finally {
+    pinned.release();
+  }
+  assert.deepEqual(shadows(), [walls, loose]);
+  assert.ok(view.counts()[1] > 0);
+  assert.equal(memory.status().denied, 0);
+  assert.equal(memory.status().ram.peak, 16384);
+});
