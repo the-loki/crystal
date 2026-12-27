@@ -38,7 +38,7 @@ function mooring() {
       ],
       concrete,
     );
-    f.block([0, 71, k * 53], [39, 6.46, 32], yellow, 1.31);
+    f.block([0, 71, k * 53], [39.86, 6.98, 32], yellow, 1.31);
     f.block([0, 57, k * 69], [22, 16, 9.41], iron, 2.41);
     f.block([0, 59, k * 74.21], [15.7, 5.34, 2.61], windowpane);
     f.block([0, 54, k * 74.71], [23, 1.73, 3.83], ivory);
@@ -58,13 +58,13 @@ function mooring() {
       for (const d of sides) f.block([18 * d, y + 1, reach(j)], [5.88, 8.14, 13.54], ivory, 1.56);
     }
     f.block([0, 243, reach(11)], [39, 21, 36], petrol, 3.6);
-    f.block([0, 248, k * 34], [34, 11, 15.87], orange, 1.76);
+    f.block([0, 248, k * 34], [35.4, 12.28, 15.87], orange, 1.76);
     f.block([0, 249, k * 42], [26, 5.9, 3], iron);
     f.block([0, 249, k * 43.74], [21, 1.1, 1.44], frost);
   }
   f.block([0, 245, 0], [35, 15, 66], steel);
   f.block([0, 253, 0], [34, 11, 56], coal);
-  f.block([0, 262, 0], [28.71, 14, 39.16], cobalt, 3.8);
+  f.block([0, 262, 0], [28.71, 13.3, 39.16], cobalt, 3.8);
   f.block([0, 268, 0], [26, 7.19, 32], iron);
   for (const x of sides) {
     f.beam([x * 13, 217, -27], [x * 13, 137, 38], 3.07, 4.58, steel);
@@ -82,7 +82,7 @@ function winch(f: Frame, k: number) {
     f.drum([stern + 17 * d, 56, 64 * k], 8.88, 4.81, iron, 8.88, 18, across);
     f.drum([stern + 19 * d, 56, 64 * k], 5.33, 2.11, ceramic, 5.33, 18, across);
     f.beam([stern + d * 6, 53, 56 * k], [stern + d * 6, 280, 22 * k], 2.17, 2.19, steel);
-    f.block([stern + d * 6, 264, 24 * k], [5, 12, 4.34], orange, 1.11);
+    f.block([stern + d * 6, 264, 24 * k], [5, 12.56, 4.34], orange, 1.11);
     f.block([stern + d * 6, 249, 26.4 * k], [3.31, 6.5, 3.61], ivory, 0.73);
   }
   f.block([stern, 266, 24 * k], [21, 16, 11.53], iron, 2.44);

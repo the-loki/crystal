@@ -122,7 +122,7 @@ export function distantPort(yard: Landing) {
   f.drum([-101, 154, -28], 23, 28, orange, 13, 10);
   f.block([97, 43, 26], [71, 51, 83], petrol);
   f.block([90, 116, 26], [28, 88, 29], steel);
-  f.block([90, 153, 57], [28, 18, 233], orange);
+  f.block([90, 153, 57], [31, 18, 233], orange);
   f.beam([90, 151, 34], [90, 224, 16], 13, 19, orange);
   f.beam([90, 159, 164], [90, 223, 16], 2, 3, iron);
   f.block([80, 13, 246], [39, 17, 282], petrol);

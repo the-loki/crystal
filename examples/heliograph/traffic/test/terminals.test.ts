@@ -1,6 +1,18 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
+import { assertDistinctFaces } from "../../test/faces.ts";
 import { eye, heightAt, inspect } from "./field.ts";
+
+test("Airships and loading towers keep contrasting cladding clear of their frames", () => {
+  const { build, meshes } = inspect();
+  const station = build();
+  try {
+    station.update(eye, 1, 0, eye, 0);
+    for (const mesh of meshes.values()) assertDistinctFaces(mesh, 0.1);
+  } finally {
+    station.destroy();
+  }
+});
 
 test("The cable hoist lifts its load from the shore without passing through the keel", () => {
   const { build, paints, points } = inspect();

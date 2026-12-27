@@ -65,7 +65,7 @@ function bladeSet() {
 function walkways(f: Frame, d: number) {
   for (const k of sides) {
     const ledge = (x: number, y: number, z: number): Vec3 => [x * d, y, z * k];
-    f.block(ledge(89, 138.81, 33), [54, 2.78, 16], steel);
+    f.block(ledge(89, 138.81, 33), [55.2, 2.78, 16], steel);
     f.block(ledge(89, 142, 41), [54, 0.88, 0.97], yellow);
     f.block(ledge(89, 137, 41), [54, 1.61, 1.84], petrol);
     for (let i = 0; i < 9; i++) {

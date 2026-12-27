@@ -51,7 +51,7 @@ function cowl() {
     f.block(p(27, 1), [1.67, 3.69, 13.81], iron, 0.56, [0, 0, a]);
     f.block(p(27.71, 4), [0.72, 2, 5.93], i % 3 ? steel : frost, 0.24, [0, 0, a]);
     if (i % 3 === 0) {
-      f.block(p(25.7, 14.4), [1.9, 4.12, 5], iron, 0.56, [0, 0, a]);
+      f.block(p(25.7, 14.21), [1.9, 4.12, 5], iron, 0.56, [0, 0, a]);
       f.block(p(25.7, 16.8), [1.64, 3.11, 0.56], amber, 0.21, [0, 0, a]);
     }
   }
@@ -86,7 +86,7 @@ function pylons() {
     f.beam([x, y, s], [x - 12, -72, 51 * k], 8, 9.72, steel);
     f.beam([x, y - 3, s], [x + 17, -65, 40 * k], 9, 7.55, ivory);
     f.beam([x - 7, y + 12, s], [x - 11, y + 31, r], 4, 6.86, vermilion);
-    f.drum([x, y, s], 11, 26, petrol, 12, 18, across);
+    f.drum([x, y, s], 11, 25.34, petrol, 12, 18, across);
     f.drum([x + 13, y, s], 8.11, 4.21, orange, 8, 16, across);
     f.drum([x + 15, y, s], 6.61, 2.34, steel, 6.5, 16, across);
   }

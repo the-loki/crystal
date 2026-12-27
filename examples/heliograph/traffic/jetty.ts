@@ -65,7 +65,7 @@ function derrick(f: Frame) {
   f.block([x, 224, 16], [32.61, 4.19, 16], iron);
   f.block([x, 227, 16], [17.74, 3.38, 12.91], frost);
   f.block([x, 149, -39], [37, 25, 33], steel, 3.13);
-  f.block([x, 146, -41], [38.8, 12, 37], petrol, 1.31);
+  f.block([x, 146, -41], [38.8, 12, 38.2], petrol, 1.31);
   f.block([x, 147, 172], [32, 16.11, 17], petrol, 1.67);
   f.block([x, 150, 174], [34, 5.53, 19], ivory);
   f.block([x, 139, 50], [33, 14.11, 29], cobalt, 1.43);
@@ -87,7 +87,7 @@ function trolley() {
 }
 function jetty(f: Frame) {
   f.block([80, 18, 247], [37, 8, 280], concrete);
-  f.block([80, 22, 248], [34, 1.97, 282], iron);
+  f.block([80, 22, 248], [34, 1.97, 281], iron);
   for (const k of sides) {
     f.block([80 + k * 17, 21, 248], [3.18, 7.11, 282.1], steel);
     f.block([80 + k * 14, 23, 248], [1.03, 0.61, 282.7], yellow);
@@ -142,7 +142,7 @@ function barge(f: Frame) {
   );
   f.hull(
     [
-      [14, x, z + 5, 29, 72],
+      [12.8, x, z + 5, 29, 72],
       [17, x, z + 6, 28.4, 71],
     ],
     ceramic,
