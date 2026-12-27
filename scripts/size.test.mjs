@@ -140,6 +140,16 @@ test("The 2D game excludes 3D rendering, streaming, physics and vendor code", as
   }
 });
 
+test("Rain ripples and ocean waves can be used independently", async (t) => {
+  const water = await consumer(t, "packages/world/water");
+  const rain = await water("", "rainRipplesWGSL");
+  const waves = await water("", "waterWGSL");
+  assert.ok(rain.sources.some((path) => path.endsWith("/rain.ts")));
+  assert.ok(waves.sources.some((path) => path.endsWith("/breakers.ts")));
+  assert.ok(!rain.sources.some((path) => path.endsWith("/breakers.ts")));
+  assert.ok(!waves.sources.some((path) => path.endsWith("/rain.ts")));
+});
+
 test("A standard renderer can be bundled without optional lights, virtual pages, post or temporal providers", async () => {
   const rendering = await measureEntry("packages/render/renderer/src/index.ts");
   assert.deepEqual(rendering.modules, ["gpu", "graph", "renderer", "resources"]);
