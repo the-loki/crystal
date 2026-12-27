@@ -57,70 +57,17 @@ node scripts/record.mjs pinball ./challenge.mp4 --tape ./my-run.json --fps 30 --
 
 `pnpm check` 检查参数、文件与回环服务。运行 `node --test scripts/record.browser.mjs` 另测真实游戏、像素变化、末步、错误恢复、中断清理、立体声音轨及相同输入在两种帧率下的音频一致性。
 
-## 试玩录像
+## 实机回放
 
-### 日冕荒原
+在仓库根目录执行 `pnpm dev`，点击游戏名打开示例集，再点「通关回放」。播放器会用当前引擎逐步执行表中的输入。可在[实机画面对照](game-captures.md)中查看 2560 × 1440 的关键帧。
 
-[下载全域短片 · 57.4 秒](https://raw.githubusercontent.com/the-loki/crystal/25f70516aff0defaba1147c971d2d8ee21ef5c1f/video/heliograph-reel.mp4?raw=1) · [全域短片输入](https://github.com/the-loki/crystal/blob/25f70516aff0defaba1147c971d2d8ee21ef5c1f/video/inputs/heliograph-reel.json) · [六站飞行输入](https://github.com/the-loki/crystal/blob/3e6f9a2241208d97d8046c29d21caa27d5092360/video/inputs/heliograph.json) · [校验值](https://github.com/the-loki/crystal/blob/25f70516aff0defaba1147c971d2d8ee21ef5c1f/video/SHA256SUMS)
+| 游戏                                          | 回放输入                                                                                                                                                         | 实机画面                                                   |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| [日冕荒原](http://127.0.0.1:4173/#heliograph) | [六站勘测](../examples/replays/heliograph.json) · [八项委托](../examples/heliograph/survey/assignments.json) · [全域短片](../examples/heliograph/tour/reel.json) | [飞越潮汐门](../examples/previews/heliograph-narrows.webp) |
+| [风切海岸](http://127.0.0.1:4173/#saltline)   | [夺冠](../examples/replays/saltline.json)                                                                                                                        | [发车区](images/saltline-movie.webp)                       |
+| [雨幕遗庭](http://127.0.0.1:4173/#veilward)   | [挑战守时者](../examples/replays/veilward.json)                                                                                                                  | [内殿](images/veilward-movie.webp)                         |
+| [千灯山](http://127.0.0.1:4173/#momiji)       | [点亮祈愿灯](../examples/replays/momiji.json)                                                                                                                    | [月夜烟花](images/momiji-movie.webp)                       |
+| [宵祭](http://127.0.0.1:4173/#pinball)        | [弹珠挑战](../examples/replays/pinball.json)                                                                                                                     | [右拨板回击](images/pinball-movie.webp)                    |
+| [潮光](http://127.0.0.1:4173/#tidelight)      | [星贝收集](../examples/replays/tidelight.json)                                                                                                                   | [月影回廊](images/tidelight-movie.webp)                    |
 
-两次录制均使用 **2560 × 1440 原生画布、每秒 60 帧、48 kHz 双声道**。画面含短暂闪电。实际游戏可用 [关闭闪光的入口](http://127.0.0.1:4173/heliograph/?lightning=off)。
-
-- [全域短片](https://github.com/the-loki/crystal/tree/5134aedb72bd3719952ed35052823be6a1ef858d/examples/heliograph)选取 22 条相机路径各一段，在游戏内切换机位和时段，保留环境声。共 3,444 帧。完整巡览在机坪按 J 开启，每轮 214 秒。
-- [六站飞行](https://github.com/the-loki/crystal/tree/a73c03683f723fe372e5d5386a7d94fb074746eb/examples/heliograph)从机坪到日食观测和结算连续推进，保留 HUD、原声与操作。使用领航和六次按住空格的输入，航程 82.18 公里，8,653 分，评级 A。共 21,342 帧，355.7 秒。这次录制早于闸道和湖岸的最后一轮细化。
-- [八项委托](../examples/heliograph/survey/assignments.json)提供连续 27,424 步输入。运行 `pnpm dev` 后在[示例集](http://127.0.0.1:4173/#heliograph)打开「通关回放」，可在三段输入之间切换。
-
-#### 完整飞行分章
-
-每段可单独观看。帧号从 1 计，起始时间相对整段飞行。文件保存在独立媒体分支。
-
-| 章节                                                                                                                                                           | 视频帧      | 时长    |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- | ------- |
-| [00:00 · 研究机起飞 · 盐湖负荷站](https://raw.githubusercontent.com/the-loki/crystal/3e6f9a2241208d97d8046c29d21caa27d5092360/video/heliograph-01.mp4?raw=1)   | 1–1860      | 31 秒   |
-| [00:31 · 穿越沙丘 · 鸣沙海](https://raw.githubusercontent.com/the-loki/crystal/3e6f9a2241208d97d8046c29d21caa27d5092360/video/heliograph-02.mp4?raw=1)         | 1861–4860   | 50 秒   |
-| [01:21 · 雷雨进近 · 风暴脊](https://raw.githubusercontent.com/the-loki/crystal/3e6f9a2241208d97d8046c29d21caa27d5092360/video/heliograph-03.mp4?raw=1)         | 4861–8280   | 57 秒   |
-| [02:18 · 云下俯冲 · 穿越泄洪城](https://raw.githubusercontent.com/the-loki/crystal/3e6f9a2241208d97d8046c29d21caa27d5092360/video/heliograph-04.mp4?raw=1)     | 8281–11400  | 52 秒   |
-| [03:10 · 峡谷桥下 · 风门峡](https://raw.githubusercontent.com/the-loki/crystal/3e6f9a2241208d97d8046c29d21caa27d5092360/video/heliograph-05.mp4?raw=1)         | 11401–14640 | 54 秒   |
-| [04:04 · 逆光爬升 · 旋井矿区](https://raw.githubusercontent.com/the-loki/crystal/3e6f9a2241208d97d8046c29d21caa27d5092360/video/heliograph-06.mp4?raw=1)       | 14641–17460 | 47 秒   |
-| [04:51 · 光热塔与镜阵 · 日冕观测站](https://raw.githubusercontent.com/the-loki/crystal/3e6f9a2241208d97d8046c29d21caa27d5092360/video/heliograph-07.mp4?raw=1) | 17461–20160 | 45 秒   |
-| [05:36 · 日全食与飞行报告](https://raw.githubusercontent.com/the-loki/crystal/3e6f9a2241208d97d8046c29d21caa27d5092360/video/heliograph-08.mp4?raw=1)          | 20161–21342 | 19.7 秒 |
-
-把上面八个文件与[合并清单](https://raw.githubusercontent.com/the-loki/crystal/3e6f9a2241208d97d8046c29d21caa27d5092360/video/heliograph.ffconcat)和[整段 AAC 音轨](https://raw.githubusercontent.com/the-loki/crystal/3e6f9a2241208d97d8046c29d21caa27d5092360/video/heliograph.m4a)保存到同一目录，保留原文件名。以下命令直接封装原始视频流并让音画从零开始。
-
-```sh
-ffmpeg -v error -copyts -f concat -i heliograph.ffconcat -i heliograph.m4a -map 0:v:0 -map 1:a:0 -c copy -movie_timescale 48000 -movflags +faststart flight.mp4
-```
-
-合并后逐帧检查了时间戳和音画时长。全程音轨在编码前每声道 17,073,600 个采样。对照各自导出原片，八章合并画面与短片的整体 SSIM 分别为 0.9895 和 0.9849。此数值只反映观看版的转码损失。
-
-#### 在仓库中导出
-
-先前的录制版本由上方链接固定。要检查当前版本，可从仓库根目录分别运行下列命令。
-
-```sh
-node scripts/record.mjs heliograph flight.mp4 --audio
-node scripts/record.mjs heliograph reel.mp4 --audio --tape examples/heliograph/tour/reel.json
-node scripts/record.mjs heliograph assignments.mp4 --audio --tape examples/heliograph/survey/assignments.json
-```
-
-### 风切海岸与雨幕遗庭的完整试玩
-
-| 从原片取出的画面                                                                                                                                                      | 下载 2560 × 1440、60 帧、双声道录像                                                                                                                                                                             | 重放同一段操作                                                                                                                                                                                                                                     |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [![加速驶离发车区](images/saltline-movie.webp)](https://raw.githubusercontent.com/the-loki/crystal/6d958bffad7e6f1f49513e80b709863dddedbf64/video/saltline.mp4?raw=1) | [风切海岸 · 47.58 秒，92.0 MiB](https://raw.githubusercontent.com/the-loki/crystal/6d958bffad7e6f1f49513e80b709863dddedbf64/video/saltline.mp4?raw=1) · 辅助驾驶开启，依次通过九道门，36.189 秒夺冠             | [2,855 帧的输入](https://github.com/the-loki/crystal/blob/6d958bffad7e6f1f49513e80b709863dddedbf64/video/inputs/saltline.json) · [使用的场景](https://github.com/the-loki/crystal/tree/5e008e2619dd71a60d75da7498fa4ba17401ba53/examples/saltline) |
-| [![内殿的守时者](images/veilward-movie.webp)](https://raw.githubusercontent.com/the-loki/crystal/6d958bffad7e6f1f49513e80b709863dddedbf64/video/veilward.mp4?raw=1)   | [雨幕遗庭 · 54.78 秒，91.9 MiB](https://raw.githubusercontent.com/the-loki/crystal/6d958bffad7e6f1f49513e80b709863dddedbf64/video/veilward.mp4?raw=1) · 击败六名敌人，弹反 11 次，最长 15 连击，零倒地取得 S 级 | [3,287 帧的输入](https://github.com/the-loki/crystal/blob/6d958bffad7e6f1f49513e80b709863dddedbf64/video/inputs/veilward.json) · [使用的场景](https://github.com/the-loki/crystal/tree/5e008e2619dd71a60d75da7498fa4ba17401ba53/examples/veilward) |
-
-两段都在上述版本中以原生 2560 × 1440 回放输入，每个模拟步渲染一帧，包含开始界面和结算。赛车途中切换到车头机位再切回追车机位。运行 `node scripts/record.mjs saltline ./race.mp4 --audio --size 2560x1440 --fps 60 --encoder h264_nvenc` 可重新导出。战斗使用场景名 `veilward`。没有 NVENC 时省略编码器参数即可。
-
-控制单个下载文件的体积时，保留原 AAC 音轨，采用 x264 双遍编码，平均目标分别为 15.8 和 13.8 Mbps。和导出原片逐帧比较，视频整体 SSIM 分别为 0.975 和 0.944。两段均检查解码后的帧数、分辨率、色彩与音画时长。赛车倒计时 4.57 至 5 秒的机位几乎静止，逐帧核对可见观众和环境仍在变化。可下载[校验值](https://github.com/the-loki/crystal/blob/6d958bffad7e6f1f49513e80b709863dddedbf64/video/SHA256SUMS)对照。另见[两个游戏的原片截图与迭代对比](game-captures.md)。
-
-### 千灯山、宵祭与潮光
-
-在[此版本](https://github.com/the-loki/crystal/tree/fb802ff2567c79418708974d4b955d406516885c)的 Chromium 中，用键盘和鼠标操作 2560×1440 原生画布。每个场景在暂停模式中由固定步推进，保存操作与最终步数，再用同一版本逐帧渲染。未启用分辨率重建。输出为每秒 60 帧、BT.709 SDR、双声道 AAC 48 kHz。每帧带游戏当时显示的 HUD。声音偏好控件属于页面，录制时隐藏。视频帧率由采样时钟决定，独立于机器的实时帧率。
-
-| 视频与代表帧                                                                                                                                                          | 游玩记录                                                                                                                                                                         | 输入                                                                                                                                |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| [![千灯山月夜烟花](images/momiji-movie.webp)](https://raw.githubusercontent.com/the-loki/crystal/ff0673eaf38447889d66ce8f224bc73aef76fe26/video/momiji.mp4?raw=1)     | [千灯山 · 15.43 秒](https://raw.githubusercontent.com/the-loki/crystal/ff0673eaf38447889d66ce8f224bc73aef76fe26/video/momiji.mp4?raw=1) · 三处祈愿灯，按 P 后拍摄夜间烟花        | [926 步，926 帧](https://github.com/the-loki/crystal/blob/ff0673eaf38447889d66ce8f224bc73aef76fe26/video/inputs/momiji.json)        |
-| [![宵祭右拨板回击后](images/pinball-movie.webp)](https://raw.githubusercontent.com/the-loki/crystal/ff0673eaf38447889d66ce8f224bc73aef76fe26/video/pinball.mp4?raw=1) | [宵祭 · 12.40 秒](https://raw.githubusercontent.com/the-loki/crystal/ff0673eaf38447889d66ce8f224bc73aef76fe26/video/pinball.mp4?raw=1) · 空格蓄力、右拨板回击，最终 5,825 分     | [1,487 步，744 帧](https://github.com/the-loki/crystal/blob/ff0673eaf38447889d66ce8f224bc73aef76fe26/video/inputs/pinball.json)     |
-| [![潮光月影回廊](images/tidelight-movie.webp)](https://raw.githubusercontent.com/the-loki/crystal/ff0673eaf38447889d66ce8f224bc73aef76fe26/video/tidelight.mp4?raw=1) | [潮光 · 19.13 秒](https://raw.githubusercontent.com/the-loki/crystal/ff0673eaf38447889d66ce8f224bc73aef76fe26/video/tidelight.mp4?raw=1) · 点击目标，空格冲刺，三颗心、18 枚星贝 | [1,148 步，1,148 帧](https://github.com/the-loki/crystal/blob/ff0673eaf38447889d66ce8f224bc73aef76fe26/video/inputs/tidelight.json) |
-
-视频与[校验清单](https://github.com/the-loki/crystal/blob/ff0673eaf38447889d66ce8f224bc73aef76fe26/video/SHA256SUMS)保存在独立媒体分支，不会进入应用包。点击帧图或游戏名可下载 MP4。示例集的内置通关回放另有精简输入，使用上表输入才能复现这些镜头及结算停留时间。验收时用 ffprobe 解码并核对视频帧数、色彩、画布尺寸和音轨长度，随后从 GitHub 重新下载并逐字节比对。
+《日冕荒原》可从播放器标题旁的菜单切换输入。全域短片在游戏内依次播放 23 个机位的片段，共 3,804 步，约 63.4 秒。六站勘测和八项委托可查看完整飞行。需要自行选取机位时，在[机坪](http://127.0.0.1:4173/heliograph/)按 J 启动[全域巡览](../examples/heliograph/README.md#全域巡览)。画面含短暂闪电，可用[关闭闪光的入口](http://127.0.0.1:4173/heliograph/?lightning=off)。

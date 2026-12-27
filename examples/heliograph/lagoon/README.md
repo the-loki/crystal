@@ -8,19 +8,30 @@
 import { worldNoiseWGSL } from "@crystal/renderer";
 import { waterWGSL } from "@crystal/water";
 import { createLagoon, lagoonColliders, lagoonSite, lagoonSurfaceWGSL } from "./lagoon/index.ts";
+import { shoals } from "./terrain/sandstone.ts";
 
 const surfaceWGSL = () => ({
   functions: worldNoiseWGSL + waterWGSL,
   body: lagoonSurfaceWGSL,
 });
-const lagoon = createLagoon(renderer, heightAt);
+const lagoon = createLagoon(renderer, shoals(heightAt));
 const boxes = lagoonColliders();
 const batches = lagoon.update(eye, seconds, active, craftPosition, 0.34);
 ```
 
 创建视图时将 `surfaceWGSL` 与其余场景片段组合。所有片段合计只需声明一次 `worldNoiseWGSL` 和 `waterWGSL`。盐湖使用材质编号 1500 到 1514，未声明额外绑定组。第 3 组留给地形虚拟纹理。将地形批次排在湖区之前，让深度测试剔除陆地上的水面。传入渲染帧的时间与 `seconds` 一致，`active` 在 0 到 1 之间。复用返回的批次，结束时调用 `lagoon.destroy()`。
 
-`lagoonColliders()` 返回 127 个静态矩形盒。中心和全尺寸以米计，偏航角绕世界 Y 轴，以弧度计。圆台用内接条形盒近似，弯曲塔臂分段拟合。旋转仪器使用中性位置的简化包络。细缆、活动抓斗、漂浮航标和灯具未参与刚体碰撞。固定结构投射太阳阴影，活动机构不逐帧刷新虚拟阴影页。
+`lagoonColliders()` 返回 150 个静态矩形盒，其中潮汐门的测站、灯塔与灯索占 23 个。中心和全尺寸以米计，偏航角绕世界 Y 轴，以弧度计。圆台用内接条形盒近似，弯曲塔臂分段拟合。旋转仪器使用中性位置的简化包络。横跨通道的灯索分段参与碰撞。活动抓斗和漂浮航标没有单独的碰撞体。固定结构投射太阳阴影，活动机构不逐帧刷新虚拟阴影页。
+
+## 潮汐门
+
+[岩拱](../terrain/sandstone.ts)中心位于 `[4610, 0, 5020]`，与负荷站接收台相距约 2.2 公里。双侧[测站、灯塔和悬索](narrows.ts)使用岩拱的局部坐标。沿中线穿行时让灯索留在头顶。主线仍以接收台为目标，单独查看该航道可以选择[潮汐门镜头](../README.md#潮汐门)。
+
+| [整座岩拱](../../../docs/images/heliograph-tide-arch.webp)        | [灯索下方](../../../docs/images/heliograph-tide-lights.webp)              |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| ![从南面接近岩拱](../../../docs/images/heliograph-tide-arch.webp) | ![双侧观测平台与标志灯](../../../docs/images/heliograph-tide-lights.webp) |
+
+水下浅滩改变透水颜色，波面高光随尺度变化。[盆地反射](../basin.ts)将屏幕空间追踪上限设为 2,750 米和 100 步。视野外或被前景遮挡的岩体可能缺少倒影。
 
 ## 西南巡游区
 
@@ -52,9 +63,9 @@ const batches = lagoon.update(eye, seconds, active, craftPosition, 0.34);
 
 河谷与盐湖使用不同的透射和散射颜色。西侧峡谷水偏绿，河流入湖后，泥沙带顺着下游弯道逐渐展宽。湖心水深，远看偏深蓝。盐滩的浅水透出淡色颗粒和随折射移动的焦散。色调取舍参考 [NASA 关于水中悬浮物与水色的介绍](https://pace.oceansciences.org/ocean_light.cgi)。这里用河道坐标、水深、坡度和噪声做近似，没有泥沙模拟。浮标、提水轮、近水尾迹和浪头共享随距离衰减的泡沫细节。
 
-水下两米内的浅滩如果遇到深角，连接两侧水深更接近的对角线，避免把河槽插进平坦浅滩。当前高程图中有 171 个网格单元改用这一连法，所有风力下共用相同的顶点和索引。由此产生的局部水色修正也会出现在风力为零的岸边。
+水下两米内的浅滩如果遇到深角，连接两侧水深更接近的对角线，避免把河槽插进平坦浅滩。叠加岩脚浅滩后有 261 个网格单元改用这一连法，所有风力下共用相同的顶点和索引。由此产生的局部水色修正也会出现在风力为零的岸边。
 
-在仓库内的 `basin.bin.gz` 上，海面约 43 万个三角形，网格占 15.6 MB。水面和观测站共 45 个绘制批次，40 座航标共用网格。采样艇增加 4 个批次，鸟群每级共用 5 个批次，近水投影另占 1 个透明批次。湖区顶点和索引合计约 25.86 MB，其中两级鸟群和投影网格合计约 0.267 MB，不含宿主视图、地形和屏幕效果。静态材质和网格在构造时上传一次。
+在仓库内的 `basin.bin.gz` 上，海面约 43 万个三角形，网格占 15.6 MB。水面和观测站共 45 个绘制批次，40 座航标共用网格。潮汐门和采样艇各增加 4 个批次，鸟群每级共用 5 个批次，近水投影另占 1 个透明批次。湖区顶点和索引合计约 26.90 MB，其中两级鸟群和投影网格合计约 0.267 MB，不含宿主视图、地形和屏幕效果。静态材质和网格在构造时上传一次。
 
 ## 验收
 

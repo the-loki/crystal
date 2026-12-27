@@ -30,7 +30,7 @@
 
 ## 试玩与性能
 
-- [三款 3D 游戏实机画面](game-captures.md)及[录像与输入](recording.md#试玩录像)覆盖《风切海岸》夺冠、《雨幕遗庭》首领战和《日冕荒原》六站飞行。游戏的完成条件与画面质量分别核查。
+- [三款 3D 游戏实机画面](game-captures.md)及[回放输入](recording.md#实机回放)覆盖《风切海岸》夺冠、《雨幕遗庭》首领战和《日冕荒原》六站飞行。游戏的完成条件与画面质量分别核查。
 - [日冕荒原](../examples/heliograph/README.md)的六站航程为 82.18 公里。另有[连续八项委托](../examples/heliograph/survey/assignments.json)与[23 个巡览镜头](../examples/heliograph/tour/reel.json)，可在示例集切换。
 - [回放采样](profiling.md)用真实比赛、战斗和飞行窗口测量 CPU、GPU 与资源峰值。GPU 时间戳需要设备支持并显式启用。视频的 60 fps 是离线采样率。
 

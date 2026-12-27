@@ -75,6 +75,7 @@ const scenes = [
     images: [
       ["heliograph", "起飞"],
       ["heliograph-cockpit-moor", "驾驶舱"],
+      ["heliograph-narrows", "潮汐门"],
       ["heliograph-lake", "盐湖负荷站"],
       ["heliograph-migration", "红鹳迁飞"],
       ["heliograph-rain-bank", "雨中浅滩"],

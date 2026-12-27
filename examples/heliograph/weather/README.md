@@ -58,6 +58,6 @@ await crystal.invoke("survey.weather", {});
 
 ![风暴脊云层与落雷位置](../../../docs/images/heliograph-charge.webp)
 
-[观看独立的 2K 天空试验](https://github.com/the-loki/crystal/blob/71f69ea65002f42d470507d5c1fcbfa785f5ed20/video/heliograph-clouds.mp4) · [机位索引](https://github.com/the-loki/crystal/blob/71f69ea65002f42d470507d5c1fcbfa785f5ed20/video/heliograph-clouds.jpg) · [主游戏](../README.md)
+[天空试验机位图](https://raw.githubusercontent.com/the-loki/crystal/33b50b24569a36388a87013442e125d404cf4463/video/heliograph-clouds.jpg) · [主游戏](../README.md)
 
 ![低云下的风暴脊](../../../docs/images/heliograph-gust.webp)

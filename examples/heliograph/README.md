@@ -38,7 +38,7 @@
 | ![制动落点](../../docs/images/heliograph-brakes.webp)          | ![第二层取景](../../docs/images/heliograph-prism.webp) |
 | ![进阶委托完成](../../docs/images/heliograph-assignments.webp) | ![第三层采光](../../docs/images/heliograph-mist.webp)  |
 
-[选择六站勘测、八项委托或全域短片](http://127.0.0.1:4173/#heliograph) · [下载 2K 录像](../../docs/recording.md#日冕荒原) · [飞行输入](../replays/heliograph.json) · [实机起飞](../previews/heliograph.webp) · [盐湖](../previews/heliograph-lake.webp) · [风门峡](../previews/heliograph-ravine.webp) · [全食](../previews/heliograph-corona.webp)
+[选择六站勘测、八项委托或全域短片](http://127.0.0.1:4173/#heliograph) · [2K 画面对照](../../docs/game-captures.md#南岸起飞与潮汐门) · [飞行输入](../replays/heliograph.json) · [实机起飞](../previews/heliograph.webp) · [盐湖](../previews/heliograph-lake.webp) · [风门峡](../previews/heliograph-ravine.webp) · [全食](../previews/heliograph-corona.webp)
 
 | [航图](../../docs/images/heliograph-chart.webp)              | [气象中继](../../docs/images/heliograph-beacon.webp)    |
 | ------------------------------------------------------------ | ------------------------------------------------------- |
@@ -69,11 +69,15 @@
 | ![灯市](../../docs/images/heliograph-tour-market.webp)          | ![泄洪道](../../docs/images/heliograph-tour-lock.webp)              |
 | ![日食](../../docs/images/heliograph-tour-umbra.webp)           | ![极光](../../docs/images/heliograph-tour-curtain.webp)             |
 
-[无界面巡览输入](tour/reel.json)使用同一组镜头，每个选一段，合计 3,804 帧。运行以下命令可从游戏画布导出 63.4 秒短片，沿途只有环境声。需要本机能使用 WebGPU 和 FFmpeg。
+[无界面巡览输入](tour/reel.json)从每条路径选一段，合计 3,804 步。打开[示例集](http://127.0.0.1:4173/#heliograph)，在「通关回放」菜单选择「全域短片」即可实时播放，约 63.4 秒。
 
-```sh
-node scripts/record.mjs heliograph reel.mp4 --tape examples/heliograph/tour/reel.json --size 2560x1440 --fps 60 --audio
-```
+### 潮汐门
+
+在机坪按 **J** 后，趁首个镜头还在播放，连按三次 **逗号键**。这条 12 秒的镜头从盐湖上空下降，贴着灯索下方穿过砂岩拱门。按空格定格，再按 H 隐藏界面。手飞可从南岸往东北方寻找两座信号楼，沿箭头之间的水面通过。
+
+[![潮汐门双塔与水面](../previews/heliograph-narrows.webp)](lagoon/README.md#潮汐门)
+
+智能体可在机坪或结算画面向 `survey.input` 提交 `{"action":{"type":"view","id":"narrows","progress":0,"playing":true}}`。用 `game.step` 推进模拟。将 `progress` 设为 `0.42` 并把 `playing` 设为 `false`，可固定在进门前观察水面和塔楼。
 
 | 近距离取景                                                     | 拓展视野                                                       |
 | -------------------------------------------------------------- | -------------------------------------------------------------- |
@@ -312,3 +316,6 @@ F06 沿泄洪道穿过 1,420 米。接近大闸时加载检修廊、控制室、
 65. 逐帧回看全域短片，发现从列车切到盐湖北岸的三帧内看不到岩壁。改为从常驻碰撞数据提交近处岩壁，预算允许时用一页临时内存补齐圆石与碎屑。[复录对照](../../docs/game-captures.md#核对岩壁切镜)显示切镜首帧已经完整。另测静止时释放与重新取得预算，防止保留失去来源的投影。
 66. 复查触屏飞控和手柄委托。让三个顶部按钮的图标中心与点击中心一致。用虚拟手柄从机坪翻到第二页，选择[闸道制停](../../docs/images/heliograph-pad-route.webp)，检查按住选择键时不会意外加力。
 67. 在有窗口的 Chrome 中发现航图图标和文字消失。调整离屏画布的读回设置后[再拍同一页](../../docs/game-captures.md#桌面界面与实时回放)。示例集增加三种可选输入，可以直接看[夜航过闸](../../docs/images/heliograph-wall-replay.webp)、极光与八枚印章。
+68. 按分区排查异色共面。拆开[矿区弯管](../../docs/game-captures.md#共面闪烁复核)，合并重复窗片，错开支架、刻度与栏杆的搭接面。机坪和沙丘站的倒角采用连续的材质投影。
+69. 重做[南岸爬升段](../../docs/images/heliograph-departure.webp)的轮廓。砂岩、崩落的碎石和水下浅滩围出航道。调整浪面、反光、浅水颜色与逆光时的岩层明暗。将[潮汐门](#潮汐门)加入巡览和智能体镜头。
+70. 重整[跑道](../../docs/images/heliograph-threshold.webp)进场灯、支撑与标线，补全推进器导流结构。调整[观察舱](../../docs/images/heliograph-panel.webp)仪表遮挡和材质缩小时的高光，复查[夜航](../../docs/images/heliograph-panel-night.webp)读数。

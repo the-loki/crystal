@@ -45,8 +45,4 @@ Agent 用 `survey.chart` 获取站点或某一站的进近航线，用 `survey.s
 | `convoy`   | `subject` 为当前车厢坐标。`turn` 是到目标的最短水平转角，右正左负，单位为弧度。`locked` 后开始扫描，保持 96 步。                               |
 | `prism`    | `samples` 为完成的曝光次数。`level` 是目标海拔，`rest` 为松开垂直操纵后的预计海拔。每次保持锁定扫描 45 步。                                    |
 
-当 `cue` 为 `retry` 时用 `guide` 重新进近。预测不计未来碰撞和转弯。可用 [完整输入](assignments.json) 复现 27,424 步连续飞行，包括最后两次浏览航图。复现时每秒 60 步，时间约 7 分 37 秒。用 `replay.play` 载入这份 JSON，或从仓库根目录运行以下命令。
-
-```sh
-node scripts/record.mjs heliograph assignments.mp4 --tape examples/heliograph/survey/assignments.json --size 2560x1440 --fps 60 --audio
-```
+当 `cue` 为 `retry` 时用 `guide` 重新进近。预测不计未来碰撞和转弯。可用 [完整输入](assignments.json) 复现 27,424 步连续飞行，包括最后两次浏览航图。复现时每秒 60 步，时间约 7 分 37 秒。用 `replay.play` 载入这份 JSON，或在[示例集](http://127.0.0.1:4173/#heliograph)打开「通关回放」并选择八项委托。

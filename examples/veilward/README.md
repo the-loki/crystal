@@ -4,7 +4,7 @@
 
 [![雨幕里的时轮与红披风剑士](../previews/veilward-cover.webp)](http://127.0.0.1:4173/veilward/)
 
-[2K 通关录像 · 54.78 秒](https://raw.githubusercontent.com/the-loki/crystal/6d958bffad7e6f1f49513e80b709863dddedbf64/video/veilward.mp4?raw=1) · [输入、成绩与战斗截图](../../docs/game-captures.md#雨幕遗庭)
+[在示例集中回放](http://127.0.0.1:4173/#veilward) · [输入、成绩与战斗截图](../../docs/game-captures.md#雨幕遗庭)
 
 ## 操作
 

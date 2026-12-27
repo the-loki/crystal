@@ -1,16 +1,45 @@
 # 三款游戏的实机画面对照
 
-下图均取自 2560 × 1440 的 WebGPU 画布。序号从模拟起点算起，步长为 1/60 秒。执行 `pnpm dev` 后可从[示例集](http://127.0.0.1:4173/)选取游戏和回放。录制命令见[导出视频](recording.md)。
+下图均取自 2560 × 1440 的 WebGPU 画布。序号从模拟起点算起，步长为 1/60 秒。执行 `pnpm dev` 后可从[示例集](http://127.0.0.1:4173/)选取游戏和回放。[回放输入](recording.md#实机回放)可用于复现操作。
 
 ## 日冕荒原
 
-[2K 全域短片 · 57.4 秒](https://raw.githubusercontent.com/the-loki/crystal/25f70516aff0defaba1147c971d2d8ee21ef5c1f/video/heliograph-reel.mp4?raw=1) · [连续六站飞行 · 355.7 秒](recording.md#完整飞行分章) · [选择实时回放](http://127.0.0.1:4173/#heliograph)
+[全域巡览输入](../examples/heliograph/tour/reel.json) · [六站飞行输入](../examples/replays/heliograph.json) · [选择实时回放](http://127.0.0.1:4173/#heliograph)
 
-| 全域短片第 2,389 帧                                                                                                                                                                          | 六站飞行第 11,687 步                                                         |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| [![从货运线切到岩壁的第一帧](images/heliograph-reel-wall.webp)](https://raw.githubusercontent.com/the-loki/crystal/25f70516aff0defaba1147c971d2d8ee21ef5c1f/video/heliograph-reel.mp4?raw=1) | ![驶向泄洪城闸口](images/heliograph-flight-lock.webp)                        |
-| 六站飞行第 20,720 步                                                                                                                                                                         | 六站飞行第 21,300 步                                                         |
-| ![观测环中央的日全食](images/heliograph-totality.webp)                                                                                                                                       | ![航程 82.18 公里，评级 A，得分 8,653](images/heliograph-flight-report.webp) |
+### 南岸起飞与潮汐门
+
+在[机坪](http://127.0.0.1:4173/heliograph/)按 Enter，用领航起飞，可以观察岸壁进入画面、湖面反光和机翼转向。以下两组对照使用相同机位、时段和预热帧数。左侧为 `a8ad093`，右侧为调整后。
+
+| 调整前                                                            | 调整后                                                  |
+| ----------------------------------------------------------------- | ------------------------------------------------------- |
+| ![旧版南岸与湖盆](images/heliograph-launch-before.webp)           | ![爬升越过砂岩与浅滩](images/heliograph-departure.webp) |
+| ![矿区两根管道在转角重叠](images/heliograph-pipework-before.webp) | ![分开的双管与支架](images/heliograph-pipework.webp)    |
+
+| 越过南岸跑道                                                | 飞向潮汐门                                                  |
+| ----------------------------------------------------------- | ----------------------------------------------------------- |
+| ![航站、标线和发动机尾焰](images/heliograph-threshold.webp) | ![领航进入盐湖](images/heliograph-shore.webp)               |
+| ![海蚀拱全貌](images/heliograph-tide-arch.webp)             | ![穿过信号楼与吊灯下方](images/heliograph-tide-lights.webp) |
+| ![日间仪表与下视窗](images/heliograph-panel.webp)           | ![夜间仪表与湖面反光](images/heliograph-panel-night.webp)   |
+
+### 共面闪烁复核
+
+按每个分区一个采样姿态，分别展开 12 个分区与 HR-07 外机的不透明实例，排除只投影的批次。三角形总数由 4,437,476 变为 4,490,800。逐组检查朝向相同、顶点色不同的三角形对，要求法线点积至少 0.99999998，距平面不超过 1 毫米，重叠面积达到 0.00001 平方米且至少占较小三角形的 0.5%。候选从 15,146 对降至 0。计数包括被遮挡的面，范围限于所选姿态与同组几何。
+
+[局部裁剪测试](../examples/heliograph/test/faces.ts)防止涂装重叠回归。另用 [512 × 512 材质测试](../examples/heliograph/test/bevel.ts)检查斜面在法线轻微变化时会不会切换纹理方向。两次绘制的红通道差超过 4 个灰阶的像素最多允许 16 个。运行以下命令可复查岩拱通道、机坪和沙丘站的材质。
+
+```sh
+node --conditions=crystal --test examples/heliograph/test/sandstone.test.ts examples/heliograph/test/faces.test.ts
+node examples/heliograph/port/test/pad.browser.mjs
+node examples/heliograph/erg/test/dial.browser.mjs
+```
+
+### 六站飞行与巡览
+
+| 全域短片第 2,389 帧                                           | 六站飞行第 11,687 步                                                         |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| ![从货运线切到岩壁的第一帧](images/heliograph-reel-wall.webp) | ![驶向泄洪城闸口](images/heliograph-flight-lock.webp)                        |
+| 六站飞行第 20,720 步                                          | 六站飞行第 21,300 步                                                         |
+| ![观测环中央的日全食](images/heliograph-totality.webp)        | ![航程 82.18 公里，评级 A，得分 8,653](images/heliograph-flight-report.webp) |
 
 ### 核对岩壁切镜
 
@@ -29,7 +58,7 @@
 
 ## 风切海岸
 
-[下载完整夺冠录像 · 47.58 秒](https://raw.githubusercontent.com/the-loki/crystal/6d958bffad7e6f1f49513e80b709863dddedbf64/video/saltline.mp4?raw=1) · [保存同一段输入](recording.md#风切海岸与雨幕遗庭的完整试玩)
+[在示例集中回放](http://127.0.0.1:4173/#saltline) · [游戏输入](../examples/replays/saltline.json)
 
 | 第 1285 步，桥上加速至 230 km/h                                    | 第 1898 步，进入领跑位置                                    |
 | ------------------------------------------------------------------ | ----------------------------------------------------------- |
@@ -51,7 +80,7 @@
 
 ## 雨幕遗庭
 
-[下载完整通关录像 · 54.78 秒](https://raw.githubusercontent.com/the-loki/crystal/6d958bffad7e6f1f49513e80b709863dddedbf64/video/veilward.mp4?raw=1) · [保存同一段输入](recording.md#风切海岸与雨幕遗庭的完整试玩)
+[在示例集中回放](http://127.0.0.1:4173/#veilward) · [游戏输入](../examples/replays/veilward.json)
 
 | 第 416 步，贴近盾卫                                       | 第 883 步，踏上长桥                                                  |
 | --------------------------------------------------------- | -------------------------------------------------------------------- |

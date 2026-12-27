@@ -4,7 +4,7 @@
 
 [![Crystal 示例集，夕阳下的千灯山与可玩场景](docs/images/gallery.webp)](examples/momiji/README.md)
 
-[2K 试玩录像](docs/recording.md#试玩录像) · [实机截图](https://github.com/the-loki/crystal/issues/1#issuecomment-8085348739) · [从一个场景开始](docs/engine.md) · [智能体操作](docs/agent.md) · [验收清单](docs/acceptance.md) · [能力规划](docs/roadmap.md) · [调研地图](https://github.com/the-loki/crystal/issues/1)
+[实机回放](docs/recording.md#实机回放) · [2K 实机对照](docs/game-captures.md) · [从一个场景开始](docs/engine.md) · [智能体操作](docs/agent.md) · [验收清单](docs/acceptance.md) · [能力规划](docs/roadmap.md) · [调研地图](https://github.com/the-loki/crystal/issues/1)
 
 ## 试玩
 
@@ -21,15 +21,15 @@ pnpm dev
 
 [![HR-07 飞抵日全食观测阵列](examples/previews/heliograph-cover.webp)](examples/heliograph/)
 
-[驾驶科考机](http://127.0.0.1:4173/heliograph/) · [回放主线、委托或巡览](http://127.0.0.1:4173/#heliograph) · [下载 2K 全域短片](https://raw.githubusercontent.com/the-loki/crystal/25f70516aff0defaba1147c971d2d8ee21ef5c1f/video/heliograph-reel.mp4?raw=1) · [六站完整飞行](docs/recording.md#完整飞行分章) · [查看飞行手册](examples/heliograph/README.md#起飞)
+[驾驶科考机](http://127.0.0.1:4173/heliograph/) · [回放主线、委托或巡览](http://127.0.0.1:4173/#heliograph) · [潮汐门](examples/previews/heliograph-narrows.webp) · [查看飞行手册](examples/heliograph/README.md#起飞)
 
-在 32 × 32 公里的盐盆上空追踪日食。画面含短暂闪电，可[关闭闪光](http://127.0.0.1:4173/heliograph/?lightning=off)。Enter 领航起飞，抵达观测点并锁定后按住空格。按 M 打开地形航图。自由飞行可接[八项委托](examples/heliograph/survey/README.md#自由飞行委托)，包括贴水测深、穿闸制停、跟踪移动列车和悬停采光。连按两次 C 切入[驾驶舱](examples/heliograph/README.md#机内视角)，沿湖探索[泄洪城、重载铁路、群瀑与流翠泽](examples/heliograph/README.md#航线之外)。在机坪按 J 开始[全域巡览](examples/heliograph/README.md#全域巡览)，按 K 检查实时渲染通道。
+在 32 × 32 公里的盐盆上空追踪日食。画面含短暂闪电，可[关闭闪光](http://127.0.0.1:4173/heliograph/?lightning=off)。Enter 领航起飞，抵达观测点并锁定后按住空格。按 M 打开地形航图。自由飞行可接[八项委托](examples/heliograph/survey/README.md#自由飞行委托)，包括贴水测深、穿闸制停、跟踪移动列车和悬停采光。连按两次 C 切入[驾驶舱](examples/heliograph/README.md#机内视角)，沿湖探索[泄洪城、重载铁路、群瀑与流翠泽](examples/heliograph/README.md#航线之外)。在机坪按 J 开始[全域巡览](examples/heliograph/README.md#全域巡览)，连按三次逗号键飞过潮汐门，按 K 检查实时渲染通道。
 
 ### [风切海岸 · SALTLINE](examples/saltline/README.md)
 
 [![冲向跨海大桥的海岸公路赛车](examples/previews/saltline-cover.webp)](examples/saltline/)
 
-[驾驶赛车](http://127.0.0.1:4173/saltline/) · [看夺冠回放](http://127.0.0.1:4173/#saltline) · [下载 2K 夺冠录像](https://raw.githubusercontent.com/the-loki/crystal/6d958bffad7e6f1f49513e80b709863dddedbf64/video/saltline.mp4?raw=1) · [浏览赛道](examples/previews/saltline-coast.webp)
+[驾驶赛车](http://127.0.0.1:4173/saltline/) · [看夺冠回放](http://127.0.0.1:4173/#saltline) · [浏览赛道](examples/previews/saltline-coast.webp)
 
 从五车队尾出发，穿过山城、跨海桥和海崖拱廊。W 给油，A、D 转向，穿过增压门后按空格加速。C 切换机位。
 
@@ -37,7 +37,7 @@ pnpm dev
 
 [![雨中的守时者与古庭院](examples/previews/veilward-cover.webp)](examples/veilward/)
 
-[进入遗庭](http://127.0.0.1:4173/veilward/) · [看通关回放](http://127.0.0.1:4173/#veilward) · [下载 2K 通关录像](https://raw.githubusercontent.com/the-loki/crystal/6d958bffad7e6f1f49513e80b709863dddedbf64/video/veilward.mp4?raw=1) · [查看雷暴战斗](examples/previews/veilward-storm.webp)
+[进入遗庭](http://127.0.0.1:4173/veilward/) · [看通关回放](http://127.0.0.1:4173/#veilward) · [查看雷暴战斗](examples/previews/veilward-storm.webp)
 
 穿过前庭与吊桥，挑战守时者。WASD 移动，鼠标控制朝向。J 攻击，K 格挡和弹反，Shift 翻滚，E 爆发。
 
