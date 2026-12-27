@@ -16,6 +16,8 @@ export function world(u: number, y: number, v: number): Vec3 {
 const footprints = [
   [894, 1510, 154, 356], // drydock and both halves of the carrier
   [625, 846, 115, 685], // inlet and turbine hall
+  [-946, -824, -685, -192], // siphon supports
+  [-962, -805, 96, 391],
   [-176, 296, -336, 340], // headgate and submerged lock
   [337, 584, 200, 457], // breached shaft
   [90, 505, 446, 877], // pressure transfer and cooling shelf
