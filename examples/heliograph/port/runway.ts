@@ -12,6 +12,7 @@ import {
   orange,
   steel,
 } from "../solar/frame.ts";
+import { bridge } from "./bridge.ts";
 import { local, mount, type Port, signs } from "./site.ts";
 
 export const rangeMarkers = [
@@ -131,6 +132,7 @@ function inset() {
 }
 export function runway(port: Port) {
   channel(port);
+  port.add(bridge(), undefined, { range: 743 });
   const edges = rangeMarkers.flatMap(([z, x, k]) =>
     signs.map((s) => ({
       model: transform(local(x * s, -0.065, z), [0, s < 0 ? Math.PI : 0, 0], k),

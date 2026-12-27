@@ -87,3 +87,21 @@ test("tower parapet protects the upper terrace and stays inside the projecting c
   assert.equal(sides.size, 4);
   port.destroy();
 });
+
+test("the projecting threshold is tied back to both piers without blocking the approach", () => {
+  const render = recorder();
+  const port = createPort(render, terrain);
+  const rows = port.update(portSite, 1, 0, portSite, 0);
+  const supports = new Set<number>(),
+    lamps = new Set<number>();
+  points(rows, render.meshes, portSite, (x, y, z) => {
+    if (z >= -175) return;
+    if (y < -2.52 && Math.abs(x) > 7.35 && Math.abs(x) < 10.8 && z < -181.45)
+      supports.add(Math.sign(x));
+    if (z < -186.7 && Math.abs(x) < 9 && y > -0.6 && y < -0.35) lamps.add(Math.sign(x));
+    if (Math.abs(x) < 7.1) assert.ok(y <= 0.02);
+  });
+  assert.equal(supports.size, 2);
+  assert.equal(lamps.size, 2);
+  port.destroy();
+});
