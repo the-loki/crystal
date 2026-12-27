@@ -203,7 +203,8 @@ async function verifyTour(page, call) {
   const step = (count = 1) => call("game.step", { count });
   const queue = (action) => call("survey.input", { action });
   const all = await call("survey.views");
-  assert.equal(all.length, 22);
+  assert.equal(all.length, 23);
+  assert.ok(all.some((view) => view.id === "narrows"));
   const item = await call("survey.views", { id: "scree", progress: 0.5 });
   assert.equal(item.frame, item.frames / 2);
   assert.ok(item.position[1] > 520);

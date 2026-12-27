@@ -57,7 +57,7 @@
 
 ## 全域巡览
 
-在机坪或结算画面按 **J**。22 条[相机路径](../../docs/geometry.md#按时间取景)会在 214 秒内循环一次。沿断船推进，穿过帆布灯市、上闸和泄洪道，从跌水和彩池飞抵流翠泽，跟随迁徙的鸟群和远处的列车、虚拟岩壁与峡谷桥，再登上雷达站，最后观察日食和盐湖极光。
+在机坪或结算画面按 **J**。23 条[相机路径](../../docs/geometry.md#按时间取景)会在 226 秒内循环一次。沿断船推进，穿过帆布灯市、上闸和泄洪道，从跌水和彩池飞抵流翠泽，跟随迁徙的鸟群和远处的列车、虚拟岩壁与峡谷桥，再登上雷达站，穿过潮汐门的岩拱，最后观察日食和盐湖极光。
 
 - 用逗号和句号或左右按钮换镜头。空格定格相机路径。列车和鸟群仍在移动，伴行视角跟随各自的目标。需要世界也静止时按 Esc。
 - 按 H 隐去界面，切换镜头时保持隐藏。按 K 可分析正在看的区域。N 可覆盖分镜时段，B 可改变天气。手动时段影响后续镜头，重新进入巡览恢复预设。日食镜头需要预设时段。
@@ -69,7 +69,7 @@
 | ![灯市](../../docs/images/heliograph-tour-market.webp)          | ![泄洪道](../../docs/images/heliograph-tour-lock.webp)              |
 | ![日食](../../docs/images/heliograph-tour-umbra.webp)           | ![极光](../../docs/images/heliograph-tour-curtain.webp)             |
 
-[无界面巡览输入](tour/reel.json)使用同一组镜头，每个选一段，合计 3,444 帧。运行以下命令可从游戏画布导出 57.4 秒短片，沿途只有环境声。需要本机能使用 WebGPU 和 FFmpeg。
+[无界面巡览输入](tour/reel.json)使用同一组镜头，每个选一段，合计 3,804 帧。运行以下命令可从游戏画布导出 63.4 秒短片，沿途只有环境声。需要本机能使用 WebGPU 和 FFmpeg。
 
 ```sh
 node scripts/record.mjs heliograph reel.mp4 --tape examples/heliograph/tour/reel.json --size 2560x1440 --fps 60 --audio

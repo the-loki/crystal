@@ -12,7 +12,8 @@ import { heightAt } from "../../traffic/test/field.ts";
 import { shotAt, views } from "../views.ts";
 
 test("All tour cameras stay clear of the terrain and produce a finite origin at any aspect", () => {
-  assert.equal(views.length, 22);
+  assert.equal(views.length, 23);
+  assert.ok(views.some((v) => v.id === "narrows"));
   assert.ok(views.some((v) => v.id === "market"));
   assert.equal(new Set(views.map((v) => v.id)).size, views.length);
   for (const view of views) {

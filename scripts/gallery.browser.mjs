@@ -258,7 +258,7 @@ async function verifyFilmMenu(page) {
   const bar = page.getByRole("progressbar");
   for (const [name, ticks, width, height] of [
     ["八项委托", 27424, 320, 640],
-    ["全域短片", 3444, 568, 320],
+    ["全域短片", 3804, 568, 320],
   ]) {
     await page.setViewportSize({ width, height });
     await select.selectOption({ label: name });

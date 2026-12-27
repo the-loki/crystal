@@ -2,6 +2,7 @@ import { cameraPath, type Vec3 } from "@crystal/geometry";
 import { flyways, migration } from "../oasis/migration.ts";
 import { trainAt } from "../rail/traffic.ts";
 import { world as street } from "../relic/placement.ts";
+import { arch } from "../terrain/sandstone.ts";
 
 type Key = readonly [eye: Vec3, target: Vec3, fov: number, roll?: number];
 
@@ -225,6 +226,19 @@ export const views = [
     [[12294, 1976, -1410], [12884, 1966, -1578], 0.72, -0.038],
     [[12566, 1961, -1444], [12884, 1966, -1578], 0.74],
     [[12744, 1934, -1488], [12884, 1966, -1578], 0.862, 0.036],
+  ),
+  route(
+    "narrows",
+    "潮汐门",
+    "穿过海蚀拱与礁石浅滩",
+    15.6,
+    12,
+    [arch(-241, 141, 1130), arch(45, 186, 0), 0.697, -0.025],
+    [arch(-113, 87, 819), arch(14, 137, -8), 0.807, 0.035],
+    [arch(29, 46, 490), arch(1, 89, -26), 0.927, 0.076],
+    [arch(28, 24, 199), arch(-13, 58, -134), 1.088, 0.064],
+    [arch(-17, 27, -79), arch(-168, 66, -355), 1.03, -0.081],
+    [arch(-217, 68, -314), arch(-630, 124, -512), 0.87, -0.058],
   ),
   route(
     "umbra",

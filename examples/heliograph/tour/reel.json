@@ -99,12 +99,16 @@
     },
     {
       "tick": 2991,
+      "inputs": [{ "type": "view", "id": "narrows", "progress": 0.36, "playing": true }]
+    },
+    {
+      "tick": 3351,
       "inputs": [{ "type": "view", "id": "umbra", "progress": 0.315, "playing": true }]
     },
     {
-      "tick": 3226,
+      "tick": 3586,
       "inputs": [{ "type": "view", "id": "curtain", "progress": 0.36, "playing": true }]
     }
   ],
-  "endTick": 3444
+  "endTick": 3804
 }
