@@ -32,9 +32,9 @@ export function edging(f: Frame) {
 }
 
 function clip(f: Frame, t: number, c: Color) {
-  const [x, y] = polar(0.138, t);
+  const [x, y] = polar(0.143, t);
   f.block([x, y, 0.059], [0.027, 0.041, 0.015], c, 0.003, [0, 0, t]);
-  f.block([x, y, 0.066], [0.023, 0.018, 0.012], carbon, 0.002, [0, 0, t]);
+  f.block([x, y, 0.068], [0.019, 0.018, 0.011], carbon, 0.002, [0, 0, t]);
   stud(f, x, y, 0.072, 0.007);
 }
 
@@ -57,8 +57,8 @@ export function retainer(f: Frame, side: number) {
   }
   const lock = new Frame();
   housing(lock, 0.018, 0.087, 0.04, 0.016, basalt);
-  lock.block([0, 0, 0.003], [0.018, 0.084, 0.008], gasket);
-  for (const y of sides) stud(lock, 0, y * 0.062, 0.003, 0.008);
+  lock.block([0, 0, 0.003], [0.018, 0.084, 0.01], gasket);
+  for (const y of sides) stud(lock, 0, y * 0.062, 0.001, 0.008);
   f.add(lock.finish(), [side * 0.178, 0, 0.025]);
 }
 

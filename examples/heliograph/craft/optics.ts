@@ -1,4 +1,4 @@
-import { cylinder, multiply, sphere, surface, torus, transform } from "@crystal/geometry";
+import { cylinder, multiply, sphere, surface, torus, transform, tube } from "@crystal/geometry";
 import { skin } from "./body.ts";
 import {
   amber,
@@ -66,13 +66,14 @@ function frame(kit: Kit) {
       0.037,
       black,
     );
-    kit.line("graphite", rail, 0.039, black);
-    kit.line(
-      "alloy",
-      rail.map(([x, y, z]) => [x + (k ? 0.033 : -0.033), y + 0.01, z]),
-      0.012,
-      titanium,
-    );
+    // A metal bead and its black gasket share one continuous section.
+    const edge = tube(rail, 0.042, 14);
+    const v = edge.vertices;
+    for (let i = 0; i < v.length; i += 12) {
+      const outer = (k ? 1 : -1) * v[i + 3] + 0.5 * v[i + 4];
+      v.set(outer > 0.94 ? titanium : black, i + 8);
+    }
+    kit.add("alloy", edge, [1, 1, 1]);
   }
   for (const k of [0.197, 0.76]) {
     kit.line(

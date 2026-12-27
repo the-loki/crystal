@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Frame } from "../../solar/frame.ts";
 import { canopy } from "../canopy.ts";
-import { alloy, rim, softPanel } from "../case.ts";
+import { alloy, housing, rim, softPanel } from "../case.ts";
 import { coaming } from "../coaming.ts";
 import { finish } from "../finish.ts";
 import { legend } from "../placards.ts";
@@ -68,4 +68,36 @@ test("Serial plates reserve enough matrix columns for every glyph and preserve t
   assert.equal(legend("HELIOGRAPH").cells, 54.5);
   assert.throws(() => legend("HR?07"));
   assert.throws(() => legend(""));
+});
+
+test("Narrow instrument latches have a convex cap on both sides of the bevel", () => {
+  const f = new Frame();
+  housing(f, 0.018, 0.087, 0.04, 0.016, alloy);
+  const { vertices: v, indices } = f.finish();
+  let caps = 0;
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = indices[i] * 12,
+      b = indices[i + 1] * 12,
+      c = indices[i + 2] * 12;
+    const z = v[a + 2];
+    if (z !== v[b + 2] || z !== v[c + 2]) continue;
+    const area = (v[b] - v[a]) * (v[c + 1] - v[a + 1]) - (v[b + 1] - v[a + 1]) * (v[c] - v[a]);
+    if (!area) continue;
+    assert.ok(z === 0 ? area > 0 : area < 0, "backward chamfer overlaps its neighbours");
+    caps++;
+  }
+  assert.equal(caps, 16);
+});
+
+test("The instrument brow seals across the centre without opposing end caps", () => {
+  const { vertices: v, indices } = coaming();
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = indices[i] * 12;
+    if (v[a + 1] < -0.42 || v[a + 1] > -0.32 || v[a + 2] > -1.05 || v[a + 2] < -1.22) continue;
+    const face = [a, indices[i + 1] * 12, indices[i + 2] * 12];
+    assert.ok(
+      face.some((k) => Math.abs(v[k]) > 1e-6),
+      "buried centre cap",
+    );
+  }
 });

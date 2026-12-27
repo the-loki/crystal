@@ -29,11 +29,12 @@ export function housing(
   lip = 0.009,
 ) {
   const bevel = Math.min(lip, d * 0.31, r * 0.7);
+  // Keep the straight tangencies in order even on clips narrower than twice the lip.
   const rings: Ring[] = [
-    [w - bevel, h - bevel, -d, r - bevel / 2],
+    [w - bevel, h - bevel, -d, r - bevel],
     [w, h, bevel - d, r],
     [w, h, -bevel, r],
-    [w - bevel, h - bevel, 0, r - bevel / 2],
+    [w - bevel, h - bevel, 0, r - bevel],
   ];
   for (let i = 0; i < 8; i++) {
     const j = (i + 1) % 8;
